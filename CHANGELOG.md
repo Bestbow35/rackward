@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **A cable in a bond no longer shows as down when its switch moves an address to another port of the bond.** A switch can learn an address on any port of a bond, so a quiet port says nothing
+  about its cable. It stays up while its port is up and another cable of the bond is seen, and an address that changes port is no "link moved". (Reported by dsmitty166.)
+- **OpenWrt: port forwards and DHCP pools are read when an option is written as a list,** as iStoreOS does. One such option left out all of them. (Reported by nickdlkk.)
+
 ## v1.33.0 — 2026-12-30
 
 - **Zones on the map,** if you want them: draw a room or a rack around devices, give it a name and a color, and put zones inside each other. Moving a zone takes everything in it along, a lock keeps it

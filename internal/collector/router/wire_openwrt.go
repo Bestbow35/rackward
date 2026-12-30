@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // OpenWrtWireType returns the type an OpenWrt raw file is decoded into (the
@@ -111,33 +112,33 @@ type uciSection struct {
 	Proto       strList `json:"proto,omitempty"` // an interface's protocol, a redirect's protocols
 	Device      strList `json:"device,omitempty"`
 	IfName      strList `json:"ifname,omitempty"`
-	Name        string  `json:"name,omitempty" scrub:"name"`
-	VID         string  `json:"vid,omitempty"`
-	VLAN        string  `json:"vlan,omitempty"`
-	PublicKey   string  `json:"public_key,omitempty" scrub:"serial"`
-	Description string  `json:"description,omitempty" scrub:"label"`
+	Name        uciText `json:"name,omitempty" scrub:"name"`
+	VID         uciText `json:"vid,omitempty"`
+	VLAN        uciText `json:"vlan,omitempty"`
+	PublicKey   uciText `json:"public_key,omitempty" scrub:"serial"`
+	Description uciText `json:"description,omitempty" scrub:"label"`
 	AllowedIPs  strList `json:"allowed_ips,omitempty"`
-	ListenPort  string  `json:"listen_port,omitempty"` // a WireGuard interface's port (M17)
-	Disabled    string  `json:"disabled,omitempty"`
+	ListenPort  uciText `json:"listen_port,omitempty"` // a WireGuard interface's port (M17)
+	Disabled    uciText `json:"disabled,omitempty"`
 	// upnpd (M17): "enabled" (21.02+) or the older "enable_upnp" / "enable_natpmp".
-	EnableUPnP   string `json:"enable_upnp,omitempty"`
-	EnableNATPMP string `json:"enable_natpmp,omitempty"`
+	EnableUPnP   uciText `json:"enable_upnp,omitempty"`
+	EnableNATPMP uciText `json:"enable_natpmp,omitempty"`
 	// firewall: zone / redirect
 	Network  strList `json:"network,omitempty"`
-	Masq     string  `json:"masq,omitempty"`
-	Src      string  `json:"src,omitempty"`
-	SrcDPort string  `json:"src_dport,omitempty"`
-	SrcDIP   string  `json:"src_dip,omitempty"`
-	SrcIP    string  `json:"src_ip,omitempty"`
-	DestIP   string  `json:"dest_ip,omitempty"`
-	DestPort string  `json:"dest_port,omitempty"`
-	Target   string  `json:"target,omitempty"`
-	Enabled  string  `json:"enabled,omitempty"`
+	Masq     uciText `json:"masq,omitempty"`
+	Src      uciText `json:"src,omitempty"`
+	SrcDPort uciText `json:"src_dport,omitempty"`
+	SrcDIP   uciText `json:"src_dip,omitempty"`
+	SrcIP    uciText `json:"src_ip,omitempty"`
+	DestIP   strList `json:"dest_ip,omitempty"`
+	DestPort uciText `json:"dest_port,omitempty"`
+	Target   uciText `json:"target,omitempty"`
+	Enabled  uciText `json:"enabled,omitempty"`
 	// dhcp: dhcp / host
-	Interface string  `json:"interface,omitempty"`
-	Start     string  `json:"start,omitempty"`
-	Limit     string  `json:"limit,omitempty"`
-	Ignore    string  `json:"ignore,omitempty"`
+	Interface strList `json:"interface,omitempty"`
+	Start     uciText `json:"start,omitempty"`
+	Limit     uciText `json:"limit,omitempty"`
+	Ignore    uciText `json:"ignore,omitempty"`
 	MAC       strList `json:"mac,omitempty"`
 }
 
@@ -204,6 +205,20 @@ func (l *strList) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	*l = many
+	return nil
+}
+
+// uciText is a uci option Rackward reads as one text. Any option can be
+// written as a list; its values are then joined with spaces, as uci itself
+// does, so an unusual one never costs the rest of the file (issue 88).
+type uciText string
+
+func (t *uciText) UnmarshalJSON(b []byte) error {
+	var l strList
+	if err := l.UnmarshalJSON(b); err != nil {
+		return err
+	}
+	*t = uciText(strings.Join(l, " "))
 	return nil
 }
 
