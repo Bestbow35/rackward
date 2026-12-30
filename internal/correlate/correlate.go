@@ -906,13 +906,14 @@ func (s *state) less(a, b string) bool {
 }
 
 // attach finds the machine a USB device is plugged into: the one that has the
-// address its source reports (a VM's or container's: its host). Not exactly one
-// such machine, or only the device itself: none.
+// address its source reports (a VM's or container's: its host, and none when
+// that isn't known). Not exactly one such machine, or only the device itself:
+// none.
 func (s *state) attach() {
 	hosts := map[string][]string{} // device id → machines at its AttachedIP
 	for _, r := range s.recs {
 		for _, id := range s.byIP[usableIP(r.dev.AttachedIP)] {
-			if h := s.physical(id); h != r.id && !slices.Contains(hosts[r.id], h) {
+			if h := s.physical(id); h != r.id && !s.devs[h].IsGuest() && !slices.Contains(hosts[r.id], h) {
 				hosts[r.id] = append(hosts[r.id], h)
 			}
 		}

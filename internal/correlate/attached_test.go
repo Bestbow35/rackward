@@ -28,6 +28,7 @@ func TestAttached(t *testing.T) {
 		{"a VM", []*sb{guest(server(snap("a", "proxmox"), "box", "10.0.0.4"), "vm", "box", model.GuestVM)}, "box", 3},
 		{"a container", []*sb{guest(server(snap("a", "docker"), "box", "10.0.0.4"), "ct", "box", model.GuestContainer)}, "box", 3},
 		{"a host and its container", []*sb{guest(server(snap("a", "docker"), "box", ip), "ct", "box", model.GuestContainer)}, "box", 3},
+		{"a VM without a known host", []*sb{guest(snap("a", "proxmox"), "vm", "", model.GuestVM)}, "", 2},
 		{"two machines", []*sb{server(server(snap("a", "linux"), "one", ip), "two", ip)}, "", 3},
 		{"nobody", []*sb{server(snap("a", "linux"), "box", "10.0.0.4")}, "", 2},
 		{"the printer itself", []*sb{snap("a", "snmp").dev(model.Device{Key: "p", Serial: "X1", Kind: model.KindOther, MgmtIP: ip})}, "", 1},

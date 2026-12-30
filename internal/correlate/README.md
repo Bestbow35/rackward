@@ -29,7 +29,7 @@ Guests: a guest's MAC resolves to its host for link purposes; guests never get l
 
 ## Plugged into (USB)
 `Device.AttachedIP` (from `cups`: its server's address) becomes `AttachedID`, the one machine with that address; a VM's or
-container's address means its physical host. None or several: empty, meaning not found this scan. It is never a link,
+container's address means its physical host, and a guest whose host isn't known doesn't count. None or several: empty, meaning not found this scan. It is never a link,
 never merges devices and never makes one.
 
 ## Links (one per physical port; decision 0006)
