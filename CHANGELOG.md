@@ -6,7 +6,7 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.33.0 — 2026-12-30
 
 - **Zones on the map,** if you want them: draw a room or a rack around devices, give it a name and a color, and put zones inside each other. Moving a zone takes everything in it along, a lock keeps it
   in place, and Undo covers it all. Choose *Add → Create zone*, or select devices first. Without zones the map stays as it is. (Contributed by Eltarius, an idea of dsmitty166.)
@@ -14,17 +14,19 @@ source carries; set it to the new number with the release's section.
   Proxmox container (with a snapshot first), Docker compose folder and service, or Kubernetes workload or Helm release, and the way back. Parts of k3s itself say to update k3s. Rackward only shows them.
 - **Kubernetes: the Gateway API.** Names from `HTTPRoute`s now get uptime checks, certificates and their place on the Cluster page,
   like Ingress names, with their Gateway as the proxy. If you already read a cluster, run the `kubectl apply` command of the guide once more (setup guide §8b).
+  (Contributed by schmidi.)
 - **FortiSwitches: which port each cable of an aggregate is in.** LLDP doesn't say, so Rackward compares the traffic at both ends: what one sends, the other receives. Until that is clear, the map names
   the ports it can be ("port25 or port26") instead of the trunk, and draws the cable into the sockets of those ports. When all but one are known, the last one follows.
 - **FortiSwitches: a cable that was in the inventory twice before v1.32.0 is there once,** without a "link down" alert. The switch's own `internal` interface is no longer a port with a cable in it.
+  (Both contributed by dsmitty166.)
 - **Centec switches (CentecOS) over SNMP** are recognised as switches, with their model, version, serial number and ports. The V530-24T8X has its front panel, marked approximate: a photo of
   the front helps us check it. If you already have one on the map, it changes at the next scan and keeps its name, place, cables and notes. The switch shows no MAC table over SNMP, so its cables
   come from its neighbours or are added by hand. (Contributed by dsmitty166.)
 - **No more cable that ends on a switch's VLAN.** When only a switch's own MAC address is known, its port now shows as unknown.
-- **SNMP: model and serial number of more devices,** those that name their one part without saying what it is.
+- **SNMP: model and serial number of more devices,** those that name their one part without saying what it is. (Contributed by dsmitty166.)
 - **Rackward in other languages:** the map can be translated too, and German has it. Nothing changes for you yet: the
   choice of language stays hidden until the main pages are translated. How to help:
-  [docs/translating.md](docs/translating.md).
+  [docs/translating.md](docs/translating.md). (Contributed by Hellraiser28.)
 
 ## v1.32.0 — 2026-12-29
 
