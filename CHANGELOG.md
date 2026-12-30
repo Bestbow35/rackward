@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **MikroTik: the configuration history has only real changes.** Traffic counters, spanning tree state, pool usage and the address from your provider counted as
+  configuration, so on some routers every scan stored a new version. They are left out now. Flow control (`rx-flow-control`, `tx-flow-control`), which was missing, is in.
+  The first scan after upgrading shows one last change for it. (Contributed by pepo72.)
+
 ## v1.35.0 — 2026-12-30
 
 - **Set a device's zone from the device itself:** click it on the map and its panel says which zone it is in, such as *Equipment room › Rack 01*. Pick another one, *No zone* or *New zone…* there.

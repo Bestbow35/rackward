@@ -58,5 +58,6 @@ RouterOS's `UpdateInfo`; `system/routerboard`'s `current-firmware` / `upgrade-fi
 RouterOS REST has no GET export (`/export` is a POST command). `config.go`: Fetch GETs each menu of `configMenus`
 not already read (quietly skipping a menu that isn't there), and `renderConfig` writes an `/export`-like
 *RouterOS configuration*: a `/menu` header, `add k=v …` per static item (`set …` for one-object menus), properties
-sorted, `dynamic=true` items, counters and state (`rosRuntime`, `rx-*`, `tx-*`, `fp-*`) left out, secrets and an SNMP
+sorted, `dynamic=true` items, counters and state (`rosRuntime`, `menuRuntime` per menu, `rx-*`, `tx-*`, `fp-*`, `driver-rx-*`, `driver-tx-*`)
+left out, secrets and an SNMP
 community's name masked. Built only when at least three config menus were read (older recordings have none).
