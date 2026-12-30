@@ -157,7 +157,21 @@ export interface WirelessLink {
   by_hand?: boolean; // said by hand, not reported (decision 0136)
 }
 
+/** A user-drawn frame on the map. Only direct members are stored, by device ID. */
+export interface MapZone extends Point {
+  id: string;
+  name: string;
+  color: string;
+  parent?: string;
+  w: number;
+  h: number;
+  locked: boolean;
+  members: string[];
+}
+
 export interface Topology {
+  zones?: MapZone[];
+  zone_positions?: Record<string, Point>; // saved zone members currently off the map
   nodes: TopoNode[];
   links: TopoLink[];
   wireless: WirelessLink[];
@@ -3649,8 +3663,8 @@ export const api = {
     p.set("format", format);
     return `/api/logs/export?${p}`;
   },
-  saveLayout: (positions: { device_id: string; x: number; y: number; anchor?: string }[], clear: string[] = [], cards: ({ device_id: string } & MapCard)[] = []) =>
-    call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions, clear, cards }),
+  saveLayout: (positions: { device_id: string; x: number; y: number; anchor?: string }[], clear: string[] = [], cards: ({ device_id: string } & MapCard)[] = [], zones?: MapZone[]) =>
+    call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions, clear, cards, zones }),
   saveWiFiGroup: (ap: string, c: Omit<WiFiGroup, "ap_id" | "out">) =>
     call<{ saved: boolean }>("PUT", `/api/wifi-groups/${encodeURIComponent(ap)}`, c),
   deleteWiFiGroup: (ap: string) => call<{ deleted: boolean }>("DELETE", `/api/wifi-groups/${encodeURIComponent(ap)}`),

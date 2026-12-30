@@ -1,0 +1,160 @@
+import { describe, expect, it } from "vitest";
+
+import type { MapZone } from "./api";
+import { back, undoStep, type Snapshot } from "./mapUndo";
+import { ancestors, around, avoidZones, editZone, MIN_ZONE, moveZone, removeZone, zoneFrames, zoneTree } from "./mapZones";
+
+const zone = (id: string, patch: Partial<MapZone> = {}): MapZone => ({
+  id, name: id, color: "blue", x: 0, y: 0, w: 400, h: 300, locked: false, members: [], ...patch,
+});
+
+describe("nested zones", () => {
+  const room = zone("room", { members: ["sw"] });
+  const rack = zone("rack", { parent: room.id, members: ["nas"] });
+  const other = zone("other", { parent: room.id, members: ["backup"] });
+  const zones = [rack, other, room]; // children can arrive before parents
+
+  it("transfers direct membership on create and edit without duplicating a device", () => {
+    const added = editZone(zones, zone("new", { parent: rack.id, members: ["nas"] }));
+    expect(ancestors(added, "new")).toEqual([expect.objectContaining({ id: "rack", members: [] }), room]);
+    expect(zoneTree(added).contents.get("rack")).toEqual(["nas"]);
+    const next = editZone(added, { ...other, name: "Storage", members: ["backup", "nas"] });
+    expect(next).toHaveLength(4);
+    expect(next.filter((z) => z.members.includes("nas")).map((z) => z.name)).toEqual(["Storage"]);
+    expect(rack.members).toEqual(["nas"]);
+  });
+
+  it("promotes a removed zone's children and members, and releases direct members of a removed root", () => {
+    const cabinet = zone("cabinet", { parent: rack.id, members: ["host"] });
+    const next = removeZone([...zones, cabinet], rack);
+    expect(zoneTree(next).owner.get("nas")?.id).toBe("room");
+    expect(ancestors(next, "cabinet").map((z) => z.id)).toEqual(["room"]);
+    const ungrouped = zoneTree(removeZone(next, next.find((z) => z.id === "room")!));
+    expect(ungrouped.owner.has("nas")).toBe(false);
+    expect(ungrouped.roots.map((z) => z.id)).toEqual(["other", "cabinet"]);
+    expect(ungrouped.owner.get("host")?.id).toBe("cabinet");
+  });
+});
+
+describe("Wi-Fi membership", () => {
+  const room = zone("room");
+  const rack = zone("rack", { parent: room.id, members: ["ap"] });
+  const office = zone("office", { members: ["ap2", "laptop"] });
+  const zones = [rack, office, room];
+
+  it("counts clients in the AP's zone and its ancestors, following roaming without changing saved assignments", () => {
+    const tree = zoneTree(zones, new Map([["phone", "ap"], ["laptop", "ap"]]));
+    expect(tree.owner.get("phone")).toBe(rack);
+    expect(tree.owner.get("laptop")).toBe(rack); // a former wired assignment no longer applies
+    expect(tree.contents.get("room")).toEqual(["ap", "phone", "laptop"]);
+    expect(tree.contents.get("office")).toEqual(["ap2"]);
+
+    const roamed = zoneTree(zones, new Map([["phone", "ap2"], ["laptop", "unassigned"]]));
+    expect(roamed.owner.get("phone")).toBe(office);
+    expect(roamed.owner.has("laptop")).toBe(false);
+    expect(roamed.contents.get("room")).toEqual(["ap"]);
+    expect(roamed.contents.get("office")).toEqual(["ap2", "phone"]);
+    expect(rack.members).toEqual(["ap"]);
+    expect(office.members).toEqual(["ap2", "laptop"]);
+    expect(zoneTree(zones).owner.get("laptop")).toBe(office);
+  });
+
+  it("fits nested frames to Wi-Fi cards without turning them into explicit pins", () => {
+    const wifi = new Map([["phone", "ap"]]);
+    const phone = { x: 660, y: 120, w: 200, h: 35 };
+    const frames = zoneFrames(zoneTree(zones, wifi), new Map([["phone", phone]]));
+    const inner = frames.get("rack")!, outer = frames.get("room")!;
+    expect(inner.x + inner.w).toBeGreaterThan(phone.x + phone.w);
+    expect(outer.x + outer.w).toBeGreaterThan(inner.x + inner.w);
+    const placed = new Map([["phone", { x: phone.x, y: phone.y }], ["ap", { x: 30, y: 80 }]]);
+    const fresh = new Map([["new", { x: 720, y: 180 }]]);
+    avoidZones(fresh, zones, placed, () => ({ w: 200, h: 35 }), wifi);
+    expect(fresh.get("new")!.y).toBeGreaterThan(outer.y + outer.h);
+    const { moved } = moveZone(zones, { id: "room", resize: false, dx: 50, dy: 100 }, placed);
+    expect(moved).toEqual(new Map([["ap", { x: 80, y: 180 }]]));
+  });
+});
+
+describe("zone layout", () => {
+  const room = zone("room");
+  const rack = zone("rack", { parent: room.id, x: 30, y: 60, w: 240, h: 180, locked: true, members: ["nas", "missing"] });
+  const zones = [room, rack, zone("other")];
+  const positions = new Map([["nas", { x: 50, y: 120 }], ["outside", { x: 800, y: 100 }]]);
+
+  it("keeps new cards and Tidy up clear of the room and its locked rack", () => {
+    const next = new Map([...positions, ["a", { x: 10, y: 120 }] as const, ["b", { x: 10, y: 330 }] as const]);
+    avoidZones(next, [room, rack], next, () => ({ w: 200, h: 100 }));
+    expect(next.get("nas")).toEqual(positions.get("nas"));
+    expect(next.get("outside")).toEqual(positions.get("outside"));
+    expect(next.get("a")!.y).toBeGreaterThan(room.y + room.h);
+    expect(next.get("b")!.y).toBeGreaterThan(next.get("a")!.y + 100);
+  });
+
+  it("fits hand-sized frames around larger cards and nested frames without overwriting their saved sizes", () => {
+    const card = { x: 50, y: 120, w: 450, h: 220 };
+    const frames = zoneFrames(zoneTree(zones), new Map([["nas", card]]));
+    const inner = frames.get("rack")!, outer = frames.get("room")!;
+    expect(inner.x + inner.w).toBeGreaterThan(card.x + card.w);
+    expect(outer.y + outer.h).toBeGreaterThan(inner.y + inner.h);
+    expect(rack.w).toBe(240);
+    expect(zoneFrames(zoneTree(zones), new Map()).get("rack")).toMatchObject({ w: 240, h: 180 });
+    expect(around([], room)).toEqual(room);
+  });
+
+  it("locks a frame relative to its parent, moving the entire subtree only with the parent", () => {
+    const drag = { id: "rack", resize: false, dx: -25, dy: 80 };
+    for (const resize of [true, false]) {
+      expect(moveZone(zones, { ...drag, resize }, positions)).toEqual({ zones, moved: new Map() });
+    }
+    const next = moveZone(zones, { ...drag, id: "room" }, positions);
+    expect(next.zones.map((z) => [z.x, z.y])).toEqual([[-25, 80], [5, 140], [0, 0]]);
+    expect(next.moved).toEqual(new Map([["nas", { x: 25, y: 200 }]]));
+    expect(positions.get("nas")).toEqual({ x: 50, y: 120 });
+  });
+
+  it("clamps resizing to the minimum frame without moving any cards or children", () => {
+    const next = moveZone(zones, { id: "room", resize: true, dx: -500, dy: -500 }, positions);
+    expect(next.zones).toEqual([{ ...room, ...MIN_ZONE }, rack, zones[2]]);
+    expect(next.moved.size).toBe(0);
+  });
+
+  it("resizes from the visible corner after a nested frame grew to fit its cards", () => {
+    const start = { x: -40, y: -50, w: 940, h: 850 };
+    const next = moveZone(zones, { id: "room", resize: true, start, dx: 25, dy: 35 }, positions);
+    expect(next.zones[0]).toMatchObject({ x: -40, y: -50, w: 965, h: 885 });
+    expect(next.moved.size).toBe(0);
+  });
+
+  it("leaves other zone edits and unrelated positions alone on undo", () => {
+    const before: Snapshot = { at: positions, groups: [], zones };
+    const after = moveZone(zones, { id: "room", resize: false, dx: 20, dy: 50 }, positions);
+    const now = { ...before, zones: after.zones, at: new Map([...after.moved, ["outside", { x: 900, y: 120 }] as const]) };
+    const step = { before, label: "Move", zoneEdit: { after: after.zones, moved: ["nas"] } };
+    expect(undoStep(step, now)?.save).toEqual(new Map([["nas", positions.get("nas")]]));
+    expect(undoStep(step, now)?.zones).toEqual(zones);
+    expect(undoStep(step, { ...now, zones: now.zones.map((z) => ({ ...z, locked: true })) })).toBeNull();
+    expect(undoStep(step, { ...now, zones: [...now.zones, zone("new")] })).toBeNull();
+    expect(undoStep({ before, label: "Line up" }, now)?.zones).toBeUndefined();
+  });
+
+  it("clears a new pin on undo without writing positions for missing or unassigned cards", () => {
+    const before: Snapshot = { at: new Map([["nas", null], ["outside", null]]), groups: [] };
+    const after = [zone("rack", { members: ["nas", "missing"] })];
+    const step = { before, label: "Create", zoneEdit: { after, moved: ["nas"] } };
+    const undo = undoStep(step, { at: positions, groups: [], zones: after });
+    expect(undo?.clear).toEqual(["nas"]);
+    expect(undo?.save.size).toBe(0);
+    expect(undo?.zones).toEqual([]);
+  });
+
+  it("undoes frame and device motion together, sending an empty layout only when needed", () => {
+    const before: Snapshot = { at: positions, groups: [], zones };
+    const next = moveZone(zones, { id: "room", resize: false, dx: 12, dy: 13 }, positions);
+    const changes = back(before, { ...before, zones: next.zones, at: new Map([...positions, ...next.moved]) });
+    expect(changes.zones).toEqual(zones);
+    expect([...changes.save]).toEqual([["nas", { x: 50, y: 120 }]]);
+    expect(back({ ...before, zones: undefined }, before).zones).toEqual([]);
+    expect(back(before, { ...before, zones: zones.map((z) => ({ ...z })) }).zones).toBeUndefined();
+    expect(back(before, { ...before, zones: zones.map((z) => ({ ...z, members: [...z.members].reverse() })) }).zones).toBeUndefined();
+  });
+});

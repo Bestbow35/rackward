@@ -40,6 +40,14 @@ func (n *Names) Clean(route string, body []byte, o Options) (Cleaned, error) {
 	if err := dec.Decode(&v); err != nil {
 		return Cleaned{}, err
 	}
+	// A map zone can describe a private location. Leave the entire tree out
+	// of public pictures, including its membership and geometry.
+	if route == "topology" {
+		if top, ok := v.(map[string]any_); ok {
+			delete(top, "zones")
+			delete(top, "zone_positions")
+		}
+	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if route == "ipam" || route == "exposure" {

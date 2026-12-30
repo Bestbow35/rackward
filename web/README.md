@@ -17,6 +17,11 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
 - The map's parts (decision 0112): `src/cableRoutes.ts` (where cables and their labels go), `src/mapLens.ts` (what the map
   points out: the way to the router, problems, what goes down with a device, a VLAN), `src/mapUndo.ts` (undo), all pure
   and tested; `src/MapTools.tsx` (the View menu, the bar, a clicked cable's card).
+- [Map zones](../docs/decisions/0191-map-zones.md) are optional. Editors can use **Add → Create zone** or
+  start from selected cards. `src/ZoneEditor.tsx` edits direct membership and nesting. `src/mapZones.ts`
+  works out which devices belong in each frame, including Wi-Fi-only clients through their access point.
+  `src/ZoneNodeView.tsx` draws each frame and handles moving and resizing it. The `useMapZones` hook
+  connects these edits to the map and Undo. **Tidy up** leaves assigned cards in place.
 - `src/serverCards.ts` (decision 0176): **Server cards** groups eligible hosts with their management controllers.
   **Real fronts** shows their network ports. **Lists on cards** controls guest rows independently of both.
 - `src/DeviceNodeView.tsx`: infrastructure as a card (kind color, status, cables, top speed, guests, health),

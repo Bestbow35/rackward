@@ -10,6 +10,7 @@ Pure: no store, no network.
   **A field without a rule is left out** and listed in `Cleaned.Undecided`; the API logs those at debug and `TestShowcaseOnTheDemo` fails on them.
 - **Adding a field to an answer the pages read:** give it a rule. `rKeep` only for Rackward's own words, times and products; `rText` for a sentence
   Rackward writes; `rSaid` for another program's words; `named("…")` for what people name; `rDrop` if a picture doesn't need it.
+- `Clean` omits `zones` and `zone_positions` from `topology` to avoid exposing names, locations or groups of devices.
 - `Names.Find(text)` lists what in a text identifies the lab; empty = safe. Ordinary words, products and the UI's own words don't count
   (`words.go`, `vocab`).
 - `PNG` checks an uploaded picture and keeps only what draws it. `CardSVG` draws the stats card, `Summary` says it in a line.

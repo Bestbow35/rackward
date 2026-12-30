@@ -18,8 +18,16 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   always the latest discovered value. Kept for the update tracker (M19).
 - IDs: devices/links use stable TEXT IDs from `internal/diff`; interface = `<device>/<name>`.
 - `layout(device_id, x, y, anchor_id)`: map positions (M3); `anchor_id` (migration `00039`, decision 0054) is the access point a pinned
-  Wi-Fi device was on when it was put there. `ClearLayout` forgets positions (`PUT /api/layout` `clear`). Written only via `SaveLayout` (from `PUT /api/layout`),
-  never by discovery. Unknown device IDs are skipped, not errors. Rows cascade when a device is deleted.
+  Wi-Fi device was on when it was put there. `ClearLayout` forgets positions (`PUT /api/layout` `clear`). Written only via `EditLayout` from the API,
+  never by discovery. Unknown device IDs are skipped. Rows cascade when a device is deleted.
+- Map zones (migration `00089`). `map_zone` holds frames in canvas order with absolute coordinates, dimensions,
+  parent, name, color and lock. `map_zone_member` assigns a device directly to one zone per view by ID.
+  Both use the `main` view. `MapZones` reads the whole tree. `EditLayout` replaces it only if supplied, in the same
+  transaction as the positions and card changes. A device that goes missing or changes ports keeps its position and
+  membership. Deleting the device removes both and leaves the zone in place. During a zone edit, moving an access point
+  with a saved position moves its pinned Wi-Fi clients by the same amount, even when hidden. The relative Wi-Fi grid
+  stays untouched. Trees are limited to 512 zones and 5,000 members. Duplicate assignments, missing parents and cycles
+  are refused.
 - `wifi_group(ap_id, by, count, gap_x, gap_y, dx, dy)` and `wifi_group_out(ap_id, device_id)` (migration
   `00042`, decision 0059): an access point's Wi-Fi group on the map, the grid its Wi-Fi devices are set out in and
   where it sits relative to the access point, and the devices taken out of it by hand. Written only from the
@@ -28,7 +36,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   transaction, and adding back a device that was out (`SetWiFiGroupOut`, out false) forgets its row too: the group
   sets them out from then on. Removing a Wi-Fi group forgets who was out; both cascade with their devices.
 - `map_card(device_id, w, h, look)` (migration `00059`, decision 0123): how a device's card looks on the map: its size (NULL = as usual) and
-  words for what is folded away (`CardWords`). No row = the usual card. Written only via `SaveMapCards` (from `PUT /api/layout` `cards`).
+  words for what is folded away (`CardWords`). No row = the usual card. Written only via `EditLayout` (from `PUT /api/layout` `cards`).
 - `faceplate_override(device_id, model, layout)` (M4): a device's chosen catalog model (slug) and/or
   layout (hint-file JSON). Written only via `SaveFaceplateOverride` (from `PUT /api/devices/{id}`); an empty
   override deletes the row. `devicetype_cache(key, data, fetched_at)`: online-fetch results (`CacheGet/CachePut`).
