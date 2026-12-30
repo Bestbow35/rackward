@@ -24,6 +24,8 @@ in its MAC table, uplink sfp16 ↔ core Port 25), pve-01 (ProLiant-class, 23 gue
   scheduler, check loop and store; every scripted event, then calm).
 - `Config(dir)`: the demo's whole config (30 s cycles, no login, loopback, a `logger://` alert target).
 - Identifiers: `10.10.0.0/16`, `02:00:00:…` MACs, `DEMO…` serials, invented names. Keep it that way.
+- USB printer (`printer.go`): `demo-cups` reports "Label printer" plugged into pve-01 (`AttachedIP`, no address or link
+  of its own), its queue healthy and its one supply at 60 %. `TestUSBPrinter`.
 - Power (M21, `power.go`): `demo-power` reports a UPS (mains gone 2:00–3:00 each period, battery low from 2:30), a
   metered PDU on it, a plug under sw-desk-01 (off while it has no power) and pve-01's controller reading. `serve --demo`
   seeds `PowerFeeds` once on a fresh database.

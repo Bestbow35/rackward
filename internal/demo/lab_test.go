@@ -138,6 +138,26 @@ func TestTopology(t *testing.T) {
 	}
 }
 
+// The label printer on pve-01's USB port (demo-cups) hangs off pve-01, not off the network.
+func TestUSBPrinter(t *testing.T) {
+	r := correlate.Correlate(collect(t, demo.New(nil), true))
+	var host, printer model.Device
+	for _, d := range r.Devices {
+		switch d.Name {
+		case "pve-01":
+			host = d
+		case "Label printer":
+			printer = d
+		}
+	}
+	if host.MgmtIP != "10.10.0.10" || printer.AttachedID != host.ID {
+		t.Errorf("printer attached to %q, want pve-01 %q at %q", printer.AttachedID, host.ID, host.MgmtIP)
+	}
+	if printer.MgmtIP != "" || printer.Status != model.StatusUnknown {
+		t.Errorf("printer: address %q status %q, want none and unknown", printer.MgmtIP, printer.Status)
+	}
+}
+
 // Every switch and router whose model ships a hint file gets its exact faceplate.
 func TestFaceplates(t *testing.T) {
 	res, err := faceplate.New(faceplate.Options{})
@@ -238,6 +258,23 @@ func TestScriptThroughPipeline(t *testing.T) {
 		if !strings.Contains(all, want) {
 			t.Errorf("no event mentions %q:\n%s", want, all)
 		}
+	}
+
+	if strings.Contains(all, "Label printer") {
+		t.Errorf("the USB printer made an event:\n%s", all)
+	}
+	state, err := st.LoadState(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	printers := 0
+	for _, d := range state.Devices {
+		if d.Name == "Label printer" && d.Present && d.AttachedID != "" {
+			printers++
+		}
+	}
+	if printers != 1 {
+		t.Errorf("USB printers still attached after a period of scans: %d, want 1", printers)
 	}
 
 	svcs, err := st.Services(ctx)
