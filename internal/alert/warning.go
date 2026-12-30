@@ -55,6 +55,10 @@ func (l *Loop) warning(w *working, g *Graph, a *store.Alert) (*store.Incident, e
 	if !g.needsLook(a.Subject) {
 		return nil, nil
 	}
+	// A USB device's machine that is down says it already.
+	if h := g.attachedTo(healthDevice(a.Subject)); h != "" && g.look(DeviceKey(h)).Down {
+		return nil, nil
+	}
 	in := &store.Incident{Key: a.Subject, Title: g.Name(a.Subject) + " needs a look", Cause: g.why(a.Subject), Warning: true,
 		State: store.IncidentOpen, OpenedAt: w.now, Roots: []string{a.Subject}, Covers: []string{a.Subject}, DeviceID: healthDevice(a.Subject)}
 	id, err := l.Store.CreateIncident(w.ctx, *in)

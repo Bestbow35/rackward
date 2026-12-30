@@ -794,6 +794,10 @@ func (g *Graph) chain(key string) []string {
 			dev(d.ParentID)
 			return
 		}
+		if h := g.attachedTo(id); h != "" {
+			dev(h)
+			return
+		}
 		if ps := g.parents[id]; len(ps) == 1 {
 			dev(ps[0])
 		}
@@ -882,6 +886,21 @@ func (g *Graph) chain(key string) []string {
 	return out
 }
 
+// attachedTo is the machine a USB device is plugged into and goes down with,
+// as a guest does with its host (the source gives it no ParentID). "" for a
+// guest, a machine that isn't there (any more) or is a guest, and a device with
+// a network path of its own.
+func (g *Graph) attachedTo(id string) string {
+	d := g.dev[id]
+	if d == nil || d.IsGuest() || len(g.parents[id]) > 0 {
+		return ""
+	}
+	if h := g.dev[d.AttachedID]; h != nil && !h.IsGuest() {
+		return h.ID
+	}
+	return ""
+}
+
 // Root is the root cause of a problem with key: the topmost thing in its
 // dependency chain that is down now. If nothing is down (any more), it is
 // key itself, with Down false.
@@ -958,7 +977,8 @@ func (g *Graph) uncheckable(key string) bool {
 }
 
 // GroupOf is the device problems with key are grouped under when several
-// show up together: a service's device, a guest's host. "" = none.
+// show up together: a service's device, a guest's host, a USB device's machine.
+// "" = none.
 func (g *Graph) GroupOf(key string) string {
 	switch {
 	case isService(key):
@@ -972,6 +992,9 @@ func (g *Graph) GroupOf(key string) string {
 	case isDevice(key):
 		if d := g.dev[deviceOf(key)]; d != nil && d.IsGuest() && d.ParentID != "" {
 			return DeviceKey(d.ParentID)
+		}
+		if h := g.attachedTo(deviceOf(key)); h != "" {
+			return DeviceKey(h)
 		}
 	case isHealth(key):
 		// A failing disk and the pool it degrades are one problem with the device.
@@ -1021,6 +1044,8 @@ func (g *Graph) related(key string) (host string, ids []int64) {
 	}
 	if d.IsGuest() && d.ParentID != "" {
 		dev = d.ParentID
+	} else if h := g.attachedTo(dev); h != "" {
+		dev = h
 	}
 	devs := append([]string{dev}, g.guests[dev]...)
 	top := ""

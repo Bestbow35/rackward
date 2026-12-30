@@ -15,6 +15,8 @@ const (
 	ImpactRunsOn = "runs_on" // a guest of a dead host
 	ImpactCutOff = "cut_off" // every path towards the router goes through dead devices
 	ImpactPower  = "power"   // every power feed comes from dead devices
+	// A USB device of a dead machine.
+	ImpactAttached = "attached"
 )
 
 // ImpactDevice is a device that goes down (or loses redundancy).
@@ -23,7 +25,7 @@ type ImpactDevice struct {
 	Name   string           `json:"name"`
 	Kind   model.DeviceKind `json:"kind"`
 	Guest  bool             `json:"guest,omitempty"`
-	Reason string           `json:"reason"`          // runs_on | cut_off | power
+	Reason string           `json:"reason"`          // runs_on | cut_off | power | attached
 	Via    string           `json:"via"`             // the dead device it depended on
 	ViaID  string           `json:"via_id"`          //
 	Status string           `json:"status"`          // its status now (up | down | gone)
@@ -186,7 +188,10 @@ func (g *Graph) spread(dead map[string]bool) (down, degraded []ImpactDevice) {
 				}
 				continue
 			}
-			if via, all := allDead(g.parents[id], dead); all {
+			if h := g.attachedTo(id); h != "" && dead[h] {
+				hit(id, ImpactAttached, h)
+				changed = true
+			} else if via, all := allDead(g.parents[id], dead); all {
 				hit(id, ImpactCutOff, via)
 				changed = true
 			} else if via, all := allDead(g.feeds[id], dead); all {
