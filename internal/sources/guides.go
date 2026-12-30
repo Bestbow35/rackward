@@ -72,6 +72,30 @@ const (
 	stepTest = "In Rackward: fill in the form and press Test: it reads the source once, shows what it found and any warnings about what it couldn't read. Then Save: the next scan starts right away."
 )
 
+// kubernetesRole is applied, not made with "kubectl create clusterrole": that refuses a list the cluster doesn't have, and
+// many have no Gateway API or Knative (decision 0192).
+const kubernetesRole = `apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: rackward-read
+rules:
+  - apiGroups: [""]
+    resources: [nodes, pods, services]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [get, list]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [gateways, listenersets, httproutes]
+    verbs: [get, list]
+  - apiGroups: [serving.knative.dev]
+    resources: [domainmappings]
+    verbs: [get, list]
+`
+
 var guides = map[string]kindInfo{
 	"nut": {Category: "power",
 		Short: "Every UPS it watches: battery, runtime, load",
@@ -1350,7 +1374,7 @@ var guides = map[string]kindInfo{
 				{Text: "Create an account that can only read, and only these lists. It can't read Secrets:",
 					Code: "kubectl create namespace rackward\n" +
 						"kubectl create serviceaccount rackward -n rackward\n" +
-						"kubectl create clusterrole rackward-read --verb=get,list --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io,gateways.gateway.networking.k8s.io,listenersets.gateway.networking.k8s.io,httproutes.gateway.networking.k8s.io\n" +
+						"kubectl apply -f - <<'EOF'\n" + kubernetesRole + "EOF\n" +
 						"kubectl create clusterrolebinding rackward-read --clusterrole=rackward-read --serviceaccount=rackward:rackward"},
 				{Text: "Create its token, one that doesn't run out:",
 					Code: "kubectl apply -f - <<'EOF'\napiVersion: v1\nkind: Secret\nmetadata:\n  name: rackward-token\n  namespace: rackward\n  annotations:\n    kubernetes.io/service-account.name: rackward\ntype: kubernetes.io/service-account-token\nEOF"},
@@ -1363,8 +1387,7 @@ var guides = map[string]kindInfo{
 			Tips: []string{
 				"\"HTTP 401\": the token is wrong, or it was made with kubectl create token and has run out.",
 				"\"HTTP 403\": the account can't list that. Nodes and pods are needed; without the others something is missing on the page, and the source says what.",
-				"Knative: add domainmappings.serving.knative.dev to the role to see its domains.",
-				"Gateway API: a role made before lacks gateways, listenersets and httproutes. Delete it with kubectl delete clusterrole rackward-read and create it again.",
+				"Gateway API or Knative names missing? A role made with an earlier version can't read them. Run the kubectl apply command of the first step again: it updates the role, and the token stays the same. A warning about a missing annotation is normal the first time.",
 				"To take it away: kubectl delete clusterrolebinding,clusterrole rackward-read; kubectl delete namespace rackward",
 			},
 			Doc: "§8b Kubernetes / K3s",

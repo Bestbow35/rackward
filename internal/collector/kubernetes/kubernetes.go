@@ -2,7 +2,7 @@
 // API (GET only): nodes as observed servers, the cluster with its apps
 // (Deployments and the like, never single pods) as its guests, what in it uses
 // what, NodePort/LoadBalancer services as service hints, and
-// Ingresses and the Gateway API's HTTPRoutes as routes (decisions 0139, 0191).
+// Ingresses and the Gateway API's HTTPRoutes as routes (decisions 0139, 0192).
 //
 // Authentication supports either an explicit API server URL + Bearer token or
 // url: "in-cluster" when Rackward runs inside the cluster with a read-only

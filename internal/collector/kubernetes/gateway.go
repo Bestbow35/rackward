@@ -11,7 +11,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// The Gateway API (decision 0191): an HTTPRoute hangs on the listeners of a Gateway, or of a
+// The Gateway API (decision 0192): an HTTPRoute hangs on the listeners of a Gateway, or of a
 // ListenerSet that adds some to a Gateway, and leads its names to services.
 
 // parents are what a route can hang on, by namespace/name.

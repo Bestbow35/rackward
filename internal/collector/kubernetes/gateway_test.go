@@ -2,6 +2,7 @@ package kubernetes
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/Bestbow35/rackward/internal/collector"
+	"github.com/Bestbow35/rackward/internal/collector/proxy"
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/model"
 )
@@ -120,5 +122,37 @@ func TestTwoGateways(t *testing.T) {
 		{Proxy: "gateway:network/external", Host: "a.example.internal", Backend: "a.apps.svc:80", TLS: true}})
 	if len(got) != 1 || got[0].Proxy != "gateway:network/external,network/internal" || !got[0].TLS || !got[0].OfCluster() {
 		t.Errorf("%+v", got)
+	}
+}
+
+// With one Gateway silent its names' certificates aren't gone: only a reading of every name replaces the last one.
+func TestCertsOfASilentGateway(t *testing.T) {
+	raw := withGateway(t)
+	snap, err := Parse("k3s-lab", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all, some []proxy.Cert
+	for _, r := range snap.Routes {
+		if h := proxy.CertHost(r.Host); r.TLS && h != "" {
+			all = append(all, proxy.Cert{Host: h})
+			if h != "home.example.internal" {
+				some = append(some, proxy.Cert{Host: h})
+			}
+		}
+	}
+	for _, tc := range []struct {
+		certs  []proxy.Cert
+		partly bool
+	}{{all, false}, {some, true}} {
+		if raw[FileCerts], err = json.Marshal(tc.certs); err != nil {
+			t.Fatal(err)
+		}
+		if snap, err = Parse("k3s-lab", raw); err != nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(snap.HealthPartly, clusterKey) != tc.partly || !slices.Contains(snap.HealthRead, clusterKey) {
+			t.Errorf("%d certificates: read %v, partly %v", len(tc.certs), snap.HealthRead, snap.HealthPartly)
+		}
 	}
 }

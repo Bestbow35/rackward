@@ -1944,12 +1944,32 @@ name leads to which app and what each app uses (decision 0139). Nodes merge with
    ```bash
    kubectl create namespace rackward
    kubectl create serviceaccount rackward -n rackward
-   kubectl create clusterrole rackward-read --verb=get,list \
-     --resource=nodes,pods,services,deployments.apps,statefulsets.apps,daemonsets.apps,ingresses.networking.k8s.io,gateways.gateway.networking.k8s.io,listenersets.gateway.networking.k8s.io,httproutes.gateway.networking.k8s.io
+   kubectl apply -f - <<'EOF'
+   apiVersion: rbac.authorization.k8s.io/v1
+   kind: ClusterRole
+   metadata:
+     name: rackward-read
+   rules:
+     - apiGroups: [""]
+       resources: [nodes, pods, services]
+       verbs: [get, list]
+     - apiGroups: [apps]
+       resources: [deployments, statefulsets, daemonsets]
+       verbs: [get, list]
+     - apiGroups: [networking.k8s.io]
+       resources: [ingresses]
+       verbs: [get, list]
+     - apiGroups: [gateway.networking.k8s.io]
+       resources: [gateways, listenersets, httproutes]
+       verbs: [get, list]
+     - apiGroups: [serving.knative.dev]
+       resources: [domainmappings]
+       verbs: [get, list]
+   EOF
    kubectl create clusterrolebinding rackward-read --clusterrole=rackward-read --serviceaccount=rackward:rackward
    ```
 
-   It can't read Secrets. With Knative, add `domainmappings.serving.knative.dev` to the list to see its domains.
+   It can't read Secrets. A cluster without the Gateway API or Knative takes this role too.
 2. **Its token**, one that doesn't run out:
 
    ```bash
@@ -1986,7 +2006,7 @@ answer is decoded.
 resolve it, as your own computer does, to a private address or your router's; a name that leads to a tunnel or another public proxy isn't checked. For the certificates Rackward connects
 to port 443 of the cluster. A NodePort or LoadBalancer port is checked under its app.
 
-**Gateway API** (decision 0191): if you set up the role before, run `kubectl delete clusterrole rackward-read` and the `create clusterrole` line again. Routes on a `ListenerSet` are read too.
+**Gateway API** (decision 0192): if you set up the role before, run the `kubectl apply` command of step 1 again: it updates the role, and the token stays the same. A warning about a missing annotation is normal the first time. Routes on a `ListenerSet` are read too.
 
 **Not read yet:** Traefik's `IngressRoute`, `GRPCRoute` and `TLSRoute`, volumes. An app that names another one by its short name (`db`) gets no line on the Cluster page.
 

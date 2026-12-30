@@ -9,7 +9,7 @@ source carries; set it to the new number with the release's section.
 ## Unreleased
 
 - **Kubernetes: the Gateway API.** Names from `HTTPRoute`s now get uptime checks, certificates and their place on the Cluster page,
-  like Ingress names, with their Gateway as the proxy. A role made before needs `gateways`, `listenersets` and `httproutes` added (setup guide §8b).
+  like Ingress names, with their Gateway as the proxy. If you already read a cluster, run the `kubectl apply` command of the guide once more (setup guide §8b).
 
 ## v1.32.0 — 2026-12-29
 

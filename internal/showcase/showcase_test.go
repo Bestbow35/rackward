@@ -260,3 +260,16 @@ func TestPage(t *testing.T) {
 		t.Errorf("csp %s", csp)
 	}
 }
+
+// What people called their cluster's Gateways stays out of pictures (decision 0192).
+func TestGatewayNamesAreLeftOut(t *testing.T) {
+	n := NewNames(nil)
+	out, err := n.Clean("routes", []byte(`{"routes":[{"host":"a.example.internal","proxy":"gateway:net/zebrafish,net/quokka","proxy_label":"Gateway zebrafish + quokka",
+		"chain":[{"kind":"proxy","label":"Gateway zebrafish + quokka on box"}]}]}`), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(out.Body); strings.Contains(s, "zebrafish") || strings.Contains(s, "quokka") || !strings.Contains(s, `"proxy_label":"Gateway"`) || !strings.Contains(s, `"label":"Gateway on box"`) {
+		t.Errorf("%s", s)
+	}
+}

@@ -87,6 +87,9 @@ type cleaner struct {
 	undecided map[string]bool
 }
 
+// gatewayNames are what people called their cluster's Gateways, in "Gateway internal + external on k3s" (decision 0192).
+var gatewayNames = regexp.MustCompile(`^Gateway \S+(?: \+ \S+)*( on .*)?$`)
+
 var reKey = regexp.MustCompile(`^[a-z0-9_]+$`)
 
 func (c *cleaner) walk(v any_, path []string, parent map[string]any_) any_ {
@@ -111,6 +114,9 @@ func (c *cleaner) walk(v any_, path []string, parent map[string]any_) any_ {
 	case string:
 		if x == "" || len(path) == 0 {
 			return ""
+		}
+		if k := path[len(path)-1]; k == "proxy_label" || k == "label" && parent["kind"] == "proxy" {
+			x = gatewayNames.ReplaceAllString(x, "Gateway$1")
 		}
 		return c.check(c.apply(c.rule(path), x, path, parent))
 	case json.Number:

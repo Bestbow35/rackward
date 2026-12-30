@@ -1,4 +1,4 @@
-# 0191 — The Gateway API
+# 0192 — The Gateway API
 
 Status: accepted
 Date: 2026-12-29
@@ -21,6 +21,8 @@ or lines on the Cluster page.
   is noticed.
 
 ## Consequences
-- The role needs `gateways`, `listenersets` and `httproutes`; existing installations recreate it.
+- The role needs `gateways`, `listenersets` and `httproutes`. The guide applies it as YAML, which also updates an existing one: `kubectl create clusterrole`
+  refuses lists the cluster does not have.
+- A Gateway's name is what someone called it, so the showcase leaves it out.
 - Not read: `GRPCRoute`, `TLSRoute`, Traefik's `IngressRoute`, `ReferenceGrant`. Tried on one three-node K3s cluster with
   Envoy Gateway and ListenerSets.

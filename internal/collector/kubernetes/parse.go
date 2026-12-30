@@ -226,6 +226,13 @@ func parseWithFilter(name string, raw collector.Raw, namespaces map[string]bool)
 		}
 		// With the cluster, not with the node they were read at: that one may be another tomorrow.
 		snap.HealthRead = append(snap.HealthRead, clusterKey)
+		// A Gateway that didn't answer: what was read there last still counts.
+		if slices.ContainsFunc(snap.Routes, func(r model.Route) bool {
+			h := proxy.CertHost(r.Host)
+			return r.TLS && h != "" && !slices.ContainsFunc(certs, func(c proxy.Cert) bool { return c.Host == h })
+		}) {
+			snap.HealthPartly = append(snap.HealthPartly, clusterKey)
+		}
 		snap.Health = append(snap.Health, proxy.CertHealth(clusterKey, Kind, certs)...)
 	}
 	for _, w := range ws.sorted() {

@@ -449,7 +449,7 @@ type Route struct {
 // ProxyKubernetes is the Proxy of a cluster's own names.
 const ProxyKubernetes = "kubernetes"
 
-// ProxyGateway begins the Proxy of a cluster's name that a Gateway answers (decision 0191); the Gateways follow, as
+// ProxyGateway begins the Proxy of a cluster's name that a Gateway answers (decision 0192); the Gateways follow, as
 // "gateway:network/external,network/internal".
 const ProxyGateway = "gateway:"
 
