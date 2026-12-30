@@ -23,7 +23,7 @@ See ../README.md for the contract and docs/setup-guide.md §4 for setting up acc
 | `GET /rest/ip/arp` | `ip/arp.json` | clients (decision 0161, `clients.go`): `status`, `complete`, `published`; checked against the MAC table |
 | `GET /rest/interface/wifi` | `interface/wifi.json` | Wi-Fi (decision 0195, `wifi.go`): `radio-mac`, `master-interface`, `cap`, `configuration.mode`, `channel.band`. Quiet when missing |
 | `GET /rest/interface/wifi/registration-table` | `interface/wifi/registration-table.json` | Wi-Fi clients: `interface`, `mac-address`, `signal`, `band`, `tx-rate`, `rx-rate`, `dhcp-address`, `dhcp-hostname` |
-| `GET /rest/interface/wifi/radio` | `interface/wifi/radio.json` | `radio-mac` → `cap` (on a CAPsMAN; a radio without one is local) |
+| `GET /rest/interface/wifi/radio` | `interface/wifi/radio.json` | `radio-mac` → `cap` (on a CAPsMAN; a radio without one is local), `bands` (the radio's band when it has only one) |
 | `GET /rest/interface/wifi/configuration` | `interface/wifi/configuration.json` | profiles: `name` → `mode` (for an interface without a mode of its own) |
 | `GET /rest/interface/wifi/capsman/remote-cap` | `interface/wifi/capsman/remote-cap.json` | CAPs: `identity`, `base-mac`, `address`, `common-name`, `board-name`, `serial`, `version`, `state` |
 | `POST /rest/interface/bonding/monitor-slaves` `{"bond":…,"once":""}` | `interface/bonding/monitor-slaves/<bond>.json` | LACP `partner-sys-id`, `partner-port-number` (802.3ad bonds only) |

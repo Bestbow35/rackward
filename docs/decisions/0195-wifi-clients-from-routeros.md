@@ -26,6 +26,7 @@ table: Wi-Fi clients were clients without an access point, and none at all when 
 
 ## Consequences
 - A RouterOS access point or CAPsMAN adds its Wi-Fi clients to the map at once, on their access point, with their signal.
-- The radios' channels aren't known (RouterOS shows the running channel only to a monitor command): a radio has its band from `channel.band`, if set.
+- The radios' channels aren't known (RouterOS shows the running channel only to a monitor command): a radio has its band from
+  `channel.band`, else from `bands` in `/interface/wifi/radio` when those are all one band.
 - `cap` isn't documented; RouterOS 7.25.3 shows `identity@<MAC it connected from>%<interface>` (the MAC of `remote-cap.address`, not `base-mac`), rates
   in bits per second and bands like `5ghz-a`. The fields were checked on a CAPsMAN with one CAP and a radio of its own; the matching stays strict for other formats.

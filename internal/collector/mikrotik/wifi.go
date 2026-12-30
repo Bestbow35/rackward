@@ -45,9 +45,22 @@ type WiFiConf struct {
 
 // WiFiRadio is one /interface/wifi/radio row: on a CAPsMAN, also the radios of its CAPs.
 type WiFiRadio struct {
-	RadioMAC  string `json:"radio-mac,omitempty"`
-	CAP       string `json:"cap,omitempty" scrub:"label"`
-	Interface string `json:"interface,omitempty"`
+	RadioMAC  string  `json:"radio-mac,omitempty"`
+	CAP       string  `json:"cap,omitempty" scrub:"label"`
+	Interface string  `json:"interface,omitempty"`
+	Bands     rosList `json:"bands,omitempty"` // what it can do: "5ghz-a:20mhz;5ghz-n:20mhz,20/40mhz;…"
+}
+
+// rosList is a RouterOS list as text. RouterOS sends lists as a string; a JSON array is read too, so that it can't fail the source.
+type rosList string
+
+func (l *rosList) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) != nil {
+		s = string(b)
+	}
+	*l = rosList(s)
+	return nil
 }
 
 // RemoteCAP is one /interface/wifi/capsman/remote-cap row: a CAP this CAPsMAN manages.
@@ -154,8 +167,9 @@ func readWiFi(snap *collector.Snapshot, raw collector.Raw, self string) (*wifiRe
 	for _, i := range ifs {
 		byName[i.Name] = i
 	}
-	capOfRadio, local := map[string]string{}, map[string]bool{}
+	capOfRadio, local, bandOf := map[string]string{}, map[string]bool{}, map[string]string{}
 	for _, r := range radios {
+		bandOf[model.MustMAC(r.RadioMAC)] = onlyBand(string(r.Bands))
 		switch m := model.MustMAC(r.RadioMAC); {
 		case m == "":
 		case r.CAP != "":
@@ -184,7 +198,7 @@ func readWiFi(snap *collector.Snapshot, raw collector.Raw, self string) (*wifiRe
 		case !known:
 		case name == "":
 			// One of its own radios. On a CAPsMAN only when the radio table says so: an interface that names no CAP isn't enough there.
-			if len(caps) == 0 || local[model.MustMAC(master.RadioMAC)] {
+			if len(caps) == 0 && len(capOfRadio) == 0 || local[model.MustMAC(master.RadioMAC)] {
 				key = self
 			}
 		default:
@@ -208,10 +222,10 @@ func readWiFi(snap *collector.Snapshot, raw collector.Raw, self string) (*wifiRe
 		}
 		if master.Name != "" {
 			i, ok := ap.radio[master.Name]
-			if !ok && rosBand(master.Band) != "" {
+			if band := firstNonEmpty(rosBand(master.Band), bandOf[model.MustMAC(master.RadioMAC)]); !ok && band != "" {
 				i, ok = len(ap.radios), true
 				ap.radio[master.Name] = i
-				ap.radios = append(ap.radios, model.WiFiRadio{Name: master.Name, Band: rosBand(master.Band)})
+				ap.radios = append(ap.radios, model.WiFiRadio{Name: master.Name, Band: band})
 			}
 			if ok {
 				ap.radios[i].Clients++
@@ -373,6 +387,21 @@ func rosBand(s string) string {
 		return model.Band6
 	}
 	return ""
+}
+
+var bandInText = regexp.MustCompile(`(?i)\b[256]ghz`)
+
+// onlyBand is the band of a radio whose bands are all the same one, "" for a radio that can do more than one.
+func onlyBand(s string) string {
+	band := ""
+	for _, m := range bandInText.FindAllString(s, -1) {
+		b := rosBand(m)
+		if band != "" && b != band {
+			return ""
+		}
+		band = b
+	}
+	return band
 }
 
 // rosMbps reads a rate as Mbit/s: bits per second, or with a unit ("866.6Mbps", "1.2Gbps"). 0 when it isn't one.

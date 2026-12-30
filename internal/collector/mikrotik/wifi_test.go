@@ -214,6 +214,33 @@ func TestMatchCAP(t *testing.T) {
 	}
 }
 
+func TestOnlyBand(t *testing.T) {
+	for s, want := range map[string]string{"5ghz-a:20mhz;5ghz-ax:20mhz,20/40mhz": model.Band5, "2ghz-g:20mhz,2ghz-n:20mhz": model.Band24,
+		"2ghz-ax:20mhz;5ghz-ax:20mhz": "", "5ghz-ax:20mhz;6ghz-ax:20mhz": "", "": ""} {
+		if got := onlyBand(s); got != want {
+			t.Errorf("onlyBand(%q) = %q, want %q", s, got, want)
+		}
+	}
+	var r WiFiRadio
+	if err := json.Unmarshal([]byte(`{"bands": ["5ghz-a:20mhz", "5ghz-ax:20mhz"]}`), &r); err != nil || onlyBand(string(r.Bands)) != model.Band5 {
+		t.Errorf("a list as a JSON array: %v, %q", err, r.Bands)
+	}
+}
+
+func TestWiFiCAPListMissingIsNotSelf(t *testing.T) {
+	// The CAP list couldn't be read, but a radio names a CAP: an interface without a cap name still isn't the router's own radio.
+	raw := capsman(twins, "MikroTik", "")
+	delete(raw, "interface/wifi/capsman/remote-cap.json")
+	raw["interface/wifi/radio.json"] = []byte(`[{"radio-mac": "02:00:00:00:21:01", "cap": "MikroTik", "interface": "cap-wifi1"}]`)
+	snap, err := Parse("gw", "", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.WiFi) != 0 {
+		t.Errorf("a guess: %+v", snap.WiFi)
+	}
+}
+
 func TestRosMbps(t *testing.T) {
 	for s, want := range map[string]float64{"1.2Gbps": 1200, "866.6Mbps": 866.6, "585Mbps-80MHz/2S/SGI": 585, "54000000": 54, "-": 0, "": 0, "fast": 0} {
 		if got := rosMbps(s); got != want {
@@ -243,7 +270,8 @@ func TestWiFiRouterOS725(t *testing.T) {
 			{"name": "wlan-home", "mac-address": "02:00:00:00:60:7d", "radio-mac": "02:00:00:00:60:7d", "channel.band": "2ghz-ax"}]`,
 		"interface/wifi/radio.json": `[
 			{"radio-mac": "02:00:00:00:60:7d", "interface": "wlan-home"},
-			{"radio-mac": "02:00:00:00:50:1b", "cap": "cAP@02:00:00:00:50:1A%*c", "interface": "cap-wifi1"},
+			{"radio-mac": "02:00:00:00:50:1b", "cap": "cAP@02:00:00:00:50:1A%*c", "interface": "cap-wifi1",
+				"bands": "5ghz-a:20mhz;5ghz-n:20mhz,20/40mhz;5ghz-ax:20mhz,20/40mhz,20/40/80mhz"},
 			{"radio-mac": "02:00:00:00:50:1c", "cap": "cAP@02:00:00:00:50:1A%*c", "interface": "cap-wifi2"}]`,
 		"interface/wifi/capsman/remote-cap.json": `[{"address": "02:00:00:00:50:1A%bridge", "base-mac": "02:00:00:00:50:19",
 			"board-name": "cAPGi-5HaxD2HaxD", "identity": "cAP", "serial": "SN-CAP-9", "state": "Ok", "version": "7.25.3"}]`,
@@ -260,6 +288,11 @@ func TestWiFiRouterOS725(t *testing.T) {
 	if len(cap.Clients) != 3 || cap.Clients[0].TxMbps != 54 || cap.Clients[0].RxMbps != 24 || cap.Clients[0].Band != model.Band5 ||
 		cap.Clients[1].TxMbps != 432.4 || cap.Clients[2].Band != model.Band24 {
 		t.Errorf("CAP = %+v", cap)
+	}
+	// cap-wifi1 sets no channel.band: the radio does 5 GHz only.
+	if len(cap.Radios) != 2 || cap.Radios[0].Name != "cap-wifi1" || cap.Radios[0].Band != model.Band5 || cap.Radios[0].Clients != 2 ||
+		cap.Radios[1].Band != model.Band24 || cap.Radios[1].Clients != 1 {
+		t.Errorf("CAP radios = %+v", cap.Radios)
 	}
 	if self := wifiOf(t, snap, "self"); len(self.Clients) != 1 || self.Clients[0].MAC != "02:00:00:00:0f:04" || self.Clients[0].SignalDBm != -34 {
 		t.Errorf("own radio = %+v", self)
