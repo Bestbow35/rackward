@@ -89,7 +89,7 @@ const FEW = 3; // more ports than this say less than the bond's name
 /** An end's port, "" when it isn't known. Heard on a bond, the cable is in one of its ports: "port25 or port26". */
 export function portText(e: End): string {
   const n = e.ports?.length ?? 0;
-  if (n > 1 && n <= FEW) return e.ports!.join(" or ");
+  if (n > 1 && n <= FEW) return e.ports!.join(` ${t("or")} `);
   return e.label || e.interface || "";
 }
 
