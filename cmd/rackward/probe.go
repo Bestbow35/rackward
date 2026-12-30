@@ -176,6 +176,7 @@ func only(cfg *config.Config, target string) *config.Config {
 	cs.MikroTik = filter(cs.MikroTik, func(x config.MikroTik) bool { return keep("mikrotik", x.Name) })
 	cs.SwOS = filter(cs.SwOS, func(x config.SwOS) bool { return keep("swos", x.Name) })
 	cs.EasySmart = filter(cs.EasySmart, func(x config.EasySmart) bool { return keep("tplink_easysmart", x.Name) })
+	cs.CUPS = filter(cs.CUPS, func(x config.CUPS) bool { return keep("cups", x.Name) })
 	cs.Proxmox = filter(cs.Proxmox, func(x config.Proxmox) bool { return keep("proxmox", x.Name) })
 	cs.TrueNAS = filter(cs.TrueNAS, func(x config.TrueNAS) bool { return keep("truenas", x.Name) })
 	cs.Unraid = filter(cs.Unraid, func(x config.Unraid) bool { return keep("unraid", x.Name) })

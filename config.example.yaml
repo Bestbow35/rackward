@@ -125,6 +125,14 @@ collectors:
       username: admin          # the switch has a single admin account
       password: ${RACKWARD_EASYSMART_PASSWORD}
 
+  # CUPS print server: its USB printers show on the map with their machine. Rackward asks
+  # only for the list of printers. The address is that machine's, not localhost (setup guide §2a).
+  cups:
+    - name: print-01
+      enabled: false
+      url: "http://10.0.0.5:631"
+      # username / password: only if CUPS asks for them
+
   proxmox:
     - name: pve-cluster
       enabled: true

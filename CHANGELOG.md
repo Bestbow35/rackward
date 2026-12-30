@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **CUPS printers** are a new source. A USB printer is a device on the map, with a dashed "USB" line to the machine it is plugged into, and warns about low toner or a stopped queue.
+  When that machine goes down, the printer is listed with it instead of alerting on its own. A network printer Rackward already knows and has no name for gets its name from CUPS.
+  Rackward asks only for the list of printers, never for print jobs. Not yet tried on a real server: please tell us how it goes on yours.
+
 ## v1.33.0 — 2026-12-30
 
 - **Zones on the map,** if you want them: draw a room or a rack around devices, give it a name and a color, and put zones inside each other. Moving a zone takes everything in it along, a lock keeps it

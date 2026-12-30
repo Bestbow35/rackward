@@ -319,6 +319,14 @@ var specs = []KindSpec{
 		Fields: []Field{
 			{Name: "target", Label: "Address of the NUT server", Type: "text", Required: true, Placeholder: "10.0.0.5 (or 10.0.0.5:3493)"},
 		}},
+	{Kind: "cups", Label: "CUPS printers",
+		Help: "A CUPS print server: its USB printers, on the map with their machine, and names for network printers. Asks only for the list of printers, never print jobs (setup guide §2a).",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.5:631", Help: "The address of the machine the printer is plugged into, not localhost"},
+			{Name: "username", Label: "Username", Type: "text"},
+			{Name: "password", Label: "Password", Type: "password", Secret: true},
+			insecureField,
+		}},
 	{Kind: "smartplug", Label: "Smart plug (Shelly, Tasmota)",
 		Help: "One smart plug with a meter, over its local HTTP API: watts, energy, relay on/off. Never switches it (setup guide §14g).",
 		Fields: []Field{
@@ -705,6 +713,7 @@ func (c *Catalog) configEntries() []struct {
 	add("urbackup", cc.UrBackup)
 	add("node_exporter", cc.NodeExporter)
 	add("nut", cc.NUT)
+	add("cups", cc.CUPS)
 	add("smartplug", cc.SmartPlug)
 	add("redfish", cc.Redfish)
 	return out
