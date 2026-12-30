@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { MapZone } from "./api";
+import type { MapZone, TopoNode } from "./api";
+import { treeLayout } from "./layout";
 import { back, undoStep, type Snapshot } from "./mapUndo";
 import { ancestors, around, avoidZones, editZone, MIN_ZONE, moveZone, removeZone, zoneFrames, zoneNodeID, zoneTree } from "./mapZones";
 
@@ -117,6 +118,53 @@ describe("zone layout", () => {
   const rack = zone("rack", { parent: room.id, x: 30, y: 60, w: 240, h: 180, locked: true, members: ["nas", "missing"] });
   const zones = [room, rack, zone("other")];
   const positions = new Map([["nas", { x: 50, y: 120 }], ["outside", { x: 800, y: 100 }]]);
+
+  it("keeps a switch above its devices when the zone header takes most of the cable gap", () => {
+    const nodes = ["router", "switch", "nas"].map((kind) => ({ id: kind, kind, name: kind }) as TopoNode);
+    const link = (a: string, b: string) => ({ a: { device_id: a }, b: { device_id: b } });
+    const parent = new Map<string, string>();
+    const ps = treeLayout(nodes, [link("router", "switch"), link("nas", "switch")], undefined, undefined, parent);
+    const nas = ps.get("nas")!, sw = ps.get("switch")!;
+    const frame = zone("rack", { x: nas.x - 18, y: nas.y - 68, members: ["nas"], locked: true });
+    avoidZones(ps, [frame], ps, () => ({ w: 230, h: 100 }), undefined, parent);
+    expect(ps.get("nas")).toEqual(nas);
+    expect(ps.get("switch")!.x).toBe(sw.x);
+    expect(ps.get("switch")!.y + 100).toBeLessThan(frame.y);
+    expect(ps.get("router")!.y + 100).toBeLessThan(ps.get("switch")!.y);
+    expect(Math.abs(ps.get("switch")!.y - sw.y)).toBeLessThan(80);
+  });
+
+  it("makes room for the upstream chain above the outer frame without moving a nested rack", () => {
+    const ps = new Map([["gateway", { x: 0, y: 0 }], ["core", { x: 0, y: 180 }], ["sw", { x: 0, y: 360 }], ...positions]);
+    const parent = new Map([["nas", "sw"], ["sw", "core"], ["core", "gateway"]]);
+    avoidZones(ps, [room, rack], ps, () => ({ w: 230, h: 100 }), undefined, parent);
+    expect(ps.get("nas")).toEqual(positions.get("nas"));
+    expect(ps.get("outside")).toEqual(positions.get("outside"));
+    expect(ps.get("sw")!.y + 100).toBeLessThan(room.y);
+    expect(ps.get("core")!.y + 100).toBeLessThan(ps.get("sw")!.y);
+    expect(ps.get("gateway")!.y + 100).toBeLessThan(ps.get("core")!.y);
+  });
+
+  it("keeps a shared switch clear of both rooms and the frame just above them", () => {
+    const high = zone("high", { x: 400, y: 440, members: ["a"] });
+    const low = zone("low", { y: 800, members: ["b"] });
+    const blocker = zone("other", { y: 260, h: 150 });
+    const parent = new Map([["a", "sw"], ["b", "sw"]]);
+    for (const frames of [[high, low, blocker], [blocker, low, high]]) {
+      const ps = new Map([["sw", { x: 30, y: 540 }], ["a", { x: 450, y: 540 }], ["b", { x: 30, y: 900 }]]);
+      avoidZones(ps, frames, ps, () => ({ w: 230, h: 100 }), undefined, parent);
+      expect(ps.get("sw")!.y + 100).toBeLessThan(blocker.y);
+    }
+  });
+
+  it("keeps a switch downstream when its uplink is inside the room", () => {
+    const ps = new Map([["router", { x: 30, y: 80 }], ["sw", { x: 30, y: 180 }], ["pc", { x: 30, y: 360 }]]);
+    const parent = new Map([["sw", "router"], ["pc", "sw"]]);
+    avoidZones(ps, [{ ...room, members: ["router"] }], ps, () => ({ w: 230, h: 100 }), undefined, parent);
+    expect(ps.get("router")).toEqual({ x: 30, y: 80 });
+    expect(ps.get("sw")!.y).toBeGreaterThan(room.y + room.h);
+    expect(ps.get("pc")!.y).toBeGreaterThan(ps.get("sw")!.y + 100);
+  });
 
   it("keeps new cards and Tidy up clear of the room and its locked rack", () => {
     const next = new Map([...positions, ["a", { x: 10, y: 120 }] as const, ["b", { x: 10, y: 330 }] as const]);

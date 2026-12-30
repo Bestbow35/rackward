@@ -113,6 +113,9 @@ const sides = {
 };
 
 const CELL = { w: 200, h: 35 };
+const PILL = { w: PILL_W, h: 38 };
+const isPill = ({ data: { device, fold } }: DeviceNode) =>
+  compactKinds.has(device.kind) || !!device.wifi_only || !!device.bmc_of || !!fold;
 /** How far a Wi-Fi group's frame stands off its cells. */
 const FRAME_PAD = 8;
 
@@ -925,8 +928,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       const cards = new Map<string, Box>();
       for (const n of nodes) {
         const d = n.data.device;
-        const pill = compactKinds.has(d.kind) || !!d.wifi_only || !!d.bmc_of || !!n.data.fold;
-        cards.set(n.id, { ...n.position, ...(pill ? { w: PILL_W, h: 38 } : sizeOf(n.id)) });
+        cards.set(n.id, { ...n.position, ...(isPill(n) ? PILL : sizeOf(n.id)) });
         const of = faces.get(n.id);
         const w = of && frontKinds.has(d.kind) && canFront(d) && !onWiFi.has(n.id) ? frontOf(of)?.w : undefined;
         if (w) want.set(n.id, w);
@@ -1662,12 +1664,21 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const drawn = folded(topo, folds);
     const base = drawn.nodes.filter((n) => !n.wifi_only);
     const here = new Set(base.map((n) => n.id));
-    const ps = treeLayout(base, [...joins(topo), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), extra, span);
+    const parents = topo.zones?.length ? new Map<string, string>() : undefined;
+    const links = [...joins(topo), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id));
+    const ps = treeLayout(base, links, extra, span, parents);
     // A card that was made wider starts at its left edge, not in the middle of its columns.
     for (const [id, p] of ps) ps.set(id, { ...p, x: p.x - (sizeOf(id).w - NODE_W) / 2 });
-    // A manual zone owns these locations. Tidy up only moves unassigned cards.
-    for (const n of nodesRef.current) if (zones.tree.owner.has(n.id)) ps.set(n.id, n.position);
-    avoidZones(ps, topo.zones, ps, sizeOf, zones.wifi);
+    if (parents) {
+      // Keep assigned cards in place. Counting a client as a full card
+      // can make its zone reach into the next switch's column.
+      const pills = new Set<string>();
+      for (const n of nodesRef.current) {
+        if (zones.tree.owner.has(n.id)) ps.set(n.id, n.position);
+        if (isPill(n)) pills.add(n.id);
+      }
+      avoidZones(ps, topo.zones, ps, (id) => pills.has(id) ? PILL : sizeOf(id), zones.wifi, parents);
+    }
     // The Wi-Fi groups keep their grids and go under their own access points (decision 0059).
     const groups = groupsUnder(topo, ps, sizeOf, zones.tree.owner);
     for (const c of groups) {

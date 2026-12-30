@@ -92,9 +92,10 @@ export function zoneTree(zones: MapZone[], wifi?: ReadonlyMap<string, string>, c
 
 export type ZoneTree = ReturnType<typeof zoneTree>;
 
-/** Move only new automatic positions clear of the zones, keeping their column order. */
+/** Keep automatic positions clear of the expanded zones, even when folded locally. */
 export function avoidZones(positions: Map<string, Point>, zones: MapZone[] | undefined,
-  at: Map<string, Point>, size: (id: string) => { w: number; h: number }, wifi?: ReadonlyMap<string, string>) {
+  at: Map<string, Point>, size: (id: string) => { w: number; h: number }, wifi?: ReadonlyMap<string, string>,
+  parents?: ReadonlyMap<string, string>) {
   if (!zones?.length || !positions.size) return;
   const tree = zoneTree(zones, wifi);
   const cards = new Map<string, Box>();
@@ -103,20 +104,40 @@ export function avoidZones(positions: Map<string, Point>, zones: MapZone[] | und
     if (p) cards.set(id, { ...p, ...size(id) });
   }
   const frames = zoneFrames(tree, cards);
-  const fixed = tree.roots.map((z) => frames.get(z.id)!);
-  const shifted: Box[] = [];
-  for (const [id, p] of [...positions].sort((a, b) => a[1].y - b[1].y)) {
-    if (tree.owner.has(id)) continue;
+  const taken = tree.roots.map((z) => frames.get(z.id)!);
+  const order = [...positions].filter(([id]) => !tree.owner.has(id)).sort((a, b) => a[1].y - b[1].y);
+  // Tidy up: leave a cable lane above the outer frame, even when the
+  // switch feeds devices in nested racks. Its uplink may need room too.
+  const cableGap = 40;
+  const ceiling = new Map<string, number>();
+  const keepParentAbove = (child: string, top: number) => {
+    const parent = parents?.get(child);
+    if (parent) ceiling.set(parent, Math.min(ceiling.get(parent) ?? Infinity, top));
+  };
+  const place = (id: string, p: Point, limit?: number) => {
     const b = { ...p, ...size(id) };
+    const up = limit !== undefined;
+    if (up) b.y = Math.min(b.y, limit - b.h - cableGap);
     const crosses = (o: Box) => b.x < o.x + o.w + 16 && o.x < b.x + b.w + 16;
     const hits = (o: Box) => crosses(o) && b.y < o.y + o.h + 16 && o.y < b.y + b.h + 16;
-    if (!fixed.some(hits) && !shifted.some(hits)) continue;
-    for (const o of [...fixed, ...shifted].filter(crosses).sort((a, b) => a.y - b.y)) {
-      if (hits(o)) b.y = o.y + o.h + 24;
+    if (taken.some(hits)) {
+      const obstacles = taken.filter(crosses).sort((a, b) => up ? b.y + b.h - (a.y + a.h) : a.y - b.y);
+      for (const o of obstacles) if (hits(o)) b.y = up ? o.y - b.h - 24 : o.y + o.h + 24;
     }
-    positions.set(id, { x: b.x, y: b.y });
-    shifted.push(b);
+    if (up) keepParentAbove(id, b.y);
+    if (up || b.y !== p.y) taken.push(b);
+    if (b.y !== p.y) positions.set(id, { x: b.x, y: b.y });
+  };
+  if (parents) {
+    for (const z of tree.roots) {
+      for (const id of tree.contents.get(z.id)!) keepParentAbove(id, frames.get(z.id)!.y);
+    }
+    // The automatic layout puts each child below its parent, so lifting
+    // a child first gives its parent the new limit before we reach it.
+    for (const [id, p] of [...order].reverse()) if (ceiling.has(id)) place(id, p, ceiling.get(id));
   }
+  // Other branches and newly discovered devices still fill downwards.
+  for (const [id, p] of order) if (!ceiling.has(id)) place(id, p);
 }
 
 /** Fit around contents on creation. Later a hand-sized frame can grow to
