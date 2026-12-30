@@ -131,7 +131,7 @@ type Loop struct {
 	confirmed time.Time // when confirmDeleted last asked for a cycle (guarded by step)
 	active    []Rule    // config + app rules as of the last load
 	wake      chan struct{}
-	held      map[int64]bool // pending warnings that mustWait, as of the last assign (guarded by step)
+	held      map[int64]bool // pending warnings that wait for their device, as of the last assign (guarded by step)
 	step      sync.Mutex     // one step at a time
 	choose    sync.Mutex     // one change of the choices at a time
 }
@@ -470,7 +470,7 @@ func (l *Loop) assign(w *working, g *Graph, pending []store.Alert, lastCycle tim
 		var err error
 		switch {
 		case IsWarning(model.EventKind(a.Kind)):
-			if g.mustWait(a.Subject) {
+			if g.mustWait(a.Subject) || w.closing(g, a.Subject) {
 				l.held[a.ID] = true
 				continue
 			}

@@ -109,8 +109,31 @@ func TestAttachedOneMessage(t *testing.T) {
 		}
 		l.setGuest("pve-01", model.StatusUp)
 		l.cycle()
+		for range 12 { // messages of one step go out side by side, so in any order: this one has to have its own
+			if l.wait(5 * time.Second); len(l.sent.titles()) > 1 {
+				break
+			}
+		}
+		l.wantSent(2, "DOWN: pve-01 offline", "RESOLVED: pve-01 offline")
 		l.wait(time.Hour)
 		l.wantSent(3, "DOWN: pve-01 offline", "RESOLVED: pve-01 offline", "needs a look: queue is stopped")
+	})
+	t.Run("the host is back, but its alert stays open for a guest", func(t *testing.T) {
+		l := lab(t)
+		l.emit(down(l, "db"))
+		l.wait(2 * time.Minute)
+		l.emit(down(l, "pve-01")) // joins it
+		l.wait(5 * time.Minute)
+		l.emit(l.setHealth("printer", model.HealthPrinter, "printer", model.HealthWarning, "queue is stopped"))
+		l.wait(5 * time.Minute)
+		l.wantSent(1)
+		l.setGuest("pve-01", model.StatusUp)
+		l.cycle()
+		l.wait(2 * time.Minute)
+		l.wantSent(2, "DOWN", "needs a look: queue is stopped")
+		if n := l.open(); n != 2 {
+			t.Errorf("%d alerts open, want the guest's and the printer's", n)
+		}
 	})
 	t.Run("printer warning over before the host is back", func(t *testing.T) {
 		l := lab(t)

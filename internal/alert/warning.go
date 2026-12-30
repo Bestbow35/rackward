@@ -52,6 +52,17 @@ func (g *Graph) mustWait(key string) bool {
 	return g.needsLook(key) && (g.offOnPurpose(key) || h != "" && g.look(DeviceKey(h)).Down)
 }
 
+// closing: the machine a USB device is plugged into is back, and its alert is
+// about to say so. That goes first: messages of one step go out in any order.
+// An alert that stays open for something else that is down isn't waited for.
+func (w *working) closing(g *Graph, key string) bool {
+	h := g.attachedTo(healthDevice(key))
+	return h != "" && slices.ContainsFunc(w.incs, func(in *store.Incident) bool {
+		return !in.Warning && !in.Notice && in.State != store.IncidentResolved && slices.Contains(in.Roots, DeviceKey(h)) &&
+			!slices.ContainsFunc(in.Roots, func(k string) bool { return g.Check(k).Down })
+	})
+}
+
 // warning finds or opens the incident of a warning, one per health item. nil:
 // it was over before it was looked at.
 func (l *Loop) warning(w *working, g *Graph, a *store.Alert) (*store.Incident, error) {
