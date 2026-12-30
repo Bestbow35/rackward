@@ -31,6 +31,8 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
   - FortiSwitch (decision 0185, `fortinet.go`): its trunks are bonds, with their ports, from a text of Fortinet's own. A neighbour heard on a trunk is
     reported on the trunk: `correlate` works out the port, with the bytes that went through the trunks' ports (`Snapshot.Traffic`). Its `internal` is its own
     address, not a port.
+  - Fortinet, FortiGates too (`fortiAddresses`): the factory address 192.168.1.99/24 is left out when its interface is down or has another
+    address in another network. The others have it too, so it would be an IP conflict between all of them. Kept when the device is read at it.
   - Centec (decision 0193, `centec.go`): a switch by its family, not by the enterprise number; port kinds by model; addresses without an interface,
     because its IP-MIB numbers them differently; `NoMACTable` when it has nothing about bridging.
 - Logical interfaces (`stack.go`, any vendor): an LLDP local port, bridge port or LAG member that is a logical

@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **No false IP conflict between Fortinet devices.** They leave the factory with 192.168.1.99, and a FortiSwitch keeps it beside the address it is given, so several of them were one big
+  conflict. The address is now left out while it isn't used, and kept when the device is read at it or is really in that network. An open conflict goes away by itself after a few scans.
+  (Contributed by dsmitty166.)
+
 ## v1.35.0 — 2026-12-30
 
 - **Set a device's zone from the device itself:** click it on the map and its panel says which zone it is in, such as *Equipment room › Rack 01*. Pick another one, *No zone* or *New zone…* there.

@@ -176,6 +176,9 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	if q.centec != nil {
 		addrs = q.centec.addresses(w)
 	}
+	if vendorOf(w[sysObjectID].Str) == "Fortinet" {
+		addrs = fortiAddresses(addrs, rows, dev.MgmtIP)
+	}
 	for _, a := range addrs {
 		a.DeviceKey, a.Source = dev.Key, Kind
 		snap.Addresses = append(snap.Addresses, a)
