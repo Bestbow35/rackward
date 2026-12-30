@@ -1963,13 +1963,18 @@ a.linklike:hover {
 :root .node.st-nodata .node-front {
   filter: grayscale(1) brightness(0.8);
 }
-/* A model's real front (decision 0195), on a piece of rail. */
+/* A model's real front (decision 0195), as far as a map has a use for it. */
 .node-front.node-panel {
   overflow: hidden;
   background: color-mix(in srgb, var(--node-bg) 88%, #64748b);
   border-top-color: var(--node-border);
   box-shadow: none;
 }
+.np-at {
+  position: absolute;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
+}
+/* All of it, on a piece of rail, in the map's side panel. */
 .np-rail {
   position: absolute;
   left: 0;
@@ -1979,11 +1984,6 @@ a.linklike:hover {
     linear-gradient(#3b434e, #3b434e) 0 50% / 100% 12% no-repeat,
     linear-gradient(180deg, #e3e7ec, #aab2bc 14%, #8d96a2 18%, #b4bbc5 50%, #8d96a2 82%, #aab2bc 86%, #7c8591);
 }
-.np-at {
-  position: absolute;
-  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
-}
-/* The same in the map's side panel. */
 .pp-drawn {
   position: relative;
   display: grid;
@@ -1999,8 +1999,50 @@ a.linklike:hover {
 .node-panel .gp-lamp {
   animation: none; /* a map is quiet */
 }
-.map.tiny .node-panel .gp-art text {
+.map.tiny .node-panel .gp-art text,
+.map.tiny .np-labels {
   display: none;
+}
+.np-labels {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.np-labels text,
+.np-tag text {
+  font-family: var(--font);
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: #1d232b;
+}
+.np-labels .on-dark text,
+.np-tag text {
+  fill: #f1f5f9;
+}
+.np-tag rect {
+  fill: #163e70;
+  stroke: #f1f5f9;
+  stroke-opacity: 0.55;
+  stroke-width: 0.5;
+}
+.np-mgmt rect {
+  fill: none;
+  stroke: #7c3aed;
+  stroke-width: 1.6;
+}
+.np-labels .np-mgmt text {
+  fill: #5b21b6;
+}
+.np-labels .np-mgmt.on-dark text {
+  fill: #c4b5fd;
+}
+.edge-plug.tags {
+  z-index: 2;
+}
+.edge-plug.tags.lit {
+  z-index: 1002;
 }
 .edge-plug {
   position: absolute;

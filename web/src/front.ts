@@ -7,7 +7,9 @@ import { cage, describe, drawsPoE, flipped, panelRows } from "./Faceplate";
 import { NODE_W } from "./layout";
 import { frontLook } from "./looks";
 import { panelBlocks } from "./PortPanel";
+import type { PanelMark } from "./gear";
 import type { Face, Lane } from "./panelFront";
+import type { Label } from "./panelLabels";
 import type { Box } from "./snap";
 
 export interface FrontPort {
@@ -40,7 +42,7 @@ export interface Front {
   ports: FrontPort[];
   up: number;
   /** The model's real front instead (panelFront.ts): its scale, its corner, and the ports with a cable. */
-  panel?: { face: Face; k: number; x: number; y: number; cabled: FrontPort[] };
+  panel?: { face: Face; k: number; x: number; y: number; cabled: FrontPort[]; labels: Label[]; plain: PanelMark[][] };
 }
 
 /** A 19-inch front, about its real shape beside a card's text. */
@@ -185,7 +187,7 @@ export interface Plug {
   edge: number; // along the top or bottom
   path: { x: number; y: number }[]; // from the edge into the socket
   more?: { x: number; y: number }[][]; // the other cables of a bond, from their sockets to this one
-  num?: { x: number; y: number; text: string; light: boolean; name: string }; // its number again, where the cable covers it
+  num?: { x: number; y: number; text: string; light: boolean; name: string; tag?: { w: number; h: number; size: number } }; // its number again, where the cable covers it; on a drawn panel in a tag
 }
 
 /** The way into the port called names[0], with the others of its bond, from below the card, or from above it, clear of the text (up to `text` px from the left).

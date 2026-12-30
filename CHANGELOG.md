@@ -11,7 +11,8 @@ source carries; set it to the new number with the release's section.
 - **DIN rails,** for switches on a wall or in a control panel: *Racks → New rack → DIN rails*, with 1 to 12 rails. What you clip on a rail stands upright and to scale, side by side, with every port
   in its place; drag it along the rail, to another rail, or to and from a rack. (An idea of dsmitty166, whose photos helped.)
 - **Industrial switches have their real fronts:** Allen-Bradley Stratix 2500 (1783-LMS8), 5200 (CMS6B, CMS10DN, CMS20DN), 5400 (HMS4SG8EG4CGN), 5700 (BMS20CGN) and 5800 (MMS10 and MMS10AR),
-  and the FortiSwitch Rugged 112F-POE. On a rail, on the map and on the switch's page they look like the real ones: every jack, terminal, cover and printed number where it is, with the lamp beside each port lit when it has a link. A Stratix 5800 can have an expansion module beside it: choose it under *What's in it* on the switch's page or in the rack.
+  and the FortiSwitch Rugged 112F-POE. On a rail, on the switch's page and in the map's side panel they look like the real ones: every jack, terminal, cover and printed number where it is, with the lamp beside each port lit when it has a link. A Stratix 5800 can have an expansion module beside it: choose it under *What's in it* on the switch's page or in the rack.
+  The map draws the same front plainer, for following cables: large port numbers clear of the cables, `Gi1` and `Gi2` above the ports, and the management port marked. (The plainer map front is an idea of Eltarius.)
 - **FortiSwitch 124G and 124G-FPOE** have their real fronts too.
 - **Stratix switches are Rockwell Automation's,** no longer Cisco's, and their empty SFP cages stay in the list of ports. The internal port `Ap1/1` is no longer drawn as a socket.
 

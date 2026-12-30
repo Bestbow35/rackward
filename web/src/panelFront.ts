@@ -1,14 +1,15 @@
 // A switch on the map with its real front (decision 0195): the measured panel
-// of its gear file on a piece of rail, as big as the room under its name
-// allows. Its cables run beside the sockets, each in a lane of its own, never
+// of its gear file, without what can't be read on a map (panelLabels.ts), as
+// big as the room under its name allows. Its cables run beside the sockets, each in a lane of its own, never
 // over another one. FrontView.tsx draws it.
 import type { Ports } from "./api";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
 import { describe, drawsPoE } from "./Faceplate";
 import { HEAD_H, type Front, type FrontPort, type Plug } from "./front";
 import { isNetwork, socketMap, withParts, type Gear, type GearLibrary, type Parts, type Socket } from "./gear";
-import { cells, platesOf, platesSize } from "./GearPanel";
+import { cells, dark, platesOf, platesSize } from "./GearPanel";
 import { NODE_W } from "./layout";
+import { panelLabels, plainMarks, type Spot } from "./panelLabels";
 import type { Box } from "./snap";
 
 /** A front with a drawn panel. */
@@ -89,13 +90,16 @@ export function panelFront(face: Face, w: number, h: number): Front | null {
   const ports: FrontPort[] = [];
   const holes: Hole[] = [];
   const cabled = new Set<FrontPort>();
-  for (const pl of platesOf(gear, parts, lib))
-    for (const c of pl.panel.sockets.flatMap(cells)) {
+  const plates = platesOf(gear, parts, lib);
+  const seen: { hole: Hole; s?: Socket; name?: string; plate: number; frame: number; printed?: number }[] = [];
+  for (const [plate, pl] of plates.entries())
+    for (const [frame, g, c, i] of pl.panel.sockets.flatMap((g, n) => cells(g).map((c, i) => [n, g, c, i] as const))) {
       const key = pl.slot ? `${pl.slot}.${c.key}` : c.key;
       const s = sockets.get(key);
       const hole: Hole = { x: x0 + (pl.x + c.x) * k, y: y0 + c.y * k, w: c.w * k, h: c.h * k, turn: c.turn };
       holes.push(hole);
       const name = names.get(key);
+      seen.push({ hole, s: s && isNetwork(s) ? s : undefined, name, plate, frame, printed: g.num?.[i] && x0 + (pl.x + g.num[i]![0]) * k });
       const p = name ? byName.get(name) : undefined;
       if (!s || !p || !isNetwork(s)) continue;
       hole.port = {
@@ -112,7 +116,24 @@ export function panelFront(face: Face, w: number, h: number): Front | null {
   const over = holes.map((o) => ({ ...o, y: to.top + to.bottom - o.y - o.h }));
   const top = lanes(over, cabled, to);
   for (const p of ports) p.lanes = { bottom: bottom.get(p)!, top: top.get(p)! };
-  return { w, h: high, rack: false, screen: false, finish: "panel", light: true, pitch: 0, ports, up: ports.filter((p) => p.color).length, panel: { face, k, x: x0, y: y0, cabled: ports.filter((p) => cabled.has(p)) } };
+  // Its numbers, where no cable goes: every one that could come, from below or above.
+  const runs = [...cabled].flatMap((p): Box[] =>
+    (["bottom", "top"] as const).flatMap((from) => {
+      const { x } = p.lanes![from];
+      const mid = p.y + p.h / 2;
+      const [a, b] = from === "bottom" ? [mid, to.bottom] : [to.top, mid];
+      const end = p.x + p.w / 2;
+      return [{ x: x - 1.6, y: a - 1.6, w: 3.2, h: b - a + 3.2 }, { x: Math.min(x, end), y: mid - 1.6, w: Math.abs(end - x), h: 3.2 }];
+    }),
+  );
+  const boxes = plates.map((pl) => ({ x: x0 + (pl.x + (pl.panel.left ?? 0)) * k + 1, y: y0 + 1, w: (pl.w - (pl.panel.left ?? 0)) * k - 2, h: pl.h * k - 2 }));
+  const solid = plates.flatMap((pl) => (pl.panel.marks ?? []).filter((m) => m.draw === "terminal").map((m) => ({ x: x0 + (pl.x + m.at![0]) * k, y: y0 + m.at![1] * k, w: m.size![0] * k, h: m.size![1] * k })));
+  const labels = panelLabels(
+    seen.map(({ hole, s, name, plate, frame, printed }): Spot => ({ ...hole, plate, frame, socket: s, iface: name, printed, cabled: !!hole.port && cabled.has(hole.port), away: hole.port && hole.port.lanes!.bottom.x < hole.x ? 1 : -1 })),
+    boxes, solid, runs,
+  );
+  const plain = plates.map((pl) => plainMarks(pl.panel, k, labels.map((l) => ({ x: (l.x - x0) / k - pl.x, y: (l.y - y0) / k, w: l.w / k, h: l.h / k }))));
+  return { w, h: high, rack: false, screen: false, finish: "panel", light: !dark(gear.panel!.color), pitch: 0, ports, up: ports.filter((p) => p.color).length, panel: { face, k, x: x0, y: y0, cabled: ports.filter((p) => cabled.has(p)), labels, plain } };
 }
 
 interface Hole extends Box {
@@ -237,12 +258,15 @@ export function panelPlug(f: Front, names: string[], from: "top" | "bottom", tex
     const y = HEAD_H + q.y + q.h / 2;
     return [{ x, y }, { x: x < q.x ? q.x + q.w * 0.45 : q.x + q.w * 0.55, y }];
   };
+  // Its number once more, over the cables.
+  const tag = f.panel!.labels.find((l) => l.look === "tag" && l.spot?.iface === p.name);
+  const num = tag && { x: tag.x + tag.w / 2, y: HEAD_H + tag.y + tag.h / 2, text: tag.text, light: false, name: p.name!, tag: { w: tag.w, h: tag.h, size: tag.size } };
   if (from === "bottom") {
     const foot = HEAD_H + f.panel!.y + f.panel!.face.size[1] * f.panel!.k + 2;
     const H = HEAD_H + f.h;
     const edge = p.lanes!.bottom.edge;
     const way = (q: FrontPort) => [{ x: edge, y: H }, { x: edge, y: H - 3 }, { x: q.lanes!.bottom.x, y: foot }, ...into(q)];
-    return { edge, path: way(p), ...(rest.length ? { more: rest.map(way) } : {}) };
+    return { edge, path: way(p), num, ...(rest.length ? { more: rest.map(way) } : {}) };
   }
   // Past the name, then over the panel's upper edge; the one furthest left is the highest.
   const order = [...new Set([...f.panel!.cabled, p, ...rest])].sort((a, b) => a.lanes!.top.x - b.lanes!.top.x);
@@ -252,5 +276,5 @@ export function panelPlug(f: Front, names: string[], from: "top" | "bottom", tex
     const y = HEAD_H + 2.5 + (order.indexOf(q) + 0.5) * Math.min(2.5, (TOP - 3) / order.length);
     return [{ x: edge, y: 0 }, { x: edge, y }, { x: q.lanes!.top.x, y }, ...into(q)];
   };
-  return { edge, path: way(p), ...(rest.length ? { more: rest.map(way) } : {}) };
+  return { edge, path: way(p), num, ...(rest.length ? { more: rest.map(way) } : {}) };
 }

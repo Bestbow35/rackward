@@ -74,6 +74,8 @@ export function GearPanel(p: {
   onPort?: (key: string, iface?: string) => void;
   /** Every port can be reached with the keyboard, as on the device page. */
   keys?: boolean;
+  /** On the map: only these marks of each plate, and no lamps or printed numbers (panelLabels.ts). */
+  plain?: PanelMark[][];
 }) {
   const plates = platesOf(p.gear, p.parts, p.lib);
   const side = withParts(p.gear, p.parts, p.lib).front;
@@ -86,14 +88,14 @@ export function GearPanel(p: {
     <span className="gp" style={{ width: mw * k, height: mh * k, ["--mm" as string]: `${k}px` }}>
       {plates.map((pl, i) => (
         <span key={i} className="gp-plate" style={{ left: pl.x * k, width: pl.w * k, height: pl.h * k }}>
-          <PanelArt panel={pl.panel} w={pl.w} h={pl.h} sockets={sockets} slot={pl.slot} />
+          <PanelArt panel={pl.panel} w={pl.w} h={pl.h} sockets={sockets} slot={pl.slot} plain={p.plain?.[i]} />
           {pl.panel.sockets.flatMap((g) =>
             cells(g).map((c, n) => {
               const key = pl.slot ? `${pl.slot}.${c.key}` : c.key;
               const s = sockets.get(key);
               if (!s) return null;
               const name = socketName(s, p.gear.slots?.find((x) => x.id === pl.slot)?.name);
-              const lamp = g.lamps?.[n];
+              const lamp = p.plain ? undefined : g.lamps?.[n];
               const live = portAt(key);
               return (
                 <Hole key={key} s={s} name={name} box={c} k={k} itemId={p.itemId} live={live} plugged={plugged.get(key) ?? []} plugs={p.plugs} selected={p.selected} onPort={p.onPort} keys={p.keys}>
@@ -166,9 +168,10 @@ function Hole({ s, name, box, k, itemId, live, plugged, plugs, selected, onPort,
 
 // --- the metal and the print ---
 
-const dark = (hex: string) => parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(hex.slice(3, 5), 16) * 0.59 + parseInt(hex.slice(5, 7), 16) * 0.11 < 110;
+/** A panel light print goes on. */
+export const dark = (hex: string) => parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(hex.slice(3, 5), 16) * 0.59 + parseInt(hex.slice(5, 7), 16) * 0.11 < 110;
 
-const PanelArt = memo(function PanelArt({ panel, w, h, sockets, slot }: { panel: Panel; w: number; h: number; sockets: Map<string, Socket>; slot?: string }) {
+const PanelArt = memo(function PanelArt({ panel, w, h, sockets, slot, plain }: { panel: Panel; w: number; h: number; sockets: Map<string, Socket>; slot?: string; plain?: PanelMark[] }) {
   const black = dark(panel.color);
   const ink = black ? "#d3d5d8" : "#262725";
   const left = panel.left ?? 0;
@@ -179,15 +182,15 @@ const PanelArt = memo(function PanelArt({ panel, w, h, sockets, slot }: { panel:
       {left > 0 && <rect className="gp-body" x={-0.5} y={3} width={left + 3} height={h - 7} fill={panel.color} />}
       <rect x={left + 0.25} y={0.25} width={w - left - 0.5} height={h - 0.5} rx={r} fill={panel.color} stroke={black ? "#111214" : "#7f817a"} strokeWidth={0.5} />
       <rect x={left + 0.9} y={0.9} width={w - left - 1.8} height={h - 1.8} rx={Math.max(0, r - 0.6)} fill="none" stroke="#fff" strokeOpacity={black ? 0.12 : 0.4} strokeWidth={0.4} />
-      {panel.marks?.map((m, i) => <Mark key={i} m={m} panel={panel} ink={ink} />)}
+      {(plain ?? panel.marks)?.map((m, i) => <Mark key={i} m={m} panel={panel} ink={ink} plain={!!plain} />)}
       {panel.sockets.map((g, i) => (
-        <Frame key={i} g={g} panel={panel} ink={ink} socket={socket} />
+        <Frame key={i} g={g} panel={panel} ink={ink} socket={socket} plain={!!plain} />
       ))}
     </svg>
   );
 });
 
-function Frame({ g, panel, ink, socket }: { g: PanelSockets; panel: Panel; ink: string; socket: (key: string) => Socket | undefined }) {
+function Frame({ g, panel, ink, socket, plain }: { g: PanelSockets; panel: Panel; ink: string; socket: (key: string) => Socket | undefined; plain: boolean }) {
   const type = socket(g.of[0]!)?.type ?? "rj45";
   const [x, y] = g.at;
   const [w, h] = g.size;
@@ -195,29 +198,33 @@ function Frame({ g, panel, ink, socket }: { g: PanelSockets; panel: Panel; ink: 
   const [lw, lh] = LAMP[panel.lamp ?? "round"]!;
   return (
     <>
-      {g.lamps?.map(([lx, ly], i) =>
+      {!plain && g.lamps?.map(([lx, ly], i) =>
         panel.lamp === "arrow" ? (
           <path key={i} d={arrow(lx, ly, g, i)} fill="#666861" />
         ) : (
           <rect key={i} x={lx - lw / 2} y={ly - lh / 2} width={lw} height={lh} rx={panel.lamp === "bar" ? 0.2 : lw / 2} fill={dark(panel.color) ? "#4a4c50" : "#777970"} stroke={dark(panel.color) ? "#1a1b1d" : "#54564f"} strokeWidth={0.2} />
         ),
       )}
-      {g.num?.map((at, i) => {
+      {!plain && g.num?.map((at, i) => {
         const s = socket(g.of[i]!);
         return s ? <Print key={i} m={{ draw: "text", at, text: s.label, size: [0, 2.7] }} ink={ink} /> : null;
       })}
-      {g.bare ? null : type === "dc" ? (
+      {g.bare ? null : plain && type === "dc" ? (
+        <Block x={x} y={y} w={w} h={h} poles={2} color={g.color} />
+      ) : plain && (type === "card" || type === "console-usb") ? (
+        <Outline x={x} y={y} w={w} h={h} />
+      ) : type === "dc" ? (
         <Terminal x={x} y={y} w={w} h={h} poles={2} color={g.color} />
       ) : type === "card" ? (
         <Latch x={x} y={y} w={w} h={h} color={panel.color} />
       ) : type === "console-usb" ? (
         <Cover m={{ draw: "cover", at: g.at, size: g.size, points: [[w > h * 1.4 ? x + w * 0.24 : x + w / 2, y + h / 2]] }} color={panel.color} />
       ) : (
-        <>
+        <g opacity={plain && type.startsWith("console") ? 0.45 : undefined}>
           <rect x={x} y={y} width={w} height={h} rx={0.4} fill="#101113" />
           <rect x={x + 0.35} y={y + 0.35} width={w - 0.7} height={h - 0.7} rx={0.3} fill={g.color ?? (cage ? "#8b8579" : "#b3ada2")} stroke="#e3ded5" strokeWidth={0.25} />
           {cells(g).map(({ key, ...c }) => (cage ? <Cage key={key} {...c} /> : <Jack key={key} {...c} />))}
-        </>
+        </g>
       )}
     </>
   );
@@ -311,6 +318,27 @@ function Terminal({ x, y, w, h, poles, color }: { x: number; y: number; w: numbe
   );
 }
 
+/** A terminal on the map: its shape and how many wires it takes, no screws. */
+function Block({ x, y, w, h, poles, color }: { x: number; y: number; w: number; h: number; poles: number; color?: string }) {
+  const n = color && poles <= 2 && h > 20 ? poles * 2 : poles;
+  const end = Math.min(w * 0.8, h * (poles <= 2 ? 0.22 : 0.14));
+  const step = (h - 2 * end) / n;
+  return (
+    <g>
+      <path d={`M${x + w * 0.16} ${y} h${w * 0.68} v${h} h${-w * 0.68} Z M${x} ${y + end} h${w} v${h - 2 * end} h${-w} Z`} fill="#3a3d41" />
+      {Array.from({ length: n }, (_, i) => {
+        const cy = y + end + step * (i + 0.5);
+        return color ? <rect key={i} x={x + w * 0.5} y={cy - step * 0.36} width={w * 0.38} height={step * 0.72} fill={color} /> : <circle key={i} cx={x + w / 2} cy={cy} r={Math.min(w * 0.15, step * 0.32)} fill="#8d9298" />;
+      })}
+    </g>
+  );
+}
+
+/** A cover on the map: just where it is. */
+function Outline({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
+  return <rect x={x + 0.3} y={y + 0.3} width={w - 0.6} height={h - 0.6} rx={Math.min(1.8, w * 0.2)} fill="#808080" fillOpacity={0.12} stroke="#808080" strokeOpacity={0.6} strokeWidth={0.5} />;
+}
+
 /** The screwed latch over a memory card. */
 function Latch({ x, y, w, h, color }: { x: number; y: number; w: number; h: number; color: string }) {
   const s = Math.min(w * 0.72, 6.6);
@@ -362,13 +390,15 @@ function Print({ m, ink }: { m: PanelMark; ink: string }) {
   );
 }
 
-function Mark({ m, panel, ink }: { m: PanelMark; panel: Panel; ink: string }) {
+function Mark({ m, panel, ink, plain }: { m: PanelMark; panel: Panel; ink: string; plain: boolean }) {
   if (m.draw === "text") return <Print m={m} ink={ink} />;
   if (m.draw === "line") return <path d={m.path} fill="none" stroke={ink} strokeWidth={0.32} strokeLinejoin="round" />;
   const [x, y] = m.at!;
   const [w, h] = m.size ?? [2.4, 2.4];
   const r = w / 2;
   const black = dark(panel.color);
+  if (plain && m.draw === "cover") return <Outline x={x} y={y} w={w} h={h} />;
+  if (plain && m.draw === "terminal") return <Block x={x} y={y} w={w} h={h} poles={m.poles || 6} color={m.color} />;
   switch (m.draw) {
     case "led": // we don't read what these say, so they are never lit
     case "lamp": {

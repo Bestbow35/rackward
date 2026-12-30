@@ -92,17 +92,43 @@ const Sockets = memo(function Sockets({ ports }: { ports: FrontPort[] }) {
   );
 });
 
-/** A model's real front, on its rail. */
+const TagShape = ({ x, y, w, h, size, text }: { x: number; y: number; w: number; h: number; size: number; text: string }) => (
+  <g className="np-tag">
+    <rect x={n1(x - w / 2)} y={n1(y - h / 2)} width={n1(w)} height={n1(h)} rx={1.6} />
+    <text x={n1(x)} y={n1(y)} fontSize={n1(size)}>
+      {text}
+    </text>
+  </g>
+);
+
+/** The number of a port with a cable on a drawn panel, here and once more over its cable (LinkEdgeView.tsx). */
+export const PortTag = memo(TagShape);
+
+/** A model's real front, less what a map has no use for. */
 const PanelView = memo(function PanelView({ front: f }: { front: Front }) {
-  const { face, k, x, y } = f.panel!;
+  const { face, k, x, y, labels, plain } = f.panel!;
   const plugs = useMemo(() => plugColors(face.live), [face]);
   const [w, h] = [face.size[0] * k, face.size[1] * k];
   return (
     <div className="node-front node-panel" style={{ height: f.h }} role="img" aria-label={t("Its front: {n} of {all} ports in use", { n: f.up, all: f.ports.length })}>
-      <i className="np-rail" style={{ top: y + h / 2, height: 35 * k }} />
       <div className="np-at" style={{ left: x - 1, top: y }}>
-        <GearPanel gear={face.gear} lib={face.lib} parts={face.parts} live={face.live} plugs={plugs} itemId={0} w={w} h={h} />
+        <GearPanel gear={face.gear} lib={face.lib} parts={face.parts} live={face.live} plugs={plugs} itemId={0} w={w} h={h} plain={plain} />
       </div>
+      <svg className="np-labels" width={f.w} height={f.h} aria-hidden="true">
+        {labels.map((l, i) => {
+          const [cx, cy] = [n1(l.x + l.w / 2), n1(l.y + l.h / 2)];
+          if (l.look === "tag") return <PortTag key={i} x={cx} y={cy} w={l.w} h={l.h} size={l.size} text={l.text} />;
+          const dark = l.look === "in" || !f.light;
+          return (
+            <g key={i} className={`np-${l.look} ${dark ? "on-dark" : ""}`}>
+              {l.look === "mgmt" && <rect x={n1(l.spot!.x - 1)} y={n1(l.spot!.y - 1)} width={n1(l.spot!.w + 2)} height={n1(l.spot!.h + 2)} rx={2} />}
+              <text x={cx} y={cy} fontSize={n1(l.size)} transform={l.turn ? `rotate(90 ${cx} ${cy})` : undefined}>
+                {l.text}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 });
