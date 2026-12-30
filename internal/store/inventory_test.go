@@ -56,6 +56,7 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 	// A container's homepage.* labels (M36) are kept too.
 	next.Devices[0].HomeLabels = map[string]string{"homepage.name": "Sonarr"}
 	next.Devices[0].PortNote = model.PortNoteLoopback // and why it isn't checked (0125)
+	next.Devices[0].AttachedID = next.Devices[1].ID   // what it is plugged into
 	saved, err := s.SaveCycle(ctx, next, evs, []Run{{Collector: "unifi", Started: now, Finished: now, OK: true, Counts: map[string]int{"devices": 3}}})
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +80,7 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 	for _, d := range got.Devices {
 		w := byID[d.ID]
 		if !reflect.DeepEqual(d.MACs, w.MACs) || d.Name != w.Name || d.ParentID != w.ParentID ||
-			d.Status != w.Status || !d.FirstSeen.Equal(w.FirstSeen) || d.Present != w.Present || !maps.Equal(d.HomeLabels, w.HomeLabels) || d.PortNote != w.PortNote {
+			d.Status != w.Status || !d.FirstSeen.Equal(w.FirstSeen) || d.Present != w.Present || !maps.Equal(d.HomeLabels, w.HomeLabels) || d.PortNote != w.PortNote || d.AttachedID != w.AttachedID {
 			t.Errorf("device %s round trip:\n got %+v\nwant %+v", d.ID, d, w)
 		}
 	}

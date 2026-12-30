@@ -4,6 +4,8 @@ Rules in detail: package doc in `diff.go` and decision 0008.
 
 - Stable IDs: `dev_<hash>` / `lnk_<hash>`. Match order: last correlate ID → serial → guest
   (host + kind + id) → shared MAC. An observed-only record never overwrites a self-reported device.
+- `AttachedID` (what a USB device is plugged into) is a stable ID here and in the store. A scan that doesn't find the
+  machine keeps the stored one; a change raises no event.
 - Debounce: a device/link must be missing `gone_after_cycles` (default 2) consecutive cycles
   before `device_gone` / `link_down`. A cycle with a failed collector (`Options.Failed`) doesn't
   count its devices/links as missing, and neither does one asked for ahead of schedule (`Options.Early`): an alert asks

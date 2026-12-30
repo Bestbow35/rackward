@@ -491,6 +491,7 @@ func (d *differ) add(c *model.Device, parent string) {
 	id := d.mapping[c.ID]
 	n := &Device{Device: *c, CorrelateID: c.ID, Present: true, FirstSeen: d.o.Now, LastSeen: d.o.Now}
 	n.ID, n.Key, n.ParentID, n.ReportedName = id, "", parent, c.Name
+	n.AttachedID, n.AttachedIP = d.mapping[c.AttachedID], ""
 	d.full[id] = true
 	d.next[id] = n
 	d.emit(model.Event{Kind: model.EventDeviceNew, DeviceID: id, Summary: "new " + d.describe(n),
@@ -510,6 +511,10 @@ func (d *differ) update(p *Device, c *model.Device, parent string) {
 		apply(&n.Device, c, p.ManualFields)
 		if parent != "" && !slices.Contains(p.ManualFields, "parent_device_id") {
 			n.ParentID = parent
+		}
+		// Not found this time: the machine it was plugged into stays.
+		if id := d.mapping[c.AttachedID]; id != "" {
+			n.AttachedID = id
 		}
 	}
 	d.next[p.ID] = &n
