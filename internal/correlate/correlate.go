@@ -859,6 +859,7 @@ func (s *state) build() {
 		}
 	}
 	s.names()
+	s.attach()
 	sort.SliceStable(s.order, func(a, b int) bool { return s.less(s.order[a], s.order[b]) })
 }
 
@@ -904,6 +905,25 @@ func (s *state) less(a, b string) bool {
 	return a < b
 }
 
+// attach finds the machine a USB device is plugged into: the one that has the
+// address its source reports (a VM's or container's: its host). Not exactly one
+// such machine, or only the device itself: none.
+func (s *state) attach() {
+	hosts := map[string][]string{} // device id → machines at its AttachedIP
+	for _, r := range s.recs {
+		for _, id := range s.byIP[usableIP(r.dev.AttachedIP)] {
+			if h := s.physical(id); h != r.id && !slices.Contains(hosts[r.id], h) {
+				hosts[r.id] = append(hosts[r.id], h)
+			}
+		}
+	}
+	for id, h := range hosts {
+		if len(h) == 1 {
+			s.devs[id].AttachedID = h[0]
+		}
+	}
+}
+
 // fill copies empty fields of dst from src.
 func fill(dst, src *model.Device) {
 	str := func(d *string, v string) {
@@ -929,6 +949,7 @@ func fill(dst, src *model.Device) {
 	str(&dst.Image, src.Image)
 	str(&dst.ImageDigest, src.ImageDigest)
 	str(&dst.PortNote, src.PortNote)
+	str(&dst.AttachedIP, src.AttachedIP)
 	if dst.Install == nil {
 		dst.Install = src.Install
 	}
