@@ -373,14 +373,15 @@ function rack(c: Case) {
 
 function diskStation(c: Case) {
   const { w, h } = c;
-  const four = w > 150;
+  // The DS1019+ is the four-bay case with a fifth tray and the fans further apart.
+  const five = w > 220, four = w > 150;
   c.box(.5, .5, w - 1, h - 5, "#22272e", 4, "#12151a");
   for (const x of [9, w - 28]) c.box(x, h - 5, 19, 4, "#13181d", 1);
   if (c.face === "front") {
     const strip = w - 24;
     if (four) {
-      c.box(23, 16, 132, 129, "#12171c", 1.3);
-      for (let i = 0; i < 4; i++) {
+      c.box(23, 16, five ? 164 : 132, 129, "#12171c", 1.3);
+      for (let i = 0; i < (five ? 5 : 4); i++) {
         const x = 26 + 32 * i;
         c.box(x, 18, 28, 117, "#30353a", 1);
         c.dot(x + 14, 110, 4.2, "#292e33", "#11181e");
@@ -396,7 +397,7 @@ function diskStation(c: Case) {
       c.box(strip - 5, 7, 2, h - 16, "#20262b", .7);
     }
     c.box(strip, 1, 1, h - 6, "#11161b");
-    const lamps = four ? ["STATUS", "DISK 1", "DISK 2", "DISK 3", "DISK 4"] : ["STATUS", "LAN 1", "LAN 2", "DISK 1", "DISK 2"];
+    const lamps = five ? ["STATUS", "DISK 1", "DISK 2", "DISK 3", "DISK 4", "DISK 5"] : four ? ["STATUS", "DISK 1", "DISK 2", "DISK 3", "DISK 4"] : ["STATUS", "LAN 1", "LAN 2", "DISK 1", "DISK 2"];
     lamps.forEach((s, i) => {
       c.print(w - 13, 30 + i * 10, s, 3.8);
       c.box(w - 4, 26 + i * 10, 3.3, 5, "#63716e", .6, "#12171c");
@@ -407,7 +408,7 @@ function diskStation(c: Case) {
     c.print(strip + 11, 157, c.model, 4.5, frost, true);
     return;
   }
-  for (const x of four ? [52, 146] : [54]) {
+  for (const x of five ? [64, 166] : four ? [52, 146] : [54]) {
     c.box(x - 46, 11, 92, 93, "#202327", 3, "#12161a");
     c.fan(x, 57, 44);
     for (const a of [-41, 41]) for (const b of [-41, 41]) c.screw(x + a, 57 + b);
@@ -421,6 +422,7 @@ function diskStation(c: Case) {
   c.put("u2", four ? 131 : 51, four ? 138 : 127, 14, 7);
   c.dot(13, 113, 1.5, "#10151a", "#727b84");
   c.print(13, 109, "RESET", 3);
+  if (five) c.box(134, 117.5, 8.5, 4.5, "#0d1115", 1.2, "#4a545c"); // security slot
   if (c.id === "synology-ds923-plus") {
     c.box(107, 107, 71, 23, "#303941", 1, ink);
     c.screw(113, 118);
@@ -584,7 +586,7 @@ const supported = new Set([
   "hpe-dl380-g7", "hpe-dl380p-gen8", "hpe-dl380-gen9", "hpe-microserver-gen8",
   "hpe-microserver-gen10-plus", "netapp-ds4243", "netapp-ds4246", "emc-ktn-stl3",
   "synology-ds220-plus", "synology-ds224-plus", "synology-ds920-plus", "synology-ds923-plus",
-  "ugreen-dxp2800", "ugreen-dxp4800-plus", "aoostar-wtr-pro", "beelink-me-mini",
+  "synology-ds1019-plus", "ugreen-dxp2800", "ugreen-dxp4800-plus", "aoostar-wtr-pro", "beelink-me-mini",
   "ubiquiti-unvr", "ubiquiti-unas-pro",
 ]);
 
