@@ -1657,6 +1657,104 @@
   seen: definition
   u: 1
   ports: none
+- gear: [racknex-nm-avm-001]
+  source: https://racknex.com/fritzbox-7590-ax-rackmount-kit-nm-avm-001/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 7590, 7590 AX V1, 7590 AX V2. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-004]
+  source: https://racknex.com/fritzbox-6660-cable-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 60]
+  ports: none
+  note: "Holds one FRITZ!Box: 6660 Cable, 6670 Cable. The maker says 1.37U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-005]
+  source: https://racknex.com/fritzbox-6890-lte-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 6890 LTE. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-006]
+  source: https://racknex.com/fritzbox-7530-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 7530, 7530 AX. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-007]
+  source: https://racknex.com/fritzbox-6590-6591-6690-cable-rackmount-kit-19-inch/
+  seen: page
+  u: 2
+  mm: [483, 248, 88]
+  ports: none
+  note: "Holds one FRITZ!Box: 6590 Cable, 6591 Cable, 6690 Cable."
+- gear: [racknex-nm-avm-008]
+  source: https://racknex.com/fritzbox-5530-fiber-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 60]
+  ports: none
+  note: "Holds one FRITZ!Box: 5530 Fiber. The maker says 1.37U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-009]
+  source: https://racknex.com/fritzbox-7580-rackmount-kit-19-inch/
+  seen: page
+  u: 2
+  mm: [483, 210, 88]
+  ports: none
+  note: "Holds one FRITZ!Box: 7580, 7581, 7582, 7583."
+- gear: [racknex-nm-avm-010]
+  source: https://racknex.com/fritzbox-6850-lte-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 6850 5G, 6850 LTE. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-011]
+  source: https://racknex.com/fritzbox-4060-rackmount-kit-19-inch/
+  seen: page
+  u: 2
+  mm: [483, 210, 88]
+  ports: none
+  note: "Holds one FRITZ!Box: 4060."
+- gear: [racknex-nm-avm-012]
+  source: https://racknex.com/fritzbox-5590-fiber-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 5590 Fiber, 5690, 5690 XGS. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-013]
+  source: https://racknex.com/fritzbox-5690-pro-rackmount-kit-nm-avm-013/
+  seen: page
+  u: 3
+  mm: [483, 335, 117]
+  ports: none
+  note: "Holds one FRITZ!Box: 5690 Pro. The maker says 2.66U; 3 because u goes in halves."
+- gear: [racknex-nm-avm-202]
+  source: https://racknex.com/fritzbox-7690-rackmount-kit-19-inch-nm-avm-202/
+  seen: page
+  u: 2
+  mm: [483, 210, 73]
+  ports: none
+  note: "Holds one FRITZ!Box: 7690. The maker says 1.66U; 2 because u goes in halves."
+- gear: [racknex-nm-avm-203]
+  source: https://racknex.com/fritzbox-7490-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 7490. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-215]
+  source: https://racknex.com/fritzbox-4690-rackmount-kit-nm-avm-215/
+  seen: page
+  u: 2
+  mm: [483, 210, 73]
+  ports: none
+  note: "Holds one FRITZ!Box: 4690. The maker says 1.66U; 2 because u goes in halves."
 - gear: [racknex-um-sbc-202]
   source: https://web.archive.org/web/20260510111848/https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-202/
   seen: page
