@@ -6,6 +6,10 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Put many devices in a zone at once:** in *View → Devices not in a zone*, **Add 8 to Rack 01** takes in every device that already stands on that zone. Anywhere on the map, select devices and choose **Add to zone**. One *Undo* takes it all back. (Contributed by dsmitty166.)
+
 ## v1.37.0 — 2026-12-31
 
 - **IP addresses: one list of every address, and your own notes on them.** *All addresses* shows what was discovered and what you wrote down, with a name, a description and who to ask. A planned address is never offered as free, and Rackward tells you when a different device is on one. A scan never changes what you wrote. (Contributed by dsmitty166.)

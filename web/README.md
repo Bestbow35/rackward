@@ -22,7 +22,7 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
   works out which devices belong in each frame, including Wi-Fi-only clients through their access point.
   `src/ZoneNodeView.tsx` draws each frame and handles moving and resizing it. The `useMapZones` hook
   connects these edits to the map and Undo. **Tidy up** leaves assigned cards in place.
-  `src/ZoneField.tsx` shows and sets the zone in a device's panel. `spotInZone` finds the card's new place.
+  `src/ZoneField.tsx` shows and sets the zone in a device's panel, and has the menu that adds several devices to one. `spotInZone` finds the card's new place.
   Click the name to collapse a zone. This browser remembers the choice (`rackward.foldedZones`).
   Each external link stays visible, including each connection to a folded client card. Hover to see
   the endpoints, or click or tap to reveal them. **Previous view** or Escape restores the map.

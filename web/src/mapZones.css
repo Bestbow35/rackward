@@ -173,7 +173,7 @@
 .sp-zone-pick { width: 100%; justify-content: flex-start; text-align: left; }
 .sp-zone-pick .zone-path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sp-zone-pick .icon { flex: none; color: var(--muted); }
-.dropdown-list button.zone-choice {
+.dropdown-list button.zone-choice[role] {
   display: flex;
   flex: none;
   align-items: center;
@@ -190,6 +190,7 @@
 }
 .dropdown-list button.zone-choice .zone-path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dropdown-list button.zone-choice .icon { color: var(--accent); }
+.dropdown-list button.zone-choice small { flex: none; margin-left: 14px; }
 .dropdown-list button.zone-choice:hover:not(:disabled),
 .dropdown-list button.zone-choice:focus-visible { background: var(--hover); }
 .dropdown-list button.zone-choice:disabled { color: var(--muted); cursor: not-allowed; }

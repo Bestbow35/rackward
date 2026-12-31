@@ -75,10 +75,11 @@ export function ViewMenu({ switches, vlans, vlan, onVLAN, children }: {
 export const vlanName = (v: VLANDTO) => (v.name ? `${v.name} (${v.id})` : `VLAN ${v.id}`);
 
 /** Says what the map is pointing out, with a way to step through it and to stop. */
-export function LensBar({ tone, title, children, onStep, at, of, onClose }: {
+export function LensBar({ tone, title, children, action, onStep, at, of, onClose }: {
   tone: "bad" | "warn" | "on";
   title: ReactNode;
   children?: ReactNode;
+  action?: ReactNode;
   onStep?: (by: 1 | -1) => void;
   at?: number; // none yet: it starts with the first
   of?: number;
@@ -90,6 +91,7 @@ export function LensBar({ tone, title, children, onStep, at, of, onClose }: {
         <strong>{title}</strong>
         {children && <span className="lens-about">{children}</span>}
       </div>
+      {action && <span className="lens-act">{action}</span>}
       {onStep && (of ?? 0) > (at === undefined ? 0 : 1) && (
         <span className="lens-step">
           <button className="ghost icon-btn" onClick={() => onStep(-1)} aria-label={t("Previous")} title={t("Previous")}>

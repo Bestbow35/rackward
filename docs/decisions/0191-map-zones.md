@@ -75,6 +75,13 @@ Cards that stand on a zone's frame say so and come first when stepping
 through them, and each step opens the device's panel to set its zone.
 Wi-Fi-only devices aren't listed, because they follow their access point.
 
+The same bar adds all devices that stand on a zone to it with one button, or
+with a menu when they stand on several zones. **Add to zone** does this for
+the cards selected on the map. While the bar is open, a box drawn round
+cards selects only the devices without a zone. Each card follows the rules
+for one assigned from its panel, folded clients count as their devices, and
+all of it is one save and one **Undo**. Devices in a locked zone stay there.
+
 Moving a card across a border leaves its membership alone. The assignment
 follows the device ID through port changes and temporary absences.
 Wi-Fi-only devices follow their current access point (0054). Roaming
