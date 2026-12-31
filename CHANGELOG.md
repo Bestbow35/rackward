@@ -8,10 +8,9 @@ source carries; set it to the new number with the release's section.
 
 ## Unreleased
 
-- **Racks:** the Racknex UM-SBC-202 is no longer drawn as a UCTRONICS rack.
-- **Gear library:** seven more Racknex rack mounts, for four or twelve Raspberry Pis.
-- **Gear library:** the Racknex rack mounts for FRITZ!Box routers.
-- **Racks:** a detailed drawing for the Synology DS1019+.
+- **Racks:** the Racknex UM-SBC-202 is no longer drawn as a UCTRONICS rack. (Contributed by magicdude4eva.)
+- **Gear library:** 21 more Racknex rack mounts, for Raspberry Pis and FRITZ!Box routers. (Contributed by magicdude4eva.)
+- **Racks:** a detailed drawing for the Synology DS1019+. (Contributed by magicdude4eva.)
 - **IP addresses: name a subnet.** Give one that has no name a name, or change one that says little, like "dhcp": click the pencil next to it under *Subnets*. Empty the field to go back to the name its
   source gives it. Nothing changes on your router. (Contributed by dsmitty166.)
 - **Self-signed certificates are remembered.** When you add a source whose device signs its own certificate, Rackward used to stop checking it. Now it shows the certificate's
