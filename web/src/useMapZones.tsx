@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useReactFlow, type Viewport } from "@xyflow/react";
 import type { MapZone, Point, Topology } from "./api";
 import type { DeviceNode } from "./DeviceNodeView";
+import type { InTurn } from "./turns";
 import type { MapEdge } from "./edges";
 import { Icon } from "./Icons";
 import { t } from "./i18n";
@@ -38,12 +39,14 @@ interface Options {
   boxOf: (n: DeviceNode) => Box;
   fullBoxOf: (n: DeviceNode) => Box; // with all the room it wants, for a real front that is small now
   hiddenWiFi: () => Promise<HiddenWiFi>;
+  onUnread: (e: unknown, what: string) => void; // those couldn't be read, so this wasn't done
+  inTurn: InTurn;
   /** Whether it was saved. If not, the map is back to what the server has. */
   commit: (zones: MapZone[], moved: Map<string, Point>, label: string, followers?: Map<string, Point>) => Promise<boolean>;
 }
 
 /** Frames are a projection of the device layout. Only a completed edit reaches the store. */
-export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, problem, issues, clearSelection, boxOf, fullBoxOf, hiddenWiFi, commit }: Options) {
+export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, problem, issues, clearSelection, boxOf, fullBoxOf, hiddenWiFi, onUnread, inTurn, commit }: Options) {
   const flow = useReactFlow();
   const edits = useCanEdit();
   const zones = topo?.zones ?? EMPTY;
@@ -100,11 +103,11 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
   }, [shown, zones, draft, boxOf]);
   const bounds = useMemo(() => zoneFrames(tree, boxes), [tree, boxes]);
 
-  const save = (next: MapZone[], label: string, moved = new Map<string, Point>(), followers?: Map<string, Point>) => {
+  const save = async (next: MapZone[], label: string, moved = new Map<string, Point>(), followers?: Map<string, Point>) => {
     setDraft(null);
     inspect(null);
     clearSelection();
-    if (edits) void commit(next, moved, label, followers);
+    return edits && commit(next, moved, label, followers);
   };
   const create = (ids: string[]) => {
     const map = document.querySelector(".map .react-flow")?.getBoundingClientRect();
@@ -115,10 +118,11 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
     setDraft({ id, name: "", members: ids, color: "blue", x: Math.round(p.x - 180), y: Math.round(p.y - 100),
       w: 360, h: 200, locked: false });
   };
-  const apply = (z: MapZone) => {
+  const put = async (z: MapZone) => {
     const old = zones.find((p) => p.id === z.id);
     // Initial placement encloses the assigned cards wherever they already are.
-    if (!old || !old.members.length) z = { ...z, ...around(z.members.flatMap((id) => boxes.get(id) ?? []), z) };
+    const drawn = new Map(shown.filter((n) => !n.hidden).map((n) => [n.id, boxOf(n)])); // `boxes` has none without a zone or the editor
+    if (!old || !old.members.length) z = { ...z, ...around(z.members.flatMap((id) => drawn.get(id) ?? []), z) };
     const pins = new Map<string, Point>();
     let row = 0;
     for (const id of z.members) {
@@ -129,11 +133,15 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
       // with no place of its own gets one in the zone when it unfolds.
       pins.set(id, positions.get(id) ?? n.position ?? { x: z.x + 18, y: z.y + 68 + row++ * (NODE_H + 16) });
     }
-    save(editZone(zones, z), old ? t("Edited {name}", { name: z.name }) : t("Created {name}", { name: z.name }), pins);
+    return save(editZone(zones, z), old ? t("Edited {name}", { name: z.name }) : t("Created {name}", { name: z.name }), pins);
   };
-  const remove = () => {
-    const current = zones.find((z) => z.id === draft?.id);
-    if (current && !current.locked) save(removeZone(zones, current), t("Removed {name}", { name: current.name }));
+  const drop = async (id?: string) => {
+    const current = zones.find((z) => z.id === id);
+    return !!current && !current.locked && save(removeZone(zones, current), t("Removed {name}", { name: current.name }));
+  };
+  const lock = async (id: string) => {
+    const current = zones.find((z) => z.id === id);
+    return !!current && save(zones.map((z) => z.id === id ? { ...z, locked: !z.locked } : z), t("Changed {name}", { name: current.name }));
   };
   const place = async (id: string, to: string | undefined, unseen: HiddenWiFi): Promise<string | undefined> => {
     const n = topo?.nodes.find((n) => n.id === id);
@@ -168,20 +176,36 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
     inspect(null);
     return (await commit(assignZone(zones, id, to), moved, label, followers)) ? label : undefined;
   };
-  // The latest one: the zones can change while the hidden Wi-Fi devices are read.
-  const latest = useRef(place);
-  latest.current = place;
-  const turn = useRef<Promise<unknown>>(Promise.resolve());
+  // The latest ones: the zones can change while an edit waits for its turn, and while the hidden Wi-Fi devices are read.
+  const latest = useRef({ place, put, drop, lock });
+  latest.current = { place, put, drop, lock };
+  const apply = (z: MapZone) => {
+    setDraft(null);
+    void inTurn(() => latest.current.put(z));
+  };
+  const remove = () => {
+    const id = draft?.id;
+    setDraft(null);
+    void inTurn(() => latest.current.drop(id));
+  };
   /** Assigns one device from its panel, which stays open. Its card moves only when it isn't in the zone yet. One after
    * another, each from where the one before left the map. What was done, once it is saved. */
-  const assign = (id: string, to?: string) => {
-    const done = turn.current.then(async () => {
-      const unseen: HiddenWiFi = to ? await hiddenWiFi().catch(() => new Map()) : new Map();
-      return latest.current(id, to, unseen);
-    });
-    turn.current = done.catch(() => undefined);
-    return done;
-  };
+  const assign = (id: string, to?: string) => inTurn(async (ready) => {
+    let unseen: HiddenWiFi = new Map();
+    if (to) {
+      try {
+        unseen = await hiddenWiFi();
+      } catch (e) {
+        // Without them the card could land on one of them, unseen.
+        const n = topo?.nodes.find((n) => n.id === id);
+        onUnread(e, t("Rackward couldn't check where the hidden Wi-Fi devices are, so {name} wasn't moved. Try again, or reload the page if it keeps failing.",
+          { name: n?.name || n?.mgmt_ip || t("a device") }));
+        return;
+      }
+      if (!(await ready())) return;
+    }
+    return latest.current.place(id, to, unseen);
+  });
   /** What a device's panel shows. Undefined when there is nothing to say: it isn't on the map, or a viewer's map has no zones. */
   const zoneOf = (id: string): Omit<DeviceZone, "onSet" | "onNew"> | undefined => {
     const n = topo?.nodes.find((n) => n.id === id);
@@ -196,7 +220,7 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
   };
   const actions: ZoneActions = {
     edit: (zone) => setDraft(zones.find((z) => z.id === zone.id) ?? null),
-    toggle: (zone) => save(zones.map((z) => z.id === zone.id ? { ...z, locked: !z.locked } : z), t("Changed {name}", { name: zone.name })),
+    toggle: (zone) => void inTurn(() => latest.current.lock(zone.id)),
     fold: (zone) => {
       const next = new Set(zones.filter((z) => collapsed.has(z.id)).map((z) => z.id));
       if (tree.collapsed.has(zone.id)) next.delete(zone.id);
@@ -209,7 +233,7 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
       setMotion(done ? null : m);
       if (!done || !m || (!m.dx && !m.dy)) return;
       const next = project(m);
-      save(next.zones, m.resize ? t("Resized zone") : t("Moved zone"), next.moved, next.followers);
+      void save(next.zones, m.resize ? t("Resized zone") : t("Moved zone"), next.moved, next.followers);
     },
   };
   const render = (edges: MapEdge[]): ZoneNode[] => {

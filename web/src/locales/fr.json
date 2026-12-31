@@ -697,6 +697,7 @@
   "Rackward can also read it as a source: its card offers to set that up once the link is added.": "Une fois le lien ajouté, vous pourrez aussi configurer cette application comme source depuis sa tuile.",
   "Rackward can also read {app} as a media app.": "Rackward peut aussi interroger {app} en tant qu’application multimédia.",
   "Rackward can also read {app} as a source.": "Rackward peut aussi interroger {app} en tant que source.",
+  "Rackward couldn't check where the hidden Wi-Fi devices are, so {name} wasn't moved. Try again, or reload the page if it keeps failing.": "Rackward n’a pas pu vérifier où se trouvent les appareils Wi-Fi masqués. {name} n’a donc pas été déplacé. Réessayez, ou rechargez la page si le problème persiste.",
   "Rackward couldn't find your gateway": "Rackward n’a pas trouvé votre passerelle",
   "Rackward finds web apps on your running VMs and containers, and adds your sources' own pages.": "Rackward détecte les applications web de vos VM et conteneurs en cours d’exécution et ajoute les pages de vos sources.",
   "Rackward has found your apps.": "Rackward a détecté vos applications.",

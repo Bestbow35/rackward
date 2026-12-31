@@ -1211,6 +1211,7 @@
   "Rackward can also read it as a source: its card offers to set that up once the link is added.": "Rackward kann es auch als Quelle lesen: Die Karte bietet das an, sobald der Link hinzugefügt ist.",
   "Rackward can also read {app} as a media app.": "Rackward kann {app} auch als Medien-App lesen.",
   "Rackward can also read {app} as a source.": "Rackward kann {app} auch als Quelle lesen.",
+  "Rackward couldn't check where the hidden Wi-Fi devices are, so {name} wasn't moved. Try again, or reload the page if it keeps failing.": "Rackward konnte nicht prüfen, wo die ausgeblendeten WLAN-Geräte stehen. {name} wurde deshalb nicht verschoben. Versuch es noch einmal, oder lade die Seite neu, wenn es weiter nicht klappt.",
   "Rackward couldn't find your gateway": "Rackward konnte dein Gateway nicht finden",
   "Rackward finds web apps on your running VMs and containers, and adds your sources' own pages.": "Rackward findet Web-Apps auf deinen laufenden VMs und Containern und fügt die Seiten deiner Quellen hinzu.",
   "Rackward has found your apps.": "Rackward hat deine Apps gefunden.",
