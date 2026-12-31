@@ -53,7 +53,7 @@ func (s *server) exportPlaces(ctx context.Context) (exportPlaces, error) {
 				if it.Height > 1 {
 					u += "–" + strconv.Itoa(it.Position+it.Height-1)
 				}
-				if rk.Box() {
+				if rk.Form != "" {
 					u = rk.Where(it)
 				}
 				p.rack[it.DeviceID] = rk.Name + " · " + u

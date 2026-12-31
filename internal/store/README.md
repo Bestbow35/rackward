@@ -83,11 +83,16 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - Media boxes (migration `00075`, decision 0154): a `rack` with `form = 'box'`, whose units are the numbered holes of its
   backboard. Its items also have `mount` ('' flat, `upright`), `across` (`left` / '' middle / `right`), `cols` (thirds of the
   width, 1–3) and `edge` (where the ports face). Items share holes when their thirds differ.
+- DIN rails (migration `00091`, decision 0195): a `rack` with `form = 'din'`, whose units are the rails (at most `MaxRails`). Each rail is a `rack_item` of the
+  kind `shelf` with the preset `din-rail`, made and removed with the rack's size only; what is clipped on it has it as `shelf_id`.
 - Racks (`rack.go`, migrations `00012` + `00013`, decision 0019): `rack(id, name, units, width 19|10)` and
   `rack_item(rack_id, kind, device_id NULL, label, model, preset, ports, position, height)`, written **only** by the API
   (`AddRack`, `UpdateRack`, `DeleteRack`, `AddRackItem`, `UpdateRackItem`, `DeleteRackItem`); discovery never touches them.
   `kind` is the hardware type; any item may link one device. U1 is the bottom; `position` is an item's lowest unit.
   Overlaps, items past the top, a device linked twice and shrinking a rack below what is mounted are refused.
+  New links to guests or management controllers are refused. A mounted device must be unlinked from its rack
+  item before assigning it as a controller. Existing layouts remain editable and undoable, even if a guest or a
+  controller was already mounted.
   Items cascade with their rack or device. `rack_cable` (migrations `00014` + `00015`): cables from a drawn port to a
   port in any rack, or out of the rack (`exit`), one per port, with media/speed and the discovered `link_id` they
   carry (`AddRackCable`, `AddRackRoute` (one transaction), `UpdateRackCable` (also replugs an end), `DeleteRackCable`,

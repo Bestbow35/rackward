@@ -99,6 +99,15 @@ func (s *Store) SetBMC(ctx context.Context, b BMC) error {
 		} else {
 			hi = b.HostItemID
 		}
+		// Check the reverse order too. Re-saving a legacy association is safe.
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM rack_item i WHERE i.device_id = ?
+			AND NOT EXISTS (SELECT 1 FROM device_bmc WHERE device_id = i.device_id
+				AND host_device_id IS ? AND host_item_id IS ?)`, b.DeviceID, hd, hi).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return fmt.Errorf("%w: unlink this device from its rack item before making it a management controller", ErrConflict)
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM device_bmc WHERE device_id = ? OR host_device_id = ? OR host_item_id = ?`, b.DeviceID, hd, hi); err != nil {
 			return err
 		}

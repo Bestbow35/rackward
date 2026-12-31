@@ -30,6 +30,12 @@ stands in the frame, outside the zones nested in it. The frame grows only
 when it has no room left, and then over as little as it can. Choosing
 **No zone** leaves the card in place.
 
+The place is free of every card, also of those this browser doesn't show:
+hidden clients and Wi-Fi devices, and what is in a collapsed zone, at the size
+it will be drawn. A device that was drawn in another card, such as a client in
+a folded group, only gets its earlier place back if that is still free. If the change can't be saved, the
+map goes back to what it was, without a step to undo.
+
 Moving a card across a border leaves its membership alone. The assignment
 follows the device ID through port changes and temporary absences.
 Wi-Fi-only devices follow their current access point (0054). Roaming

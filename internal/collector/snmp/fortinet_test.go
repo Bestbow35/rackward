@@ -1,6 +1,7 @@
 package snmp
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -138,6 +139,53 @@ func TestFetchFortiTrunks(t *testing.T) {
 		}
 		if missing, ok := raw["_missing.txt"]; ok {
 			t.Errorf("%s: not read: %s", name, missing)
+		}
+	}
+}
+
+// The factory address is left out where a device only still has it, and kept where it is used.
+func TestFortiFactoryAddress(t *testing.T) {
+	const factory = "192.168.1.99"
+	type on map[string]int // address → ifIndex
+	// In the recordings 32 is a FortiSwitch's "internal" (up), and 1 a FortiGate's "mgmt".
+	for name, c := range map[string]struct {
+		dir, target string
+		addrs       on
+		mask        string
+		change      Walk
+		want        []string
+	}{
+		"second address of internal": {addrs: on{"10.0.1.10": 32, factory: 32}, want: []string{"10.0.1.10"}},
+		"port without a cable": {dir: "fortigate-120g-8.0.3", addrs: on{"10.0.1.10": 2, factory: 1},
+			change: Walk{ifOperStatus + ".1": {Type: 'i', Int: 2}}, want: []string{"10.0.1.10"}},
+		"port with a cable": {dir: "fortigate-120g-8.0.3", addrs: on{"10.0.1.10": 2, factory: 1},
+			change: Walk{ifOperStatus + ".1": {Type: 'i', Int: 1}, ifAdminStatus + ".1": {Type: 'i', Int: 1}},
+			want:   []string{"10.0.1.10", factory}},
+		"read at it":              {target: factory, addrs: on{"10.0.1.10": 32, factory: 32}, want: []string{"10.0.1.10", factory}},
+		"the only address":        {addrs: on{factory: 32}, want: []string{factory}},
+		"in that network":         {addrs: on{"192.168.1.20": 32, factory: 32}, want: []string{"192.168.1.20", factory}},
+		"another mask":            {mask: "255.255.0.0", addrs: on{"10.0.1.10": 32, factory: 32}, want: []string{"10.0.1.10", factory}},
+		"interface not in IF-MIB": {addrs: on{"10.0.1.10": 32, factory: 999}, want: []string{"10.0.1.10", factory}},
+		"another vendor": {addrs: on{"10.0.1.10": 32, factory: 32}, change: Walk{sysObjectID: {Type: 'o', Str: ".1.3.6.1.4.1.99999.1"}},
+			want: []string{"10.0.1.10", factory}},
+	} {
+		w := fixtureWalk(t, cmp.Or(c.dir, "fortiswitch-124g-8.0.0"), WalkFile)
+		for ip, n := range c.addrs {
+			w[ipAdEntIfIndex+"."+ip] = Value{Type: 'i', Int: int64(n)}
+			w[ipAdEntNetMask+"."+ip] = Value{Type: 'a', Str: cmp.Or(c.mask, "255.255.255.0")}
+		}
+		maps.Copy(w, c.change)
+		s, err := Parse("t", collector.Raw{WalkFile: w.Encode(), TargetFile: []byte(cmp.Or(c.target, "10.0.1.10"))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, a := range s.Addresses {
+			got = append(got, a.IP)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: addresses %q, want %q", name, got, c.want)
 		}
 	}
 }

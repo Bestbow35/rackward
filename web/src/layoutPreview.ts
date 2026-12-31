@@ -34,11 +34,11 @@ export function previewBlocks(l: Layout): Block[] {
     const cols = Math.max(1, Math.ceil(count / rows));
     let clusterCols = 0;
     if (g.cluster && g.cluster > 0) {
-      clusterCols = order !== "sequential" ? Math.max(1, Math.floor(g.cluster / rows)) : g.cluster;
+      clusterCols = order === "odd-top" || order === "even-top" ? Math.max(1, Math.floor(g.cluster / rows)) : g.cluster;
       if (clusterCols >= cols) clusterCols = 0;
     }
     const start = g.start && g.start > 0 ? g.start : console ? 1 : index + 1;
-    const b: Block = { type: g.type, label: g.label, rows, cols, cluster_cols: clusterCols || undefined, break: g.break, gap: g.gap, ports: [] };
+    const b: Block = { type: g.type, label: g.label, rows, cols, cluster_cols: clusterCols || undefined, break: g.break, gap: g.gap, below: g.below, ports: [] };
     for (let i = 0; i < count; i++) {
       slot++;
       if (!console) index++;
@@ -49,7 +49,7 @@ export function previewBlocks(l: Layout): Block[] {
           ? [i % rows, Math.floor(i / rows)]
           : order === "even-top" // 2 above 1 (TP-Link), decision 0083
             ? [rows - 1 - (i % rows), Math.floor(i / rows)]
-            : [Math.floor(i / cols), i % cols];
+            : [order === "bottom-up" ? rows - 1 - Math.floor(i / cols) : Math.floor(i / cols), i % cols]; // from the lowest row (decision 0195)
       const spec = g.ports?.[i];
       b.ports.push({
         slot, index: portIndex, number: n, row, col, kind: g.type,

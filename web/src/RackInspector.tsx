@@ -1,13 +1,15 @@
 // The panel beside the racks in View mode (decision 0111): the selected
 // hardware (health, power, cables, guests), or what needs a look when nothing
-// is selected. It only shows data the page already has.
-import { useState } from "react";
-import type { PowerMeter, PowerReport, Rack, RackItem, TopoNode } from "./api";
+// is selected. Only the selected server loads its guest list.
+import { useEffect, useState } from "react";
+import { api, guestWord, type DeviceDetail, type PowerMeter, type PowerReport, type Rack, type RackItem, type TopoNode } from "./api";
+import { hypervisorRole } from "./hostRoles";
 import { statusOf } from "./DeviceNodeView";
 import { speedText } from "./cables";
-import { tc, tr } from "./i18n";
+import { t, tc, tr } from "./i18n";
 import { modelText, onShelf, sideOf, troubleOf, usedUnits } from "./rackView";
 import type { Preset } from "./hardware";
+import { isDin, rails, thingsOn } from "./boxView";
 import { Icon } from "./Icons";
 import { duration, watts } from "./PowerPage";
 import type { Wire, WireEnd } from "./RackCables";
@@ -18,7 +20,47 @@ const statusText = { up: tc("status", "Up"), down: tc("status", "Down"), unknown
 const upsText: Record<string, string> = { online: tr("On mains"), on_battery: tr("On battery"), bypass: tr("Bypass"), off: tr("Output off") };
 const FEW = 8;
 
-export function RackInspector({ item, rack, node, preset, wires, routeText, power, ups, mgmt, place, endText, onPick, onClose, onEdit, onMove, onDuplicate, onMap }: {
+export function Hypervisor({ device }: { device: DeviceDetail }) {
+  const role = hypervisorRole(device, device.guests);
+  const [all, setAll] = useState(false);
+  if (!role) return null;
+  return (
+    <section>
+      <h4>{t("Hypervisor")}</h4>
+      <a href={href({ page: "device", id: device.id })}>{[role.platform, device.name].filter(Boolean).join(" · ")}</a>
+      {role.guests.length > 0 && (
+        <ul className="rk-insp-rows">
+          {(all ? role.guests : role.guests.slice(0, FEW)).map((g) => (
+            <li key={g.id}>
+              <a href={href({ page: "device", id: g.id })}>
+                <span className={`dot dot-${g.status}`} /> {g.name}
+              </a>
+              <span className="muted">{guestWord[g.guest_kind ?? ""]}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {role.guests.length > FEW && (
+        <button className="linklike small" onClick={() => setAll(!all)}>
+          {all ? tr("Show fewer") : tr("Show all {n}", { n: role.guests.length })}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function ServerGuests({ id, scan }: { id: string; scan: number }) {
+  const [device, setDevice] = useState<DeviceDetail>();
+  useEffect(() => {
+    let current = true;
+    api.device(id).then((d) => current && setDevice(d), () => current && setDevice(undefined));
+    return () => { current = false; };
+  }, [id, scan]);
+  return device?.id === id ? <Hypervisor device={device} /> : null;
+}
+
+export function RackInspector({ scan, item, rack, node, preset, wires, routeText, power, ups, mgmt, place, endText, onPick, onClose, onEdit, onMove, onDuplicate, onMap }: {
+  scan: number;
   item: RackItem;
   rack: Rack;
   node?: TopoNode;
@@ -40,7 +82,8 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
 }) {
   const [all, setAll] = useState(false);
   const edits = useCanEdit();
-  const name = item.label || node?.name || item.model || preset.name;
+  const hardware = node?.kind === "server" && (item.model || node.model_name || node.model);
+  const name = item.label || hardware || node?.name || item.model || preset.name;
   const st = node ? statusOf(node) : undefined;
   const trouble = node ? troubleOf(node, ups) : "";
   const model = modelText(item, preset, node);
@@ -65,8 +108,7 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
         <div>
           <h3>{name}</h3>
           <p className="muted small">
-            {vendor}
-            {model}
+            {hardware && name === hardware ? node.name : vendor + model}
             {node?.mgmt_ip ? ` · ${node.mgmt_ip}` : ""}
           </p>
         </div>
@@ -191,6 +233,7 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
           </ul>
         </section>
       )}
+      {node?.kind === "server" && <ServerGuests key={node.id} id={node.id} scan={scan} />}
       <div className="rk-insp-acts">
         {node && (
           <a className="button primary" href={href({ page: "device", id: node.id })}>
@@ -245,7 +288,7 @@ export function RackOverview({ racks, byId, ups, power, nameOf, onPick }: {
             <li key={r.id}>
               <span>{r.name}</span>
               <span className="muted">
-                {r.form === "box" ? tr("{n} of {total} holes free", { n: r.units - usedUnits(r), total: r.units }) : tr("{n} of {total} U free", { n: r.units - usedUnits(r), total: r.units })}
+                {isDin(r) ? tr("{n} on {rails}", { n: thingsOn(r), rails: rails(r.units) }) : r.form === "box" ? tr("{n} of {total} holes free", { n: r.units - usedUnits(r), total: r.units }) : tr("{n} of {total} U free", { n: r.units - usedUnits(r), total: r.units })}
                 {w && w.meters > 0 ? ` · ${watts(w.watts, w.estimated)}` : ""}
               </span>
             </li>

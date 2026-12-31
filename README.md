@@ -5,34 +5,98 @@
 
 > Keeps watch over your rack, and charts every port in it.
 
+[![Join the Rackward server on Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865f2?logo=discord&logoColor=white)](https://discord.gg/JwuEU7hmTB)
 [![Join the Rackward chat on Telegram](https://img.shields.io/badge/Telegram-join%20the%20chat-26a5e4?logo=telegram&logoColor=white)](https://t.me/+BjS_6yiBFb45Yjhh)
 &nbsp;Questions, problems and ideas are welcome.
 
-Self-hosted homelab discovery. Rackward reads your router, switches, access points, hypervisors and NAS
-through their own read-only APIs, draws the physical topology down to the switch port, records
-every change, checks every service it finds, watches disks, backups and updates, and sends one alert per
-root cause when something breaks. Its **Home** page is a start page for the whole lab: every web app it found, with live
-numbers from 193 apps' widgets, arranged by dragging and set up in the browser.
+Rackward finds what's in your homelab and draws how it's cabled, down to the port on the switch. You add your router, switches, access
+points, servers and NAS with read-only accounts, and it does the rest: it records every change, checks every service it finds, watches disks,
+backups and updates, and sends you one message per problem when something breaks. Its **Home** page is a start page for the whole lab, with
+every web app it found and live numbers from 193 apps.
 
-One Go binary with the web UI built in. It installs natively under systemd, on any Linux host or in a
-Proxmox LXC, or runs as a [container](#with-docker).
+Every step is explained in the app, so you don't need to know APIs or config files to set it up. It's self-hosted, one program with its web
+page built in, and it runs on Linux, in a Proxmox container or in [Docker](#with-docker).
 
-[Download the latest release](https://github.com/Bestbow35/rackward/releases/latest), or see [Install](#install).
+[Try it](#try-it-first) · [Install](#install) · [What it does](#what-it-does) · [Sources](#sources) · [Updating](#updating) · [Join the chat](#join-the-chat)
 
-![The map with a switch open: its cables and its way to the router lit up, what runs on the server, the NAS's pools, and the switch's live front panel](docs/screenshots/map.png)
+![The map with zones for the equipment room, the lounge and the office: switches drawn with their real front and every cable in its port, the server with what runs on it, and the NAS with its pools](docs/screenshots/map.png)
 
-## Try it in one command
+## Try it first
+
+The demo is a **made-up lab** inside Rackward: a gateway, switches, access points, a Proxmox host, a NAS, a UPS, cameras and clients. It needs no setup and no login, and it contacts nothing on your network. Something always happens: an app fails and comes back, a
+VM starts, a NAS disk drops out of its pool.
+
+On Linux, paste this in a terminal:
 
 ```sh
-make build && ./rackward serve --demo        # or: ./rackward --demo
+curl -fsSL -o rackward https://github.com/Bestbow35/rackward/releases/latest/download/rackward-linux-amd64
+chmod +x rackward && ./rackward --demo
 ```
 
-Then open <http://127.0.0.1:8080>. The demo runs a **built-in fake lab** (a gateway, four switches and a 10G
-aggregation switch, three Wi-Fi access points, a Proxmox host with 23 guests running a typical self-hosted stack, a
-12-disk NAS, a UPS, cameras and 25 clients) through the real pipeline. It needs no configuration and no login, and it contacts nothing on your network. A
-15-minute script repeats so there's always something to watch: a web app fails and recovers, a VM
-starts and stops, a NAS disk drops out of its pool, and a switch loses power. The database is a
-temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the address).
+(On ARM, such as a Raspberry Pi with a 64-bit system, write `arm64` instead of `amd64`.) Or with Docker:
+
+```sh
+docker run --rm -p 8080:8080 ghcr.io/bestbow35/rackward:latest --demo -listen :8080
+```
+
+Then open <http://127.0.0.1:8080>. Ctrl+C stops it, and it forgets everything you did.
+
+## Install
+
+Pick one. The rest happens in your browser.
+
+### On Proxmox
+In the Proxmox host's shell. It makes a new container with Rackward in it:
+
+```sh
+bash -c "$(curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/proxmox-lxc.sh)"
+```
+
+### On a Linux machine
+Any Linux with systemd (Debian, Ubuntu, …), as root:
+
+```sh
+curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash
+```
+
+### With Docker
+For linux/amd64 and linux/arm64, with the same binary as the release:
+
+```sh
+docker run -d --name rackward --restart unless-stopped --network host \
+  -v rackward-data:/var/lib/rackward ghcr.io/bestbow35/rackward:latest
+```
+
+Or with Compose, in a `compose.yaml`, started with `docker compose up -d`:
+
+```yaml
+services:
+  rackward:
+    image: ghcr.io/bestbow35/rackward:latest
+    container_name: rackward
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - rackward-data:/var/lib/rackward
+volumes:
+  rackward-data:
+    name: rackward-data
+```
+
+Then open port 8080 and create your admin account right away. `--network host` (Linux) gives Rackward the host's own
+network: its default gateway and its network card. Without it, use `-p 8080:8080 -p 5514:5514/tcp -p 5514:5514/udp`.
+
+Your data stays in the volume. Your own `config.yaml`, ping checks and commands: [More about Docker](docs/installing.md#docker).
+
+### Then, in your browser
+1. Open the printed address and create your admin account (the first visitor does, so do it right away).
+2. On the **Sources** page, pick what you have and add it with a read-only account; each form has its steps beside it. Credentials are stored
+   encrypted. [docs/setup-guide.md](docs/setup-guide.md) shows how to create the read-only access
+   on each system and how to check that it can't change anything.
+3. The map fills in on the next scan (every 5 minutes, or press **Scan now**).
+
+What the installer puts where, its options, checking the download and running your own build: [docs/installing.md](docs/installing.md).
+Everything can also be set in a file: [config.example.yaml](config.example.yaml) explains every setting.
 
 ## What it does
 
@@ -48,17 +112,17 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 | **A layout per screen** | Named layouts for a wall tablet or a phone, a proposed arrangement you see before it is applied, the last 20 versions to go back to, and a file to share your layout that holds no addresses, names or keys. |
 | **Coming from Homepage** | Import your Homepage `settings.yaml`, `services.yaml`, `bookmarks.yaml` and `widgets.yaml`, see the plan first, and export back. Docker containers' `homepage.*` labels are offered as suggestions on their cards. |
 
-![Home with a background image, frosted cards, live widgets and the info strip](docs/screenshots/home.png)
+![Home with a wallpaper: what needs attention, the weather, a calendar, and apps with their live numbers](docs/screenshots/home.png)
 
 **Find and map**
 
 | | |
 |---|---|
 | **Topology** | Merges what every source sees (LLDP, LACP, MAC tables) into one device per real thing and one link per cable, each with its evidence and a confidence. Bonds, LAGs, guests on hosts, clients behind unmanaged switches. |
-| **Map** | Drag devices and they snap into line (press **Select**, or Shift-drag a box, to move or line up several at once; an access point can keep its Wi-Fi devices as a Wi-Fi group, so devices that join or roam there fall into place); point at a cable to see both ports, or click it for its VLANs and how it was found. Step through what is down, see what would go down with a device, or follow a VLAN. Undo any move. More than 8 clients on one switch fold into one card. Routers and switches are drawn as their real front, with each cable plugged into its port; server cards list what runs on them, NAS cards their pools and drives; fold the lists or drag a card to any size. |
+| **Map** | Drag devices and they snap into line (press **Select**, or Shift-drag a box, to move or line up several at once; an access point can keep its Wi-Fi devices as a Wi-Fi group, so devices that join or roam there fall into place); point at a cable to see both ports, or click it for its VLANs and how it was found. Step through what is down, see what would go down with a device, or follow a VLAN. Undo any move. Draw **zones** around a room or a rack, put them inside each other and fold them. More than 8 clients on one switch fold into one card. Routers and switches are drawn as their real front, with each cable plugged into its port; server cards list what runs on them (and can hold the server's iLO or iDRAC), NAS cards their pools and drives; fold the lists or drag a card to any size. |
 | **Front panels** | Each switch and router drawn port by port, in its real colour and shape, with link, activity and PoE lights that blink (embedded NetBox device-type library plus verified layout hints). Click a port to see what's plugged into it. About 160 exact models of common gear are drawn front and back from photos and manuals, and you can describe your own. |
 | **Kubernetes** | The Cluster page draws a Kubernetes or K3s cluster: each app with its state, the names that lead to it, and one cable to every database or service it shares. Every name that answers gets an uptime check, a Home card and its certificate's end date. |
-| **Racks and floor plans** | Draw your 19″ or 10″ racks, mount hardware on both sides and on shelves, and patch cables through patch panels, to devices outside the rack too. Place access points and wall jacks on a floor plan, trace a jack to its switch port and estimate Wi-Fi coverage. |
+| **Racks and floor plans** | Draw your 19″ or 10″ racks, the media box in your wall and DIN rails, mount hardware on both sides and on shelves, and patch cables through patch panels, to devices outside the rack too. Place access points and wall jacks on a floor plan, trace a jack to its switch port and estimate Wi-Fi coverage. |
 | **Web apps and network** | Domains, reverse proxies and certificates, IP addresses and VLANs, and what the internet can reach, where you accept what is meant to be open. The port map exports to PDF or CSV, the device list to CSV or Markdown. |
 | **Hand edits** | Add a dumb switch, a cable or a Wi-Fi connection discovery can't see, and give any device your own name. Discovered data never overwrites what you entered. |
 
@@ -70,9 +134,9 @@ temporary one, deleted on exit (`-data DIR` keeps it, `-listen ADDR` changes the
 |---|---|
 | **Changes** | Every scan is compared with the last one: devices new or gone, guests started or stopped, links up, down or moved, IPs changed. |
 | **Service checks** | Finds HTTP(S) and TCP services on running VMs, containers and apps and checks them, with uptime and response times. One setting (`services.checks: false`) turns all of it off. |
-| **Health, backups, power** | Disks, pools and storage, and when they will be full; what has no backup and what failed; UPS state and power draw. |
-| **Updates and configs** | What's outdated and known CVEs, also for the apps in your containers and VMs; every version of switch, router and guest configs, secrets masked, with side-by-side diffs. |
-| **Alerts and logs** | One message per root cause through ntfy, Telegram, Discord, Slack, email, webhooks and others (shoutrrr), and WeCom, Feishu and DingTalk group robots. When a host goes down you get "pve-01 unreachable", not one message for each of its 30 services. A switch for everything it can tell you about, by category, says what you get and where. Logs from your sources and syslog in one place. |
+| **Health, backups, power** | Disks, pools and storage, and when they will be full; what has no backup and what failed, also for your own backup scripts, and a reminder to try a restore; UPS state and power draw. Something that is meant to be so? Say *Fine as it is* or *Fine when it's off*, and it stops counting as a problem. |
+| **Updates and configs** | What's outdated and known CVEs, also for the apps in your containers and VMs, each with the steps to update that very thing; every version of switch, router and guest configs, secrets masked, with side-by-side diffs. |
+| **Alerts and logs** | One message per root cause through ntfy, Telegram, Discord, Slack, email, webhooks and others (shoutrrr), and WeCom, Feishu and DingTalk group robots. When a host goes down you get "pve-01 unreachable", not one message for each of its 30 services. A switch for everything it can tell you about, by category, says what you get and where. Acknowledge what you know about, or be reminded until it's solved. Logs from your sources and syslog in one place. |
 | **Media stack** | Optional: the route from Seerr (or Tofa's own requests) through Sonarr/Radarr (or [HolyArrs](https://github.com/HolyArrs/HolyArrs), which is all three), the download client and FileFlows to Plex, Emby, Jellyfin or Tofa, music through Lidarr to Navidrome, and books through Chaptarr to Audiobookshelf, drawn live. Every request is followed through it and grouped by what it waits for, with the reason and a link to where you fix it. |
 
 ![The Media page: the route a request takes, app by app, and the requests that need a hand](docs/screenshots/media.png)
@@ -105,11 +169,14 @@ restarts and the like are off until `config.yaml` enables them, each with its ow
 
 | | |
 |---|---|
-| **Run against real hardware** | UniFi Network, EdgeRouter (EdgeOS 3), MikroTik SwitchOS, MikroTik RouterOS, TP-Link Easy Smart (TL-SG108E and TL-SG108PE, hardware V3), Linksys Velop, Proxmox VE, TrueNAS, UniFi NAS (UNAS), OpenWrt, SNMP v1/v2c, SNMP v3 (SHA1/AES128), VMware ESXi 6.7 and 8.0 over SNMP, Linux servers running `lldpd`, TelltaleDNS, an APC UPS over SNMP, NUT, Docker, Traefik, Proxmox Backup Server, Nginx Proxy Manager, Cloudflare Tunnel, Headscale, NetBird (your own server), syslog |
-| **Written from the vendor's documentation, not yet run live** | SNMP v3's other protocols, Cisco switches, wireless controllers and access points (checked against recordings of real ones), TP-Link Omada, Unraid, Synology, QNAP, HP iLO 3, HP P2000 / MSA disk arrays, IBM Storwize, OPNsense, pfSense, FRITZ!Box, Portainer, Komodo, Arcane and Dockhand, Pangolin, Kubernetes, Pi-hole, AdGuard Home, Technitium, Kea, Caddy, plain Linux hosts (node_exporter: read on its makers' public demo), Duplicati, Kopia, Backrest, UrBackup, restic and Borg status files, smart plugs, Redfish |
+| **Tried on real ones** | **Network:** UniFi, EdgeRouter (EdgeOS 3), MikroTik RouterOS and SwitchOS, TP-Link Easy Smart (TL-SG108E and TL-SG108PE, hardware V3), Linksys Velop, OpenWrt, Centec, other devices over SNMP v1, v2c and v3 · **Servers:** Proxmox VE, VMware ESXi 6.7 and 8.0 over SNMP, Linux machines (node_exporter, `lldpd`) · **Containers:** Docker, Podman, Portainer, Komodo, Arcane, Dockhand, Kubernetes and K3s · **Storage:** TrueNAS, UniFi NAS · **Names and access:** Pi-hole, AdGuard Home, Technitium, Kea, TelltaleDNS, Nginx Proxy Manager, Traefik, Caddy, Cloudflare Tunnel, Pangolin, Headscale, NetBird (your own server) · **Backups:** Proxmox Backup Server, Duplicati, Kopia, Backrest, UrBackup, restic, Borg · **Power and logs:** APC UPS over SNMP, NUT, syslog |
+| **Tried in part** | Synology and Redfish on HPE iLO 4 (people use them, and what they reported is fixed), QNAP (one TS-864eU), TP-Link Omada (a controller without devices), FortiSwitch and Cisco switches, wireless controllers and access points (recordings of real ones) |
+| **Not tried on a real one yet** | Unraid, HP iLO 3, HP P2000 / MSA disk arrays, IBM Storwize, OPNsense, pfSense, FRITZ!Box, smart plugs (Shelly, Tasmota), PDUs, Redfish on other servers, such as iDRAC. Written from the makers' documentation |
 
-Some features of a tested source are newer than its last live run (TrueNAS apps, for one). The exact state of
-each is in the [setup guide's verification table](docs/setup-guide.md).
+**Do you have something from the last two rows?** Tell us how it goes, in *#testers* on [Discord](https://discord.gg/JwuEU7hmTB) or in an issue. That helps more than
+anything else.
+
+Some features of a source are newer than its last try on a real one. What exactly was tried is in the [setup guide's verification table](docs/setup-guide.md).
 
 ## Screenshots
 
@@ -117,119 +184,26 @@ All from the built-in demo, but the Cluster page above: that is a made-up cluste
 
 | Home, editing | Device page |
 |---|---|
-| ![Home in edit mode: the page settings drawer, background and card settings applied as they change](docs/screenshots/home-edit.png) | ![A switch's front panel and every port's link](docs/screenshots/device.png) |
-| **Services** | **Health** |
-| ![Discovered services, uptime and the last 24 hours](docs/screenshots/services.png) | ![Pools, disks, storages and backups](docs/screenshots/health.png) |
+| ![Home in edit mode: every card, group and info item can be dragged, changed or removed](docs/screenshots/home-edit.png) | ![A switch's front panel and every port's link](docs/screenshots/device.png) |
+| **Services** | **Updates** |
+| ![Discovered services, uptime and the last 24 hours](docs/screenshots/services.png) | ![What needs updating, with the steps to update the Proxmox host](docs/screenshots/updates.png) |
 | **Alerts** | **Racks** |
-| ![Incidents grouped by root cause](docs/screenshots/alerts.png) | ![A rack with a server selected: its cables lit up, its health, power and guests beside it](docs/screenshots/racks.png) |
-
-## Install
-
-### From a release
-On any systemd Linux host (Debian, Ubuntu, …), as root:
-
-```sh
-curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash
-```
-
-On Proxmox VE, in the host's shell, to make a new container with Rackward in it:
-
-```sh
-bash -c "$(curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/proxmox-lxc.sh)"
-```
-
-Releases come with static binaries for linux/amd64 and linux/arm64 and a `SHA256SUMS` file, which
-the installer checks, plus the license files. From v1.19.0 GitHub also signs who built them:
-`gh attestation verify rackward-linux-amd64 --repo Bestbow35/rackward`.
-
-The installer puts in `/usr/local/bin/rackward`, a `rackward` system user, `/etc/rackward/config.yaml`
-(sources and settings), `/etc/rackward/rackward.env` (secrets) and the
-[systemd unit](deploy/rackward.service), whose data lives in `/var/lib/rackward`. Running it again
-upgrades the binary and keeps your config and data. `--uninstall` removes it.
-
-The Proxmox script creates an unprivileged Debian container (1 core, 512 MB, 4 GB, DHCP on `vmbr0`, nesting on,
-starts on boot). Options: `--id`, `--storage`, `--bridge`, `--vlan`,
-`--ip 10.0.0.50/24 --gw 10.0.0.1`, `--memory`, `--config FILE --env FILE` (start with your own config and
-secrets) and more; see `--help`.
-
-### With Docker
-For linux/amd64 and linux/arm64, with the same binary as the release:
-
-```sh
-docker run -d --name rackward --restart unless-stopped --network host \
-  -v rackward-data:/var/lib/rackward ghcr.io/bestbow35/rackward:latest
-```
-
-Or with Compose, in a `compose.yaml`, started with `docker compose up -d`:
-
-```yaml
-services:
-  rackward:
-    image: ghcr.io/bestbow35/rackward:latest
-    container_name: rackward
-    restart: unless-stopped
-    network_mode: host
-    volumes:
-      - rackward-data:/var/lib/rackward
-volumes:
-  rackward-data:
-    name: rackward-data
-```
-
-Then open port 8080 and create your admin account right away. `--network host` (Linux) gives Rackward the host's own
-network: its default gateway and its network card. Without it, use `-p 8080:8080 -p 5514:5514/tcp -p 5514:5514/udp`.
-
-- **Data** (database, `secret.key`) is in the volume. A folder of your own instead of a volume must belong to user 65532.
-- **Your own `config.yaml`:** add `-v /path/to/config.yaml:/etc/rackward/config.yaml:ro`; user 65532 must be able to read it.
-  Secrets it refers to go in with `--env-file`. `storage.path` in it is ignored: the database stays in the volume.
-- **Ping checks** say "ICMP not permitted"? With `--network host` the host has to allow them, and `--cap-add NET_RAW` doesn't help. On the host,
-  as root: `sysctl -w net.ipv4.ping_group_range="0 2147483647"` (in a file in `/etc/sysctl.d/` to keep it). Many distributions already do.
-- **Commands** run as `docker exec rackward rackward check-config`.
-
-### From a checkout
-To run what you built yourself (see [Build from source](#build-from-source)):
-
-```sh
-make build && sudo bash deploy/install.sh --binary ./rackward   # this host
-bash deploy/proxmox-lxc.sh --binary ./rackward                  # on a Proxmox host, with deploy/ copied there
-```
-
-### Then
-1. Open the printed address and create your admin account (the first visitor does, so do it right away).
-2. On the **Sources** page, pick what you have and add it with a read-only account; each form has its steps beside it. Credentials are stored
-   encrypted. [docs/setup-guide.md](docs/setup-guide.md) shows how to create the read-only access
-   on each system and how to check that it can't change anything.
-3. The map fills in on the next scan (every 5 minutes, or press **Scan now**).
-
-Sources and alert targets can also be written in `config.yaml`; [config.example.yaml](config.example.yaml)
-documents every setting.
+| ![Incidents grouped by root cause](docs/screenshots/alerts.png) | ![A rack with a server selected, its cables, power and guests beside it, and a media box below](docs/screenshots/racks.png) |
 
 ## Updating
 
-Rackward never updates by itself. It asks once, in the app, whether to tell you about new releases; say yes and a
-banner appears on every page when there is one, and your alert targets get a message. The same steps as below are
-in the app, under **About → How to update**.
+Rackward never updates by itself. It asks once, in the app, whether to tell you about new releases. Say yes, and a banner appears when there
+is one. The steps for your installation are in the app too, under **About → How to update**. Your config, secrets and data are kept, and if a new
+version doesn't start, the one before is put back by itself.
 
-**With a button** (installed with the installer or the Proxmox script): run this once, as root on the machine or in
-the container Rackward runs in. It updates Rackward, and from then on the banner has an **Update** button:
-
-```sh
-curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash -s -- --allow-upgrades
-```
-
-Any admin can then install a newer official release, and nothing else; view-only users can't. To turn it off, run it with
-`--no-allow-upgrades` instead.
-
-**Installed with the installer** (a Linux host or LXC): on the machine Rackward runs on, as root:
+**Installed with the installer,** on that machine as root:
 
 ```sh
 curl -fsSL https://github.com/Bestbow35/rackward/releases/latest/download/install.sh | bash
 ```
 
-`curl: command not found`? Run `apt-get update && apt-get install -y curl` first.
-
-**Installed with the Proxmox script:** in the Proxmox host's shell, find the container's number and go into it
-(100 here), then run the installer inside it:
+**Installed with the Proxmox script:** in the Proxmox host's shell, find the container's number, go into it (100 here), and run the
+installer there:
 
 ```sh
 pct list
@@ -238,77 +212,16 @@ apt-get update && apt-get install -y curl && curl -fsSL https://github.com/Bestb
 exit
 ```
 
-**Running in Docker:** with Compose, in the folder of your `compose.yaml`:
+**With Docker Compose,** in the folder of your `compose.yaml`:
 
 ```sh
 docker compose pull && docker compose up -d
 ```
 
-Without it, get the new image, then make the container again with the options you made it with:
+**With a button from now on:** *About → How to update* shows how to turn it on. After that, an admin can press **Update** in the banner.
 
-```sh
-docker pull ghcr.io/bestbow35/rackward:latest
-docker stop rackward && docker rm rackward
-docker run -d --name rackward --restart unless-stopped --network host \
-  -v rackward-data:/var/lib/rackward ghcr.io/bestbow35/rackward:latest
-```
-
-The volume keeps your data.
-
-**With a button in Docker:** add this to `rackward` in your `compose.yaml` and run `docker compose up -d` (without Compose: `-e RACKWARD_CONTAINER_UPDATES=true`):
-
-```yaml
-    environment:
-      RACKWARD_CONTAINER_UPDATES: "true"
-```
-
-From then on any admin can install a newer official release with the **Update** button; view-only users can't. Rackward downloads it into the volume, checks it and
-restarts on it, in the same container and without access to Docker. Docker keeps showing the image's version; **About** shows both. When you get another
-image, that image's version runs. It is still worth getting one now and then: it has newer certificates and time zones too.
-
-**Built from source:** in your checkout:
-
-```sh
-git pull && make build && sudo bash deploy/install.sh --binary ./rackward
-```
-
-**What an update does.** Your config, secrets and data are kept. The version that ran is kept too, the database is
-copied before the new version changes it, and if the new version doesn't start the previous one
-is put back by itself.
-
-In Docker that works the same way, with the last version that worked kept in the volume (about 40 MB) and 5 minutes to start. The
-app then says on every page which version failed, and `docker logs rackward` says why. The next release is tried by itself; to try the
-failed one again: `docker exec rackward rackward container retry && docker restart rackward`. Nothing is put back when the cause isn't the new
-version: a port in use, or a config the version before refuses too. If the volume forbids running programs (`noexec`), no version can be kept: the About page says so.
-
-**Check it worked:** the app's **About** page shows the new version, or `rackward version` on the host (`docker exec rackward rackward version`
-says which image you have).
-
-**Go back in Docker:** use the older version's number in place of `latest`, for example `ghcr.io/bestbow35/rackward:v1.25.0` (the first with an
-image), and make the container again. If the newer version had changed the database, the older one stops and its log says so. Then stop
-Rackward, put the copy from before the update back (anything recorded since is lost there), and start the older version again:
-
-```sh
-docker stop rackward
-docker run --rm -v rackward-data:/var/lib/rackward ghcr.io/bestbow35/rackward:latest container restore -yes
-```
-
-Updated with the button? `docker exec rackward rackward container image && docker restart rackward` goes back to the image's own version. If that one says that it can't
-read the database, do the two steps above and start it again.
-
-**Go back** without Docker: as root on the host (it asks first; anything recorded since the update is lost):
-
-```sh
-rackward rollback -config /etc/rackward/config.yaml
-```
-
-On v1.2.0 and earlier, if your `config.yaml` uses `${RACKWARD_…}` secrets, load them first:
-`set -a; . /etc/rackward/rackward.env; set +a`
-
-**A particular release:** add `-s -- --version v1.2.0` after `bash` in the installer command; in Docker, use its number in place of `latest`.
-
-On **v1.1.0 or earlier** the app doesn't ask about updates: tick *Tell me when a new Rackward is released* on its
-About page, or on GitHub choose **Watch → Custom → Releases** for this repository.
+Docker without Compose, going back to an older version, a particular version, and what happens when an update fails:
+[docs/updating.md](docs/updating.md).
 
 ## Build from source
 
@@ -329,8 +242,11 @@ stdio), `version`, `licenses`.
 
 ## Join the chat
 
-[**Rackward on Telegram**](https://t.me/+BjS_6yiBFb45Yjhh) is where to ask questions, report a problem, and say what
-you'd like Rackward to do next.
+Ask questions, report a problem, and say what you'd like Rackward to do next, wherever you prefer:
+
+- [**Rackward on Discord**](https://discord.gg/JwuEU7hmTB): a help forum, a place to show your setup, and a channel for trying new
+  things on your own gear.
+- [**Rackward on Telegram**](https://t.me/+BjS_6yiBFb45Yjhh): one group chat.
 
 When you write, it helps to say:
 
@@ -342,6 +258,8 @@ When you write, it helps to say:
 
 | | |
 |---|---|
+| [docs/installing.md](docs/installing.md) | The installer's options, Docker in detail, checking a download, your own build |
+| [docs/updating.md](docs/updating.md) | Every way to update, going back, when an update fails |
 | [docs/setup-guide.md](docs/setup-guide.md) | Connecting each source: read-only access, verifying it, config, troubleshooting |
 | [config.example.yaml](config.example.yaml) | Every setting, with defaults |
 | [docs/widgets.md](docs/widgets.md) | Every Home widget: the apps, the sign-in each needs, its fields |

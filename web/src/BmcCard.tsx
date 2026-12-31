@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type BMCHost, type BMCRef, type RackItem, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, controllerKind, hostCandidates, hostName, maybeBmc, type HostChoice } from "./bmc";
 import { useGear } from "./gear";
+import { placementMessage } from "./RackPlacement";
 import { tr } from "./i18n";
 import { rich } from "./rich";
 import { href } from "./route";
@@ -46,11 +47,10 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
   useEffect(() => {
     if (!pick) return;
     if (!given) api.topology().then((t) => setNodes(t.nodes)).catch(() => undefined);
-    if (pick === "host")
-      api
-        .racks()
-        .then((r) => setItems(r.racks.flatMap((rk) => rk.items.map((it) => ({ it, rack: rk.name })))))
-        .catch(() => undefined);
+    api
+      .racks()
+      .then((r) => setItems(r.racks.flatMap((rk) => rk.items.map((it) => ({ it, rack: rk.name })))))
+      .catch(() => undefined);
   }, [pick, given]);
   useEffect(() => setNodes(given ?? []), [given]);
 
@@ -63,7 +63,7 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
       setChoice("");
       onChanged(set);
     } catch (x) {
-      setErr(x instanceof Error ? x.message : String(x));
+      setErr(x instanceof Error ? placementMessage(x.message) : String(x));
     } finally {
       setBusy(false);
     }
@@ -79,7 +79,10 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
       <a href={href({ page: "device", id })}>{text}</a>
     );
 
-  const ctlChoices = pick === "ctl" ? controllerCandidates({ id: d.id, vendor: d.vendor, name: d.name, model: d.model }, nodes) : [];
+  const mounted = new Set(items.map(({ it }) => it.device_id));
+  const ctlChoices = pick === "ctl"
+    ? controllerCandidates({ id: d.id, vendor: d.vendor, name: d.name, model: d.model }, nodes.filter((n) => !mounted.has(n.id) || n.id === d.bmc?.device_id))
+    : [];
   const rackOf = new Map(items.map((x) => [x.it.id, x.rack]));
   const hostChoices: HostChoice[] =
     pick === "host"

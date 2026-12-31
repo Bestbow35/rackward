@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useReactFlow, type Viewport } from "@xyflow/react";
 import type { MapZone, Point, Topology } from "./api";
 import type { DeviceNode } from "./DeviceNodeView";
@@ -22,6 +22,9 @@ interface Inspection {
   viewport: Viewport;
 }
 
+/** Wi-Fi devices the map doesn't show now: their access point and where they will be when it does. */
+export type HiddenWiFi = ReadonlyMap<string, { ap: string; box: Box }>;
+
 interface Options {
   topo: Topology | null;
   cards: DeviceNode[];
@@ -32,16 +35,14 @@ interface Options {
   problem?: string[];
   issues: ReadonlySet<string>;
   clearSelection: () => void;
-  commit: (zones: MapZone[], moved: Map<string, Point>, label: string, followers?: Map<string, Point>) => void;
+  boxOf: (n: DeviceNode) => Box;
+  hiddenWiFi: () => Promise<HiddenWiFi>;
+  /** Whether it was saved. If not, the map is back to what the server has. */
+  commit: (zones: MapZone[], moved: Map<string, Point>, label: string, followers?: Map<string, Point>) => Promise<boolean>;
 }
 
-const boxOf = (n: DeviceNode): Box => ({
-  x: n.position.x + (n.data.frontX ?? 0), y: n.position.y,
-  w: n.data.front?.w ?? n.measured?.width ?? NODE_W, h: n.measured?.height ?? NODE_H,
-});
-
 /** Frames are a projection of the device layout. Only a completed edit reaches the store. */
-export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, problem, issues, clearSelection, commit }: Options) {
+export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, problem, issues, clearSelection, boxOf, hiddenWiFi, commit }: Options) {
   const flow = useReactFlow();
   const edits = useCanEdit();
   const zones = topo?.zones ?? EMPTY;
@@ -95,14 +96,14 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
       if (!n.hidden) out.set(n.id, boxOf(n));
     }
     return out;
-  }, [shown, zones, draft]);
+  }, [shown, zones, draft, boxOf]);
   const bounds = useMemo(() => zoneFrames(tree, boxes), [tree, boxes]);
 
   const save = (next: MapZone[], label: string, moved = new Map<string, Point>(), followers?: Map<string, Point>) => {
     setDraft(null);
     inspect(null);
     clearSelection();
-    if (edits) commit(next, moved, label, followers);
+    if (edits) void commit(next, moved, label, followers);
   };
   const create = (ids: string[]) => {
     const map = document.querySelector(".map .react-flow")?.getBoundingClientRect();
@@ -133,8 +134,7 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
     const current = zones.find((z) => z.id === draft?.id);
     if (current && !current.locked) save(removeZone(zones, current), t("Removed {name}", { name: current.name }));
   };
-  /** Assigns one device from its panel, which stays open. Its card moves only when it isn't in the zone yet. */
-  const assign = (id: string, to?: string): string | undefined => {
+  const place = async (id: string, to: string | undefined, unseen: HiddenWiFi): Promise<string | undefined> => {
     const n = topo?.nodes.find((n) => n.id === id);
     const from = zones.find((z) => z.members.includes(id));
     const target = zones.find((z) => z.id === to);
@@ -145,10 +145,13 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
     const followers = new Map<string, Point>();
     if (was) moved.set(id, was);
     if (target) {
-      // Collapsed zones keep their full layout. Members that the View menu hides keep their places too.
-      const full = new Map(cards.filter((c) => !c.hidden || c.id === id || tree.owner.has(c.id)).map((c) => [c.id, boxOf(c)]));
+      // Every card counts, also what this browser hides now: the View menu's choices, collapsed zones, Wi-Fi devices.
+      // Not those drawn in another card, such as a controller in its server's, unless it is the one to move.
+      const full = new Map(cards.filter((c) => stand(c.id) === c.id || c.id === id).map((c) => [c.id, boxOf(c)]));
+      const aps = new Map(wifi);
+      for (const [k, { ap, box }] of unseen) if (!full.has(k)) (full.set(k, box), aps.set(k, ap));
       if (was && !card) full.set(id, { ...was, w: NODE_W, h: NODE_H }); // folded into a client card
-      const spot = spotInZone(zones, target.id, id, full, card ? boxOf(card) : { w: NODE_W, h: NODE_H }, wifi);
+      const spot = spotInZone(zones, target.id, id, full, card ? boxOf(card) : { w: NODE_W, h: NODE_H }, aps, !!card && stand(id) === id);
       if (spot) {
         const place = { x: spot.x - (card?.data.frontX ?? 0), y: spot.y };
         moved.set(id, place);
@@ -160,8 +163,21 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
     const name = n.name || n.mgmt_ip || t("a device");
     const label = target ? t("Moved {name} to {zone}", { name, zone: target.name }) : t("Took {name} out of {zone}", { name, zone: from!.name });
     inspect(null);
-    commit(assignZone(zones, id, to), moved, label, followers);
-    return label;
+    return (await commit(assignZone(zones, id, to), moved, label, followers)) ? label : undefined;
+  };
+  // The latest one: the zones can change while the hidden Wi-Fi devices are read.
+  const latest = useRef(place);
+  latest.current = place;
+  const turn = useRef<Promise<unknown>>(Promise.resolve());
+  /** Assigns one device from its panel, which stays open. Its card moves only when it isn't in the zone yet. One after
+   * another, each from where the one before left the map. What was done, once it is saved. */
+  const assign = (id: string, to?: string) => {
+    const done = turn.current.then(async () => {
+      const unseen: HiddenWiFi = to ? await hiddenWiFi().catch(() => new Map()) : new Map();
+      return latest.current(id, to, unseen);
+    });
+    turn.current = done.catch(() => undefined);
+    return done;
   };
   /** What a device's panel shows. Undefined when there is nothing to say: it isn't on the map, or a viewer's map has no zones. */
   const zoneOf = (id: string): Omit<DeviceZone, "onSet" | "onNew"> | undefined => {

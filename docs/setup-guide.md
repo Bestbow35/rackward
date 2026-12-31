@@ -2315,6 +2315,7 @@ rackward probe sw-edge-01
   from scan to scan, and names the port as soon as only one fits. That needs some traffic (10 MiB in an hour or two), and not the same on every cable. If it stays open, add one of
   two cables by hand, and the other one is exact too. The source can warn that the MAC table "changed during each of 4 reads": on a busy switch that happens now and then, and the scan then uses
   the table of an earlier one.
+  The factory address of Fortinet devices, 192.168.1.99, isn't listed while the device doesn't use it, so it is no IP conflict.
 - **Centec** switches (CentecOS) show no MAC table over SNMP. Turn on LLDP on the switches and servers next to it, and read those too: their side is enough for the cable. Without it, a
   neighbouring switch's MAC table can still place the switch on the map, with its port unknown. Otherwise add the cable by hand.
 - One device read by two collectors (e.g. UniFi API + SNMP) is merged by serial/MAC as usual, but

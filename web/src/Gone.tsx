@@ -1,11 +1,12 @@
 // "I removed it" (decision 0162): a device no source sees any more leaves the inventory when the user says so. On its own page, and on
 // the alert about what disappeared.
 import { useState } from "react";
+import { t, tn } from "./i18n";
 import { api, HttpError, type AlertDTO, type DeviceDTO } from "./api";
 import { Confirm } from "./ManualTools";
 import { forAdmins } from "./role";
 
-const GOES = "Its services with their checks, its cables and its place in a rack go too. Its history, notes and asset record stay. If a source sees it again, it comes back.";
+const GOES = t("Its services with their checks, its cables and its place in a rack go too. Its history, notes and asset record stay. If a source sees it again, it comes back.");
 
 /** The devices an open alert says are gone. */
 export function goneDevices(alerts: AlertDTO[]): string[] {
@@ -19,11 +20,11 @@ export const RemoveGone = forAdmins(function RemoveGone({ d, onRemoved }: { d: D
   if (d.present || d.source === "manual") return null;
   return (
     <div className="fine-off">
-      <p className="muted small">No source sees it any more. If you removed it, take it out of Rackward too.</p>
+      <p className="muted small">{t("No source sees it any more. If you removed it, take it out of Rackward too.")}</p>
       <button type="button" onClick={() => setAsking(true)}>
-        I removed it…
+        {t("I removed it…")}
       </button>
-      {asking && <Confirm title={`Remove ${d.name}?`} text={GOES} action="Remove" onYes={() => api.removeDevice(d.id).then(onRemoved)} onClose={() => setAsking(false)} />}
+      {asking && <Confirm title={t("Remove {name}?", { name: d.name })} text={GOES} action={t("Remove")} onYes={() => api.removeDevice(d.id).then(onRemoved)} onClose={() => setAsking(false)} />}
     </div>
   );
 });
@@ -39,13 +40,13 @@ export const GoneButton = forAdmins(function GoneButton({ alerts, devices }: { a
   if (done)
     return (
       <section className="al-fix">
-        <h4>Removed on purpose?</h4>
-        <p className="small">Removed. This alert closes by itself in a moment.</p>
+        <h4>{t("Removed on purpose?")}</h4>
+        <p className="small">{t("Removed. This alert closes by itself in a moment.")}</p>
       </section>
     );
   if (gone.length === 0) return null;
   const one = gone.length === 1;
-  const names = gone.slice(0, SHOWN).map((d) => d.name).join(", ") + (gone.length > SHOWN ? ` and ${gone.length - SHOWN} more` : "");
+  const names = gone.slice(0, SHOWN).map((d) => d.name).join(", ") + (gone.length > SHOWN ? " " + t("and {n} more", { n: gone.length - SHOWN }) : "");
   const removeAll = async () => {
     for (const d of gone)
       await api.removeDevice(d.id).catch((e: unknown) => {
@@ -55,18 +56,18 @@ export const GoneButton = forAdmins(function GoneButton({ alerts, devices }: { a
   };
   return (
     <section className="al-fix">
-      <h4>Removed on purpose?</h4>
+      <h4>{t("Removed on purpose?")}</h4>
       <p className="small">
         <button type="button" onClick={() => setAsking(true)}>
-          {one ? "I removed it…" : `I removed these ${gone.length}…`}
+          {tn(gone.length, "I removed it…", "I removed these {n}…")}
         </button>{" "}
-        <span className="muted">Takes {one ? "it" : "them"} out of Rackward and closes this alert.</span>
+        <span className="muted">{one ? t("Takes it out of Rackward and closes this alert.") : t("Takes them out of Rackward and closes this alert.")}</span>
       </p>
       {asking && (
         <Confirm
-          title={one ? `Remove ${names}?` : `Remove ${gone.length} devices?`}
-          text={one ? GOES : `${names}. ${GOES.replaceAll("Its", "Their").replaceAll("its", "their").replace("sees it again", "sees one again")}`}
-          action="Remove"
+          title={one ? t("Remove {name}?", { name: names }) : t("Remove {n} devices?", { n: gone.length })}
+          text={one ? GOES : t("{names}. Their services with their checks, their cables and their place in a rack go too. Their history, notes and asset record stay. If a source sees one again, it comes back.", { names })}
+          action={t("Remove")}
           onYes={removeAll}
           onClose={() => setAsking(false)}
         />

@@ -174,6 +174,9 @@ func (c *cleaner) rule(path []string) rule {
 			return r
 		}
 	}
+	if c.route == "racks" && len(path) > 1 && path[len(path)-2] == "parts" {
+		return rKeep // slot → part, both from the gear library
+	}
 	c.undecided[c.route+": "+strings.Join(path, ".")] = true
 	return rDrop
 }

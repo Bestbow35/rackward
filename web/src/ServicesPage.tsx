@@ -17,6 +17,8 @@ import {
 import { diskSpace, fullest, runsFull } from "./fix";
 import { UsedBar } from "./HealthPage";
 import { Icon } from "./Icons";
+import { language, tc, tn, tr } from "./i18n";
+import { rich } from "./rich";
 import { SaveStatus, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
@@ -28,24 +30,61 @@ import { useCanEdit } from "./role";
 
 const WINDOWS: UptimeWindow[] = ["24h", "7d", "30d"];
 
+// Window keys go to the server unchanged. Only the labels are translated.
+function windowLabel(w: UptimeWindow): string {
+  return w === "24h" ? tr("24h") : w === "7d" ? tr("7d") : tr("30d");
+}
+
+// Keep the original rounding, including values right on the edge of a percentage band.
+const fixed = (digits: number) => {
+  const format = new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
+  return (value: number) => format.format(Number(value.toFixed(digits)));
+};
+const tenths = fixed(1);
+const hundredths = fixed(2);
+
 export function fmtPct(p: number | null | undefined): string {
   if (p === null || p === undefined) return "—";
-  if (p === 100) return "100%";
-  if (p >= 99.95) return "99.9+%";
-  return `${p.toFixed(p >= 99 ? 2 : 1)}%`;
+  if (p === 100) return tr("{value}%", { value: 100 });
+  if (p >= 99.95) return tr("{value}+%", { value: tenths(99.9) });
+  return tr("{value}%", { value: p >= 99 ? hundredths(p) : tenths(p) });
+}
+
+// Known results from internal/checks/probe.go. Keep status codes and any
+// additional diagnostic from the system or the remote service verbatim.
+export function checkDetail(detail?: string): string {
+  if (!detail) return "";
+  switch (detail) {
+    case "connected": return tr("connected");
+    case "echo reply": return tr("echo reply");
+    case "connection refused": return tr("connection refused");
+    case "host unreachable": return tr("host unreachable");
+    case "network unreachable": return tr("network unreachable");
+    case "connection reset": return tr("connection reset");
+    case "unknown target": return tr("unknown target");
+    case "ICMP not permitted: allow unprivileged ping (net.ipv4.ping_group_range) or grant CAP_NET_RAW":
+      return tr("ICMP not permitted: allow unprivileged ping (net.ipv4.ping_group_range) or grant CAP_NET_RAW");
+  }
+  const http = /^(HTTP \d{3}) \(expected (.+)\)$/.exec(detail);
+  if (http) return tr("{status} (expected {expected})", { status: http[1]!, expected: http[2]! });
+  if (detail.startsWith("timeout after ")) return tr("timeout after {time}", { time: detail.slice("timeout after ".length) });
+  if (detail.startsWith("no echo reply within ")) return tr("no echo reply within {time}", { time: detail.slice("no echo reply within ".length) });
+  if (detail.startsWith("TLS certificate not trusted: ")) return tr("TLS certificate not trusted: {reason}", { reason: detail.slice("TLS certificate not trusted: ".length) });
+  if (detail.startsWith("bad URL ")) return tr("bad URL {url}", { url: detail.slice("bad URL ".length) });
+  return detail;
 }
 
 export function statusText(c: CheckDTO, present = true): string {
-  if (!present) return "paused (device gone)";
+  if (!present) return tr("paused (device gone)");
   switch (c.status) {
     case "up":
-      return c.fails > 0 ? `up, ${c.fails} failed` : "up";
+      return c.fails > 0 ? tn(c.fails, "up, {n} failed", "up, {n} failed") : tc("status", "up");
     case "down":
-      return "down";
+      return tc("status", "down");
     case "paused":
-      return "paused";
+      return tr("paused");
     default:
-      return c.fails > 0 ? `checking (${c.fails} failed)` : "not checked yet";
+      return c.fails > 0 ? tn(c.fails, "checking ({n} failed)", "checking ({n} failed)") : tr("not checked yet");
   }
 }
 
@@ -55,9 +94,9 @@ export function ChecksOffNote() {
     <p className="callout" role="note">
       <Icon name="info" size={16} />
       <span>
-        Service checks are off in the config (<code>services.checks: false</code>): Rackward doesn't probe or check
-        anything here and raises no service alerts, for labs where another tool does the monitoring. Services found
-        before are kept, paused. Remove the line (or set it to <code>true</code>) and restart to turn checks on.
+        {rich("Service checks are off in the config ({setting}): Rackward doesn't probe or check anything here and raises no service alerts, for labs where another tool does the monitoring. Services found before are kept, paused. Remove the line (or set it to {enabled}) and restart to turn checks on.", {
+          setting: <code>services.checks: false</code>, enabled: <code>true</code>,
+        })}
       </span>
     </p>
   );
@@ -79,16 +118,20 @@ function barTitle(b: UptimeBar, w: UptimeWindow): string {
   const start = new Date(b.start);
   const when =
     w === "24h"
-      ? start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-      : start.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  if (b.pct === null) return `${when}: no checks`;
-  return `${when}: ${fmtPct(b.pct)} (${b.ok} ok, ${b.fail} failed)`;
+      ? start.toLocaleTimeString(language === "en" ? undefined : language, { hour: "2-digit", minute: "2-digit" })
+      : start.toLocaleString(language === "en" ? undefined : language, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  if (b.pct === null) return tr("{when}: no checks", { when });
+  return tr("{when}: {pct} ({ok}, {failed})", {
+    when, pct: fmtPct(b.pct),
+    ok: tn(b.ok, "{n} ok", "{n} ok"),
+    failed: tn(b.fail, "{n} failed", "{n} failed"),
+  });
 }
 
 export function UptimeBars({ bars, window: w }: { bars?: UptimeBar[]; window: UptimeWindow }) {
   if (!bars?.length) return null;
   return (
-    <span className="ubars" role="img" aria-label={`uptime over ${w}`}>
+    <span className="ubars" role="img" aria-label={tr("uptime over {window}", { window: windowLabel(w) })}>
       {bars.map((b) => (
         <span key={b.start} className={`ubar ${barClass(b)}`} title={barTitle(b, w)} />
       ))}
@@ -145,23 +188,23 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
       <PageBar stream={stream} current="services" />
       <main className="page-body">
         <PageHeader
-          title="Services"
+          title={tr("Services")}
           sub={
             list && (
               <>
-                {list.checks_off ? "checks off" : list.services.length === 0 && !onlyDown ? "none found yet" : `${list.summary.up} up`}
+                {list.checks_off ? tr("checks off") : list.services.length === 0 && !onlyDown ? tr("none found yet") : tr("{n} up", { n: list.summary.up })}
                 {list.summary.down > 0 && (
                   <>
                     {" · "}
-                    <span className="bad">{list.summary.down} down</span>
+                    <span className="bad">{tr("{n} down", { n: list.summary.down })}</span>
                   </>
                 )}
-                {list.summary.unknown > 0 && ` · ${list.summary.unknown} not checked yet`}
-                {list.summary.paused > 0 && ` · ${list.summary.paused} paused`}
+                {list.summary.unknown > 0 && <> · {tn(list.summary.unknown, "{n} not checked yet", "{n} not checked yet")}</>}
+                {list.summary.paused > 0 && <> · {tr("{n} paused", { n: list.summary.paused })}</>}
                 {filling > 0 && (
                   <>
                     {" · "}
-                    <a href={href({ page: "health", tab: "space" })}>{filling === 1 ? "1 disk is filling up" : `${filling} disks are filling up`}</a>
+                    <a href={href({ page: "health", tab: "space" })}>{tn(filling, "{n} disk is filling up", "{n} disks are filling up")}</a>
                   </>
                 )}
               </>
@@ -172,44 +215,43 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
         {list?.checks_off && <ChecksOffNote />}
         <section className="card">
           <div className="svc-tools">
-            <span className="seg" role="group" aria-label="Uptime window">
+            <span className="seg" role="group" aria-label={tr("Uptime window")}>
               {WINDOWS.map((w) => (
                 <button key={w} aria-pressed={w === win} onClick={() => setWin(w)}>
-                  {w}
+                  {windowLabel(w)}
                 </button>
               ))}
             </span>
             <input
               type="search"
-              placeholder="Filter by device, service or target"
+              placeholder={tr("Filter by device, service or target")}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              aria-label="Filter services"
+              aria-label={tr("Filter services")}
             />
             <label className="small">
-              <input type="checkbox" checked={onlyDown} onChange={(e) => setOnlyDown(e.target.checked)} /> only down
+              <input type="checkbox" checked={onlyDown} onChange={(e) => setOnlyDown(e.target.checked)} /> {tr("only down")}
             </label>
           </div>
           {list && list.services.length === 0 && !list.checks_off && (
             <p className="muted">
-              No services yet. Rackward looks for them on running VMs and containers with a known IP address (it tries common
-              service ports), and at the ports Docker containers publish. The first scan runs a minute or so after start-up.
-              Services you add under{" "}
-              <code>services.manual</code> in the config show up here too.
+              {rich("No services yet. Rackward looks for them on running VMs and containers with a known IP address (it tries common service ports), and at the ports Docker containers publish. The first scan runs a minute or so after start-up. Services you add under {setting} in the config show up here too.", {
+                setting: <code>services.manual</code>,
+              })}
             </p>
           )}
           {rows.length > 0 && (
             <table className="tbl svc-tbl">
               <thead>
                 <tr>
-                  <th>Status</th>
-                  <th>Device</th>
-                  <th>Service</th>
-                  <th>Check</th>
-                  <th>Last result</th>
-                  <th>Disk</th>
-                  <th className="num">Uptime {win}</th>
-                  <th>{win === "24h" ? "Last 24 hours" : `Last ${win.replace("d", " days")}`}</th>
+                  <th>{tr("Status")}</th>
+                  <th>{tr("Device")}</th>
+                  <th>{tr("Service")}</th>
+                  <th>{tr("Check")}</th>
+                  <th>{tr("Last result")}</th>
+                  <th>{tr("Disk")}</th>
+                  <th className="num">{tr("Uptime {window}", { window: windowLabel(win) })}</th>
+                  <th>{win === "24h" ? tr("Last 24 hours") : tn(parseInt(win, 10), "Last {n} day", "Last {n} days")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -232,6 +274,13 @@ export function ServicesPage({ open, onLoggedOut }: { open?: number; onLoggedOut
   );
 }
 
+function diskTitle(disk: HealthDTO): string {
+  const values = { name: disk.name, device: disk.device_name };
+  if (disk.kind === "filesystem") return tr("Disk space on {name} of {device}", values);
+  if (disk.kind === "pool") return tr("Pool {name} of {device}", values);
+  return tr("Storage {name} of {device}", values);
+}
+
 function ServiceRow({ s, disk, win, open, onToggle }: { s: ServiceDTO; disk?: HealthDTO; win: UptimeWindow; open: boolean; onToggle: () => void }) {
   const c = s.check;
   return (
@@ -239,7 +288,7 @@ function ServiceRow({ s, disk, win, open, onToggle }: { s: ServiceDTO; disk?: He
       <tr className={`clickable ${open ? "row-sel" : ""} ${c.status === "down" ? "row-down" : ""}`} onClick={onToggle}>
         <td>
           <StatusDot c={c} /> {statusText(c, s.device_present)}
-          {c.status === "down" && c.since && <div className="muted small">since {timeAgo(c.since)}</div>}
+          {c.status === "down" && c.since && <div className="muted small">{tr("since {when}", { when: timeAgo(c.since) })}</div>}
         </td>
         <td>
           {s.device_id ? (
@@ -252,22 +301,22 @@ function ServiceRow({ s, disk, win, open, onToggle }: { s: ServiceDTO; disk?: He
         </td>
         <td>
           {s.name}
-          {s.source === "manual" && <span className="badge">config</span>}
-          {c.manual && s.source !== "manual" && <span className="badge">edited</span>}
+          {s.source === "manual" && <span className="badge">{tr("config")}</span>}
+          {c.manual && s.source !== "manual" && <span className="badge">{tr("edited")}</span>}
         </td>
         <td className="mono small">
           {checkText(c)}
           {c.insecure && (
-            <span className="badge badge-warn" title="The TLS certificate isn't verified (self-signed, or not issued for this address)">
-              cert not verified
+            <span className="badge badge-warn" title={tr("The TLS certificate isn't verified (self-signed, or not issued for this address)")}>
+              {tr("cert not verified")}
             </span>
           )}
         </td>
         <td className="small">
           {c.last_ts ? (
             <>
-              <span className={c.last_ok ? "" : "bad"}>{c.last_detail}</span>
-              {c.last_latency_ms !== null && c.last_ok && <span className="muted nowrap"> · {c.last_latency_ms.toFixed(1)} ms</span>}
+              <span className={c.last_ok ? "" : "bad"}>{checkDetail(c.last_detail)}</span>
+              {c.last_latency_ms !== null && c.last_ok && <span className="muted nowrap"> · {tr("{value} ms", { value: tenths(c.last_latency_ms) })}</span>}
               <div className="muted">{timeAgo(c.last_ts)}</div>
             </>
           ) : (
@@ -280,9 +329,9 @@ function ServiceRow({ s, disk, win, open, onToggle }: { s: ServiceDTO; disk?: He
               className="svc-disk"
               href={href({ page: "health", tab: "space" })}
               onClick={(e) => e.stopPropagation()}
-              title={`${disk.kind === "filesystem" ? "Disk space on" : disk.kind === "pool" ? "Pool" : "Storage"} ${disk.name} of ${disk.device_name}`}
+              title={diskTitle(disk)}
             >
-              <UsedBar pct={disk.used_pct} status={disk.status} reasons={disk.reasons} /> {Math.round(disk.used_pct!)}%
+              <UsedBar pct={disk.used_pct} status={disk.status} reasons={disk.reasons} /> {tr("{value}%", { value: Math.round(disk.used_pct!) })}
             </a>
           ) : (
             <span className="muted">—</span>
@@ -339,7 +388,7 @@ function ServicePanel({
   }, [load]);
 
   if (err) return <p className="error">{err}</p>;
-  if (!d) return <p className="muted">Loading…</p>;
+  if (!d) return <p className="muted">{tr("Loading…")}</p>;
   const c = d.check;
   const save = async (edit: ServiceEdit) => {
     try {
@@ -356,56 +405,59 @@ function ServicePanel({
         <div>
           <dl className="facts">
             <div>
-              <dt>Uptime</dt>
+              <dt>{tr("Uptime")}</dt>
               <dd>
-                24 h {fmtPct(d.uptime["24h"])} · 7 d {fmtPct(d.uptime["7d"])} · 30 d {fmtPct(d.uptime["30d"])}
+                {tr("24 h {day} · 7 d {week} · 30 d {month}", {
+                  day: fmtPct(d.uptime["24h"]), week: fmtPct(d.uptime["7d"]), month: fmtPct(d.uptime["30d"]),
+                })}
               </dd>
             </div>
             {d.p95_ms !== null && (
               <div>
-                <dt>p95 latency (24 h)</dt>
-                <dd>{d.p95_ms.toFixed(1)} ms</dd>
+                <dt>{tr("p95 latency (24 h)")}</dt>
+                <dd>{tr("{value} ms", { value: tenths(d.p95_ms) })}</dd>
               </div>
             )}
             <div>
-              <dt>Check</dt>
+              <dt>{tr("Check")}</dt>
               <dd className="mono">
-                {checkText(c)} every {c.interval_s}s, timeout {c.timeout_s}s
-                {c.kind === "http" && ` · expects ${c.expect || "200-499"}`}
+                {tr("{check} every {interval}s, timeout {timeout}s", { check: checkText(c), interval: c.interval_s, timeout: c.timeout_s })}
+                {c.kind === "http" && <> · {tr("expects {status}", { status: c.expect || "200-499" })}</>}
               </dd>
             </div>
             <div>
-              <dt>Found by</dt>
+              <dt>{tr("Found by")}</dt>
               <dd>
-                {d.source === "manual" ? "config file (services.manual)" : "port probe of the guest"}
-                {d.first_seen && ` · first ${timeAgo(d.first_seen)}`}
-                {d.last_seen && d.source !== "manual" && ` · last seen open ${timeAgo(d.last_seen)}`}
+                {d.source === "manual" ? tr("config file ({setting})", { setting: "services.manual" }) : tr("port probe of the guest")}
+                {d.first_seen && <> · {tr("first {when}", { when: timeAgo(d.first_seen) })}</>}
+                {d.last_seen && d.source !== "manual" && <> · {tr("last seen open {when}", { when: timeAgo(d.last_seen) })}</>}
               </dd>
             </div>
             {c.since && (
               <div>
-                <dt>Status since</dt>
-                <dd>{new Date(c.since).toLocaleString()}</dd>
+                <dt>{tr("Status since")}</dt>
+                <dd>{new Date(c.since).toLocaleString(language === "en" ? undefined : language)}</dd>
               </div>
             )}
           </dl>
           <div className="svc-actions">
-            {edits && <button onClick={() => save({ enabled: !c.enabled })}>{c.enabled ? "Disable check" : "Enable check"}</button>}
-            {edits && d.source !== "manual" && <button onClick={() => setEditing((x) => !x)}>{editing ? "Close the editor" : "Edit check"}</button>}
+            {edits && <button onClick={() => save({ enabled: !c.enabled })}>{c.enabled ? tr("Disable check") : tr("Enable check")}</button>}
+            {edits && d.source !== "manual" && <button onClick={() => setEditing((x) => !x)}>{editing ? tr("Close the editor") : tr("Edit check")}</button>}
             {edits && c.manual && d.source !== "manual" && (
-              <button onClick={() => save({ reset: true })} title="Discovery updates the target again (e.g. a new IP)">
-                Hand back to discovery
+              <button onClick={() => save({ reset: true })} title={tr("Discovery updates the target again (e.g. a new IP)")}>
+                {tr("Hand back to discovery")}
               </button>
             )}
             <a className="button" href={href({ page: "services", id })} onClick={(e) => e.stopPropagation()}>
-              Link
+              {tr("Link")}
             </a>
             {edits && d.source !== "manual" && (
               <button
                 onClick={async () => {
-                  const where = d.device_name ? ` on ${d.device_name}` : "";
-                  if (!window.confirm(`Remove "${d.name}"${where} and its history? Rackward won't look for it again. You can bring it back under the list.`))
-                    return;
+                  const question = d.device_name
+                    ? tr('Remove "{name}" on {device} and its history? Rackward won\'t look for it again. You can bring it back under the list.', { name: d.name, device: d.device_name })
+                    : tr('Remove "{name}" and its history? Rackward won\'t look for it again. You can bring it back under the list.', { name: d.name });
+                  if (!window.confirm(question)) return;
                   try {
                     await api.removeService(id);
                     onChanged?.();
@@ -414,9 +466,9 @@ function ServicePanel({
                     setErr(e instanceof Error ? e.message : String(e));
                   }
                 }}
-                title="For a service you don't want checked. It stays removed until you bring it back."
+                title={tr("For a service you don't want checked. It stays removed until you bring it back.")}
               >
-                Remove
+                {tr("Remove")}
               </button>
             )}
           </div>
@@ -430,17 +482,17 @@ function ServicePanel({
           <RoutesCard serviceId={d.id} />
         </div>
         <div>
-          <h4>Recent results</h4>
+          <h4>{tr("Recent results")}</h4>
           <ul className="results">
             {d.results.slice(0, 20).map((r) => (
               <li key={r.ts + r.detail}>
                 <span className={`dot dot-${r.ok ? "up" : "down"}`} />
-                <time className="mono small">{new Date(r.ts).toLocaleTimeString()}</time>
-                <span className={r.ok ? "" : "bad"}>{r.detail}</span>
-                {r.ok && r.latency_ms !== null && <span className="muted small">{r.latency_ms.toFixed(1)} ms</span>}
+                <time className="mono small">{new Date(r.ts).toLocaleTimeString(language === "en" ? undefined : language)}</time>
+                <span className={r.ok ? "" : "bad"}>{checkDetail(r.detail)}</span>
+                {r.ok && r.latency_ms !== null && <span className="muted small">{tr("{value} ms", { value: tenths(r.latency_ms) })}</span>}
               </li>
             ))}
-            {d.results.length === 0 && <li className="muted">No results yet.</li>}
+            {d.results.length === 0 && <li className="muted">{tr("No results yet.")}</li>}
           </ul>
         </div>
       </div>
@@ -475,44 +527,43 @@ function CheckEditor({ c, onSave, onDone }: { c: CheckDTO; onSave: (e: ServiceEd
   return (
     <form className="svc-edit" onSubmit={submit}>
       <label>
-        Kind
+        {tr("Kind")}
         <select value={kind} onChange={(e) => setKind(e.target.value as CheckDTO["kind"])}>
           <option value="http">HTTP(S)</option>
-          <option value="tcp">TCP connect</option>
-          <option value="icmp">ICMP ping</option>
+          <option value="tcp">{tr("TCP connect")}</option>
+          <option value="icmp">{tr("ICMP ping")}</option>
         </select>
       </label>
       <label className="grow">
-        Target
+        {tr("Target")}
         <input value={target} onChange={(e) => setTarget(e.target.value)} className="mono" />
       </label>
       {kind === "http" && (
         <label>
-          Expected status
+          {tr("Expected status")}
           <input value={expect} placeholder="200-499" onChange={(e) => setExpect(e.target.value)} />
         </label>
       )}
       <label>
-        Every (s)
+        {tr("Every (s)")}
         <input type="number" min={5} value={intervalS} onChange={(e) => setIntervalS(e.target.value)} />
       </label>
       <label>
-        Timeout (s)
+        {tr("Timeout (s)")}
         <input type="number" min={1} value={timeoutS} onChange={(e) => setTimeoutS(e.target.value)} />
       </label>
       {kind === "http" && (
         <label className="small">
-          <input type="checkbox" checked={insecure} onChange={(e) => setInsecure(e.target.checked)} /> don't verify the
-          certificate
+          <input type="checkbox" checked={insecure} onChange={(e) => setInsecure(e.target.checked)} /> {tr("don't verify the certificate")}
         </label>
       )}
       <button type="button" className="primary" onClick={() => void saver.flush().then(onDone)}>
-        Done
+        {tc("button", "Done")}
       </button>
       <SaveStatus state={saver.state} error={saver.error} />
-      {saver.invalid && <span className="warn-text small">Not saved until it has a target, runs every 5 s or more and waits 1 s or more.</span>}
+      {saver.invalid && <span className="warn-text small">{tr("Not saved until it has a target, runs every 5 s or more and waits 1 s or more.")}</span>}
       <p className="muted small">
-        Changes save by themselves. An edited check keeps its settings: discovery won't change its target any more.
+        {tr("Changes save by themselves. An edited check keeps its settings: discovery won't change its target any more.")}
       </p>
     </form>
   );

@@ -55,7 +55,7 @@ type Group struct {
 	Type    string `yaml:"type" json:"type"` // rj45 | sfp | sfp+ | sfp28 | qsfp | qsfp+ | qsfp28 | console
 	Count   int    `yaml:"count" json:"count"`
 	Rows    int    `yaml:"rows,omitempty" json:"rows,omitempty"`   // default 1
-	Order   string `yaml:"order,omitempty" json:"order,omitempty"` // sequential | odd-top | even-top (default: 1 row sequential, else odd-top)
+	Order   string `yaml:"order,omitempty" json:"order,omitempty"` // sequential | odd-top | even-top | bottom-up (default: 1 row sequential, else odd-top)
 	Start   int    `yaml:"start,omitempty" json:"start,omitempty"` // number of the first port (labels, {n}); default = its position
 	Cluster int    `yaml:"cluster,omitempty" json:"cluster,omitempty"`
 	Label   string `yaml:"label,omitempty" json:"label,omitempty"`
@@ -63,6 +63,9 @@ type Group struct {
 	// port widths empty before it (decision 0083).
 	Break bool `yaml:"break,omitempty" json:"break,omitempty"`
 	Gap   int  `yaml:"gap,omitempty" json:"gap,omitempty"`
+	// Below draws the group under the one before it, not beside it: the
+	// columns of a switch on a DIN rail (decision 0195).
+	Below bool `yaml:"below,omitempty" json:"below,omitempty"`
 	// PortIndices maps physical sockets to collector port_index values when a
 	// device reserves multiple indices per cage. It does not change the labels.
 	PortIndices []int `yaml:"port_indices,omitempty" json:"port_indices,omitempty"`
@@ -157,9 +160,9 @@ func (l *Layout) Validate() error {
 			if g.Rows > 1 {
 				g.Order = "odd-top"
 			}
-		case "sequential", "odd-top", "even-top":
+		case "sequential", "odd-top", "even-top", "bottom-up":
 		default:
-			return fmt.Errorf("%s.order: %q is not sequential, odd-top or even-top", at, g.Order)
+			return fmt.Errorf("%s.order: %q is not sequential, odd-top, even-top or bottom-up", at, g.Order)
 		}
 		if g.Start < 0 || g.Cluster < 0 {
 			return fmt.Errorf("%s: start and cluster must not be negative", at)

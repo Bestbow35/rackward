@@ -1,6 +1,9 @@
 // Device page (plan §11 screens 2 + 3): facts, the faceplate, what is plugged
 // into each port, the port table (VLANs, PoE, DOM), guests and recent changes.
 // Switches and routers get the full faceplate; servers list their NICs.
+import { hypervisorRole } from "./hostRoles";
+import { RackPlacement } from "./RackPlacement";
+import { t } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   api,
@@ -13,9 +16,10 @@ import {
   guestIdShown,
   guestWord,
 } from "./api";
-import { FaceplateView, portState } from "./Faceplate";
+import { ExtraPorts, FaceplateView, portState } from "./Faceplate";
 import { gearName, gearUnits, useGear, withParts, type Gear, type Parts } from "./gear";
 import { GearFace, sideRows } from "./GearFace";
+import { GearPanel } from "./GearPanel";
 import { GearParts } from "./GearParts";
 import { isDevice, PickStep } from "./GearPicker";
 import { BmcCard } from "./BmcCard";
@@ -255,6 +259,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   // Where it's mounted, if anywhere (decision 0019).
   useEffect(() => {
     let live = true;
+    setWhere(null);
     api
       .racks()
       .then((r) => {
@@ -342,6 +347,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
     load();
   };
 
+  const role = hypervisorRole(d, d.guests);
   const facts: [string, string | undefined][] = [
     ["Name at its source", isRenamed(d) ? d.reported_name || "none" : undefined],
     ["Kind", d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : d.kind],
@@ -349,12 +355,12 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
     ["Reported as", [d.vendor, d.model, d.model_code].filter(Boolean).join(" ") || undefined],
     ["Management IP", d.mgmt_ip],
     ["Hostname", d.hostname],
-    [d.guest_kind === "app" ? "App" : "OS", [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
+    [d.guest_kind === "app" ? t("App") : role?.platform ? t("Hypervisor") : t("OS"), [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
     ["Image", d.image],
     ["Image digest", d.image_digest ? shortDigest(d.image_digest) : undefined],
     ["Serial", d.serial],
     ["MAC", d.macs?.[0]],
-    ["Runs on", d.parent_name],
+    [t("Runs on"), d.guest_kind && !where ? undefined : d.parent_name],
     ["Seen by", d.sources.join(", ")],
     ["First seen", new Date(d.first_seen).toLocaleString()],
     ["Last seen", timeAgo(d.last_seen)],
@@ -460,7 +466,14 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 }}
               />
             )}
-            <FaceplateView blocks={fp.groups} look={fp.look} heightU={fp.height_u} extra={fp.extra} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />
+            {exact?.panel && !ov?.layout ? (
+              <div className="fp gp-front" role="group" aria-label="Front panel">
+                <GearPanel gear={exact} lib={lib} parts={ov?.parts} live={p} itemId={0} w={Math.min(720, window.innerWidth - 64)} h={480} selected={selected ?? undefined} onPort={(_, n) => n && select(n === selected ? null : n)} keys />
+                <ExtraPorts extra={fp.extra ?? []} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />
+              </div>
+            ) : (
+              <FaceplateView blocks={fp.groups} look={fp.look} heightU={fp.height_u} extra={fp.extra} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />
+            )}
             <div className="fp-legend small muted">
               <span><i className="sw st-linked" /> device known</span>
               <span><i className="sw st-up" /> up, nothing identified</span>
@@ -521,7 +534,8 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
             {d.guests.length > 0 && (
               <section className="card">
                 <h3>
-                  {d.guests.some((g) => g.guest_kind === "app") ? "Guests and apps" : "Guests"} ({d.guests.filter((g) => g.present && g.status === "up").length}/{d.guests.length} running)
+                  {role && role.guests.length === d.guests.length && <>{role.platform || t("Hypervisor")} · </>}
+                  {d.guests.some((g) => g.guest_kind === "app") ? t("Guests and apps") : t("Guests")} ({t("{n}/{all} running", { n: d.guests.filter((g) => g.present && g.status === "up").length, all: d.guests.length })})
                 </h3>
                 <table className={`tbl ${d.guests.some((x) => x.usage) ? "guest-tbl no-stack" : ""}`}>
                   {d.guests.some((x) => x.usage) && (
@@ -646,18 +660,12 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
             {!d.guest_kind && <DeviceAssetCard deviceId={d.id} />}
             <RoutesCard deviceId={d.id} />
             <section className="card">
-              <h3>Details</h3>
+              <h3>{t("Details")}</h3>
               <dl className="facts">
                 <div>
-                  <dt>Rack</dt>
+                  <dt>{!where && d.bmc_of ? t("Server") : !where && d.guest_kind ? t("Runs on") : t("Rack")}</dt>
                   <dd>
-                    {where || edits ? (
-                      <a href={href(where ? { page: "racks", device: id } : { page: "racks", mount: id })}>
-                        {where || "Not in a rack — mount it"}
-                      </a>
-                    ) : (
-                      "Not in a rack"
-                    )}
+                    <RackPlacement device={d} where={where} edits={edits} />
                   </dd>
                 </div>
                 {facts

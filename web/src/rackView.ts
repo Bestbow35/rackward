@@ -4,7 +4,27 @@ import type { Asset, CableEnd, ManualDeviceInput, Ports, PowerMeter, PowerReport
 import { tc, tn, tr } from "./i18n";
 import type { Wire, WireEnd } from "./RackCables";
 import { kindNames, type Preset } from "./hardware";
-import { isBox, sameColumn } from "./boxView";
+import { BOX_W, HOLE_PX, isBox, isDin, RAIL_PX, sameColumn } from "./boxView";
+
+/** A rack unit is 1.75 inches high. Scale it to the face, excluding the cabinet and rails. */
+export function unitPitch(inches: Rack["width"], faceWidth: number, compact: boolean): number {
+  return compact ? 30 : Math.round(faceWidth * 1.75 / inches);
+}
+
+/** Unzoomed cabinet width, bay width and pixels per rack unit (per hole in a media box, per rail of a wall with DIN rails).
+ *  `din` is how wide such a wall is drawn. */
+export function rackSize(r: Pick<Rack, "width" | "form">, compact: boolean, din = 0) {
+  const rails = 72; // cabinet padding + both number rails
+  if (isDin(r)) return { W: din + rails, bayW: din, U: RAIL_PX };
+  if (isBox(r)) return { W: BOX_W + rails, bayW: BOX_W, U: HOLE_PX };
+  const W = Math.round(560 * (r.width === 10 ? 0.56 : 1));
+  return { W, bayW: W - rails, U: unitPitch(r.width, W - rails, compact) };
+}
+
+/** The unit under the pointer, counted from the bottom of the bay at its on-screen scale. */
+export function unitAt(units: number, bay: Pick<DOMRect, "bottom" | "height">, y: number): number {
+  return Math.max(1, Math.min(units, Math.floor((bay.bottom - y) / (bay.height / units)) + 1));
+}
 
 // "24 ports" and "2U" in a drawing's name, as the language writes them.
 const portsInName = new RegExp(`\\b\\d+(?=${tn(24, "{n} port", "{n} ports").replace("24", "")}\\b)`);
@@ -276,10 +296,10 @@ export const isShelf = (it: RackItem, look: Preset["look"]) => !it.shelf_id && !
 export const canShelve = (kind: RackItemKind) => !neverOnShelf.has(kind);
 export const onShelf = (r: Rack, shelf: number) => r.items.filter((it) => it.shelf_id === shelf).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
 
-/** How many of a rack's units have something in them, on either side. */
+/** How many of a rack's units have something in them, on either side; how many DIN rails have something on them. */
 export function usedUnits(r: Rack): number {
   const used = new Set<number>();
-  for (const it of r.items) for (let u = it.position; u < it.position + it.height; u++) used.add(u);
+  for (const it of r.items) if (!isDin(r) || it.shelf_id) for (let u = it.position; u < it.position + it.height; u++) used.add(u);
   return used.size;
 }
 
@@ -289,6 +309,7 @@ const overlap = (a: { position: number; height: number }, b: { position: number;
 /** Positions where an item fits, highest first. */
 export function freeStarts(r: Rack, it: Placed, except = 0): number[] {
   const out: number[] = [];
+  if (isDin(r)) return out; // things are clipped on a rail, which holds them like a shelf
   for (let position = r.units - it.height + 1; position >= 1; position--) {
     const here = { position, height: it.height };
     // In a box, things that take different thirds of the width share holes; a rack has its two faces.
@@ -309,7 +330,7 @@ export function canSwap(racks: Rack[], a: RackItem, b: RackItem): boolean {
   if (a.id === b.id || a.shelf_id || b.shelf_id) return false;
   const rackOf = (it: RackItem) => racks.find((q) => q.id === it.rack_id);
   const [ra, rb] = [rackOf(a), rackOf(b)];
-  if (ra && rb && isBox(ra) !== isBox(rb)) return false; // holes and units differ
+  if (ra && rb && (ra.form ?? "") !== (rb.form ?? "")) return false; // holes and units differ
   const same = a.rack_id === b.rack_id && sideOf(a) === sideOf(b) && (a.across ?? "") === (b.across ?? "");
   if (same && a.height !== b.height && (a.position + a.height === b.position || b.position + b.height === a.position)) return true;
   const fits = (x: RackItem, at: RackItem) => {

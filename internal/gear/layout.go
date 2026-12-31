@@ -56,8 +56,8 @@ func (l *Library) plate(g *Gear, parts map[string]string) *faceplate.GearPlate {
 		return nil
 	}
 	p := &faceplate.GearPlate{ID: g.ID, Brand: g.Brand, Model: g.Model, NetBox: g.NetBox, Checked: true,
-		ByOrder: slices.Contains([]string{"server", "storage", "computer"}, g.Kind),
-		Layout:  &faceplate.Layout{Model: g.Model, HeightU: g.U, Look: g.Look}}
+		ByOrder: slices.Contains([]string{"server", "storage", "computer"}, g.Kind), Drawn: g.Panel != nil,
+		Layout: &faceplate.Layout{Model: g.Model, HeightU: g.U, Look: g.Look}}
 	var ports []netPort // the network ports, in the layout's order
 	var keys []string   // the key of every position, console sockets too
 	// One counter for the whole device: a group's numbers go on from the one
@@ -87,7 +87,7 @@ func (l *Library) plate(g *Gear, parts map[string]string) *faceplate.GearPlate {
 				placed = placed[len(b.Ports):]
 				start, _ := strconv.Atoi(b.Ports[0].Label)
 				// Here a cluster is columns, in a layout it is ports.
-				y := faceplate.Group{Type: t, Count: max(x.Count, 1), Rows: x.Rows, Order: x.Order, Start: start, Cluster: x.Cluster * max(x.Rows, 1), Gap: x.Gap, Break: x.Break || first && len(p.Layout.Groups) > 0}
+				y := faceplate.Group{Type: t, Count: max(x.Count, 1), Rows: x.Rows, Order: x.Order, Start: start, Cluster: x.Cluster * max(x.Rows, 1), Gap: x.Gap, NamePattern: x.Names, Below: x.Below && !first, Break: x.Break || first && len(p.Layout.Groups) > 0}
 				if y.Count == 1 && (start == 0 || !isNumber(b.Ports[0].Label)) { // start 0: a port printed "0"
 					y.Label = b.Ports[0].Label
 				}
@@ -117,6 +117,7 @@ func (l *Library) plate(g *Gear, parts map[string]string) *faceplate.GearPlate {
 				pc := &counter{keys: map[string]int{}, numbers: map[string]int{}}
 				for i, x := range part.Front.Groups {
 					x.Break = x.Break || i == 0 && gr.Break
+					x.Below = x.Below && i > 0 || i == 0 && gr.Below
 					add(x, part.Front.Checked, pc, gr.Slot, fittedParts)
 				}
 			}
@@ -144,7 +145,7 @@ func split(gr Group) []Group {
 		x := gr
 		x.Order, x.Count, x.Start, x.Labels, x.Titles = "", 1, start+n-1-i, nil, nil
 		if i > 0 {
-			x.Gap, x.Break = 0, false
+			x.Gap, x.Break, x.Below = 0, false, false
 		}
 		out = append(out, x)
 	}

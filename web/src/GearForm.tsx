@@ -14,7 +14,7 @@ import { kindNames } from "./hardware";
 import { tc, tr } from "./i18n";
 
 const empty: OwnGear = { brand: "", model: "", category: "network", kind: "switch", u: 1, mount: "rack19", front: { checked: true, groups: [{ type: "rj45", speed: "1G", count: 8 }] } };
-const mounts: [Gear["mount"], string][] = [["rack19", tr("19″ rack")], ["rack10", tr("10″ rack")], ["desk", tr("Stands on a shelf")], ["wall", tr("Hangs on a wall")]];
+const mounts: [Gear["mount"], string][] = [["rack19", tr("19″ rack")], ["rack10", tr("10″ rack")], ["desk", tr("Stands on a shelf")], ["wall", tr("Hangs on a wall")], ["din", tr("Clips on a DIN rail")]];
 const speeds = ["100M", "1G", "2.5G", "5G", "10G", "25G", "40G", "100G"];
 const speedName = (s: string) => (s === "100M" ? "100 Mb/s" : `${s.slice(0, -1)} Gb/s`);
 const poes: [string, string][] = [["", tr("No")], ["poe", "PoE"], ["poe+", "PoE+"], ["poe++", "PoE++"], ["poe+++", "PoE+++"], ["poe-in", tr("Powers this device")]];
@@ -338,6 +338,7 @@ function Row({ g, first, gear, onChange }: { g: OwnGroup; first: boolean; gear: 
             <option value="">{tr("1 above 2")}</option>
             <option value="even-top">{tr("2 above 1")}</option>
             <option value="sequential">{tr("Row by row")}</option>
+            <option value="bottom-up">{tr("Row by row, from the bottom")}</option>
           </select>
         </label>
       )}

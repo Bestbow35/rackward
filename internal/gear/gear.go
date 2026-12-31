@@ -35,7 +35,7 @@ type Gear struct {
 	Rank     int       `yaml:"rank,omitempty" json:"rank,omitempty"`     // 1 = most common; 0 = last
 	U        float64   `yaml:"u" json:"u"`                               // rack units; 0 = not made for a rack
 	MM       []float64 `yaml:"mm,flow,omitempty" json:"mm,omitempty"`    // width, depth, height
-	Mount    string    `yaml:"mount" json:"mount"`                       // rack19 | rack10 | desk | wall | board
+	Mount    string    `yaml:"mount" json:"mount"`                       // rack19 | rack10 | desk | wall | din | board
 	Watts    float64   `yaml:"watts,omitempty" json:"watts,omitempty"`   // the most it draws, or gives (UPS)
 	VA       float64   `yaml:"va,omitempty" json:"va,omitempty"`         // UPS
 	PoE      float64   `yaml:"poe,omitempty" json:"poe,omitempty"`       // PoE budget in watts
@@ -44,20 +44,23 @@ type Gear struct {
 	Front    *Face     `yaml:"front,omitempty" json:"front,omitempty"`   //
 	Rear     *Face     `yaml:"rear,omitempty" json:"rear,omitempty"`     //
 	Side     *Face     `yaml:"side,omitempty" json:"side,omitempty"`     // boards: the second edge with sockets
+	Panel    *Panel    `yaml:"panel,omitempty" json:"panel,omitempty"`   // the front as it really looks
 	Source   string    `yaml:"source,omitempty" json:"source,omitempty"` // the page or document the ports come from
 	Seen     string    `yaml:"seen,omitempty" json:"seen,omitempty"`     // page | datasheet | manual | photo | definition
 }
 
 // Part is an add-on for a slot: a network card, a power supply, a controller.
 type Part struct {
-	ID     string  `yaml:"id" json:"id"`
-	Brand  string  `yaml:"brand,omitempty" json:"brand,omitempty"`
-	Name   string  `yaml:"name" json:"name"`
-	Fits   string  `yaml:"fits" json:"fits"` // the Slot.Type it goes in
-	Watts  float64 `yaml:"watts,omitempty" json:"watts,omitempty"`
-	Front  *Face   `yaml:"front,omitempty" json:"front,omitempty"`
-	Source string  `yaml:"source,omitempty" json:"source,omitempty"`
-	Seen   string  `yaml:"seen,omitempty" json:"seen,omitempty"`
+	ID     string    `yaml:"id" json:"id"`
+	Brand  string    `yaml:"brand,omitempty" json:"brand,omitempty"`
+	Name   string    `yaml:"name" json:"name"`
+	Fits   string    `yaml:"fits" json:"fits"` // the Slot.Type it goes in
+	Watts  float64   `yaml:"watts,omitempty" json:"watts,omitempty"`
+	MM     []float64 `yaml:"mm,flow,omitempty" json:"mm,omitempty"` // a module beside its device: width, depth, height
+	Front  *Face     `yaml:"front,omitempty" json:"front,omitempty"`
+	Panel  *Panel    `yaml:"panel,omitempty" json:"panel,omitempty"` // of a module beside its device
+	Source string    `yaml:"source,omitempty" json:"source,omitempty"`
+	Seen   string    `yaml:"seen,omitempty" json:"seen,omitempty"`
 }
 
 // Slot is a place for a part. Its sockets are drawn where the face has a group
@@ -98,7 +101,7 @@ type Group struct {
 	Speed   string   `yaml:"speed,omitempty" json:"speed,omitempty"` // 480M, 1G, 2.5G …
 	Count   int      `yaml:"count,omitempty" json:"count,omitempty"` // default 1
 	Rows    int      `yaml:"rows,omitempty" json:"rows,omitempty"`   // default 1
-	Order   string   `yaml:"order,omitempty" json:"order,omitempty"` // odd-top (default for 2+ rows) | even-top | sequential (row by row) | descending (one row, highest number left)
+	Order   string   `yaml:"order,omitempty" json:"order,omitempty"` // odd-top (default for 2+ rows) | even-top | sequential (row by row) | bottom-up (row by row from the lowest) | descending (one row, highest number left)
 	Start   int      `yaml:"start,omitempty" json:"start,omitempty"` // first printed number; default: goes on from the group before of the same class
 	Key     int      `yaml:"key,omitempty" json:"key,omitempty"`     // number of the first key when it isn't the next free one
 	Label   string   `yaml:"label,omitempty" json:"label,omitempty"` // printed name when it isn't a number
@@ -111,6 +114,7 @@ type Group struct {
 	Break   bool     `yaml:"break,omitempty" json:"break,omitempty"`        // starts the next line down
 	Gap     int      `yaml:"gap,omitempty" json:"gap,omitempty"`            // port widths left empty before it
 	Cluster int      `yaml:"cluster,omitempty" json:"cluster,omitempty"`    // columns between the small gaps
+	Names   string   `yaml:"names,omitempty" json:"names,omitempty"`        // how the device names these ports, when their order doesn't tell which is which: Gi1/{n}
 }
 
 // Socket is what a type of socket is called, and the class its key starts with.
@@ -137,8 +141,8 @@ var (
 	speeds     = []string{"", "100M", "480M", "1G", "2.5G", "5G", "10G", "20G", "25G", "40G", "80G", "100G"}
 	poes       = []string{"", "poe", "poe+", "poe++", "poe+++", "poe-in"}
 	roles      = []string{"", "mgmt", "patch", "pass", "power", "power-out", "in", "serial", "acp"}
-	orders     = []string{"", "odd-top", "even-top", "sequential", "descending"}
-	mounts     = []string{"rack19", "rack10", "desk", "wall", "board"}
+	orders     = []string{"", "odd-top", "even-top", "sequential", "bottom-up", "descending"}
+	mounts     = []string{"rack19", "rack10", "desk", "wall", "din", "board"}
 	seens      = []string{"", "page", "datasheet", "manual", "photo", "definition"}
 	baySizes   = []string{"3.5", "2.5", "1.8", "m.2"}
 	baySides   = []string{"front", "rear", "inside"}
@@ -242,9 +246,18 @@ func (l *Library) PartBlock(id string) *Block {
 	}
 	c := &counter{keys: map[string]int{}, numbers: map[string]int{}}
 	b := Block{Rows: 1, Ports: []Port{}}
-	for _, g := range p.Front.Groups {
+	at, high := 0, 0 // where the group before began, and how many rows are there
+	for i, g := range p.Front.Groups {
 		x := g.place(c)
-		at := len(columns(b))
+		if g.Below && i > 0 {
+			for i := range x.Ports {
+				x.Ports[i].Row += high
+			}
+			x.Rows += high
+		} else {
+			at = len(columns(b))
+		}
+		high = x.Rows
 		for i := range x.Ports {
 			x.Ports[i].Col += at
 		}
@@ -325,6 +338,8 @@ func (gr Group) place(c *counter) Block {
 			p.Row, p.Col = i/cols, i%cols
 		case gr.Order == "even-top":
 			p.Row, p.Col = rows-1-i%rows, i/rows
+		case gr.Order == "bottom-up":
+			p.Row, p.Col = rows-1-i/cols, i%cols
 		default:
 			p.Row, p.Col = i%rows, i/rows
 		}
@@ -403,6 +418,15 @@ func Load(fsys fs.FS) (*Library, error) {
 			return nil, fmt.Errorf("parts.yaml: %s: %w", p.ID, err)
 		}
 		l.Parts[p.ID] = p
+		if p.Panel != nil {
+			b := l.PartBlock(p.ID)
+			if b == nil {
+				b = &Block{}
+			}
+			if err := p.Panel.check(p.MM, b.Ports); err != nil {
+				return nil, fmt.Errorf("parts.yaml: %s: %w", p.ID, err)
+			}
+		}
 	}
 	files, err := fs.Glob(fsys, "*/*.yaml")
 	if err != nil {
@@ -492,12 +516,28 @@ func (l *Library) Check(g *Gear) error {
 		}
 		seen[p.Key] = true
 	}
-	return nil
+	if g.Panel == nil {
+		return nil
+	}
+	own := []Port{} // the sockets in its slots are on the panels of the parts
+	if front := l.Place(g, nil).Front; front != nil {
+		for _, b := range slices.Concat(front.Lines...) {
+			for _, x := range b.Ports {
+				if !strings.Contains(x.Key, ".") {
+					own = append(own, x)
+				}
+			}
+		}
+	}
+	return g.Panel.check(g.MM, own)
 }
 
 func (p *Part) check() error {
 	if !idPattern.MatchString(p.ID) || p.Name == "" || p.Fits == "" {
 		return errors.New("id, name and fits: required")
+	}
+	if len(p.MM) != 0 && len(p.MM) != 3 {
+		return errors.New("mm: width, depth and height")
 	}
 	return p.Front.check(nil)
 }
@@ -520,6 +560,8 @@ func (f *Face) check(slots map[string]bool) error {
 			return fmt.Errorf("%s: unknown speed, poe, role or order", at)
 		case g.Order == "descending" && g.Rows > 1:
 			return fmt.Errorf("%s: descending is for one row", at)
+		case len(g.Names) > 40 || g.Names != "" && g.Count > 1 && !strings.Contains(g.Names, "{n}"):
+			return fmt.Errorf("%s.names: needs {n} where the port number goes", at)
 		case len(g.Labels) > max(g.Count, 1) || len(g.Titles) > max(g.Count, 1) || len(g.Label) > 40:
 			return fmt.Errorf("%s: too many labels, or one is too long", at)
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -74,6 +75,41 @@ func fortiTraffic(w Walk, rows []*ifRow) []model.Traffic {
 		}
 	}
 	return out
+}
+
+// fortiFactory is the address Fortinet devices leave the factory with, to set them up.
+var fortiFactory = netip.MustParsePrefix("192.168.1.99/24")
+
+// fortiAddresses leaves out the factory address of a Fortinet device that isn't used at
+// it. It stays set after the device got an address of its own: on a management port
+// without a cable, or on a FortiSwitch as a second address of "internal". The others
+// have it too, so it would be an IP conflict between all of them. It is kept when the device
+// is read at it, when it is the only address of an interface that is up, beside another one
+// in the same network, and when its interface isn't known.
+func fortiAddresses(addrs []model.Address, rows []*ifRow, mgmtIP string) []model.Address {
+	i := slices.IndexFunc(addrs, func(a model.Address) bool {
+		return a.IP == fortiFactory.Addr().String() && a.PrefixLen == fortiFactory.Bits()
+	})
+	if i < 0 || addrs[i].Interface == "" || addrs[i].IP == mgmtIP {
+		return addrs
+	}
+	port := addrs[i].Interface
+	if slices.ContainsFunc(rows, func(r *ifRow) bool { return r.Name == port && r.OperUp }) {
+		second := false
+		for n, a := range addrs {
+			if n == i || a.Interface != port {
+				continue
+			}
+			if ip, err := netip.ParseAddr(a.IP); err == nil && fortiFactory.Contains(ip) {
+				return addrs
+			}
+			second = true
+		}
+		if !second {
+			return addrs
+		}
+	}
+	return slices.Delete(addrs, i, i+1)
 }
 
 // scrubFortiTrunks replaces the names in the text, and keeps its form.

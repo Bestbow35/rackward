@@ -1,16 +1,17 @@
 // What to be told about (decision 0122): the pure parts of the Alerts page's
 // switches. The list itself comes from the server (internal/alert/topics.go).
 import type { AlertChoices, AlertTopic } from "./api";
+import { tc, tn, tr } from "./i18n";
 
 export type Choice = { on: boolean; notify: string[]; remind_s: number };
 export type Switches = Record<string, Choice>;
 export type Quick = "essential" | "recommended" | "all" | "none";
 
 export const QUICK: { id: Quick; label: string; about: string }[] = [
-  { id: "essential", label: "Serious only", about: "Something is down, or your data or safety is at risk" },
-  { id: "recommended", label: "Recommended", about: "Serious problems, and early signs of them" },
-  { id: "all", label: "Everything", about: "All news too. Expect many messages a day" },
-  { id: "none", label: "Nothing", about: "No messages, except from rules you made yourself" },
+  { id: "essential", label: tc("quick choice", "Serious only"), about: tr("Something is down, or your data or safety is at risk") },
+  { id: "recommended", label: tc("quick choice", "Recommended"), about: tr("Serious problems, and early signs of them") },
+  { id: "all", label: tc("quick choice", "Everything"), about: tr("All news too. Expect many messages a day") },
+  { id: "none", label: tc("quick choice", "Nothing"), about: tr("No messages, except from rules you made yourself") },
 ];
 
 export const topicsOf = (c: AlertChoices): AlertTopic[] => c.categories.flatMap((x) => x.topics);
@@ -51,22 +52,22 @@ export function before(c: AlertChoices, set: Switches): Switches {
   return Object.fromEntries(topicsOf(c).filter((t) => set[t.id]).map((t) => [t.id, { on: t.on, notify: t.notify, remind_s: t.remind_s }]));
 }
 
-/** Words people look for that aren't in the texts. */
+/** Extra search terms by category, including technical names people may type. */
 const ALSO: Record<string, string> = {
-  services: "website web page port http ssh plex app",
-  guests: "vm virtual machine lxc container docker proxmox",
-  devices: "host computer phone camera printer switch router wifi wireless access point ap",
-  network: "wan lan isp internet cable ethernet dhcp pihole adguard speed",
-  storage: "hdd ssd nvme smart zfs raid space full drive nas",
-  backups: "snapshot replication pbs restore copy",
-  power: "electricity outage ups battery temperature heat fan psu idrac ilo",
-  security: "hacker attack ssh password cve vulnerability port forward exposed",
-  media: "plex jellyfin emby tofa holyarrs sonarr radarr seerr download torrent movie show",
-  upkeep: "version upgrade release firmware config setting change warranty source error",
+  services: tr("website web page port http ssh plex app"),
+  guests: tr("vm virtual machine lxc container docker proxmox"),
+  devices: tr("host computer phone camera printer switch router wifi wireless access point ap"),
+  network: tr("wan lan isp internet cable ethernet dhcp pihole adguard speed"),
+  storage: tr("hdd ssd nvme smart zfs raid space full drive nas"),
+  backups: tr("snapshot replication pbs restore copy"),
+  power: tr("electricity outage ups battery temperature heat fan psu idrac ilo"),
+  security: tr("hacker attack ssh password cve vulnerability port forward exposed"),
+  media: tr("plex jellyfin emby tofa holyarrs sonarr radarr seerr download torrent movie show"),
+  upkeep: tr("version upgrade release firmware config setting change warranty source error"),
 };
 
-/** "Wi-Fi" is found by "wifi". */
-const plain = (s: string) => s.toLowerCase().replace(/(\w)-(?=\w)/g, "$1");
+/** Match “Wi-Fi” with “wifi” and “réseau” with “reseau”. */
+const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/(\w)[-‑](?=\w)/g, "$1");
 
 /** Whether a topic matches what was typed: every word is somewhere in it or its group. */
 export function matches(q: string, group: { id: string; label: string; help: string }, t: AlertTopic): boolean {
@@ -91,5 +92,5 @@ export function search(c: AlertChoices, q: string): AlertChoices["categories"] {
 
 export function often(t: AlertTopic, days: number): string {
   if (t.past === 0) return "";
-  return t.past === 1 ? `Happened once in the last ${days} days` : `Happened ${t.past} times in the last ${days} days`;
+  return tn(t.past, "Happened once in the last {days} days", "Happened {n} times in the last {days} days", { days });
 }

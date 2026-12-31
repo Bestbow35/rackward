@@ -269,6 +269,9 @@ func TestGearMatchesSpec(t *testing.T) {
 			t.Errorf("part %s: no spec in gear/specs.yaml", id)
 			continue
 		}
+		if !slices.Equal(p.MM, s.MM) {
+			t.Errorf("part %s: mm: gear %v, spec %v", id, p.MM, s.MM)
+		}
 		var d *Drawn
 		if p.Front != nil {
 			d = l.draw(&Gear{}, p.Front, nil, &counter{keys: map[string]int{}, numbers: map[string]int{}})
@@ -367,8 +370,10 @@ func TestKeysStay(t *testing.T) {
 // netboxDiffers are models whose port counts were checked and are right,
 // though NetBox's library has others. Every line says why.
 var netboxDiffers = map[string]string{
-	"cisco-sg300-28":  "ports 27 and 28 have a copper socket and a cage each; NetBox lists the cage only",
-	"ubiquiti-ups-2u": "NetBox counts the two surge-protected pass-through jacks as ports",
+	"cisco-sg300-28":                         "ports 27 and 28 have a copper socket and a cage each; NetBox lists the cage only",
+	"rockwell-automation-1783-bms20cgn":      "NetBox lists all 20 as copper; ports 17 and 18 are cages, and the two gigabit ones have a cage and a copper socket each",
+	"rockwell-automation-1783-hms4sg8eg4cgn": "NetBox lists 16; the four combination ports have a cage and a copper socket each, and 5 to 8 are cages",
+	"ubiquiti-ups-2u":                        "NetBox counts the two surge-protected pass-through jacks as ports",
 }
 
 // TestGearAgreesWithNetBox is a second opinion: the device type library counts
