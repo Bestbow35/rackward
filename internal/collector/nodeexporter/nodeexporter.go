@@ -79,7 +79,7 @@ func New(c config.NodeExporter, log *slog.Logger) (*Collector, error) {
 		return nil, fmt.Errorf("node_exporter: %w", err)
 	}
 	user, pass := c.Username, c.Password
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: callTimeout,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: callTimeout,
 		Auth: func(r *http.Request) {
 			if user != "" || pass != "" {
 				r.SetBasicAuth(user, pass)

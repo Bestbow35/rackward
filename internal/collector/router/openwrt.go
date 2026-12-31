@@ -110,7 +110,7 @@ func NewOpenWrt(c config.OpenWrt, log *slog.Logger) (*OpenWrt, error) {
 	if err != nil {
 		return nil, err
 	}
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 10 * time.Second, AllowWrite: []string{"POST /ubus"}})
 	if err != nil {
 		return nil, err

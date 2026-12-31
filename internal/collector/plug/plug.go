@@ -82,7 +82,7 @@ func New(c config.SmartPlug, log *slog.Logger) (*Collector, error) {
 	if user == "" && c.Password != "" {
 		user = "admin"
 	}
-	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: callTimeout}
+	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: callTimeout}
 	basic := o
 	if c.Password != "" {
 		basic.Auth = func(r *http.Request) { r.SetBasicAuth(user, c.Password) }

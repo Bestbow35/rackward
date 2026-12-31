@@ -82,7 +82,7 @@ func New(c config.MSA, log *slog.Logger) (*Collector, error) {
 	for _, cmd := range append(append([]string{}, always...), withHealth...) {
 		only = append(only, "/api/"+cmd)
 	}
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: 45 * time.Second,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: 45 * time.Second,
 		OldTLS: true, OnlyPaths: only})
 	if err != nil {
 		return nil, err

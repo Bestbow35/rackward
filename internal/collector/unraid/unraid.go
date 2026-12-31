@@ -125,7 +125,7 @@ func New(c config.Unraid, log *slog.Logger) (*Collector, error) {
 		return nil, fmt.Errorf("url must be http(s)://host, got %q", c.URL)
 	}
 	key := c.APIKey
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 15 * time.Second, AllowWrite: []string{"POST /graphql"},
 		Auth: func(r *http.Request) { r.Header.Set("x-api-key", key) }})
 	if err != nil {

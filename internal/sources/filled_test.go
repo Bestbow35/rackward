@@ -22,7 +22,7 @@ func TestFilledFormsAreAccepted(t *testing.T) {
 		for _, f := range k.Fields {
 			example, _, _ := strings.Cut(f.Placeholder, " ")
 			switch {
-			case f.Type == "bool":
+			case f.Type == "bool", f.Name == "cert_sha256": // filled in by the certificate check, if at all
 			case f.Default != nil:
 				m[f.Name] = f.Default
 			case f.Secret:

@@ -554,6 +554,9 @@ type Common struct {
 	URL      string `yaml:"url"`
 	Insecure bool   `yaml:"insecure"` // skip TLS verification; logged as a warning
 	CAFile   string `yaml:"ca_file"`
+	// CertSHA256 remembers the server's certificate by its SHA-256: only that
+	// one is accepted, and Insecure and CAFile aren't used (decision 0204).
+	CertSHA256 string `yaml:"cert_sha256"`
 }
 
 // UniFi is a UniFi OS console or self-hosted controller.

@@ -315,7 +315,7 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
   }, [draft]);
   const editing = d.editing !== undefined;
 
-  const input = (insecure?: boolean) => {
+  const input = (box: Box) => {
     const secrets: Record<string, string> = {};
     for (const [k, v] of Object.entries(d.secrets)) if (v !== "") secrets[k] = v;
     const fields: Record<string, string | boolean> = {};
@@ -325,8 +325,11 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
       if (v !== undefined && v !== "" && v !== false) fields[f.name] = v;
     }
     // The certificate check may have set the box after this draw.
-    if (insecure === true) fields.insecure = true;
-    else if (insecure === false) delete fields.insecure;
+    if (box.set) {
+      delete fields.insecure;
+      delete fields.cert_sha256;
+      if (box.set.pin) fields.cert_sha256 = box.set.pin;
+    }
     return { name: d.name.trim(), kind: d.kind, fields, secrets };
   };
   const problemFor = (name: string) => problems.find((p) => p.field === name)?.message;
@@ -336,7 +339,7 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
     setProblems([]);
     try {
       const box = await cert.settle(String(d.fields.url ?? ""));
-      const r = await api.testSource(input(box.insecure));
+      const r = await api.testSource(input(box));
       setTest(r);
       setProblems(r.problems ?? []);
       const name = r.name;
@@ -358,10 +361,10 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
     setProblems([]);
     try {
       const box = await cert.settle(String(d.fields.url ?? ""));
-      // Verification is never turned off unseen: show why first, save on the next press.
-      if (box.turnedOff) return;
-      if (editing) await api.editSource(d.editing!, input(box.insecure));
-      else await api.addSource(input(box.insecure));
+      // A certificate is never remembered unseen: show it first, save on the next press.
+      if (box.look) return;
+      if (editing) await api.editSource(d.editing!, input(box));
+      else await api.addSource(input(box));
       kept.clear();
       onSaved();
     } catch (x) {
@@ -400,22 +403,33 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
                     type="checkbox"
                     checked={d.fields[f.name] === true}
                     onChange={(e) => {
-                      if (tls) cert.chose();
-                      setD({ ...d, fields: { ...d.fields, [f.name]: e.target.checked } });
+                      const fields = { ...d.fields, [f.name]: e.target.checked };
+                      if (tls) {
+                        cert.chose();
+                        // A remembered certificate would count instead of the box.
+                        if (e.target.checked) delete fields.cert_sha256;
+                      }
+                      setD({ ...d, fields });
                     }}
                   />{" "}
                   {f.label}
                   {f.help && <span className="muted"> · {f.help}</span>}
                 </label>
                 {tls && (
-                  <p className={`small sp-cert ${cert.tone}`} role="status">
-                    {cert.checking ? "Checking the certificate…" : cert.message}
-                  </p>
+                  <CertificateNote
+                    cert={cert}
+                    pin={String(d.fields.cert_sha256 ?? "")}
+                    off={d.fields.insecure === true}
+                    onRemember={(pin) => {
+                      cert.took();
+                      setD((cur) => ({ ...cur, fields: { ...cur.fields, insecure: false, cert_sha256: pin } }));
+                    }}
+                  />
                 )}
               </div>
             );
           }
-          const wide = f.name === "url" || f.name === "target" || f.secret;
+          const wide = f.name === "url" || f.name === "cert_sha256" || f.name === "target" || f.secret;
           return (
             <label key={f.name} className={wide ? "ms-wide" : ""} htmlFor={id}>
               {f.label}
@@ -449,7 +463,14 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
                   placeholder={f.placeholder ?? (f.type === "number" && f.default !== undefined ? String(f.default) : undefined)}
                   onChange={(e) => {
                     const fields = { ...d.fields, [f.name]: e.target.value };
-                    if (f.name === "url" && cert.moved(e.target.value)) delete fields.insecure;
+                    if (f.name === "url" && cert.moved(e.target.value)) {
+                      delete fields.insecure;
+                      delete fields.cert_sha256;
+                    }
+                    if (f.name === "cert_sha256") {
+                      cert.chose();
+                      if (e.target.value.trim() !== "") fields.insecure = false;
+                    }
                     setD({ ...d, fields });
                   }}
                   onBlur={f.name === "url" ? (e) => void cert.settle(e.target.value) : undefined}
@@ -513,15 +534,16 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
 }
 
 interface Box {
-  /** What the checkbox is now to be; undefined = as it is drawn. */
-  insecure?: boolean;
-  /** This call's wait ended with verification being turned off. */
-  turnedOff: boolean;
+  /** What the check just made of the certificate settings; undefined = as drawn. */
+  set?: { pin: string };
+  /** The check ended during this call with a certificate to remember: show it before saving. */
+  look: boolean;
 }
 
-/** Sets "Don't verify the TLS certificate" from what the address presents
- *  (decision 0049): when the address is typed or changed, never over a tick
- *  made by hand, and not for a saved source until its address changes. */
+/** Reads the certificate an address presents (decisions 0049, 0204): when the
+ *  address is typed or changed, one this host can't trust is remembered. Never
+ *  over a choice made by hand, and not for a saved source until its address
+ *  changes or its certificate is asked for. */
 function useCertificate(draft: Draft, kind: SourceKind, setD: Dispatch<SetStateAction<Draft>>) {
   const applies = kind.fields.some((f) => f.name === "insecure") && kind.fields.some((f) => f.name === "url");
   const [result, setResult] = useState<CertificateCheck | null>(null);
@@ -535,50 +557,64 @@ function useCertificate(draft: Draft, kind: SourceKind, setD: Dispatch<SetStateA
     setChecking(false);
   }, [draft]);
 
-  const settle = (address: string): Promise<Box> => {
-    const url = address.trim();
+  const read = (url: string, apply: boolean): Promise<Box> => {
     const s = state.current;
-    if (!applies || url === "") return Promise.resolve({ turnedOff: false });
-    if (url === s.url) return s.pending ?? Promise.resolve({ turnedOff: false });
     s.url = url;
     setChecking(true);
     const current = () => state.current === s && s.url === url; // not overtaken by another address
-    const pending = api.checkCertificate(url).then(
+    const pending = api.checkCertificate(kind.kind, url).then(
       (r): Box => {
-        if (!current()) return { turnedOff: false };
+        if (!current()) return { look: false };
         s.pending = null;
         setResult(r);
         setChecking(false);
-        if (r.insecure === null || s.byHand) return { turnedOff: false };
-        const on = r.insecure;
-        s.auto = on;
-        setD((prev) => ({ ...prev, fields: { ...prev.fields, insecure: on } }));
-        return { insecure: on, turnedOff: on };
+        if (!apply || r.insecure === null || s.byHand) return { look: false };
+        const pin = r.remember ? (r.sha256 ?? "") : "";
+        s.auto = pin !== "";
+        setD((prev) => ({ ...prev, fields: { ...prev.fields, insecure: false, cert_sha256: pin } }));
+        return { set: { pin }, look: pin !== "" };
       },
-      // The check is a help: when it fails, the box is left to the person.
+      // The check is a help: when it fails, the settings are left to the person.
       (): Box => {
         if (current()) {
           s.pending = null;
-          s.url = "";
+          if (apply) s.url = "";
           setChecking(false);
         }
-        return { turnedOff: false };
+        return { look: false };
       },
     );
     s.pending = pending;
     return pending;
   };
+  const settle = (address: string): Promise<Box> => {
+    const url = address.trim();
+    const s = state.current;
+    if (!applies || url === "") return Promise.resolve({ look: false });
+    if (url === s.url) return s.pending ?? Promise.resolve({ look: false });
+    return read(url, true);
+  };
 
   return {
     settle,
+    /** Read the certificate again, only to show it. */
+    look: () => void read(state.current.url, false),
+    /** There's an https address to read it from. */
+    canLook: applies && !checking && /^https:/i.test(state.current.url),
+    result,
     checking,
     message: result?.message ?? (applies && draft.editing === undefined ? "Set for you once you've typed the address." : ""),
     tone: checking || !result ? "muted" : result.state === "trusted" ? "ok" : result.state === "none" ? "muted" : "warn-text",
-    /** The box was clicked: it's theirs from now on. */
+    /** The settings were changed by hand: they're theirs from now on. */
     chose: () => {
       state.current.byHand = true;
     },
-    /** The address is being changed. True = the box was set for the old one: clear it. */
+    /** The certificate shown was taken: it belongs to this address, like one the check remembered. */
+    took: () => {
+      state.current.byHand = false;
+      state.current.auto = true;
+    },
+    /** The address is being changed. True = the settings were made for the old one: clear them. */
     moved: (address: string) => {
       const s = state.current;
       if (address.trim() === s.url) return false;
@@ -592,6 +628,61 @@ function useCertificate(draft: Draft, kind: SourceKind, setD: Dispatch<SetStateA
     },
   };
 }
+
+/** What is known about the address's certificate, with what can be done about it. */
+export function CertificateNote({ cert, pin, off, onRemember }: {
+  cert: { checking: boolean; canLook: boolean; message: string; tone: string; result: CertificateCheck | null; look: () => void };
+  pin: string;
+  /** "Don't verify" is ticked. */
+  off: boolean;
+  onRemember: (pin: string) => void;
+}) {
+  const seen = cert.result?.sha256 ?? "";
+  const same = seen !== "" && plainHex(seen) === plainHex(pin);
+  // Remembered before, and the server now shows another one: say so before anything else.
+  const changed = pin !== "" && seen !== "" && !same;
+  const trusted = cert.result?.state === "trusted";
+  const offer = !cert.checking && !trusted && seen !== "" && !same;
+  return (
+    <div className="sp-cert small">
+      <p className={changed && !trusted ? "bad" : off && seen !== "" ? "warn-text" : cert.tone} role="status">
+        {cert.checking
+          ? "Checking the certificate…"
+          : changed && trusted
+            ? "The server now has a certificate this host trusts, so the remembered one isn't needed any more."
+            : changed
+              ? "The server presents another certificate than the remembered one. Remember the new one only if you know why it changed: it was renewed, or the device was reset or replaced."
+              : same && cert.result?.state !== "untrusted"
+                ? "The server presents the remembered certificate."
+                : off && seen !== ""
+                  ? "Any certificate is accepted now, so Rackward can't tell this server from an impostor. Remembering the certificate is safer."
+                  : cert.message}
+      </p>
+      {!cert.checking && !trusted && seen !== "" && (
+        <p>
+          It presents <code className="sp-fingerprint">{seen}</code>
+        </p>
+      )}
+      {offer && (
+        <button type="button" onClick={() => onRemember(seen)}>
+          Remember this certificate
+        </button>
+      )}
+      {changed && trusted && !cert.checking && (
+        <button type="button" onClick={() => onRemember("")}>
+          Verify it as usual
+        </button>
+      )}
+      {!cert.result && cert.canLook && (
+        <button type="button" onClick={cert.look}>
+          Check the certificate
+        </button>
+      )}
+    </div>
+  );
+}
+
+const plainHex = (s: string) => s.replace(/[^0-9a-f]/gi, "").toLowerCase();
 
 /** The step-by-step guide beside the form (decision 0027). */
 function GuidePanel({ kind, guide }: { kind: SourceKind; guide: SourceGuide }) {

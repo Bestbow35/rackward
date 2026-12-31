@@ -14,6 +14,9 @@ source carries; set it to the new number with the release's section.
 - **Racks:** a detailed drawing for the Synology DS1019+.
 - **IP addresses: name a subnet.** Give one that has no name a name, or change one that says little, like "dhcp": click the pencil next to it under *Subnets*. Empty the field to go back to the name its
   source gives it. Nothing changes on your router. (Contributed by dsmitty166.)
+- **Self-signed certificates are remembered.** When you add a source whose device signs its own certificate, Rackward used to stop checking it. Now it shows the certificate's
+  fingerprint, to compare with your browser's, and from then on accepts only that one: no password or key is sent to a server that presents another. Sources you already have work
+  as before; open one and press *Check the certificate* to remember its certificate. In `config.yaml` it is `cert_sha256`, for actions too. (Contributed by pepo72.)
 
 ## v1.37.0 — 2026-12-31
 

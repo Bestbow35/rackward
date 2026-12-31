@@ -141,7 +141,7 @@ func New(c config.Kubernetes, log *slog.Logger) (*Client, error) {
 			}
 			token = strings.TrimSpace(string(b))
 		}
-		if caFile == "" && !c.Insecure {
+		if caFile == "" && !c.Insecure && c.CertSHA256 == "" {
 			if _, err := os.Stat(inClusterCAPath); err == nil {
 				caFile = inClusterCAPath
 			}
@@ -154,11 +154,12 @@ func New(c config.Kubernetes, log *slog.Logger) (*Client, error) {
 	}
 
 	opts := httpx.Options{
-		Collector: c.Name,
-		Insecure:  c.Insecure,
-		CAFile:    caFile,
-		Log:       log,
-		Timeout:   20 * time.Second,
+		Collector:  c.Name,
+		Insecure:   c.Insecure,
+		CAFile:     caFile,
+		CertSHA256: c.CertSHA256,
+		Log:        log,
+		Timeout:    20 * time.Second,
 	}
 	if token != "" {
 		opts.Auth = func(r *http.Request) {
@@ -180,7 +181,8 @@ func New(c config.Kubernetes, log *slog.Logger) (*Client, error) {
 
 	out := &Client{name: c.Name, base: base, namespaces: nsFilter, hc: hc}
 	if out.prometheus = strings.TrimRight(strings.TrimSpace(c.Prometheus), "/"); out.prometheus != "" {
-		// Its own client: the cluster's token isn't sent to Prometheus.
+		// Its own client: the cluster's token isn't sent to Prometheus. Nor is the
+		// remembered certificate used: that one is the API server's.
 		if out.pc, err = httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: 10 * time.Second}); err != nil {
 			return nil, err
 		}

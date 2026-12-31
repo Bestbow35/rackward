@@ -78,7 +78,7 @@ func newManager(kind string, c config.DockerManager, log *slog.Logger, o httpx.O
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return nil, fmt.Errorf("url must be http(s)://host[:port], got %q", c.URL)
 	}
-	o.Collector, o.Insecure, o.CAFile, o.Log, o.Timeout = c.Name, c.Insecure, c.CAFile, log, 15*time.Second
+	o.Collector, o.Insecure, o.CAFile, o.CertSHA256, o.Log, o.Timeout = c.Name, c.Insecure, c.CAFile, c.CertSHA256, log, 15*time.Second
 	hc, err := httpx.New(o)
 	if err != nil {
 		return nil, err

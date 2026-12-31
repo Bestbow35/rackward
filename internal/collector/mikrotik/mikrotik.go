@@ -93,12 +93,13 @@ func New(c config.MikroTik, log *slog.Logger) (*Collector, error) {
 	}
 	user, pass := c.Username, c.Password
 	hc, err := httpx.New(httpx.Options{
-		Collector: c.Name,
-		Insecure:  c.Insecure,
-		CAFile:    c.CAFile,
-		Log:       log,
-		Timeout:   15 * time.Second,
-		Auth:      func(r *http.Request) { r.SetBasicAuth(user, pass) },
+		Collector:  c.Name,
+		Insecure:   c.Insecure,
+		CAFile:     c.CAFile,
+		CertSHA256: c.CertSHA256,
+		Log:        log,
+		Timeout:    15 * time.Second,
+		Auth:       func(r *http.Request) { r.SetBasicAuth(user, pass) },
 		// A monitor command with once="" reads state; it changes nothing.
 		AllowWrite: []string{"POST " + monitorPath},
 	})

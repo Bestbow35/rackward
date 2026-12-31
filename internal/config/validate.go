@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector/httpx"
 )
 
 // validator collects problems with field paths, e.g. "collectors.proxmox[0].url: ...".
@@ -24,6 +26,24 @@ func (v *validator) bad(path, format string, args ...any) {
 
 func (v *validator) warn(path, format string, args ...any) {
 	v.warnings = append(v.warnings, path+": "+fmt.Sprintf(format, args...))
+}
+
+// tls checks how an address's certificate is judged and reports whether
+// verification is off: with a remembered certificate it isn't (decision 0204).
+func (v *validator) tls(path, certSHA256, address string, insecure bool) (off bool) {
+	if certSHA256 == "" {
+		return insecure
+	}
+	if _, err := httpx.ParseFingerprint(certSHA256); err != nil {
+		v.bad(path+".cert_sha256", "%s", err)
+	}
+	if insecure {
+		v.warn(path+".insecure", "not used: only the certificate in cert_sha256 is accepted")
+	}
+	if u, err := url.Parse(address); err == nil && slices.Contains([]string{"http", "tcp", "unix"}, u.Scheme) {
+		v.warn(path+".cert_sha256", "not used: the address isn't https")
+	}
+	return false
 }
 
 func (v *validator) required(path, value string) {
@@ -156,7 +176,7 @@ func (c *Config) validateCollectors(v *validator) {
 		if err == nil && u.User != nil {
 			v.warn(path+".url", "the address carries a login: put the username and password in their own settings")
 		}
-		if cm.Insecure {
+		if v.tls(path, cm.CertSHA256, cm.URL, cm.Insecure) {
 			v.warn(path+".insecure", "TLS certificate verification is disabled")
 		}
 	}
@@ -210,7 +230,7 @@ func (c *Config) validateCollectors(v *validator) {
 			// SwitchOS has no HTTPS; this is expected, but the operator should know.
 			v.warn(p+".url", "SwitchOS supports only plain HTTP (digest auth): keep its management on a trusted VLAN")
 		}
-		if x.Insecure {
+		if v.tls(p, x.CertSHA256, x.URL, x.Insecure) {
 			v.warn(p+".insecure", "TLS certificate verification is disabled")
 		}
 		if x.Password == "" {
@@ -449,7 +469,7 @@ func (c *Config) validateCollectors(v *validator) {
 		if x.URL == "" || err != nil || !slices.Contains([]string{"tcp", "unix", "http", "https"}, u.Scheme) {
 			v.bad(p+".url", "must be tcp://host:port, unix:///path, or http(s)://, got %q", x.URL)
 		}
-		if x.Insecure {
+		if v.tls(p, x.CertSHA256, x.URL, x.Insecure) {
 			v.warn(p+".insecure", "TLS certificate verification is disabled")
 		}
 	}
@@ -470,7 +490,7 @@ func (c *Config) validateCollectors(v *validator) {
 				v.bad(p+".prometheus", "must be http(s)://host:port, got %q", x.Prometheus)
 			}
 		}
-		if x.Insecure {
+		if v.tls(p, x.CertSHA256, x.URL, x.Insecure) {
 			v.warn(p+".insecure", "TLS certificate verification is disabled")
 		}
 	}
@@ -567,7 +587,7 @@ func (c *Config) validateCollectors(v *validator) {
 		} else if u.Scheme == "http" && x.Password != "" {
 			v.warn(p+".url", "plain http: the password is sent unencrypted")
 		}
-		if x.Insecure {
+		if v.tls(p, x.CertSHA256, x.URL, x.Insecure) {
 			v.warn(p+".insecure", "TLS certificate verification is disabled")
 		}
 	}
@@ -587,7 +607,7 @@ func (c *Config) validateCollectors(v *validator) {
 			v.warn(p+".url", "plain http: the password is sent unencrypted (plugs have no HTTPS)")
 		}
 		v.oneOf(p+".type", x.Type, "auto", "shelly", "tasmota")
-		if x.Insecure {
+		if v.tls(p, x.CertSHA256, x.URL, x.Insecure) {
 			v.warn(p+".insecure", "TLS certificate verification is disabled")
 		}
 	}

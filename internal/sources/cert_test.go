@@ -68,16 +68,16 @@ func TestCheckCertificate(t *testing.T) {
 	t.Cleanup(plain.Close)
 	later, earlier := now.AddDate(1, 0, 0), now.AddDate(0, -1, 0)
 
-	yes, no := true, false
+	no := false
 	for _, c := range []struct {
 		name, url, state string
 		insecure         *bool
 		says             string
 	}{
 		{"trusted", serve(true, later, "127.0.0.1"), CertTrusted, &no, "trusted"},
-		{"self-signed", serve(false, later, "127.0.0.1"), CertUntrusted, &yes, "impostor"},
-		{"self-signed, other name", serve(false, later, ""), CertUntrusted, &yes, "Self-signed"},
-		{"self-signed, expired", serve(false, earlier, "127.0.0.1"), CertUntrusted, &yes, "Self-signed"},
+		{"self-signed", serve(false, later, "127.0.0.1"), CertUntrusted, &no, "compare the fingerprint"},
+		{"self-signed, other name", serve(false, later, ""), CertUntrusted, &no, "Self-signed"},
+		{"self-signed, expired", serve(false, earlier, "127.0.0.1"), CertUntrusted, &no, "Self-signed"},
 		{"trusted, other name", serve(true, later, ""), CertWrongName, &no, "nas-01.lab.example"},
 		{"trusted, expired", serve(true, earlier, "127.0.0.1"), CertExpired, &no, "2026-05-01"},
 		{"http", "http://10.0.0.5", CertNone, &no, "no certificate"},
@@ -91,6 +91,13 @@ func TestCheckCertificate(t *testing.T) {
 		if got.State != c.state || !same || !strings.Contains(got.Message, c.says) {
 			t.Errorf("%s: state %q, insecure %v, message %q; want %q, %v, …%q…",
 				c.name, got.State, got.Insecure, got.Message, c.state, c.insecure, c.says)
+		}
+		// Only a certificate this host can't trust is remembered unasked; whatever was read can be.
+		if got.Remember != (c.state == CertUntrusted) {
+			t.Errorf("%s: remember = %v", c.name, got.Remember)
+		}
+		if read := c.state != CertNone && c.state != CertUnreachable; read != (got.SHA256 != "") {
+			t.Errorf("%s: fingerprint %q", c.name, got.SHA256)
 		}
 	}
 }

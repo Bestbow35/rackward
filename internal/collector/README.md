@@ -11,7 +11,7 @@ Contract for every subpackage:
 - Raw file names are relative paths (`stat/device.json`, `nodes/<node>/network.json`, `sys.b`)
   — they are also the fixture layout under `testdata/<kind>/<variant>/`.
 - Honour `ctx` on every request; use `httpx` (per-request timeout, TLS verify on, `insecure`
-  logged as a warning, non-GET requests refused unless allow-listed, digest/basic/header auth).
+  logged as a warning, `cert_sha256` accepts one certificate only (decision 0204: pass it wherever `insecure` goes), non-GET requests refused unless allow-listed, digest/basic/header auth).
 - Export `WireType(file) any` for JSON sources: the fixture scrubber re-encodes captures through
   these types (dropping every unread field). Tag identifying strings `scrub:"name|host|label|serial"`.
 - Keys (`Device.Key`) only need to be unique within one snapshot; `correlate` assigns IDs.

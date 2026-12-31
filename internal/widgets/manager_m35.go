@@ -76,7 +76,7 @@ func (m *Manager) arrs(ctx context.Context) ([]Lent, error) {
 			if u, err := url.Parse(conf.URL); err == nil && u.Host != "" {
 				name += " (" + u.Host + ")"
 			}
-			add(Lent{Name: name, Kind: w.Slug, URL: conf.URL, Insecure: conf.Insecure,
+			add(Lent{Name: name, Kind: w.Slug, URL: conf.URL, Insecure: conf.Insecure, CertSHA256: conf.CertSHA256,
 				Fields: map[string]string{"api_key": conf.In("key")}})
 		}
 	}

@@ -53,7 +53,7 @@ func NewGenieACS(c config.GenieACS, log *slog.Logger) (*GenieACS, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: 20 * time.Second}
+	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: 20 * time.Second}
 	if c.Username != "" {
 		o.Auth = func(r *http.Request) { r.SetBasicAuth(c.Username, c.Password) }
 	}

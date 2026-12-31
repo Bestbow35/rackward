@@ -35,8 +35,11 @@ type Options struct {
 	Collector string // instance name, for log lines
 	Insecure  bool   // skip TLS verification (logged as a warning)
 	CAFile    string // extra CA bundle (PEM)
-	Timeout   time.Duration
-	Log       *slog.Logger
+	// CertSHA256, when set, is the fingerprint of the only certificate accepted
+	// (ParseFingerprint). It takes the place of Insecure and CAFile (decision 0204).
+	CertSHA256 string
+	Timeout    time.Duration
+	Log        *slog.Logger
 
 	// AllowWrite lists "METHOD /path" pairs that may be sent although they are
 	// not GET/HEAD — e.g. a login POST, or a read-only monitor command. Every
@@ -78,7 +81,7 @@ type Options struct {
 	// Cookies keeps a cookie jar (session logins).
 	Cookies bool
 	// Transport replaces the network under the read-only guard and the auth
-	// hooks (tests: a recording server). Nil = TCP with Insecure / CAFile.
+	// hooks (tests: a recording server). Nil = TCP with Insecure / CAFile / CertSHA256.
 	Transport http.RoundTripper
 	// UnixSocket sends every request over this Unix socket instead of TCP
 	// (a local Docker socket: M14). The request URL's host is then ignored.
@@ -91,8 +94,8 @@ type Credentials struct {
 }
 
 // TLSConfig is the TLS setup New uses: verification on, o.CAFile added to
-// the system roots, verification off only with o.Insecure (not logged here:
-// New logs it). For non-HTTP transports such as a WebSocket dialer.
+// the system roots, only the remembered certificate with o.CertSHA256, and
+// verification off only with o.Insecure (not logged here: New logs it). For non-HTTP transports such as a WebSocket dialer.
 func TLSConfig(o Options) (*tls.Config, error) {
 	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
 	if o.CAFile != "" {
@@ -109,7 +112,11 @@ func TLSConfig(o Options) (*tls.Config, error) {
 		}
 		tlsCfg.RootCAs = pool
 	}
-	if o.Insecure {
+	if o.CertSHA256 != "" {
+		if err := pin(tlsCfg, o.CertSHA256); err != nil {
+			return nil, err
+		}
+	} else if o.Insecure {
 		tlsCfg.InsecureSkipVerify = true //nolint:gosec // opt-in per collector, logged by New
 	}
 	if o.OldTLS {
@@ -127,7 +134,8 @@ func AllowOldTLS(c *tls.Config) {
 	}
 }
 
-// New builds a client. TLS verification stays on unless o.Insecure.
+// New builds a client. TLS verification stays on unless o.Insecure; with
+// o.CertSHA256 only that certificate is accepted.
 func New(o Options) (*http.Client, error) {
 	log := o.Log
 	if log == nil {
@@ -137,7 +145,7 @@ func New(o Options) (*http.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	if o.Insecure {
+	if o.Insecure && o.CertSHA256 == "" {
 		log.Warn("TLS certificate verification disabled", "collector", o.Collector)
 	}
 	base := http.DefaultTransport.(*http.Transport).Clone()

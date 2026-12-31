@@ -24,7 +24,7 @@ type traefik struct {
 
 // NewTraefik builds a Traefik collector.
 func NewTraefik(c config.Traefik, log *slog.Logger) (collector.Collector, error) {
-	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: 10 * time.Second}
+	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: 10 * time.Second}
 	if c.Username != "" || c.Password != "" {
 		u, p := c.Username, c.Password
 		o.Auth = func(r *http.Request) { r.SetBasicAuth(u, p) }

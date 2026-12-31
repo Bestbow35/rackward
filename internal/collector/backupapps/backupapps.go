@@ -75,7 +75,7 @@ func newCollector(kind string, c config.BackupApp, log *slog.Logger, o httpx.Opt
 	if log == nil {
 		log = slog.Default()
 	}
-	o.Collector, o.Insecure, o.CAFile, o.Log, o.Timeout = c.Name, c.Insecure, c.CAFile, log, callTimeout
+	o.Collector, o.Insecure, o.CAFile, o.CertSHA256, o.Log, o.Timeout = c.Name, c.Insecure, c.CAFile, c.CertSHA256, log, callTimeout
 	hc, err := httpx.New(o)
 	if err != nil {
 		return nil, err
