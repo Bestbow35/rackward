@@ -40,13 +40,14 @@ interface Options {
   fullBoxOf: (n: DeviceNode) => Box; // with all the room it wants, for a real front that is small now
   hiddenWiFi: () => Promise<HiddenWiFi>;
   onUnread: (e: unknown, what: string) => void; // those couldn't be read, so this wasn't done
+  onOutdated: () => void; // what was changed in the editor doesn't fit the zones any more
   inTurn: InTurn;
   /** Whether it was saved. If not, the map is back to what the server has. */
   commit: (zones: MapZone[], moved: Map<string, Point>, label: string, followers?: Map<string, Point>) => Promise<boolean>;
 }
 
 /** Frames are a projection of the device layout. Only a completed edit reaches the store. */
-export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, problem, issues, clearSelection, boxOf, fullBoxOf, hiddenWiFi, onUnread, inTurn, commit }: Options) {
+export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, problem, issues, clearSelection, boxOf, fullBoxOf, hiddenWiFi, onUnread, onOutdated, inTurn, commit }: Options) {
   const flow = useReactFlow();
   const edits = useCanEdit();
   const zones = topo?.zones ?? EMPTY;
@@ -119,10 +120,11 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
   };
   const put = async (submitted: MapZone, opened?: MapZone) => {
     let z = zoneFromEditor(zones, submitted, opened);
-    if (!z) return false;
+    if (!z) return (onOutdated(), false);
     const old = zones.find((p) => p.id === submitted.id);
     // Initial placement encloses the assigned cards wherever they already are.
-    const drawn = new Map(shown.filter((n) => !n.hidden).map((n) => [n.id, boxOf(n)])); // `boxes` has none without a zone or the editor
+    // Not where a zone that is being dragged would take them. `boxes` has none without a zone or the editor.
+    const drawn = new Map(shown.filter((n) => !n.hidden).map((n) => [n.id, boxOf({ ...n, position: positions.get(n.id) ?? n.position })]));
     if (!old || !old.members.length) z = { ...z, ...around(z.members.flatMap((id) => drawn.get(id) ?? []), z) };
     const pins = new Map<string, Point>();
     let row = 0;
@@ -177,7 +179,9 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
     inspect(null);
     return (await commit(assignZone(zones, id, to), moved, label, followers)) ? label : undefined;
   };
+  const settle = (m: ZoneMotion) => setMotion((now) => (now === m ? null : now)); // another drag can have begun
   const move = async (m: ZoneMotion) => {
+    settle(m); // from here on the zone itself is there
     // The preview may have started on a frame that has since been rolled back.
     let frame = bounds.get(m.id);
     if (!frame || (m.resize && tree.collapsed.has(m.id))) return false;
@@ -243,9 +247,9 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
       onFold(next);
     },
     move: (m, done) => {
-      setMotion(done ? null : m);
-      if (!done || !m || (!m.dx && !m.dy)) return;
-      void inTurn(() => latest.current.move(m));
+      if (!done || !m || (!m.dx && !m.dy)) return setMotion(done ? null : m);
+      setMotion(m); // it stays where it was put while it waits for its turn
+      void inTurn(() => latest.current.move(m)).finally(() => settle(m));
     },
   };
   const render = (edges: MapEdge[]): ZoneNode[] => {

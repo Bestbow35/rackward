@@ -29,10 +29,20 @@ export function remember(steps: Step[], step: Step) {
   if (steps.length > MOST) steps.shift();
 }
 
-/** Takes back what was remembered of a change that couldn't be saved. The steps before it stay. */
+/** Takes one step out. The others stay. */
 export function forget(steps: Step[], step: Step) {
   const at = steps.indexOf(step);
   if (at >= 0) steps.splice(at, 1);
+}
+
+/** Takes back what was remembered of a change that was refused. What came after it was remembered with the places it gave
+ * the cards (`moved`): undoing that mustn't put them there. */
+export function neverMade(steps: Step[], step: Step, moved: Map<string, Point>) {
+  for (const { before } of steps.slice(steps.indexOf(step) + 1)) for (const [id, p] of moved) {
+    const at = before.at.get(id);
+    if (at && samePoint(at, p)) before.at.set(id, step.before.at.get(id) ?? null);
+  }
+  forget(steps, step);
 }
 
 /** The map after a change of the layout was refused: `was` before it, `made` with it, `now` with what came after. Only what

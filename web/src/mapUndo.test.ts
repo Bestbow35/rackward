@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { MapCard, WiFiGroup } from "./api";
-import { back, forget, remember, type Snapshot, type Step } from "./mapUndo";
+import type { MapCard, Point, WiFiGroup } from "./api";
+import { back, forget, neverMade, remember, type Snapshot, type Step } from "./mapUndo";
 
 const group = (ap_id: string, x: Partial<WiFiGroup> = {}): WiFiGroup => ({ ap_id, by: "columns", count: 2, gap_x: 10, gap_y: 10, dx: 0, dy: 120, out: [], ...x });
 const snap = (at: Record<string, [number, number] | null>, groups: WiFiGroup[] = []): Snapshot => ({
@@ -60,4 +60,23 @@ it("forgets a change that couldn't be saved, and keeps the one before it", () =>
   expect(steps).toEqual([good]);
   forget(steps, bad); // already undone meanwhile
   expect(steps).toEqual([good]);
+});
+
+describe("a change that was refused", () => {
+  const at = (ups: Point | null, nas: Point) => ({ at: new Map([["ups", ups], ["nas", nas]]), groups: [] });
+  it("leaves its places in nothing that was remembered since", () => {
+    const [from, to, nas] = [{ x: 0, y: 900 }, { x: 18, y: 68 }, { x: 5, y: 5 }];
+    const old: Step = { label: "old", before: at(to, nas) };
+    const bad: Step = { label: "UPS to Room A", before: at(from, nas) };
+    const drag: Step = { label: "Moved nas", before: at(to, nas) };
+    const later: Step = { label: "Moved ups", before: at({ x: 300, y: 300 }, nas) };
+    const steps = [old, bad, drag, later];
+    neverMade(steps, bad, new Map([["ups", to]]));
+    expect(steps).toEqual([old, drag, later]);
+    expect(steps.map((s) => s.before.at.get("ups"))).toEqual([to, from, { x: 300, y: 300 }]);
+    bad.before.at.set("ups", null); // it had no place of its own
+    const again: Step = { label: "Moved nas", before: at(to, nas) };
+    neverMade([bad, again], bad, new Map([["ups", to]]));
+    expect(again.before.at.get("ups")).toBeNull();
+  });
 });

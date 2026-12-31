@@ -12,7 +12,7 @@ source carries; set it to the new number with the release's section.
   place where it fits. A front above a zone it isn't in stays clear of that zone's frame. Wi-Fi devices no longer take the room of a front, which made it shrink. A device put in a collapsed
   zone no longer lands on a server whose lists were turned on while the zone was collapsed. (Contributed by dsmitty166.)
 - **A zone change that can't be saved leaves nothing behind:** it is no longer half saved along with the next change. When Rackward can't check where the hidden Wi-Fi devices are, it tries
-  once more, and then says so instead of putting a card on top of one. *Undo* waits for a change that is still being saved. (Found by Eltarius, contributed by dsmitty166.)
+  once more, and then says so instead of putting a card on top of one. *Undo* waits for a change that is still being saved, and can be tried again if it fails itself. (Found by Eltarius, contributed by dsmitty166 and Eltarius.)
 
 ## v1.36.0 — 2026-12-31
 

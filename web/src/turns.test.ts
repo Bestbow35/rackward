@@ -66,6 +66,13 @@ describe("edits that take turns", () => {
       expect(history).toEqual(first ? ["older", "a"] : ["older"]);
     },
   );
+  it("undoes what was changed after a refused edit without a turn", async () => {
+    const inTurn = takeTurns(async () => true);
+    const history = ["older", "dragged a card"];
+    void inTurn(async () => false);
+    expect(await undoInTurn(inTurn, async () => !!history.pop(), true)).toBe(true);
+    expect(history).toEqual(["older"]);
+  });
   it("does nothing once the map is gone", async () => {
     let ran = false;
     await takeTurns(async () => false)(async () => (ran = true));

@@ -18,9 +18,10 @@ export function takeTurns(ready: () => Promise<boolean>): InTurn {
 }
 
 /** Undo belongs to the last edit in the queue, even if an earlier edit is still on screen.
- * A refused edit must not cause Undo to take back the change before it. */
-export function undoInTurn(inTurn: InTurn, undo: () => Promise<boolean>) {
-  return inTurn(async (_, before) => before && !before.done ? false : undo());
+ * A refused edit must not cause Undo to take back the change before it. `later` is when something was changed
+ * after it without a turn, such as a card that was dragged: then Undo is for that, whatever came of the edit. */
+export function undoInTurn(inTurn: InTurn, undo: () => Promise<boolean>, later = false) {
+  return inTurn(async (_, before) => before && !before.done && !later ? false : undo());
 }
 
 /** Waits until React has drawn everything set before the call. False when the component is gone. */

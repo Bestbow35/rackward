@@ -42,14 +42,18 @@ to load and can't be read even on a second try, nothing changes and
 the map says so.
 
 Zone edits and **Undo** take turns. Dragging gives an immediate preview.
-On release the move or resize waits for earlier edits to finish. Each
-edit applies the requested change to the latest layout. For example,
-renaming a zone leaves its membership alone.
+On release the move or resize waits for earlier edits to finish, and the
+zone stays where it was put. Each edit applies the requested change to
+the latest layout. For example, renaming a zone leaves its membership
+alone. If what was changed in the editor doesn't fit any more, such as a
+device from a zone that is still locked, nothing of it is saved and the
+map says so.
 
 If a change can't be saved, the map goes back to what the server has,
 without a step to undo. **Undo** queued behind a refused change leaves
-earlier edits alone. If saving the undo itself fails, the same zone
-edit is still available to undo.
+earlier edits alone, but takes back a card that was dragged after it. If
+saving the undo itself fails, the same zone edit is still available to
+undo.
 
 Moving a card across a border leaves its membership alone. The assignment
 follows the device ID through port changes and temporary absences.

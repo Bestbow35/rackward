@@ -64,7 +64,7 @@ import {
 } from "./layout";
 import { GRID, snap, type Box, type Guide } from "./snap";
 import { findsHardware, impactView, onMap, pathToRouter, problemsOf, portTag, problemView, uplinks, vlanView, type Mark, type Problem, type View, type VLANView } from "./mapLens";
-import { forget, history, refuse, remember, undoStep, type Snapshot, type Step } from "./mapUndo";
+import { forget, history, neverMade, refuse, remember, undoStep, type Snapshot, type Step } from "./mapUndo";
 import { takeTurns, twice, undoInTurn, useDrawn } from "./turns";
 import { CableCard, FoldPanel, LensBar, ViewMenu, vlanName } from "./MapTools";
 import { summary } from "./ImpactCard";
@@ -669,6 +669,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const allDrawn = useDrawn();
   const topoShown = useRef(topo);
   topoShown.current = topo;
+  const later = useRef<Step | undefined>(undefined); // what was changed without a turn after the last edit that takes one
   const inTurn = useRef(takeTurns(async () => {
     setTopo(topoRef.current);
     // The map can have been left in the meantime. What it showed last is good, unless it changed since.
@@ -1051,6 +1052,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     if (!edits) return; // nothing is saved, so there is nothing to undo
     const step = { label, before, key, zoneEdit };
     remember(history, step);
+    if (!zoneEdit) later.current = step;
     setSteps(history.length);
     return step;
   }, [edits]);
@@ -1092,8 +1094,10 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     return out;
   }, [roomOf]);
   const zones = useMapZones({
-    boxOf, fullBoxOf, hiddenWiFi: hiddenWiFiAt, inTurn,
+    boxOf, fullBoxOf, hiddenWiFi: hiddenWiFiAt,
+    inTurn: (edit) => ((later.current = undefined), inTurn(edit)),
     onUnread: (e, what) => (e instanceof HttpError && e.status === 401 ? handleAuthError(e) : say(what, false)),
+    onOutdated: () => say(tr("Zones have changed since this edit. Kept the current layout."), false),
     topo, cards: deviceCards, stand, issues, collapsed, selected: open,
     problem: lens?.kind === "problems" ? problems[problemAt]?.nodes : undefined,
     onFold: (next) => {
@@ -1123,7 +1127,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       try {
         await saveLayout(moved, next, [], followers);
       } catch (e) {
-        if (step) (forget(history, step), setSteps(history.length));
+        if (step) (neverMade(history, step, moved), setSteps(history.length));
         await load().finally(() => handleAuthError(e));
         return false;
       }
@@ -1486,7 +1490,11 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     await load();
     return saved;
   };
-  const undo = () => undoInTurn(inTurn, undoNow);
+  const undo = () => {
+    const last = later.current;
+    later.current = undefined;
+    return undoInTurn(inTurn, undoNow, !!last && last === history.at(-1));
+  };
   const undoRef = useRef(undo);
   undoRef.current = undo;
   useEffect(() => {
