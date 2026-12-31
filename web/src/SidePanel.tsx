@@ -14,6 +14,7 @@ import { href } from "./route";
 import { kindLabel } from "./DeviceNodeView";
 import { DeviceIcon } from "./DevicePictureView";
 import { KindIcon } from "./KindIcon";
+import { DeviceHardware, usePlacement } from "./HardwareViews";
 import { PortPanel } from "./PortPanel";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
 import { Icon } from "./Icons";
@@ -140,7 +141,9 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     setMine((x) => x + 1);
     onChanged();
   };
-  const hasPorts = (nodes.find((n) => n.id === id)?.ports ?? 0) > 0;
+  const node = nodes.find((n) => n.id === id);
+  const placement = usePlacement(node && !node.bmc_of ? id : undefined);
+  const hasPorts = (node?.ports ?? 0) > 0 || !!placement?.item.gear || !!(node?.model && !node.bmc_of);
 
   useEffect(() => {
     let live = true;
@@ -242,7 +245,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   );
   const isSwitch = ["switch", "router", "unmanaged"].includes(d.kind);
   const panel =
-    ports && (ports.faceplate?.groups.length || ports.ports.some((p) => p.physical)) ? (
+    ports?.device_id === id && (ports.faceplate?.groups.length || ports.ports.some((p) => p.physical)) ? (
       <section className="sp-sec">
         <h3>
           {isSwitch ? t("Front panel") : t("Network ports")} <span className="live-tag">{t("live")}</span>
@@ -252,13 +255,15 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
             </span>
           )}
         </h3>
-        <PortPanel data={ports} behind={behind} onDevice={onSelect} />
+        <PortPanel key={d.id} device={d} mount={placement?.item} data={ports} behind={behind} onDevice={onSelect} />
       </section>
     ) : portsErr ? (
       <section className="sp-sec">
         <h3>{t("Ports")}</h3>
         <p className="error small">{t("Couldn't read its ports: {error}", { error: portsErr })}</p>
       </section>
+    ) : !d.guest_kind && !d.bmc_of ? (
+      <DeviceHardware key={d.id} device={d} mount={placement?.item} live={ports?.device_id === id ? ports : undefined} />
     ) : null;
   const details = (
     <section className="sp-sec">

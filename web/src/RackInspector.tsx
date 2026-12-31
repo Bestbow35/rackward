@@ -2,7 +2,7 @@
 // hardware (health, power, cables, guests), or what needs a look when nothing
 // is selected. Only the selected server loads its guest list.
 import { useEffect, useState } from "react";
-import { api, guestWord, type DeviceDetail, type PowerMeter, type PowerReport, type Rack, type RackItem, type TopoNode } from "./api";
+import { api, guestWord, type DeviceDetail, type Ports, type PowerMeter, type PowerReport, type Rack, type RackItem, type TopoNode } from "./api";
 import { hypervisorRole } from "./hostRoles";
 import { statusOf } from "./DeviceNodeView";
 import { speedText } from "./cables";
@@ -13,7 +13,8 @@ import { isDin, rails, thingsOn } from "./boxView";
 import { Icon } from "./Icons";
 import { duration, watts } from "./PowerPage";
 import type { Wire, WireEnd } from "./RackCables";
-import { href } from "./route";
+import { href, navigate } from "./route";
+import { HardwareViews } from "./HardwareViews";
 import { useCanEdit } from "./role";
 
 const statusText = { up: tc("status", "Up"), down: tc("status", "Down"), unknown: tr("Status unknown"), nodata: tr("No data"), gone: tr("Not seen any more") };
@@ -59,11 +60,12 @@ function ServerGuests({ id, scan }: { id: string; scan: number }) {
   return device?.id === id ? <Hypervisor device={device} /> : null;
 }
 
-export function RackInspector({ scan, item, rack, node, preset, wires, routeText, power, ups, mgmt, place, endText, onPick, onClose, onEdit, onMove, onDuplicate, onMap }: {
+export function RackInspector({ scan, item, rack, node, preset, wires, routeText, power, ups, mgmt, place, endText, onPick, onClose, onEdit, onMove, onDuplicate, onMap, live }: {
   scan: number;
   item: RackItem;
   rack: Rack;
   node?: TopoNode;
+  live?: Ports;
   preset: Preset;
   wires: Wire[]; // every wire drawn
   routeText: (w: Wire) => string; // the whole run a wire belongs to, in one line
@@ -125,6 +127,8 @@ export function RackInspector({ scan, item, rack, node, preset, wires, routeText
         <p className="muted small">{tr("Not linked to a device, so it isn't on the map and there is no live status.")}
           {edits && ` ${onMap ? tr("Edit it to link one, or add it to the map.") : tr("Edit it to link one.")}`}</p>
       )}
+      <HardwareViews item={item} node={node} preset={preset} live={live} mgmt={mgmt} ups={ups}
+        onSelect={node ? (port) => navigate({ page: "device", id: node.id, port }) : undefined} />
       <dl className="rk-insp-tiles">
         <div>
           <dd>{place}</dd>

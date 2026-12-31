@@ -6880,6 +6880,20 @@ h3 .health-sum {
   font-weight: 500;
   line-height: 1.15;
 }
+.rk-wait {
+  display: block;
+  height: 100%;
+  align-content: center;
+  padding-inline: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .rk-item:hover:not(:disabled) {
   background: none;
   filter: brightness(1.12);
