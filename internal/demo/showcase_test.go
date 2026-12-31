@@ -67,6 +67,9 @@ func TestShowcaseOnTheDemo(t *testing.T) {
 	if err := demo.SeedAssets(ctx, st, time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	if err := demo.SeedIPRecords(ctx, st, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	srv := httptest.NewServer(api.New(api.Deps{Log: log, Store: st, Data: st, Auth: api.AuthConfig{Mode: api.AuthNone},
 		Power: api.PowerSetup{Currency: "EUR"}}))
 	t.Cleanup(srv.Close)

@@ -760,6 +760,19 @@ type ipamIP struct {
 		Source   string `json:"source"`
 	} `json:"lease"`
 	Conflict bool `json:"conflict"`
+	Record   *struct {
+		Name   string `json:"name"`
+		Status string `json:"status"`
+	} `json:"record"`
+}
+
+// written is what someone wrote down about the address: a name, and whether
+// it is in use or planned. The rest isn't for programs (decision 0199).
+func (x ipamIP) written() any {
+	if x.Record == nil {
+		return nil
+	}
+	return O{{"name", x.Record.Name}, {"status", x.Record.Status}}
 }
 
 type ipamReport struct {
@@ -811,6 +824,7 @@ func findTool(ctx context.Context, r Reader, a args) (O, error) {
 	}
 	ids := []string{}
 	var subnet, lease O
+	var written any
 	consider := func(x ipamIP, sub O) {
 		hit := ip != nil && x.IP == ip.String()
 		if mac != "" && x.Lease != nil && normMAC(x.Lease.MAC) == mac {
@@ -830,6 +844,9 @@ func findTool(ctx context.Context, r Reader, a args) (O, error) {
 		if x.Lease != nil && lease == nil {
 			lease = O{{"ip", x.IP}, {"hostname", x.Lease.Hostname}, {"mac", x.Lease.MAC}, {"reserved", x.Lease.Static},
 				{"expires", x.Lease.Expires}, {"from", x.Lease.Source}}
+		}
+		if ip != nil && x.IP == ip.String() {
+			written = x.written()
 		}
 		if x.Conflict {
 			subnet = append(subnet, F{"conflict", "this address is in an open IP conflict"})
@@ -868,7 +885,7 @@ func findTool(ctx context.Context, r Reader, a args) (O, error) {
 		}
 		found = append(found, o)
 	}
-	out := O{{"address", addr}, {"subnet", subnet}, {"lease", lease}, {"devices", found}}
+	out := O{{"address", addr}, {"subnet", subnet}, {"lease", lease}, {"written_down", written}, {"devices", found}}
 	if len(found) == 0 {
 		out = append(out, F{"summary", "no device Rackward knows has this address"})
 	}

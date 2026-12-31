@@ -54,7 +54,7 @@ func (m mcpReader) Get(ctx context.Context, path string) ([]byte, error) {
 		return nil, err
 	}
 	req.RemoteAddr = "127.0.0.1:0"
-	req = req.WithContext(context.WithValue(req.Context(), sessionKey, "mcp"))
+	req = req.WithContext(forProgram(context.WithValue(req.Context(), sessionKey, "mcp")))
 	if _, pattern := m.mux.Handler(req); !mcpRoutes[pattern] {
 		return nil, fmt.Errorf("mcp: %s is not a route the MCP server reads", u.Path)
 	}

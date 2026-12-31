@@ -20,7 +20,8 @@ package** (`TestImportsNothingOfRackward`), so it can't reach `internal/actions`
   names before IDs, empty fields left out), returned both as `structuredContent` and as JSON text. Lists page with
   `limit` (default 20, ≤ 100) and `cursor`/`next_cursor` (an offset); single-object sections list ≤ 40 then "N more".
   A bad argument, an unknown device or a refused read is the tool's answer (`isError: true`), not a protocol error; an
-  unknown tool is `-32602`. Notes flagged `secret_warning` have their text withheld.
+  unknown tool is `-32602`. Notes flagged `secret_warning` have their text withheld. `find` and `ipam` give an address'
+  `written_down`: its name and status (decision 0199).
 - `Bridge` (`rackward mcp`): stdio ↔ POST, one message per line. Sets `Authorization`, `Accept`, `MCP-Protocol-Version`
   (from `_meta`, or the version a legacy `initialize` agreed on), `Mcp-Method`, `Mcp-Name`. An HTTP refusal without a
   JSON-RPC body becomes a `-32603` error with the request's ID; notifications get no line. Logs to stderr only.

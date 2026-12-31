@@ -3393,6 +3393,22 @@ ends, and the **next free address outside the pool** (for a static address), wit
 the ISP's: only the router's address is shown. Addresses no subnet explains are listed under *Outside every known
 subnet*.
 
+**All addresses** is one list of every address, with its name, description, use, subnet, asset record and where
+Rackward knows it from. Search it, filter it (*Discovered*, *By hand*, *Planned*, one subnet), or take it along as a CSV
+file for a spreadsheet.
+
+**Write an address down** (optional) when Rackward can't see it, or to say what it's for:
+- *Add address* starts with the next free address of a subnet. Give it a name or a description, and if you like who to
+  ask, a device with its interface, or a MAC address. It saves by itself.
+- *Add a description* does the same for a discovered address.
+- *Planned* keeps an address for later: it isn't offered as free, and doesn't count as in use. When something shows up on
+  it, the list says "seen now" and you can mark it as in use.
+- For an address that DHCP hands out, what you write stays with the address, not with the device that has it today.
+
+It's kept in Rackward only. Your router and DHCP server aren't changed, and a scan never changes what you wrote: if
+another device is on the address, the list shows both. View-only users can read it all; API tokens and AI assistants get
+only the name and whether it's in use or planned.
+
 **IP conflicts:** when two or more devices seen in the same cycle (and not reported down: a stopped VM's
 configured address isn't on the network) carry one address, Rackward raises **`ip_conflict`** at once, and
 **`ip_conflict_cleared`** once it's been gone for `gone_after_cycles` cycles. Both are notices, one

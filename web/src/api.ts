@@ -2515,7 +2515,7 @@ export interface IconHit {
 
 // --- IPAM + VLAN matrix (M16, decision 0031; internal/ipam) ---
 
-export type IPUse = "gateway" | "reserved" | "dynamic" | "pool" | "static";
+export type IPUse = "gateway" | "reserved" | "dynamic" | "pool" | "static" | "planned";
 
 export interface IPDeviceRef {
   id: string;
@@ -2537,6 +2537,36 @@ export interface IPRow {
   sources: string[];
   last_seen?: string;
   conflict?: boolean;
+  record?: IPRecord;
+}
+
+/** What someone wrote down about an address (decision 0199), next to what was found there. */
+export interface IPRecord {
+  id: number;
+  name?: string;
+  status: "in_use" | "planned";
+  description?: string;
+  contact?: string; // who to ask about it
+  device_id?: string;
+  device_name?: string;
+  device_gone?: boolean; // not in the inventory any more
+  interface?: string;
+  mac?: string;
+  seen?: boolean; // something is on the address now
+  match?: "expected" | "different"; // what is there against what was written down
+  updated_at?: string;
+  updated_by?: string;
+}
+
+export interface IPRecordInput {
+  ip: string;
+  name: string;
+  description: string;
+  contact: string;
+  status: IPRecord["status"];
+  device_id: string; // "" = none
+  interface: string;
+  mac: string;
 }
 
 export interface IPRange {
@@ -2560,7 +2590,8 @@ export interface SubnetDTO {
   ipv6?: boolean;
   size: number;
   used: number;
-  counts: Record<IPUse, number>;
+  planned?: number;
+  counts: Record<Exclude<IPUse, "planned">, number>;
   ips: IPRow[];
   free: IPRange[];
   next_free?: string;
@@ -3727,6 +3758,10 @@ export const api = {
   dnsServers: (device?: string) =>
     call<{ servers: DNSServerDTO[] }>("GET", "/api/dns" + (device ? `?device=${encodeURIComponent(device)}` : "")).then((r) => r.servers ?? []),
   ipam: () => call<IPAMReport>("GET", "/api/ipam"),
+  addressesURL: "/api/ipam.csv",
+  addIPRecord: (x: IPRecordInput) => call<{ id: number }>("POST", "/api/ip-records", x),
+  saveIPRecord: (id: number, x: IPRecordInput) => call<void>("PUT", `/api/ip-records/${id}`, x),
+  removeIPRecord: (id: number) => call<void>("DELETE", `/api/ip-records/${id}`),
   exposure: () => call<ExposureReport>("GET", "/api/exposure"),
   acceptExposure: (key: string, accepted: boolean, note = "") => call<void>("PUT", "/api/exposure/accepted", { key, accepted, note }),
   acceptHealth: (h: Pick<HealthDTO, "device_id" | "kind" | "name">, accepted: boolean, note = "") =>

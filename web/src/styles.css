@@ -10908,6 +10908,80 @@ button.copy-btn.ip-copy {
   color: var(--ink);
   background: color-mix(in srgb, var(--ink) 10%, var(--panel));
 }
+.ip-use-planned {
+  color: var(--ink);
+  background: none;
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -1px;
+}
+.ip-uses {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  display: flex;
+}
+.ip-uses .badge {
+  margin: 0;
+}
+.badge.ip-hand {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.ip-all td {
+  vertical-align: top;
+}
+.ip-said {
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 420px;
+  display: flex;
+}
+.ip-text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+button.ip-add {
+  color: var(--muted);
+  font-weight: 400;
+}
+button.ip-edit {
+  color: var(--muted);
+  background: none;
+  box-shadow: none;
+  border: 0;
+  flex: none;
+  padding: 2px 4px;
+}
+button.ip-edit:hover {
+  color: var(--accent);
+}
+.ip-csv {
+  margin-left: auto;
+}
+@media (max-width: 700px) {
+  .ip-filter {
+    flex-wrap: wrap;
+  }
+  .ip-filter button {
+    padding-inline: 7px;
+  }
+}
+.ip-more {
+  padding: 4px 16px 12px;
+}
+.ip-about {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  display: flex;
+}
+.ip-note {
+  font-weight: 400;
+}
+.ip-only {
+  margin: 0;
+}
 
 /* --- VLAN matrix (M16) --------------------------------------------------------- */
 .vm-devs {
