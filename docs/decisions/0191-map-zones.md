@@ -36,13 +36,20 @@ at the size it will be drawn. A device that was drawn in another card,
 such as a client in a folded group, only gets its earlier place back if
 that is still free. A real front (decision 0195) that is small now, for
 want of room below it, gets a place with room for all of it. If there is
-none, it goes where it fits as it is. If the hidden Wi-Fi devices can't
-be read, even on a second try, nothing changes and the map says so.
+none, it goes where it fits as it is. Placement reserves the same space
+for a Wi-Fi client whether it is visible or hidden. If clients have yet
+to load and can't be read even on a second try, nothing changes and
+the map says so.
+
+Zone edits and **Undo** take turns. Dragging gives an immediate preview.
+On release the move or resize waits for earlier edits to finish. Each
+edit applies the requested change to the latest layout. For example,
+renaming a zone leaves its membership alone.
 
 If a change can't be saved, the map goes back to what the server has,
-without a step to undo. Assigning a device, creating, removing or
-locking a zone, and **Undo** take turns: each starts from what came of
-the one before it.
+without a step to undo. **Undo** queued behind a refused change leaves
+earlier edits alone. If saving the undo itself fails, the same zone
+edit is still available to undo.
 
 Moving a card across a border leaves its membership alone. The assignment
 follows the device ID through port changes and temporary absences.

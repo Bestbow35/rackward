@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MapZone, TopoNode, Topology } from "./api";
 import { refuse } from "./mapUndo";
-import { takeTurns, twice } from "./turns";
+import { takeTurns, twice, undoInTurn } from "./turns";
 
 /** A map that is drawn a while after it changes, and a server that refuses some saves. */
 function map() {
@@ -48,6 +48,24 @@ describe("edits that take turns", () => {
     await ask();
     expect(told).toEqual([undefined, { done: true }, { done: false }, { done: false }, undefined]);
   });
+  it.each([[false, true], [true, false], [true, true], [false, false]])(
+    "undo waits for the last queued edit (first saved: %s, second saved: %s)", async (first, second) => {
+      const inTurn = takeTurns(async () => true);
+      const history = ["older", "a"]; // A is on screen while B and Undo are queued.
+      const a = inTurn(async () => {
+        if (!first) history.pop();
+        return first;
+      });
+      const b = inTurn(async () => {
+        if (second) history.push("b");
+        return second;
+      });
+      const undone = undoInTurn(inTurn, async () => !!history.pop());
+      await Promise.all([a, b]);
+      expect(await undone).toBe(second);
+      expect(history).toEqual(first ? ["older", "a"] : ["older"]);
+    },
+  );
   it("does nothing once the map is gone", async () => {
     let ran = false;
     await takeTurns(async () => false)(async () => (ran = true));

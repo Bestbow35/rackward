@@ -2,6 +2,7 @@
 import type { MapZone, Point } from "./api";
 import { buildEdges, isBond, type JoinEdge, type LinkEdge, type MapEdge } from "./edges";
 import { t } from "./i18n";
+import { PILL } from "./layout";
 import type { Box } from "./snap";
 
 export const zoneNodeID = (id: string) => `zone:${id}`;
@@ -19,6 +20,34 @@ export function ancestors(zones: MapZone[], id: string): MapZone[] {
     parents.push(at);
   }
   return parents;
+}
+
+/** A failed write may have already restored the state requested at click time. */
+export function zoneWithLock(zones: MapZone[], id: string, locked: boolean): MapZone | undefined {
+  const current = zones.find((z) => z.id === id);
+  if (current && !!current.locked !== locked) return { ...current, locked };
+}
+
+/** Reapply only the fields and checkboxes changed since opening the editor.
+ * The original selection may include an optimistic assignment that failed. */
+export function zoneFromEditor(zones: MapZone[], submitted: MapZone, opened?: MapZone): MapZone | undefined {
+  const current = zones.find((z) => z.id === submitted.id);
+  if (current?.locked || !!current !== !!opened) return; // don't recreate a missing zone
+  if (submitted.parent && submitted.parent !== opened?.parent && !zones.some((z) => z.id === submitted.parent && !z.locked)) return;
+  const before = new Set(opened?.members);
+  const checked = new Set(submitted.members);
+  const members = new Set(current?.members);
+  for (const id of before) if (!checked.has(id)) members.delete(id);
+  for (const id of checked) if (!before.has(id)) members.add(id);
+  if (zones.some((z) => z.locked && z.members.some((id) => members.has(id)))) return;
+  if (!opened || !current) return submitted;
+  return {
+    ...current,
+    name: submitted.name === opened.name ? current.name : submitted.name,
+    color: submitted.color === opened.color ? current.color : submitted.color,
+    parent: submitted.parent === opened.parent ? current.parent : submitted.parent,
+    members: [...members],
+  };
 }
 
 /** One direct owner per device. A nested zone carries all of its descendants. */
@@ -206,7 +235,9 @@ export function spotInZone(zones: MapZone[], to: string, id: string, cards: Read
   size: { w: number; h: number }, wifi?: ReadonlyMap<string, string>, shown = true, full?: Box): Point | undefined {
   const own = (k: string) => k === id || wifi?.get(k) === id;
   const tree = zoneTree(assignZone(zones, id, to), wifi);
-  const others = new Map([...cards].filter(([k]) => !own(k)));
+  // A Wi-Fi pill can grow with the zoom. Reserve the same space whether measured or hidden.
+  const boxes = [...cards].map(([k, b]) => [k, wifi?.has(k) ? { ...b, ...PILL } : b] as const);
+  const others = new Map(boxes.filter(([k]) => !own(k)));
   const frames = zoneFrames(tree, others);
   const frame = frames.get(to);
   if (!frame) return;
@@ -245,7 +276,7 @@ export function spotInZone(zones: MapZone[], to: string, id: string, cards: Read
     return best;
   };
   const spot = (me: Box) => {
-    const block = at ? [...cards].filter(([k]) => own(k)).map(([k, b]) => (k === id ? me : b)) : [me];
+    const block = at ? boxes.filter(([k]) => own(k)).map(([k, b]) => (k === id ? me : b)) : [me];
     const x0 = Math.min(...block.map((b) => b.x)), y0 = Math.min(...block.map((b) => b.y));
     const w = Math.max(...block.map((b) => b.x + b.w)) - x0, h = Math.max(...block.map((b) => b.y + b.h)) - y0;
     const near = beside(here, w, h);

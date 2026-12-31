@@ -22,6 +22,7 @@ export const NODE_W = 230;
 export const NODE_H = 100;
 /** A client's pill at its widest. */
 export const PILL_W = 200;
+export const PILL = { w: PILL_W, h: 38 };
 const COL = NODE_W + 44;
 const TIER = NODE_H + 80;
 const ROW = NODE_H + 28;

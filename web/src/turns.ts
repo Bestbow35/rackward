@@ -17,6 +17,12 @@ export function takeTurns(ready: () => Promise<boolean>): InTurn {
   };
 }
 
+/** Undo belongs to the last edit in the queue, even if an earlier edit is still on screen.
+ * A refused edit must not cause Undo to take back the change before it. */
+export function undoInTurn(inTurn: InTurn, undo: () => Promise<boolean>) {
+  return inTurn(async (_, before) => before && !before.done ? false : undo());
+}
+
 /** Waits until React has drawn everything set before the call. False when the component is gone. */
 export function useDrawn(): () => Promise<boolean> {
   const [asked, ask] = useState(0);

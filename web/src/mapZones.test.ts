@@ -3,10 +3,45 @@ import { describe, expect, it } from "vitest";
 import type { MapZone, TopoNode } from "./api";
 import { treeLayout } from "./layout";
 import { back, undoStep, type Snapshot } from "./mapUndo";
-import { ancestors, around, assignZone, avoidZones, editZone, MIN_ZONE, moveZone, removeZone, spotInZone, zoneFrames, zoneNodeID, zonePath, zoneTree } from "./mapZones";
+import { ancestors, around, assignZone, avoidZones, editZone, MIN_ZONE, moveZone, removeZone, spotInZone, zoneFrames, zoneFromEditor, zoneNodeID, zonePath, zoneTree, zoneWithLock } from "./mapZones";
 
 const zone = (id: string, patch: Partial<MapZone> = {}): MapZone => ({
   id, name: id, color: "blue", x: 0, y: 0, w: 400, h: 300, locked: false, members: [], ...patch,
+});
+
+describe("queued zone edits", () => {
+  it.each([true, false])("applies the requested lock state (%s) only if still needed", (locked) => {
+    const current = zone("rack", { locked, members: ["ups"] });
+    expect(zoneWithLock([current], "rack", locked)).toBeUndefined();
+    expect(zoneWithLock([current], "rack", !locked)).toEqual({ ...current, locked: !locked });
+    expect(zoneWithLock([], "rack", locked)).toBeUndefined();
+  });
+
+  it("renames a zone without replaying a rejected assignment or removal", () => {
+    const empty = zone("rack");
+    const full = zone("rack", { members: ["ups"], x: 900 });
+    for (const [current, opened] of [[empty, full], [full, empty]] as const) {
+      expect(zoneFromEditor([current], { ...opened, name: "Changed" }, opened)).toEqual({ ...current, name: "Changed" });
+    }
+  });
+
+  it("preserves newer members and applies explicit checkbox changes to the latest zone", () => {
+    const opened = zone("rack", { members: ["drop", "refused"] });
+    const current = zone("rack", { members: ["drop", "added"], color: "amber", parent: "room" });
+    const submitted = { ...opened, members: ["refused", "new"] };
+    expect(zoneFromEditor([current], submitted, opened)).toEqual({ ...current, members: ["added", "new"] });
+    expect(zoneFromEditor([], submitted)).toEqual(submitted);
+  });
+
+  it("does not restore a removed zone or override a lock acquired while editing", () => {
+    const opened = zone("rack");
+    const submitted = { ...opened, members: ["ups"] };
+    const locked = zone("room", { locked: true, members: ["ups"] });
+    expect(zoneFromEditor([], submitted, opened)).toBeUndefined();
+    expect(zoneFromEditor([{ ...opened, locked: true }], submitted, opened)).toBeUndefined();
+    expect(zoneFromEditor([opened, locked], submitted, opened)).toBeUndefined();
+    expect(zoneFromEditor([locked], { ...opened, parent: "room" })).toBeUndefined();
+  });
 });
 
 describe("nested zones", () => {
@@ -310,6 +345,15 @@ describe("setting a device's zone from its panel", () => {
     const at = new Map(cards).set("ap", card(4000, 3000)).set("phone", card(3900, 3120, 200, 35));
     const p = spotInZone(zones, "room", "ap", at, size, wifi)!;
     expect(p).toEqual({ x: 372, y: 68 }); // the phone, 100 to its left, starts beside the switch
+  });
+
+  it("places a card beside a Wi-Fi client in the same spot whether visible or hidden", () => {
+    const desk = zone("desk", { w: 460, h: 186 });
+    const wifi = new Map([["laptop", "ap"]]);
+    const place = (w: number, h: number) => spotInZone([desk], desk.id, "ups",
+      new Map([["laptop", card(18, 68, w, h)]]), size, wifi);
+    expect(place(167, 36)).toEqual(place(200, 38));
+    expect(place(167, 36)!.x).toBeGreaterThanOrEqual(18 + 200);
   });
 
   it("is undone in one step with the move", () => {

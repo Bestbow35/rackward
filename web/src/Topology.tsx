@@ -48,7 +48,7 @@ import {
   nearestFree,
   NODE_H,
   NODE_W,
-  PILL_W,
+  PILL,
   placeNew,
   spanOf,
   placeOnAir,
@@ -65,7 +65,7 @@ import {
 import { GRID, snap, type Box, type Guide } from "./snap";
 import { findsHardware, impactView, onMap, pathToRouter, problemsOf, portTag, problemView, uplinks, vlanView, type Mark, type Problem, type View, type VLANView } from "./mapLens";
 import { forget, history, refuse, remember, undoStep, type Snapshot, type Step } from "./mapUndo";
-import { takeTurns, twice, useDrawn } from "./turns";
+import { takeTurns, twice, undoInTurn, useDrawn } from "./turns";
 import { CableCard, FoldPanel, LensBar, ViewMenu, vlanName } from "./MapTools";
 import { summary } from "./ImpactCard";
 import { DeviceIcon } from "./DevicePictureView";
@@ -116,7 +116,6 @@ const sides = {
 };
 
 const CELL = { w: 200, h: 35 };
-const PILL = { w: PILL_W, h: 38 };
 const isPill = ({ data: { device, fold } }: DeviceNode) =>
   compactKinds.has(device.kind) || !!device.wifi_only || !!device.bmc_of || !!fold;
 /** How far a Wi-Fi group's frame stands off its cells. */
@@ -643,11 +642,9 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     [handleAuthError, edits],
   );
   const savedZones = useRef<MapZone[] | undefined>(undefined); // as the server has them
-  const refused = useRef<Step | undefined>(undefined); // the last change that couldn't be saved
-  const layoutEdits = useRef<Promise<unknown>>(Promise.resolve());
   /** Shows zones and places at once, and saves them. When that is refused, the map has what it had before this rejects,
    * also when it can't be read again. `followers` move along without being saved. */
-  const saveLayout = (moved: Map<string, Point>, zones: MapZone[] | undefined, clear: string[] = [], followers?: Map<string, Point>) => {
+  const saveLayout = async (moved: Map<string, Point>, zones: MapZone[] | undefined, clear: string[] = [], followers?: Map<string, Point>) => {
     const was = topoRef.current!;
     const stood = new Map(nodesRef.current.map((n) => [n.id, n.position]));
     const to = (id: string) => moved.get(id) ?? followers?.get(id);
@@ -656,28 +653,23 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const saving = savePositions(moved, zones, clear);
     const made = topoRef.current!;
     setTopo(made);
-    const done = (async () => {
-      try {
-        await saving;
-        if (zones) savedZones.current = zones;
-      } catch (e) {
-        topoRef.current = refuse(topoRef.current!, made, was, savedZones.current);
-        setTopo(topoRef.current);
-        setNodes((ns) => ns.map((n) => (to(n.id) && n.position === to(n.id) ? { ...n, position: stood.get(n.id) ?? n.position } : n)));
-        throw e;
-      } finally {
-        writes.current--;
-      }
-    })();
-    layoutEdits.current = Promise.allSettled([layoutEdits.current, done]);
-    return done;
+    try {
+      await saving;
+      if (zones) savedZones.current = zones;
+    } catch (e) {
+      topoRef.current = refuse(topoRef.current!, made, was, savedZones.current);
+      setTopo(topoRef.current);
+      setNodes((ns) => ns.map((n) => (to(n.id) && n.position === to(n.id) ? { ...n, position: stood.get(n.id) ?? n.position } : n)));
+      throw e;
+    } finally {
+      writes.current--;
+    }
   };
   // Changes of zones and Undo take turns: each works from what is saved, not from one before it that was refused.
   const allDrawn = useDrawn();
   const topoShown = useRef(topo);
   topoShown.current = topo;
   const inTurn = useRef(takeTurns(async () => {
-    for (let at; at !== layoutEdits.current; ) await (at = layoutEdits.current);
     setTopo(topoRef.current);
     // The map can have been left in the meantime. What it showed last is good, unless it changed since.
     return (await allDrawn()) || topoShown.current?.zones === topoRef.current?.zones;
@@ -1085,7 +1077,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   // Where the Wi-Fi devices are that aren't shown now, set out as when they are: their pins move with an access point too.
   const hiddenWiFiAt = useCallback(async (): Promise<HiddenWiFi> => {
     const out = new Map<string, { ap: string; box: Box }>();
-    if (showWiFiRef.current || !topoRef.current?.wifi_more) return out;
+    // Turning Wi-Fi on sets the preference before the clients have loaded. Use the map we actually have.
+    if (withWiFi.current || !topoRef.current?.wifi_more) return out;
     const t = await twice(() => api.topology(true), (e) => e instanceof HttpError && e.status === 401);
     const at = new Map(nodesRef.current.map((n) => [n.id, n.position]));
     const apOf = new Map(t.wireless.map((w) => [w.device_id, w.ap_id]));
@@ -1094,7 +1087,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     for (const n of t.nodes) {
       const p = pins.get(n.id) ?? pos.get(n.id);
       const ap = apOf.get(n.id);
-      if (n.wifi_only && p && ap && !at.has(n.id)) out.set(n.id, { ap, box: { ...p, w: NODE_W, h: PILL.h } });
+      if (n.wifi_only && p && ap && !at.has(n.id)) out.set(n.id, { ap, box: { ...p, ...PILL } });
     }
     return out;
   }, [roomOf]);
@@ -1131,7 +1124,6 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         await saveLayout(moved, next, [], followers);
       } catch (e) {
         if (step) (forget(history, step), setSteps(history.length));
-        refused.current = step;
         await load().finally(() => handleAuthError(e));
         return false;
       }
@@ -1457,10 +1449,16 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     noticeTimer.current = window.setTimeout(() => setNotice(null), 10_000);
   };
   const undoNow = async () => {
-    const step = history.pop();
+    const step = history.at(-1);
     if (!step) return false;
-    setSteps(history.length);
     const c = undoStep(step, snapshot());
+    const discard = () => {
+      forget(history, step);
+      setSteps(history.length);
+    };
+    // A zone edit is one layout write. Keep it available for a retry if that write fails.
+    // Other steps can make several changes, some of which may already have succeeded.
+    if (!c || !step.zoneEdit) discard();
     if (!c) return (say(tr("Zones have changed since this edit. Kept the current layout."), false), false);
     // Nothing that was about to be saved may land after this.
     if (saveTimer.current) (window.clearTimeout(saveTimer.current), (saveTimer.current = 0), writes.current--);
@@ -1469,6 +1467,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     setLined(null);
     if (arranging) finishArrange();
     writes.current++;
+    let saved = false;
     try {
       // The groups first: saving one forgets its devices' own places, which are put back after it.
       for (const ap of c.dropGroups) await api.deleteWiFiGroup(ap);
@@ -1476,6 +1475,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       for (const o of c.out) await api.setWiFiGroupOut(o.ap, o.id, o.out);
       if (!c.zones && (c.clear.length > 0 || c.cards.length > 0)) await api.saveLayout([], c.clear, c.cards);
       await saveLayout(c.save, c.zones, c.clear);
+      if (step.zoneEdit) discard();
+      saved = true;
       say(tr("Undone: {what}", { what: step.label }), false);
     } catch (e) {
       handleAuthError(e);
@@ -1483,13 +1484,9 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       writes.current--;
     }
     await load();
-    return true;
+    return saved;
   };
-  // While a zone change is still on its way, Undo is for that one. If it isn't made after all, there is nothing to undo.
-  const undo = () => {
-    const last = history.at(-1);
-    return inTurn(async (_ready, before) => (before && !before.done) || (last && last === refused.current) ? false : undoNow());
-  };
+  const undo = () => undoInTurn(inTurn, undoNow);
   const undoRef = useRef(undo);
   undoRef.current = undo;
   useEffect(() => {
