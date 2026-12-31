@@ -217,6 +217,7 @@ func build(d Deps) (http.Handler, []string) {
 	api("PUT /api/ip-records/{id}", s.putIPRecord)
 	api("DELETE /api/ip-records/{id}", s.deleteIPRecord)
 	api("PUT /api/ip-subnets", s.nameSubnet)
+	api("PUT /api/subnet-vlans", s.putSubnetVLAN)
 	api("GET /api/exposure", s.exposure)
 	api("PUT /api/exposure/accepted", s.acceptExposure)
 	api("GET /api/backups", s.backups)

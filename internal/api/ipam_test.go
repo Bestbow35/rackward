@@ -222,3 +222,55 @@ func TestSubnetNameInMCP(t *testing.T) {
 		}
 	}
 }
+
+// A subnet's VLAN said by hand, and a virtual address (decision 0208).
+func TestSubnetVLANAndVirtualIPAPI(t *testing.T) {
+	l, viewer, _ := newViewerLab(t, nil)
+	read := func() ipam.Report {
+		_, body := do(t, l.c, "GET", l.url+"/api/ipam", "")
+		return decode[ipam.Report](t, body)
+	}
+	before := read().Subnets[0]
+	set := func(c *http.Client, body string) int {
+		resp, _ := do(t, c, "PUT", l.url+"/api/subnet-vlans", body)
+		return resp.StatusCode
+	}
+	body := `{"cidr":"` + before.CIDR + `","vlan":321}`
+	if code := set(viewer, body); code != http.StatusForbidden {
+		t.Errorf("view-only: %d", code)
+	}
+	for _, bad := range []string{`{"cidr":"nonsense","vlan":1}`, `{"cidr":"` + before.CIDR + `","vlan":4095}`} {
+		if code := set(l.c, bad); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", bad, code)
+		}
+	}
+	if code := set(l.c, body); code != http.StatusNoContent {
+		t.Fatalf("set: %d", code)
+	}
+	rep := read()
+	if s := rep.Subnets[0]; s.VLAN != 321 || !s.VLANByHand || s.VLANFound != before.VLAN {
+		t.Errorf("assigned: %+v, before %d", s, before.VLAN)
+	}
+	listed := false
+	for _, v := range rep.VLANs {
+		listed = listed || v.ID == 321
+	}
+	if !listed {
+		t.Errorf("VLAN 321 isn't listed: %+v", rep.VLANs)
+	}
+	if code := set(l.c, `{"cidr":"`+before.CIDR+`","vlan":0}`); code != http.StatusNoContent {
+		t.Fatalf("take back: %d", code)
+	}
+	if s := read().Subnets[0]; s.VLAN != before.VLAN || s.VLANByHand {
+		t.Errorf("taken back: %+v", s)
+	}
+
+	// Virtual alone is something to keep: no name needed.
+	resp, out := do(t, l.c, "POST", l.url+"/api/ip-records", `{"ip":"198.51.100.30","virtual":true}`)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("add: %d %s", resp.StatusCode, out)
+	}
+	if r := recordAt(t, read(), "198.51.100.30"); r == nil || !r.Virtual {
+		t.Errorf("record %+v", r)
+	}
+}

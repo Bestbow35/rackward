@@ -24,6 +24,7 @@ type IPRecordData interface {
 	DeleteIPRecord(ctx context.Context, id int64) error
 	SubnetNames(ctx context.Context) (map[string]string, error)
 	NameSubnet(ctx context.Context, cidr, name, by string, now time.Time) error
+	SetSubnetVLAN(ctx context.Context, cidr string, vlan int, by string, now time.Time) error
 }
 
 func (s *server) buildIPAM(ctx context.Context) (*ipam.Report, error) {
@@ -132,6 +133,9 @@ func addressRow(x *ipam.IP) []string {
 	}
 	if r := x.Record; r != nil {
 		row[1], row[2], row[3], row[5] = r.Name, r.Description, r.Contact, strings.ReplaceAll(r.Status, "_", " ")
+		if r.Virtual {
+			row[5] += ", virtual"
+		}
 		if len(names) == 0 && r.DeviceName != "" {
 			names = append(names, r.DeviceName)
 		}
@@ -208,6 +212,28 @@ func (s *server) putIPRecord(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	if err := rd.UpdateIPRecord(ctx, id, in, requestUser(r), time.Now()); err != nil {
 		s.manualError(w, "save the address", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// PUT /api/subnet-vlans: the VLAN a subnet is on (decision 0208); 0 takes it back.
+func (s *server) putSubnetVLAN(w http.ResponseWriter, r *http.Request) {
+	rd, ok := s.ipRecords(w)
+	if !ok {
+		return
+	}
+	var in struct {
+		CIDR string `json:"cidr"`
+		VLAN int    `json:"vlan"`
+	}
+	if !decodeStrict(w, r, &in) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	if err := rd.SetSubnetVLAN(ctx, in.CIDR, in.VLAN, requestUser(r), time.Now()); err != nil {
+		s.manualError(w, "save the VLAN", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

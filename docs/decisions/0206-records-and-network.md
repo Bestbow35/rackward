@@ -26,6 +26,7 @@ From discussion 86.
 - **"Moved" needs the log.** Many sources report one of a device's several addresses, so an address missing from what
   it reports proves nothing, and neither does another main address: most devices keep the old one too. It counts when the log
   saw the device's main address change from this one after the record was made, and the device doesn't have it any more.
+- **A virtual IP** (0208) is only ever "planned, and in use": moving between devices is what it is for.
 - **An IP conflict stays an IP conflict** (0031) and isn't said twice. Its line now says who the address was written down for.
 - **On the page:** a filter *To check* and its count at the top, both only when there is something; one sentence under the
   address' name, with *Mark as in use* or *Change the record*. The form saves by itself (0075), so it opens with

@@ -1,4 +1,4 @@
-# internal/ipam — M16 (decisions 0031, 0199, 0200, 0206)
+# internal/ipam — M16 (decisions 0031, 0199, 0200, 0206, 0208)
 `Build(state, records, names, now) *Report`: the IP addresses page, computed from a stored `diff.State` and what people wrote
 down (`store.IPRecord`, and subnet names by CIDR). Pure: no I/O, no clock of its own, nothing stored. Served by `GET /api/ipam`.
 

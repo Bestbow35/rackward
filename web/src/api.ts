@@ -2570,6 +2570,7 @@ export interface IPRecord {
   device_gone?: boolean; // not in the inventory any more
   interface?: string;
   mac?: string;
+  virtual?: boolean; // moves between devices: no conflict
   seen?: boolean; // something is on the address now
   match?: "expected" | "different"; // what is there against what was written down
   check?: IPCheck; // it and the network disagree
@@ -2593,6 +2594,7 @@ export interface IPRecordInput {
   device_id: string; // "" = none
   interface: string;
   mac: string;
+  virtual: boolean;
 }
 
 export interface IPRange {
@@ -2610,6 +2612,8 @@ export interface SubnetDTO {
   reported?: string;
   role: "lan" | "wan" | "vpn" | "other" | "";
   vlan?: number;
+  vlan_by_hand?: boolean; // said by hand
+  vlan_found?: number; // what the sources report, when that differs
   gateway?: string;
   self?: string;
   sources: string[];
@@ -3791,6 +3795,7 @@ export const api = {
   saveIPRecord: (id: number, x: IPRecordInput) => call<void>("PUT", `/api/ip-records/${id}`, x),
   removeIPRecord: (id: number) => call<void>("DELETE", `/api/ip-records/${id}`),
   nameSubnet: (cidr: string, name: string) => call<void>("PUT", "/api/ip-subnets", { cidr, name }),
+  setSubnetVLAN: (cidr: string, vlan: number) => call<void>("PUT", "/api/subnet-vlans", { cidr, vlan }),
   exposure: () => call<ExposureReport>("GET", "/api/exposure"),
   acceptExposure: (key: string, accepted: boolean, note = "") => call<void>("PUT", "/api/exposure/accepted", { key, accepted, note }),
   acceptHealth: (h: Pick<HealthDTO, "device_id" | "kind" | "name">, accepted: boolean, note = "") =>

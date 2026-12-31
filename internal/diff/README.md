@@ -48,6 +48,8 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   two or more devices **seen this cycle and not down** carry → `ip_conflict` at once (subject `ip:<addr>`);
   gone `GoneAfter` cycles in a row (cycles where one of its devices' sources failed don't count) →
   `ip_conflict_cleared`. `State.Conflicts` keeps the open ones. A conflict on the baseline cycle is reported with it.
+  An address in `State.VirtualIPs` (decision 0208) is never a conflict, and a management IP change from or to it is no
+  `ip_changed`.
 - Exposures (M17, `exposures.go`, decision 0032): `exposure.Collect` over the next state each cycle. A new key is
   `exposure_new` only if its source is in `prev.ExposureSources` (a source's first read, the first cycle and the first
   cycle after an upgrade are inventory); gone `GoneAfter` cycles → `exposure_gone`; a removed source's are dropped

@@ -44,6 +44,7 @@ type IPRecord struct {
 	DeviceName  string    `json:"device_name,omitempty"` // when the record was last saved
 	Interface   string    `json:"interface,omitempty"`
 	MAC         string    `json:"mac,omitempty"`
+	Virtual     bool      `json:"virtual,omitempty"` // moves between devices (decision 0208)
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	UpdatedBy   string    `json:"updated_by,omitempty"`
@@ -63,6 +64,7 @@ type IPRecordInput struct {
 	DeviceID    string `json:"device_id"`
 	Interface   string `json:"interface"`
 	MAC         string `json:"mac"`
+	Virtual     bool   `json:"virtual"`
 }
 
 func (in *IPRecordInput) check() error {
@@ -80,7 +82,7 @@ func (in *IPRecordInput) check() error {
 		return fmt.Errorf("%w: %q is not an IP address", ErrInvalid, in.IP)
 	case !model.CountableIP(ip, ""):
 		return fmt.Errorf("%w: %s can't be a device's address on a network", ErrInvalid, in.IP)
-	case in.Name == "" && in.Description == "" && in.DeviceID == "":
+	case in.Name == "" && in.Description == "" && in.DeviceID == "" && !in.Virtual:
 		return fmt.Errorf("%w: give it a name or a description", ErrInvalid)
 	case in.Status != IPInUse && in.Status != IPPlanned:
 		return fmt.Errorf("%w: status must be in_use or planned", ErrInvalid)
@@ -117,7 +119,7 @@ func (in *IPRecordInput) check() error {
 // IPRecords lists every address record, oldest first.
 func (s *Store) IPRecords(ctx context.Context) ([]IPRecord, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, ip, name, description, contact, status, COALESCE(device_id, ''), device_name,
-		interface, mac, created_at, updated_at, updated_by,
+		interface, mac, virtual, created_at, updated_at, updated_by,
 		COALESCE((SELECT max(e.ts) FROM event e WHERE e.device_id = r.device_id AND e.ts > r.created_at AND e.kind = 'ip_changed'
 			AND json_extract(e.before, '$.mgmt_ip') = r.ip), '')
 		FROM ip_record r ORDER BY id`)
@@ -130,7 +132,7 @@ func (s *Store) IPRecords(ctx context.Context) ([]IPRecord, error) {
 		var r IPRecord
 		var created, updated, left string
 		if err := rows.Scan(&r.ID, &r.IP, &r.Name, &r.Description, &r.Contact, &r.Status, &r.DeviceID, &r.DeviceName,
-			&r.Interface, &r.MAC, &created, &updated, &r.UpdatedBy, &left); err != nil {
+			&r.Interface, &r.MAC, &r.Virtual, &created, &updated, &r.UpdatedBy, &left); err != nil {
 			return nil, fmt.Errorf("store: address records: %w", err)
 		}
 		r.CreatedAt, r.UpdatedAt = parseTS(created), parseTS(updated)
@@ -193,8 +195,8 @@ func (s *Store) AddIPRecord(ctx context.Context, in IPRecordInput, by string, no
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO ip_record (ip, name, description, contact, status, device_id, device_name, interface,
-			mac, created_at, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			in.IP, in.Name, in.Description, in.Contact, in.Status, deviceArg(in.DeviceID), device, in.Interface, in.MAC, ts(now), ts(now), by)
+			mac, virtual, created_at, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			in.IP, in.Name, in.Description, in.Contact, in.Status, deviceArg(in.DeviceID), device, in.Interface, in.MAC, in.Virtual, ts(now), ts(now), by)
 		if err != nil {
 			return fmt.Errorf("store: add address record: %w", err)
 		}
@@ -225,8 +227,8 @@ func (s *Store) UpdateIPRecord(ctx context.Context, id int64, in IPRecordInput, 
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE ip_record SET ip = ?, name = ?, description = ?, contact = ?, status = ?, device_id = ?,
-			device_name = ?, interface = ?, mac = ?, updated_at = ?, updated_by = ? WHERE id = ?`,
-			in.IP, in.Name, in.Description, in.Contact, in.Status, deviceArg(in.DeviceID), device, in.Interface, in.MAC, ts(now), by, id); err != nil {
+			device_name = ?, interface = ?, mac = ?, virtual = ?, updated_at = ?, updated_by = ? WHERE id = ?`,
+			in.IP, in.Name, in.Description, in.Contact, in.Status, deviceArg(in.DeviceID), device, in.Interface, in.MAC, in.Virtual, ts(now), by, id); err != nil {
 			return fmt.Errorf("store: update address record: %w", err)
 		}
 		return nil

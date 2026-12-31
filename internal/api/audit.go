@@ -110,6 +110,7 @@ var auditActions = map[string]auditAction{
 	"PUT /api/ip-records/{id}":               {model.LogConfig, "Changed IP address record {id}"},
 	"DELETE /api/ip-records/{id}":            {model.LogConfig, "Removed IP address record {id}"},
 	"PUT /api/ip-subnets":                    {model.LogConfig, "Changed the name of a subnet"},
+	"PUT /api/subnet-vlans":                  {model.LogConfig, "Set the VLAN of a subnet"},
 	"POST /api/actions":                      {}, // each action writes its own entry (M26)
 	"POST /api/tokens":                       {}, // the token's own entries name it (M27)
 	"DELETE /api/tokens/{id}":                {},

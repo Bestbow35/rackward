@@ -331,6 +331,9 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if st.NASPorts, err = s.loadNASPorts(ctx, st.Devices); err != nil {
 		return nil, err
 	}
+	if st.SubnetVLANs, st.VirtualIPs, err = s.loadAddressMarks(ctx); err != nil {
+		return nil, err
+	}
 	err = s.each(ctx, "exposure sources", `SELECT source FROM exposure_source ORDER BY source`, func(rows *sql.Rows) error {
 		var src string
 		if err := rows.Scan(&src); err != nil {

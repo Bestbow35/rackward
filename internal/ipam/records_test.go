@@ -132,6 +132,7 @@ func TestRecordedDevice(t *testing.T) {
 func TestCheck(t *testing.T) {
 	const pi, old = "02:00:00:00:00:03", "02:00:00:00:00:09"
 	left := func(r store.IPRecord) store.IPRecord { r.LeftAt = now.Add(-48 * time.Hour); return r }
+	virtual := func(r store.IPRecord) store.IPRecord { r.Virtual = true; return r }
 	away := func(id string, days int) func(*diff.State) {
 		return func(st *diff.State) {
 			for i := range st.Devices {
@@ -198,6 +199,11 @@ func TestCheck(t *testing.T) {
 		{"it had an address from DHCP, and got another", left(rec("10.0.1.110", store.IPInUse, "dock", "")), at("dock", "10.0.1.7"), Check{}},
 		{"it moved, and another took its place", left(rec("10.0.1.7", store.IPInUse, "nas", "")), at("nas", "10.0.30.5"), Check{Kind: CheckDifferent}},
 		{"it moved, and is off now", left(rec("10.0.1.8", store.IPInUse, "dock", "")), both(at("dock", "10.0.1.7"), away("dock", 3)), Check{}},
+
+		{"a virtual IP with another device on it", virtual(rec("10.0.1.7", store.IPInUse, "nas", "")), nil, Check{}},
+		{"a virtual IP left its device", virtual(left(rec("10.0.1.8", store.IPInUse, "dock", ""))), at("dock", "10.0.1.7"), Check{}},
+		{"a virtual IP whose device was deleted", virtual(rec("10.0.1.8", store.IPInUse, "dev_deleted", "")), nil, Check{}},
+		{"a planned virtual IP, in use", virtual(rec("10.0.1.7", store.IPPlanned, "", "")), nil, Check{Kind: CheckPlanned}},
 
 		{"its device was deleted", rec("10.0.1.8", store.IPInUse, "dev_deleted", ""), nil, Check{Kind: CheckDeleted}},
 		{"deleted, but the same network card is there", rec("10.0.30.5", store.IPInUse, "dev_deleted", "02:00:00:00:00:02"), nil, Check{}},

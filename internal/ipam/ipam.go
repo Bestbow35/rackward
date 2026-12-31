@@ -80,9 +80,13 @@ type Subnet struct {
 	Named    bool   `json:"named,omitempty"`
 	Reported string `json:"reported,omitempty"`
 
-	Role    string `json:"role"` // lan | wan | vpn | other | "" (seen on interfaces only)
-	VLAN    int    `json:"vlan,omitempty"`
-	Gateway string `json:"gateway,omitempty"`
+	Role string `json:"role"` // lan | wan | vpn | other | "" (seen on interfaces only)
+	VLAN int    `json:"vlan,omitempty"`
+	// VLANByHand: VLAN is what someone said (decision 0208); VLANFound is what
+	// the sources report, when that differs.
+	VLANByHand bool   `json:"vlan_by_hand,omitempty"`
+	VLANFound  int    `json:"vlan_found,omitempty"`
+	Gateway    string `json:"gateway,omitempty"`
 	// Self is a router's own address in a WAN subnet (the ISP's network:
 	// neither its size nor its free addresses are ours to list).
 	Self    string   `json:"self,omitempty"`
@@ -146,8 +150,9 @@ type Record struct {
 	DeviceGone  bool       `json:"device_gone,omitempty"` // the device isn't in the inventory any more
 	Interface   string     `json:"interface,omitempty"`
 	MAC         string     `json:"mac,omitempty"`
-	Seen        bool       `json:"seen,omitempty"`  // something is on the address now; not one that was only added by hand
-	Match       string     `json:"match,omitempty"` // expected | different; "" = nothing seen, or nothing to compare
+	Virtual     bool       `json:"virtual,omitempty"` // moves between devices: no conflict, no mismatch
+	Seen        bool       `json:"seen,omitempty"`    // something is on the address now; not one that was only added by hand
+	Match       string     `json:"match,omitempty"`   // expected | different; "" = nothing seen, or nothing to compare
 	UpdatedAt   *time.Time `json:"updated_at,omitempty"`
 	UpdatedBy   string     `json:"updated_by,omitempty"`
 	Check       *Check     `json:"check,omitempty"` // it and the network disagree
@@ -265,6 +270,7 @@ func Build(st *diff.State, records []store.IPRecord, names map[string]string, no
 			s.Name, s.Named, s.Reported = name, true, s.Name
 		}
 	}
+	b.vlansByHand()
 	b.addresses()
 	b.vlans()
 	return b.r
@@ -428,6 +434,24 @@ func (b *builder) subnets() {
 	}
 }
 
+// vlansByHand puts the VLAN someone said over what the sources report.
+func (b *builder) vlansByHand() {
+	for p, s := range b.nets {
+		if v := b.st.SubnetVLANs[p.String()]; v > 0 {
+			if s.VLAN != v {
+				s.VLANFound = s.VLAN
+			}
+			s.VLAN, s.VLANByHand = v, true
+		}
+	}
+}
+
+// virtual: someone said this address moves between devices.
+func (b *builder) virtual(ip string) bool {
+	a, err := netip.ParseAddr(ip)
+	return err == nil && b.recs[a] != nil && b.recs[a].Virtual
+}
+
 // vlanOf is the VLAN an address is on: its own, or its VLAN interface's.
 func (b *builder) vlanOf(a *model.Address) int {
 	if a.VLAN > 0 {
@@ -556,7 +580,7 @@ func (b *builder) addresses() {
 	slices.SortFunc(order, func(x, y netip.Addr) int { return x.Compare(y) })
 
 	for _, a := range order {
-		row := IP{IP: a.String(), Devices: []DeviceRef{}, Sources: []string{}, Conflict: conflict[a.String()]}
+		row := IP{IP: a.String(), Devices: []DeviceRef{}, Sources: []string{}, Conflict: conflict[a.String()] && !b.virtual(a.String())}
 		for _, h := range holders[a] {
 			row.Devices = append(row.Devices, b.ref(h.dev.ID, h.iface))
 			row.Sources = addSource(row.Sources, h.source)
@@ -632,6 +656,9 @@ func (b *builder) addresses() {
 	}
 
 	for _, c := range b.st.Conflicts {
+		if b.virtual(c.IP) {
+			continue
+		}
 		x := Conflict{IP: c.IP, Devices: []DeviceRef{}, Since: c.Since, LastSeen: c.LastSeen, Fading: c.Missing > 0}
 		for _, id := range c.DeviceIDs {
 			x.Devices = append(x.Devices, b.ref(id, ""))
@@ -664,7 +691,7 @@ func (b *builder) addresses() {
 // record lays what was written down next to what was found on the address.
 func (b *builder) record(rec *store.IPRecord, row *IP, macsOf map[string][]string) *Record {
 	r := &Record{ID: rec.ID, Name: rec.Name, Status: rec.Status, Description: rec.Description, Contact: rec.Contact, DeviceID: rec.DeviceID,
-		DeviceName: rec.DeviceName, Interface: rec.Interface, MAC: rec.MAC, UpdatedAt: &rec.UpdatedAt, UpdatedBy: rec.UpdatedBy}
+		DeviceName: rec.DeviceName, Interface: rec.Interface, MAC: rec.MAC, Virtual: rec.Virtual, UpdatedAt: &rec.UpdatedAt, UpdatedBy: rec.UpdatedBy}
 	if d := b.devs[rec.DeviceID]; d != nil {
 		r.DeviceName = Name(d)
 	} else {
@@ -695,6 +722,9 @@ func (b *builder) record(rec *store.IPRecord, row *IP, macsOf map[string][]strin
 	case rec.DeviceID != "" && devices > 0, rec.MAC != "" && len(macs) > 0:
 		r.Match = MatchDifferent
 	}
+	if rec.Virtual && r.Match == MatchDifferent {
+		r.Match = "" // it is meant to move
+	}
 	return r
 }
 
@@ -723,7 +753,7 @@ func (b *builder) check(row *IP) {
 		if r.Seen {
 			r.Check = &Check{Kind: CheckPlanned}
 		}
-	case r.Seen || r.DeviceID == "":
+	case r.Seen || r.DeviceID == "" || r.Virtual: // a virtual one is meant to move between devices
 	case d == nil:
 		r.Check = &Check{Kind: CheckDeleted}
 	case b.byHand(d.ID): // nothing could have seen it, move or stay away
