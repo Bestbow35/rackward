@@ -64,8 +64,9 @@ type Collector struct {
 	port uint16
 	cfg  config.SNMP
 
-	quiet quietVLANs   // cisco.go
-	wan   atomic.Int64 // ifIndex of the last default route (keepWAN)
+	quiet quietVLANs           // cisco.go
+	wan   atomic.Int64         // ifIndex of the last default route (keepWAN)
+	macs  atomic.Pointer[Walk] // the last MAC table that held still (steadyMACs)
 }
 
 // New builds a collector from its config entry.
@@ -243,6 +244,15 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 		}
 		if err := more(roots); err != nil {
 			return nil, err
+		}
+	}
+	if oid == fortiSwitch || strings.HasPrefix(oid, fortiSwitch+".") {
+		problem, err := c.steadyMACs(ctx, w, walkInto)
+		if err != nil {
+			return nil, err
+		}
+		if problem != "" {
+			problems = append(problems, problem)
 		}
 	}
 	if isCisco(oid) { // the Wi-Fi tables only once the walk so far says there are any

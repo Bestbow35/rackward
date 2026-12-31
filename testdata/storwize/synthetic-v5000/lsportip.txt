@@ -1,0 +1,5 @@
+id,node_id,node_name,IP_address,mask,gateway,IP_address_6,prefix_6,gateway_6,MAC,duplex,state,speed,failover,link_state
+1,1,node1,10.0.0.52,255.255.255.0,10.0.0.1,,,,02:00:00:00:50:01,Full,configured,1Gb/s,no,active
+1,1,node1,,,,,,,02:00:00:00:50:01,Full,unconfigured,1Gb/s,yes,active
+2,1,node1,,,,,,,02:00:00:00:50:02,,unconfigured,,no,inactive
+1,2,node2,,,,,,,02:00:00:00:50:11,Full,unconfigured,1Gb/s,no,active

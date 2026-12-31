@@ -50,7 +50,7 @@ function runOf(s: SourceInfo): { tone: Tone; text: string } {
 
 /** Kinds that are no single product get a drawn icon. */
 const drawn: Record<string, IconName> = {
-  snmp: "cable", kea: "ip", telltaledns: "ip", smartplug: "power", redfish: "rack", backup_status: "backup",
+  snmp: "cable", kea: "ip", telltaledns: "ip", smartplug: "power", redfish: "rack", ilo: "rack", msa: "disks", storwize: "disks", backup_status: "backup",
 };
 
 function KindLogo({ kind }: { kind?: SourceKind }) {

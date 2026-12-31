@@ -16,6 +16,12 @@ const paths: Record<string, ReactElement> = {
       <path d="M3 11h7v9M10 4v4M14 11h7M14 11v3M14 17v3" />
     </>
   ),
+  disks: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16M15 4v16M6 8v4M12 8v4M18 8v4" />
+    </>
+  ),
   rack: (
     <>
       <rect x="4" y="3" width="16" height="18" rx="1.5" />

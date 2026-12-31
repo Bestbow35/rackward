@@ -131,6 +131,11 @@ export function healthFix(h: HealthDTO): FixStep[] {
         ? [{ title: "Order a new battery", text: `The battery of ${h.device_name} is worn out and may not last through a power cut. Its model number is on the UPS; most can be changed while it runs.` }]
         : [{ title: "Shut down now", text: "The battery is low: shut down the servers on it properly before it is empty. It charges by itself once mains power is back.", link: { to: href({ page: "power" }), label: "Open Power" } }];
     case "sensor":
+      if (d.type === "part")
+        return [
+          { title: "See what it says", text: `${h.name} of ${h.device_name} isn't in order. Open the device's own management page: it says which part it is, often with a part number, and lights an LED on it.` },
+          { title: "Reseat or replace it", text: "If a cable or a part was moved lately, push it back in first. Check in the device's manual whether the part can be changed while it runs." },
+        ];
       return d.type === "fan"
         ? [{ title: "Look at the fan", text: `${h.name} in ${h.device_name} is slow or stopped. Clean out the dust and check its plug; replace it if it doesn't turn freely.` }]
         : [{ title: "Let it breathe", text: `${h.name} in ${h.device_name} is too warm. Check that its fans turn, that nothing blocks the air in front and behind, and that the room isn't hot. Clean out the dust.` }];

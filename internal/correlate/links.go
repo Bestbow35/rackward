@@ -33,7 +33,7 @@ type obs struct {
 func (s *state) links(res *Result) {
 	var cands []cand
 	covered := map[end]bool{} // ports with manual/LLDP/LACP evidence: no FDB guessing there
-	s.nbrPorts = map[end]bool{}
+	s.nbrPorts, s.wifiMACs = map[end]bool{}, map[string]bool{}
 	s.readTraffic()
 
 	// 0. Manual links (M8) take their ports first.
@@ -52,6 +52,7 @@ func (s *state) links(res *Result) {
 	for si, sn := range s.snaps {
 		for _, w := range sn.WiFi {
 			for _, c := range w.Clients {
+				s.wifiMACs[c.MAC] = true
 				if ri, ok := s.byKey[key(si, c.DeviceKey)]; ok {
 					meshed[s.recs[ri].id] = true
 				}
@@ -136,8 +137,13 @@ func (s *state) links(res *Result) {
 	cands = append(cands, s.behindUnmanaged(manual)...)
 	cands = append(cands, s.aroundTableless(cands, manual, covered)...)
 
+	res.WiFiBehind = s.behind
 	res.Links = s.accept(cands)
+	res.SharedPorts = s.sharedPorts(manual, covered)
 	res.Suggestions = s.suggestions(covered, res.Links)
+	res.Suggestions = slices.DeleteFunc(res.Suggestions, func(g Suggestion) bool { // no hidden switch: cables by hand say how they share it
+		return slices.ContainsFunc(res.SharedPorts, func(p SharedPort) bool { return p.Port.DeviceID == g.DeviceID && p.Port.Interface == g.Port })
+	})
 }
 
 // onePortAP: an access point with one port. Two of them cabled together would
@@ -209,7 +215,7 @@ func (s *state) behindUnmanaged(manual []cand) []cand {
 				continue
 			}
 			for _, host := range sortedKeys(v.known) {
-				if byHand[host] {
+				if byHand[host] || s.onWiFi(end{u.dev, ""}, host, v) {
 					continue
 				}
 				out = append(out, cand{
@@ -218,6 +224,44 @@ func (s *state) behindUnmanaged(manual []cand) []cand {
 						s.name(sw.dev), sw.port, s.name(u.dev), s.name(host), strings.Join(v.known[host], ","))},
 				})
 			}
+		}
+	}
+	return out
+}
+
+// sharedPorts lists the devices of each port whose MAC table holds several, when
+// cables added by hand join them all: a door reader behind its hub, a phone
+// with a PC behind it. A cable by way of another device doesn't count, nor does a
+// port with a MAC nobody knows, or with a switch, router or access point.
+func (s *state) sharedPorts(manual []cand, covered map[end]bool) []SharedPort {
+	var out []SharedPort
+	for _, k := range s.fdbKeys {
+		v := s.fdbViews[k]
+		if k.port == "" || len(v.known) < 2 || v.unknown > 0 || s.coveredPort(covered, k) || s.infraBehind(v) {
+			continue
+		}
+		ids := sortedKeys(v.known)
+		joined := map[string]bool{ids[0]: true}
+		for range ids { // the longest chain there can be
+			for _, c := range manual {
+				if len(v.known[c.a.dev]) > 0 && len(v.known[c.b.dev]) > 0 && (joined[c.a.dev] || joined[c.b.dev]) {
+					joined[c.a.dev], joined[c.b.dev] = true, true
+				}
+			}
+		}
+		if len(joined) != len(ids) {
+			continue
+		}
+		for _, id := range ids {
+			var others []string
+			for _, o := range ids {
+				if o != id {
+					others = append(others, s.name(o))
+				}
+			}
+			out = append(out, SharedPort{Port: model.Endpoint{DeviceID: k.dev, Interface: k.port}, DeviceID: id,
+				Evidence: fmt.Sprintf("MAC table: %s %s holds %s (%s), and %s, cabled to it by hand",
+					s.name(k.dev), k.port, s.name(id), strings.Join(v.known[id], ","), strings.Join(others, ", "))})
 		}
 	}
 	return out
@@ -290,7 +334,7 @@ func (s *state) aroundTableless(cands, manual []cand, covered map[end]bool) []ca
 					s.name(k.dev), k.port, s.name(t), strings.Join(v.known[t], ","))}})
 		}
 		for _, host := range sortedKeys(v.known) {
-			if host == t || len(byHand[host]) > 0 || s.linkedElsewhere(k, host, cands) {
+			if host == t || len(byHand[host]) > 0 || s.linkedElsewhere(k, host, cands) || s.onWiFi(end{t, ""}, host, v) {
 				continue
 			}
 			out = append(out, cand{a: end{t, ""}, b: end{host, s.farPort(host, v.known[host])}, src: model.LinkFDB, conf: model.ConfFDB,
@@ -767,7 +811,8 @@ type fdbView struct {
 //     learned S's MAC, and no other known device appears behind both — so
 //     nothing sits between them.
 //   - End host: the port's MAC table resolves to exactly one known device
-//     (its guests count as the host) and holds no unknown MACs.
+//     (its guests count as the host) and holds no unknown MACs. Not when an
+//     access point has it on its Wi-Fi (onWiFi).
 //
 // Ports that already have LLDP or LACP evidence are skipped: an uplink sees
 // every MAC in the network.
@@ -905,6 +950,9 @@ func (s *state) fdbLinks(covered map[end]bool) []cand {
 		if s.tableless[host] {
 			continue // aroundTableless places it
 		}
+		if s.onWiFi(k, host, v) {
+			continue
+		}
 		rport := s.farPort(host, v.known[host])
 		out = append(out, cand{
 			a: k, b: end{host, rport}, src: model.LinkFDB, conf: model.ConfFDB,
@@ -913,6 +961,20 @@ func (s *state) fdbLinks(covered map[end]bool) []cand {
 		})
 	}
 	return out
+}
+
+// onWiFi: all that v has of the host is on an access point's Wi-Fi now, so
+// what leads to it from "from" is that access point and not a cable. A docked
+// laptop's own network card has another MAC. An access point on another one's
+// Wi-Fi can have a cable on its other side, so it doesn't count.
+func (s *state) onWiFi(from end, host string, v *fdbView) bool {
+	if s.devs[host].Kind == model.KindAP || slices.ContainsFunc(v.known[host], func(m string) bool { return !s.wifiMACs[m] }) {
+		return false
+	}
+	s.behind = append(s.behind, WiFiBehind{From: model.Endpoint{DeviceID: from.dev, Interface: from.port}, DeviceID: host})
+	s.notes = append(s.notes, fmt.Sprintf("no cable %s %s → %s: it is on Wi-Fi, so an access point is behind that port",
+		s.name(from.dev), orQ(from.port), s.name(host)))
+	return true
 }
 
 // coveredPort: the port, its bond, or (for a bond) any member has LLDP/LACP evidence.

@@ -12,6 +12,28 @@ source carries; set it to the new number with the release's section.
   connection, connected devices, port forwards and Wi-Fi. Its settings are on the device page with passwords masked, and say which Wi-Fi settings can be changed over TR-069. Rackward only reads.
   Not yet tried on a real router.
 
+## v1.35.0 — 2026-12-30
+
+- **Set a device's zone from the device itself:** click it on the map and its panel says which zone it is in, such as *Equipment room › Rack 01*. Pick another one, *No zone* or *New zone…* there.
+  If its card stands outside the zone, it moves to a free place in it, and one Undo takes back both. (Contributed by dsmitty166.)
+- **MikroTik: Wi-Fi clients on their access point.** With the wifi package (RouterOS 7.13 and later), the registration table puts each client on its access point with its
+  band and signal, also before it has an ARP entry. On a CAPsMAN every CAP is an access point; a client goes to its CAP by MAC address, or by an identity only one CAP
+  has, and otherwise stays without one instead of a guess. The read-only group needs nothing new. (Contributed by pepo72.)
+- **Three sources for older hardware:** HP iLO 3 (ProLiant G7 servers, which have no Redfish), HP P2000 / MSA disk arrays and IBM
+  Storwize. They show power supplies, fans, temperatures, controllers, every disk and RAID set, with alerts when a part fails; a G7
+  server and a Storwize also what they draw. All read-only, each with its steps under *Sources → Add*. Written from HP's and IBM's
+  manuals and not tried on real ones yet: tell us how yours does.
+- **FortiSwitches: the devices plugged into them get their cables.** Rackward now reads the MAC table of a FortiSwitch, which numbers its rows where other switches put the address, so every entry
+  was left out. While the table changes, Rackward reads it again, so that a device doesn't end up on its neighbour's port. If a table doesn't hold still, the one of an earlier scan is used, and the
+  source says so. (Contributed by dsmitty166.)
+- **No more cable to a device that is on Wi-Fi.** A switch has a Wi-Fi device in its MAC table on the port that leads to its access point. When nothing else was on that port, the map drew a cable
+  to it. Such a cable goes away by itself, without a "link down" alert. This needs a source that says who is on Wi-Fi, such as UniFi, Omada or MikroTik. (Contributed by dsmitty166.)
+- **No false "link down" for a device with another one behind it,** such as a door hub with its reader. When the switch had both on its port, the map lost the cable to the first one. If a cable
+  you added by hand joins the two, the cable to the switch now stays, and Rackward doesn't suggest an unmanaged switch there. (Contributed by dsmitty166.)
+- **Rackward in other languages:** the racks can be translated too, and German has them. Nothing changes for you yet: the
+  choice of language stays hidden until the main pages are translated. How to help:
+  [docs/translating.md](docs/translating.md). (Contributed by Hellraiser28.)
+
 ## v1.34.0 — 2026-12-30
 
 - **Zones can be collapsed:** click a zone's name to fold it. It then shows how many devices are in it and how many need a look, and every cable that leaves it stays as its own line. Point at a

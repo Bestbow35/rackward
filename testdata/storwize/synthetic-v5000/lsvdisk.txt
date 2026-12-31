@@ -1,0 +1,3 @@
+id,name,IO_group_id,IO_group_name,status,mdisk_grp_id,mdisk_grp_name,capacity,type
+0,vm-store,0,io_grp0,online,0,pool-hdd,2400000000000,striped
+1,test,0,io_grp0,degraded,1,pool-thin,1200000000000,striped

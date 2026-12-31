@@ -1,6 +1,9 @@
 package snmp
 
 import (
+	"context"
+	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -100,4 +103,59 @@ func replaceFields(s string, f func(string) string) string {
 		}
 	}
 	return strings.Join(words, " ")
+}
+
+// macReads is how often the MAC table is read again before giving up on it.
+const macReads = 4
+
+// steadyMACs makes sure that the MAC table in w is one table. A FortiSwitch numbers
+// its rows, so when an entry comes or goes between reading the ports and reading the
+// addresses, the rows shift and an address gets its neighbour's port. The addresses
+// were read last: the rest is read again, then the addresses, until those are the same
+// before and after. A table that keeps changing is replaced by the last one that held
+// still, or left out. Never in part: a port with some of its devices missing looks like
+// a cable to the one that is left.
+func (c *Collector) steadyMACs(ctx context.Context, w Walk, walkInto func(Walk, string) error) (problem string, err error) {
+	before := w.Column(dot1dTpFdbAddress)
+	numbered := false
+	for k := range before {
+		numbered = numbered || len(arcs(k)) != 6
+	}
+	if !numbered { // no table, or the MAC is the index as in the MIB: the columns can't run apart
+		return "", nil
+	}
+	columns := []string{dot1dTpFdbPort, dot1dTpFdbStatus, dot1dTpFdbAddress}
+	use := func(table Walk) {
+		maps.DeleteFunc(w, func(oid string, _ Value) bool {
+			return slices.ContainsFunc(columns, func(col string) bool { return strings.HasPrefix(oid, col+".") })
+		})
+		maps.Copy(w, table)
+	}
+	why := fmt.Sprintf("it changed during each of %d reads", macReads)
+reads:
+	for range macReads {
+		table := Walk{}
+		for _, col := range columns {
+			if err := walkInto(table, col); err != nil {
+				if ctx.Err() != nil {
+					return "", ctx.Err()
+				}
+				why = err.Error()
+				break reads
+			}
+		}
+		after := table.Column(dot1dTpFdbAddress)
+		if maps.EqualFunc(before, after, func(a, b Value) bool { return slices.Equal(a.Bytes, b.Bytes) }) {
+			use(table)
+			c.macs.Store(&table)
+			return "", nil
+		}
+		before = after
+	}
+	if last := c.macs.Load(); last != nil {
+		use(*last)
+		return "MAC table: " + why + "; the one of an earlier scan is used", nil
+	}
+	use(nil)
+	return "MAC table: " + why + "; left out of this scan", nil
 }

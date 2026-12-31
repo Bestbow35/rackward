@@ -4,6 +4,7 @@
 // no I/O.
 import type { Rack, RackItem, RackItemInput } from "./api";
 import { presetFor } from "./hardware";
+import { t } from "./i18n";
 
 export type Mount = NonNullable<RackItem["mount"]>;
 export type Across = NonNullable<RackItem["across"]>;
@@ -82,8 +83,11 @@ export const edgesFor = (mount: Mount): Edge[] => (mount ? ["left", "right"] : [
 /** "U4", "U4–U5", or in a box "holes 1–9, left side" (a shelf goes from side to side). */
 export function spot(r: Pick<Rack, "form"> | undefined, position: number, height: number, at?: Sits): string {
   const top = position + height - 1;
-  if (!r || !isBox(r)) return height === 1 ? `U${position}` : `U${position}–U${top}`;
-  return `${height === 1 ? `hole ${position}` : `holes ${position}–${top}`}${at?.kind === "shelf" ? "" : at?.across ? `, ${at.across} side` : at?.cols === 1 ? ", middle" : ""}`;
+  if (!r || !isBox(r)) return height === 1 ? t("U{n}", { n: position }) : t("U{from}–U{to}", { from: position, to: top });
+  const holes = height === 1 ? t("hole {n}", { n: position }) : t("holes {from}–{to}", { from: position, to: top });
+  if (at?.kind === "shelf") return holes;
+  const side = at?.across === "left" ? t("left side") : at?.across === "right" ? t("right side") : at?.cols === 1 ? t("middle") : "";
+  return side ? `${holes}, ${side}` : holes;
 }
 
 /** The item as it goes into a rack of this kind: the other kind's words are dropped. In a box the holes say

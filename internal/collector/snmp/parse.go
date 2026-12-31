@@ -92,7 +92,7 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		ciscoLinks(w, byIndex)
 	}
 
-	fdb, extra := macTable(w, bridge, byIndex)
+	fdb, extra := macTable(w, macPorts(w, bridge), byIndex)
 	if perVLAN(w) {
 		for i := range fdb {
 			fdb[i].VLAN = 1
@@ -400,6 +400,25 @@ func bridgePorts(w Walk) map[int]int {
 	return out
 }
 
+// macPorts is bridge for the MAC table. A FortiSwitch numbers the rows of
+// dot1dBasePortTable, and only its MAC table names a port by the bridge port: the
+// VLANs (dot1qPortVlanTable) go by the row, like bridge.
+func macPorts(w Walk, bridge map[int]int) map[int]int {
+	ports := w.Column(dot1dBasePort)
+	if len(ports) == 0 {
+		return bridge
+	}
+	out := map[int]int{}
+	for k, v := range ports {
+		if n, ok := v.Number(); ok && n > 0 {
+			if i, ok := bridge[atoi(k)]; ok {
+				out[int(n)] = i
+			}
+		}
+	}
+	return out
+}
+
 // lag applies IEEE8023-LAG-MIB: member → aggregate, LACP partner system and port.
 func lag(w Walk, rows map[int]*ifRow, at func(int) int) {
 	for k, v := range w.Column(dot3adAggPortAttachedAggID) {
@@ -502,13 +521,17 @@ func macTable(w Walk, bridge map[int]int, rows map[int]*ifRow) ([]model.FDBEntry
 			list = append(list, ent{macFromArcs(a[1:]), vlan, int(p)})
 		}
 	} else {
-		status := w.Column(dot1dTpFdbStatus)
+		status, addr := w.Column(dot1dTpFdbStatus), w.Column(dot1dTpFdbAddress)
 		for k, v := range w.Column(dot1dTpFdbPort) {
 			if skipStatus(status[k]) {
 				continue
 			}
 			p, _ := v.Number()
-			list = append(list, ent{macFromArcs(arcs(k)), 0, int(p)})
+			mac := macBytes(addr[k].Bytes) // a FortiSwitch numbers the rows, where the MIB has the MAC
+			if a := arcs(k); len(a) == 6 {
+				mac = macFromArcs(a)
+			}
+			list = append(list, ent{mac, 0, int(p)})
 		}
 	}
 	var out []model.FDBEntry

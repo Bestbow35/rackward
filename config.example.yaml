@@ -369,6 +369,30 @@ collectors:
       type: auto                     # auto | shelly | tasmota
       # username: admin              # only if the plug has a password
       # password: ${RACKWARD_PLUG_DESK_PASSWORD}
+  # HP iLO 3 (ProLiant G7), which has no Redfish (setup guide §14g).
+  ilo:
+    - name: ilo-g7
+      enabled: false
+      url: "https://10.0.0.22"
+      username: rackward
+      password: ${RACKWARD_ILO_PASSWORD}
+      insecure: true
+  # HP P2000 / MSA disk array (setup guide §6e).
+  msa:
+    - name: san-01
+      enabled: false
+      url: "https://10.0.0.41"
+      username: rackward
+      password: ${RACKWARD_MSA_PASSWORD}
+      insecure: true
+  # IBM Storwize over SSH (setup guide §6f).
+  storwize:
+    - name: san-02
+      enabled: false
+      target: "10.0.0.51"
+      username: rackward
+      password: ${RACKWARD_STORWIZE_PASSWORD}
+      host_key: "SHA256:..."
   redfish:
     - name: idrac-nas
       enabled: false

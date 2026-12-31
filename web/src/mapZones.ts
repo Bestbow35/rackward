@@ -28,6 +28,19 @@ export function editZone(zones: MapZone[], next: MapZone): MapZone[] {
   return zones.some((z) => z.id === next.id) ? updated : [...updated, next];
 }
 
+/** Puts one device directly in a zone, or in none. */
+export function assignZone(zones: MapZone[], id: string, to?: string): MapZone[] {
+  return zones.map((z) => {
+    const members = z.members.filter((m) => m !== id);
+    if (z.id === to) return { ...z, members: [...members, id] };
+    return members.length === z.members.length ? z : { ...z, members };
+  });
+}
+
+/** "Equipment room › Rack 01" */
+export const zonePath = (zones: MapZone[], z: MapZone) =>
+  [z, ...ancestors(zones, z.id)].reverse().map((p) => p.name).join(" › ");
+
 /** Removing a frame promotes its contents one level. No card moves or disappears. */
 export function removeZone(zones: MapZone[], gone: MapZone): MapZone[] {
   return zones.filter((z) => z.id !== gone.id).map((z) => {
@@ -170,6 +183,53 @@ export function zoneFrames(tree: ZoneTree, cards: Map<string, Box>) {
   }
   tree.roots.forEach(visit);
   return frames;
+}
+
+/** Between a card put in a zone and what is there already. Below a card there is a port label to read. */
+const BESIDE = 24, BELOW = 40;
+
+/** Where a card goes when its device is assigned to a zone: undefined when it already stands there. A frame
+ * nested in the zone is another place, so a card in one of those moves out of it. `cards` has every card at
+ * its full size, also those in collapsed zones. An access point brings the Wi-Fi cards around it. */
+export function spotInZone(zones: MapZone[], to: string, id: string, cards: ReadonlyMap<string, Box>,
+  size: { w: number; h: number }, wifi?: ReadonlyMap<string, string>): Point | undefined {
+  const own = (k: string) => k === id || wifi?.get(k) === id;
+  const tree = zoneTree(assignZone(zones, id, to), wifi);
+  const others = new Map([...cards].filter(([k]) => !own(k)));
+  const frames = zoneFrames(tree, others);
+  const frame = frames.get(to);
+  if (!frame) return;
+  const nested = (tree.children.get(to) ?? []).map((z) => frames.get(z.id)!);
+  const hits = (a: Box, b: Box, dx = 0, dy = 0) =>
+    a.x < b.x + b.w + dx && b.x < a.x + a.w + dx && a.y < b.y + b.h + dy && b.y < a.y + a.h + dy;
+  const at = cards.get(id);
+  if (at && at.x >= frame.x && at.y >= frame.y && at.x + at.w <= frame.x + frame.w && at.y + at.h <= frame.y + frame.h
+    && !nested.some((b) => hits(at, b))) return;
+
+  const block = at ? [...cards].filter(([k]) => own(k)).map(([, b]) => b) : [{ x: 0, y: 0, ...size }];
+  const x0 = Math.min(...block.map((b) => b.x)), y0 = Math.min(...block.map((b) => b.y));
+  const w = Math.max(...block.map((b) => b.x + b.w)) - x0, h = Math.max(...block.map((b) => b.y + b.h)) - y0;
+
+  // What stands in the frame has to be kept clear of. The rest only matters if the frame has to grow.
+  const above = new Set([to, ...ancestors(zones, to).map((z) => z.id)]);
+  const inner = new Set((tree.children.get(to) ?? []).flatMap((z) => tree.contents.get(z.id)!));
+  const all = [...[...others].filter(([k]) => !inner.has(k)).map(([, b]) => b),
+    ...[...frames].filter(([k]) => !above.has(k)).map(([, b]) => b)];
+  const here = all.filter((b) => hits(b, frame)), outside = all.filter((b) => !hits(b, frame));
+  const left = frame.x + PAD, top = frame.y + HEADER;
+  let best: { p: Point; cost: number[] } | undefined;
+  for (const y of new Set([top, ...here.map((b) => Math.max(top, b.y + b.h + BELOW))]))
+    for (const x of new Set([left, ...here.map((b) => Math.max(left, b.x + b.w + BESIDE))])) {
+      const b = { x, y, w, h };
+      if (here.some((o) => hits(b, o, BESIDE, BELOW))) continue;
+      const grown = { ...frame, w: Math.max(frame.w, x + w + PAD - frame.x), h: Math.max(frame.h, y + h + PAD - frame.y) };
+      // Best is room in the frame as it is, then growing over nothing else, then growing least.
+      const cost = [outside.filter((o) => hits(grown, o)).length, grown.w * grown.h, y, x];
+      const by = best ? cost.map((c, i) => c - best!.cost[i]!).find((d) => d !== 0) ?? 0 : -1;
+      if (by < 0) best = { p: { x, y }, cost };
+    }
+  const p = best!.p; // under everything in the frame is always free
+  return { x: Math.round(p.x + (at ? at.x - x0 : 0)), y: Math.round(p.y + (at ? at.y - y0 : 0)) };
 }
 
 export interface ZoneMotion {

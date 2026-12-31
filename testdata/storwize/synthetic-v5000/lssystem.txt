@@ -1,0 +1,8 @@
+id,00000200A0000001
+name,san-02
+location,local
+total_mdisk_capacity,3.3TB
+time_zone,522 UTC
+code_level,7.8.1 (build 135.9)
+console_IP,10.0.0.51:443
+product_name,IBM Storwize V5000

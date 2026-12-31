@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RESPONSE VERSION="L100">
+<OBJECT basetype="system" name="system" oid="1" format="pairs">
+  <PROPERTY name="system-name" type="string" size="16" draw="true" sort="nosort" display-name="system-name">san-01</PROPERTY>
+  <PROPERTY name="midplane-serial-number" type="string" size="16" draw="true" sort="nosort" display-name="midplane-serial-number">SYNTHP2000</PROPERTY>
+  <PROPERTY name="vendor-name" type="string" size="16" draw="true" sort="nosort" display-name="vendor-name">HP StorageWorks</PROPERTY>
+  <PROPERTY name="product-id" type="string" size="16" draw="true" sort="nosort" display-name="product-id">P2000 G3 SAS</PROPERTY>
+  <PROPERTY name="product-brand" type="string" size="16" draw="true" sort="nosort" display-name="product-brand">MSA Storage</PROPERTY>
+  <PROPERTY name="enclosure-count" type="string" size="16" draw="true" sort="nosort" display-name="enclosure-count">1</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">Degraded</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">1</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason">A subcomponent of this component is unhealthy.</PROPERTY>
+</OBJECT>
+<OBJECT basetype="status" name="status" oid="99">
+  <PROPERTY name="response-type">Success</PROPERTY>
+  <PROPERTY name="response">Command completed successfully.</PROPERTY>
+  <PROPERTY name="return-code">0</PROPERTY>
+</OBJECT>
+</RESPONSE>

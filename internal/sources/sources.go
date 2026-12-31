@@ -347,6 +347,15 @@ var specs = []KindSpec{
 			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true},
 			insecureField,
 		}},
+	{Kind: "ilo", Label: "HP iLO 3 (ProLiant G7)",
+		Help: "The management controller of an older HP server, which has no Redfish, over its XML interface with an account that may only log in (setup guide §14g). For iLO 4 and newer add a Server controller (Redfish) instead.",
+		Fields: []Field{
+			{Name: "url", Label: "Address of the iLO", Type: "text", Required: true, Placeholder: "https://10.0.0.22",
+				Help: "The iLO's own address, not the server's."},
+			{Name: "username", Label: "Login name", Type: "text", Required: true, Placeholder: "rackward"},
+			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true},
+			insecureField,
+		}},
 	{Kind: "caddy", Label: "Caddy",
 		Help: "A Caddy reverse proxy, read through a read-only window on its admin API (GET /config/apps/http only, with a password; setup guide §11b). Its certificates are read on its HTTPS port.",
 		Fields: []Field{
@@ -495,6 +504,24 @@ var specs = []KindSpec{
 			{Name: "username", Label: "Username", Type: "text", Required: true},
 			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true},
 			insecureField,
+		}},
+	{Kind: "msa", Label: "HP P2000 / MSA disk array",
+		Help: "An HP P2000 G3 (or an MSA with the same XML API) through one of its management ports, with a user of the level monitor (setup guide §6e).",
+		Fields: []Field{
+			{Name: "url", Label: "Address of a management port", Type: "text", Required: true, Placeholder: "https://10.0.0.41",
+				Help: "Either controller's network port. How the servers are attached (SAS, FC, iSCSI) makes no difference."},
+			{Name: "username", Label: "Username", Type: "text", Required: true, Placeholder: "rackward"},
+			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true},
+			insecureField,
+		}},
+	{Kind: "storwize", Label: "IBM Storwize",
+		Help: "An IBM Storwize V3500, V3700, V5000 or V7000 over SSH, with a user of its Monitor group (setup guide §6f).",
+		Fields: []Field{
+			{Name: "target", Label: "Management address", Type: "text", Required: true, Placeholder: "10.0.0.51 (or 10.0.0.51:22)"},
+			{Name: "username", Label: "Username", Type: "text", Required: true, Placeholder: "rackward"},
+			{Name: "password", Label: "Password", Type: "password", Secret: true, Required: true},
+			{Name: "host_key", Label: "SSH key fingerprint", Type: "text", Placeholder: "SHA256:…",
+				Help: "Leave it empty and press Test: the message shows the system's fingerprint to copy here. The password isn't sent before it matches."},
 		}},
 }
 
@@ -720,6 +747,9 @@ func (c *Catalog) configEntries() []struct {
 	add("nut", cc.NUT)
 	add("smartplug", cc.SmartPlug)
 	add("redfish", cc.Redfish)
+	add("ilo", cc.ILO)
+	add("msa", cc.MSA)
+	add("storwize", cc.Storwize)
 	return out
 }
 

@@ -49,7 +49,7 @@ func Scrub(w Walk, m Mapper) Walk {
 			v = text(v, m.Label)
 		case entPhysicalSerialNum, mtxrSerialNumber, apcSerial, rPDU2IdentSerial, bsnAPSerial:
 			v = text(v, m.Serial)
-		case ifPhysAddress, ipNetToMediaPhysAddress, dot1dBaseBridgeAddress, dot3adAggPortPartnerOperSystemID, vmwVmMAC, bsnAPEthernet, bsnStationAP, cldcClientAP:
+		case ifPhysAddress, ipNetToMediaPhysAddress, dot1dBaseBridgeAddress, dot1dTpFdbAddress, dot3adAggPortPartnerOperSystemID, vmwVmMAC, bsnAPEthernet, bsnStationAP, cldcClientAP:
 			v = macValue(v, m)
 		case cdpCacheAddress, dot11ClientAddress:
 			v = ipBytes(v, m)

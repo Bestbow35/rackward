@@ -35,7 +35,7 @@ const stateText: Record<PortState, string> = {
 
 export function describe(s: Slot, p: PortDTO | undefined): string {
   const state = !p && s.kind === "console" ? t("not a network port") : stateText[portState(p)];
-  const parts = [`${p?.display ?? s.title ?? s.name ?? "Port " + s.label}`, state];
+  const parts = [`${p?.display ?? s.title ?? s.name ?? t("Port {n}", { n: s.label })}`, state];
   if (p?.oper_up && p.speed_mbps) parts.push(formatSpeed(p.speed_mbps));
   if (p?.poe_watts) parts.push(`PoE ${p.poe_watts.toFixed(1)} W`);
   for (const l of p?.links ?? []) parts.push(`→ ${l.remote_name}${l.remote.interface ? " " + l.remote.label : ""}`);

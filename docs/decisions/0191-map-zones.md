@@ -20,7 +20,16 @@ Keep automatic placement as the default. An editor can choose
 and a color, and optionally put it inside another zone, for example a
 rack in a room. Viewers see the same layout.
 
-Choose members in the editor. Each device can belong directly to one zone.
+Choose members in the editor, or set one device's zone in its panel, which
+names the whole path (**Equipment room › Rack 01**). Each device can belong
+directly to one zone.
+
+A card assigned from its panel moves to a free place in the zone, without
+asking: one **Undo** takes back both. It stays where it is if it already
+stands in the frame, outside the zones nested in it. The frame grows only
+when it has no room left, and then over as little as it can. Choosing
+**No zone** leaves the card in place.
+
 Moving a card across a border leaves its membership alone. The assignment
 follows the device ID through port changes and temporary absences.
 Wi-Fi-only devices follow their current access point (0054). Roaming

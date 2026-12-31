@@ -1,0 +1,5 @@
+id,status,error_sequence_number,use,tech_type,capacity,mdisk_id,mdisk_name,member_id,enclosure_id,slot_id
+0,online,,member,sas_hdd,600127266816,0,mdisk0,0,1,1
+1,degraded,120,member,sas_hdd,600127266816,0,mdisk0,1,1,2
+2,offline,121,failed,sas_hdd,600127266816,,,,1,3
+3,online,,spare,sas_ssd,400088457216,,,,2,1
