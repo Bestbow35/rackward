@@ -1753,7 +1753,7 @@ function RackView({ r, byId, live, ups, mmOf, dinOf, compact, plugs, locked, vie
   const inBox = (it: RackItem) => {
     const on = r.items.some((x) => x.shelf_id === it.id);
     const place = boxDraw(it, mmOf(it));
-    if (on || it.kind === "shelf") return [box(it, place, <RackFace {...faceProps(it)} widthPx={place.width} slim={on} />), ...things(it, place)];
+    if (on || it.kind === "shelf") return [box(it, place, <RackFace {...faceProps(it)} widthPx={place.width} slim={on} ears={false} />), ...things(it, place)];
     return [box(it, place, <BoxFace {...faceProps(it)} widthPx={place.width} heightPx={it.height * U - 2} />, "in-box")];
   };
 
@@ -2217,6 +2217,7 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
               narrow={rack.width === 10}
               widthPx={previewW}
               heightPx={previewH}
+              ears={!boxed && !shelf}
             />
           </span>
         </div>

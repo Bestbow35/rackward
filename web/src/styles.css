@@ -6870,7 +6870,7 @@ h3 .health-sum {
   display: block;
   padding: 0;
   border: 0;
-  border-radius: 2px;
+  border-radius: 3px;
   background: none;
   box-shadow: 0 1px 2px rgb(0 0 0 / 35%);
   cursor: grab;
@@ -6913,6 +6913,8 @@ h3 .health-sum {
   --hw-accent: #8da2bd;
   --hw-ink: #e8edf3;
   --hw-sub: rgb(232 237 243 / 58%);
+  --hw-edge: #5b6a80;
+  --hw-edge-top: #8696ad;
   --pt: 5px;
   --ptw: 6px;
   position: absolute;
@@ -6929,22 +6931,36 @@ h3 .health-sum {
   --pt: 6px;
   --ptw: 7px;
 }
-.hw-ear {
-  width: 7px;
-  flex: none;
-  background: var(--hw-ear);
-  position: relative;
-}
-.hw-ear::after {
+/* Each mounted thing is its own piece of metal: an edge that catches the light on top. It lies over the face, so it takes
+   no room from the ports, and it isn't the item's shadow, which says picked, found or down. DIN rails have their own. */
+.rk-item > .hw:not(.din-face, .din-real, .box-face)::after {
   content: "";
   position: absolute;
-  left: 2px;
-  top: 50%;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: rgb(0 0 0 / 55%);
-  transform: translateY(-50%);
+  inset: 0;
+  z-index: 1;
+  border: 1px solid var(--hw-edge);
+  border-top-color: var(--hw-edge-top);
+  border-radius: 3px;
+  pointer-events: none;
+}
+/* The ears that are screwed to the rails. Their width is earWidth in RackFace.tsx. */
+.hw-ear {
+  flex: none;
+  position: relative;
+  background:
+    radial-gradient(circle at 50% 6px, rgb(0 0 0 / 70%) 1.5px, transparent 2.1px),
+    radial-gradient(circle at 50% calc(100% - 6px), rgb(0 0 0 / 70%) 1.5px, transparent 2.1px),
+    color-mix(in srgb, var(--hw-ear) 80%, #8b99ad);
+}
+/* A small picture has room for one screw. */
+.hw.thumb .hw-ear {
+  background: radial-gradient(circle, rgb(0 0 0 / 70%) 1px, transparent 1.5px), color-mix(in srgb, var(--hw-ear) 80%, #8b99ad);
+}
+.hw-ear.l {
+  border-right: 1px solid rgb(0 0 0 / 45%);
+}
+.hw-ear.r {
+  border-left: 1px solid rgb(0 0 0 / 45%);
 }
 .hw-plate {
   flex: 0 0 34%;
@@ -7071,6 +7087,8 @@ h3 .health-sum {
   --hw-caddy: #b9bfc7;
   --hw-ink: #1d232b;
   --hw-sub: rgb(29 35 43 / 62%);
+  --hw-edge: #8b95a3;
+  --hw-edge-top: #fff;
   --hw-accent: #006fff;
 }
 .hw.s-mikrotik {
@@ -7111,8 +7129,8 @@ h3 .health-sum {
   --hw-accent: #d22630;
 }
 /* a model's own finish, over its brand's (decision 0083) */
-.hw.f-dark { --hw-ink: #e8edf3; --hw-sub: rgb(232 237 243 / 58%); --hw-bay: #15181c; --hw-caddy: #2c3138; }
-.hw.f-light { --hw-ink: #1d232b; --hw-sub: rgb(29 35 43 / 62%); --hw-bay: #3a3f46; --hw-caddy: #b9bfc7; }
+.hw.f-dark { --hw-edge: #5b6a80; --hw-edge-top: #8696ad; --hw-ink: #e8edf3; --hw-sub: rgb(232 237 243 / 58%); --hw-bay: #15181c; --hw-caddy: #2c3138; }
+.hw.f-light { --hw-edge: #8b95a3; --hw-edge-top: #fff; --hw-ink: #1d232b; --hw-sub: rgb(29 35 43 / 62%); --hw-bay: #3a3f46; --hw-caddy: #b9bfc7; }
 .hw.f-black { --hw-body: #1c1d20; --hw-ear: #2c2e33; }
 .hw.f-graphite { --hw-body: #3a3e45; --hw-ear: #2b2e33; }
 .hw.f-steel { --hw-body: #435364; --hw-ear: #303c48; }
@@ -7867,10 +7885,13 @@ h3 .health-sum {
   width: 100%;
 }
 .hw.t-shelf {
+  --hw-ear: #4b5462;
   background: linear-gradient(180deg, #262e3a, #1b212b);
 }
-.hw.t-shelf .hw-ear {
-  background: #4b5462;
+/* The lip its things stand on (RacksPage.tsx puts them 4px up), from ear to ear. */
+.hw.t-shelf .hw-main,
+.hw.t-shelf .hw-shelf {
+  position: static;
 }
 .hw-shelf {
   height: 100%;
@@ -7886,8 +7907,8 @@ h3 .health-sum {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 4px;
-  background: linear-gradient(180deg, #6a7484, #3e4652);
+  height: 5px;
+  background: linear-gradient(180deg, #8f9bad, #4b5666);
 }
 .hw-shelf .box {
   width: 24%;
@@ -18070,7 +18091,8 @@ button.ac-to-quiet[aria-expanded="true"] {
   --hw-body: #2a3038;
   display: block;
   box-sizing: border-box;
-  border: 1px solid rgb(255 255 255 / 14%);
+  border: 1px solid var(--hw-edge);
+  border-top-color: var(--hw-edge-top);
   border-radius: 4px;
 }
 .hw.box-face.s-unifi,
