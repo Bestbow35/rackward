@@ -11,6 +11,7 @@ source carries; set it to the new number with the release's section.
 - **Racks:** the Racknex UM-SBC-202 is no longer drawn as a UCTRONICS rack.
 - **Gear library:** seven more Racknex rack mounts, for four or twelve Raspberry Pis.
 - **Gear library:** the Racknex rack mounts for FRITZ!Box routers.
+- **Racks:** a detailed drawing for the Synology DS1019+.
 
 ## v1.37.0 — 2026-12-31
 

@@ -81,6 +81,33 @@ describe("catalogue faces", () => {
     expect(shelf("racknex-um-sbc-202", "Racknex")).not.toContain("UCTRONICS");
   });
 
+  it("draws the DS1019+ with five trays and its rear sockets, and leaves the DS920+ at four", () => {
+    const nas = (id: string, model: string, width: number, bays: number) => {
+      const one = (key: string, type: string, label: string) => ({ key, type, label, row: 0, col: 0 });
+      const rear = [one("p1", "rj45", "1"), one("p2", "rj45", "2"), one("x1", "esata", "eSATA"), one("in1", "dc", "DC"), one("u2", "usb-a", "USB")];
+      const g: Gear = {
+        id, brand: "Synology", model, category: "storage", kind: "storage", u: 0, mount: "desk", mm: [width, 223, 166],
+        bays: [{ id: "std", name: "", sets: [{ side: "front", size: "3.5", count: bays }] }],
+        faces: {
+          front: { checked: true, lines: [[{ rows: 1, cols: 1, ports: [one("u1", "usb-a", "USB")] }]] },
+          rear: { checked: true, lines: [[{ rows: 1, cols: 5, ports: rear }]] },
+        },
+      };
+      const p = gearPreset(g, undefined, makeLibrary([g], []));
+      return { front: planFor(p, "front")!, rear: planFor(p, "rear")! };
+    };
+    const five = nas("synology-ds1019-plus", "DS1019+", 230, 5), four = nas("synology-ds920-plus", "DS920+", 199, 4);
+    expect(renderToStaticMarkup(<svg>{five.front.art}</svg>)).toContain("DISK 5");
+    expect(renderToStaticMarkup(<svg>{four.front.art}</svg>)).not.toContain("DISK 5");
+    expect(five.front.holes.map(h => h.socket.key)).toEqual(["u1"]);
+    for (const { rear } of [five, four]) {
+      expect(rear.holes.map(h => h.socket.key).sort()).toEqual(["in1", "p1", "p2", "u2", "x1"]);
+      const lan = (k: string) => rear.holes.find(h => h.socket.key === k)!;
+      expect(lan("p1").x).toBeLessThan(lan("p2").x);
+      for (const h of rear.holes) expect(h.x + h.w).toBeLessThan(rear.w);
+    }
+  });
+
   it("falls back when the model gains a socket that the drawing cannot position", () => {
     const more = [...sockets, { ...sockets[0]!, key: "s9", label: "9", col: 4 }];
     const changed = { ...gear, faces: { front: { checked: true, lines: [[{ rows: 2, cols: 5, ports: more }]] } } };
