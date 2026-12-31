@@ -7,6 +7,7 @@
   "(in {name})": "(in {name})",
   "(its page is called “{title}”)": "(seine Seite heißt „{title}“)",
   "(management port: which device on the network it is)": "(Management-Port: welches Gerät im Netzwerk es ist)",
+  "(none)": "(keine Angabe)",
   "(optional)": "(optional)",
   "(optional, on every cable of the route)": "(optional, an jedem Kabel des Wegs)",
   "(optional: live status and ports)": "(optional: Live-Status und Ports)",
@@ -131,6 +132,7 @@
   "Add ports": "Ports hinzufügen",
   "Add the bookmark": "Lesezeichen hinzufügen",
   "Add the link": "Link hinzufügen",
+  "Add them in this order. Rackward finds the rest from these: VMs and containers from your servers, web apps from those, and cables from your switches.": "Füg sie in dieser Reihenfolge hinzu. Den Rest findet Rackward daraus: VMs und Container über deine Server, Web-Apps über diese und Kabel über deine Switches.",
   "Add to Home": "Zur Startseite hinzufügen",
   "Add to map…": "Zur Karte hinzufügen…",
   "Add to the info strip": "Zur Infoleiste hinzufügen",
@@ -139,6 +141,7 @@
   "Add widget": "Widget hinzufügen",
   "Add your router, your switches or your Wi-Fi controller: {brands} and more, or any switch that speaks {snmp}. This draws the map: your devices, their ports and which cable goes where. Switches know the most about cables, so add those too.": "Füge deinen Router, deine Switches oder deinen WLAN-Controller hinzu: {brands} und weitere, oder einen beliebigen Switch, der {snmp} spricht. Daraus entsteht die Karte: deine Geräte, ihre Ports und welches Kabel wohin führt. Switches wissen am meisten über Kabel, füge sie also auch hinzu.",
   "Add your servers and storage": "Füge deine Server und deinen Speicher hinzu",
+  "Add {name}": "{name} hinzufügen",
   "Added by hand": "Von Hand hinzugefügt",
   "Added by itself once it can be read": "Wird von selbst hinzugefügt, sobald es lesbar ist",
   "Added by itself once it has a name and an address": "Wird von selbst hinzugefügt, sobald Name und Adresse da sind",
@@ -309,6 +312,7 @@
   "Changes show on the page as you make them.": "Änderungen siehst du sofort auf der Seite.",
   "Check the devices that belong here. Dragging a device across a border keeps it in its original zone. Wi-Fi-only devices follow their access point.": "Hake die Geräte an, die hierher gehören. Ein Gerät, das du über den Rand ziehst, bleibt in seiner Zone. Geräte, die nur WLAN haben, folgen ihrem Access Point.",
   "Checked layouts only": "Nur geprüfte Anordnungen",
+  "Checking the certificate…": "Zertifikat wird geprüft…",
   "Checking…": "Wird geprüft …",
   "Chime": "Türgong",
   "Choose a client…": "Client auswählen…",
@@ -360,6 +364,7 @@
   "Colour when": "Einfärben bei",
   "Columns": "Spalten",
   "Comfortable": "Komfortabel",
+  "Common causes are listed under “If it doesn't work” in the guide.": "Häufige Ursachen stehen in der Anleitung unter „Wenn es nicht klappt“.",
   "Common sizes": "Übliche Größen",
   "Compact": "Kompakt",
   "Compact view": "Kompaktansicht",
@@ -476,7 +481,9 @@
   "Devices outside zones were set out again.": "Geräte außerhalb von Zonen wurden neu angeordnet.",
   "Devices up, guests running, Wi-Fi clients, the fullest storage": "Erreichbare Geräte, laufende Gäste, WLAN-Clients, der vollste Speicher",
   "Devices, a row each (CSV)": "Geräte, je eine Zeile (CSV)",
+  "Didn't work: {error}": "Hat nicht geklappt: {error}",
   "Discard": "Verwerfen",
+  "Discard changes": "Änderungen verwerfen",
   "Discovered links": "Entdeckte Verbindungen",
   "Discovered: {link}. Say how it really runs; the rack then draws your route instead.": "Entdeckt: {link}. Sag, wie es wirklich verläuft, dann zeichnet das Rack stattdessen deinen Weg.",
   "Disks, pools, storage and certificates.": "Festplatten, Pools, Speicherplatz und Zertifikate.",
@@ -572,6 +579,7 @@
   "Export this device's port map": "Portliste dieses Geräts exportieren",
   "Exposure": "Außenzugriff",
   "Fades from the colour into the card": "Geht von der Farbe in die Karte über",
+  "Failed": "Fehlgeschlagen",
   "Family": "Familie",
   "Fan panel": "Lüfterpanel",
   "Fan panel, 1U": "Lüfterpanel, 1 HE",
@@ -590,6 +598,7 @@
   "Find a device (name, model, IP)": "Gerät suchen (Name, Modell, IP)",
   "Find a device on the map": "Gerät auf der Karte suchen",
   "Find a place": "Ort suchen",
+  "Find a source": "Quelle suchen",
   "Find by name, IP, MAC, app…": "Suche nach Name, IP, MAC, App …",
   "Find in the racks": "In den Racks suchen",
   "Find my router": "Meinen Router finden",
@@ -642,6 +651,7 @@
   "Frosted cards": "Milchglas-Karten",
   "Full": "Voll",
   "Full disks, failing apps, stuck requests: with or without alerts set up": "Volle Festplatten, fehlerhafte Apps, hängende Anfragen: mit oder ohne eingerichtete Alarme",
+  "Full version, with commands to check the access: {file} {section}.": "Ausführliche Fassung mit Befehlen zum Prüfen des Zugriffs: {file} {section}.",
   "Full: blocks the other side too": "Voll: belegt auch die andere Seite",
   "Get started": "Erste Schritte",
   "Get told when something breaks": "Lass dir melden, wenn etwas ausfällt",
@@ -716,12 +726,14 @@
   "How the colour is laid on": "Wie die Farbe aufgetragen wird",
   "How to arrange zones": "So ordnest du Zonen an",
   "How to set it up": "So richtest du es ein",
+  "How to set up {name}": "So richtest du {name} ein",
   "Hypervisor": "Hypervisor",
   "I've saved it": "Ich habe ihn gespeichert",
   "I've saved it, continue": "Ich habe ihn gespeichert, weiter",
   "IP addresses": "IP-Adressen",
   "Icon": "Symbol",
   "If DSM misses an interface, choose the network client that belongs to this NAS or enter its MAC address. Leave the LAN number blank if unsure.": "Falls DSM eine Schnittstelle nicht meldet, wähle den Netzwerkclient dieses NAS aus oder gib seine MAC-Adresse ein. Lass die LAN-Nummer im Zweifel leer.",
+  "If it doesn't work": "Wenn es nicht klappt",
   "If the password is set in {file}, change it there instead ({command}).": "Steht das Passwort in {file}, ändere es stattdessen dort ({command}).",
   "If this goes down": "Wenn das ausfällt",
   "If you forget the password, open Rackward, choose \"Forgot your password?\" and enter this code.": "Wenn du das Passwort vergisst, öffne Rackward, wähle „Passwort vergessen?“ und gib diesen Code ein.",
@@ -759,6 +771,7 @@
   "It then joins the Media page: its queue, health and what it holds.": "Dann erscheint es auch auf der Seite „Medien“: mit Warteschlange, Zustand und Inhalt.",
   "It was added by hand: discovery won't bring it back.": "Es wurde von Hand hinzugefügt: Die Erkennung bringt es nicht zurück.",
   "It works once: resetting the password gives you a new one.": "Er gilt einmal: Beim Zurücksetzen des Passworts bekommst du einen neuen.",
+  "It works, with these warnings. The guide says what to change:": "Es funktioniert, aber mit diesen Warnungen. Was zu ändern ist, steht in der Anleitung:",
   "It's saved as {url}; give it a name.": "Gespeichert wird {url}; gib dem Link einen Namen.",
   "It's the {kind} of…": "Das ist der Controller ({kind}) von …",
   "Its HTTPS certificate is self-signed; the form allows that for you when you save.": "Sein HTTPS-Zertifikat ist selbst signiert. Das Formular lässt das beim Speichern für dich zu.",
@@ -778,6 +791,7 @@
   "Its services, bookmarks, widgets and settings files": "Dienste, Lesezeichen, Widgets und Einstellungen aus dessen Dateien",
   "Its source calls it “{name}”.": "Die Quelle nennt es „{name}“.",
   "Its source gives it no name.": "Die Quelle gibt ihm keinen Namen.",
+  "Its sources are built in, so there's nothing to set up, and nothing on your network is contacted. To add your own, run {command} without {option}.": "Seine Quellen sind fest eingebaut. Es gibt also nichts einzurichten, und nichts in deinem Netzwerk wird angesprochen. Für deine eigenen starte {command} ohne {option}.",
   "Its widget needs credentials: {needs}": "Das Widget braucht Zugangsdaten: {needs}",
   "Its widget needs no key or password.": "Das Widget braucht weder Schlüssel noch Passwort.",
   "Its widget needs {what} only if {app}'s own login is turned on.": "Das Widget braucht {what} nur, wenn bei {app} die eigene Anmeldung eingeschaltet ist.",
@@ -1010,6 +1024,7 @@
   "None of its apps are on your Home.": "Keine seiner Apps ist auf deiner Startseite.",
   "None set: the widget shows its own.": "Keine festgelegt: Das Widget zeigt seine eigenen.",
   "None yet.": "Noch keine.",
+  "None yet. Pick one below: start with your network (router, switches, Wi-Fi), then your servers and NAS. Each one has a step-by-step guide, and the map fills in on the first scan after you save.": "Noch keine. Wähl unten eine aus: Fang mit deinem Netzwerk an (Router, Switches, WLAN), dann kommen deine Server und dein NAS. Zu jeder gibt es eine Schritt-für-Schritt-Anleitung, und die Karte füllt sich beim ersten Scan nach dem Speichern.",
   "Normal": "Normal",
   "Not a controller": "Kein Controller",
   "Not a switch (e.g. a device with two MACs): don't suggest this port again": "Kein Switch (z. B. ein Gerät mit zwei MACs): diesen Port nicht mehr vorschlagen",
@@ -1021,10 +1036,12 @@
   "Not known": "Nicht bekannt",
   "Not linked (offline or not on the network)": "Nicht verknüpft (offline oder nicht im Netzwerk)",
   "Not linked to a device, so it isn't on the map and there is no live status.": "Nicht mit einem Gerät verknüpft, daher nicht auf der Karte und ohne Live-Status.",
+  "Not listed? A switch or router that speaks SNMP works as an {kind}. A dumb switch can be added by hand on the map (Add → Device).": "Nicht dabei? Ein Switch oder Router, der SNMP spricht, funktioniert als {kind}. Einen einfachen Switch ohne Verwaltung kannst du auf der Karte von Hand hinzufügen (Hinzufügen → Gerät).",
   "Not now": "Jetzt nicht",
   "Not on the layout:": "Nicht in der Anordnung:",
   "Not on the map yet": "Noch nicht auf der Karte",
   "Not on your Home ({n})": "Nicht auf deiner Startseite ({n})",
+  "Not read yet": "Noch nicht gelesen",
   "Not saved until it has a name and a height that fits.": "Wird erst gespeichert, wenn Name und passende Höhe da sind.",
   "Not saved until it has a name and a number of rails that fits.": "Wird erst gespeichert, wenn Name und Zahl der Schienen passen.",
   "Not saved until it has a name and an address.": "Wird erst gespeichert, wenn Name und Adresse da sind.",
@@ -1043,6 +1060,7 @@
     "one": "Sonst alles in Ordnung ({n} durch die Einstellungen dieser Karte ausgeblendet)",
     "other": "Sonst alles in Ordnung ({n} durch die Einstellungen dieser Karte ausgeblendet)"
   },
+  "Nothing here is called “{text}”.": "Hier heißt nichts „{text}“.",
   "Nothing matches “{q}”.": "Nichts passt zu „{q}“.",
   "Nothing needs a look now": "Gerade gibt es nichts zu prüfen",
   "Nothing needs looking at": "Alles in Ordnung",
@@ -1194,6 +1212,8 @@
   "Put back under {ap}": "Zurück unter {ap}",
   "Put back what you set up last time (keys aren't kept: type them again).": "Deine Eingaben vom letzten Mal sind wieder da (Schlüssel werden nicht aufbewahrt: Tipp sie neu ein).",
   "Put back what you set up last time.": "Deine Eingaben vom letzten Mal sind wieder da.",
+  "Put back what you typed last time and didn't save (passwords and keys aren't kept).": "Wieder eingesetzt, was du beim letzten Mal eingegeben und nicht gespeichert hast (Passwörter und Schlüssel werden nicht aufbewahrt).",
+  "Put back what you typed last time and didn't save.": "Wieder eingesetzt, was du beim letzten Mal eingegeben und nicht gespeichert hast.",
   "Put back what you were typing last time.": "Deine Eingaben vom letzten Mal sind wieder da.",
   "Put it above {name}, centred": "Mittig über {name} platzieren",
   "Put it below {name}, centred": "Mittig unter {name} platzieren",
@@ -1252,12 +1272,15 @@
   "Read again": "Neu lesen",
   "Read apps again": "Apps neu lesen",
   "Read every": "Lesen alle",
+  "Read it in {time} s: {counts}.": "Gelesen in {time} s: {counts}.",
   "Read the app again with these settings": "Die App mit diesen Einstellungen neu lesen",
   "Read {n} values: the card shows them now.": {
     "one": "{n} Wert gelesen: Die Karte zeigt ihn jetzt.",
     "other": "{n} Werte gelesen: Die Karte zeigt sie jetzt."
   },
+  "Read-only access is enough. Passwords, tokens and keys are stored encrypted (with {file} next to the database: back it up with the database) and never shown again. A change applies on the next scan, which starts right away.": "Nur-Lese-Zugriff reicht. Passwörter, Tokens und Schlüssel werden verschlüsselt gespeichert (mit {file} neben der Datenbank: Sichere sie zusammen mit der Datenbank) und nie wieder angezeigt. Eine Änderung gilt ab dem nächsten Scan, der sofort startet.",
   "Read-only:": "Nur lesend:",
+  "Read-only?": "Nur lesend?",
   "Reading every app's page and icon again": "Seite und Symbol jeder App werden neu gelesen",
   "Reading the app…": "App wird gelesen …",
   "Reading your sources now. This takes about a minute; this page updates by itself.": "Deine Quellen werden gerade gelesen. Das dauert etwa eine Minute, die Seite aktualisiert sich von selbst.",
@@ -1307,6 +1330,7 @@
   "Remove {name} from {ap}'s Wi-Fi group?\n\nOK: it stays where you dropped it and won't rejoin when it reconnects.\nCancel: put it back.": "{name} aus der WLAN-Gruppe von {ap} nehmen?\n\nOK: Es bleibt, wo du es abgelegt hast, und kommt beim nächsten Verbinden nicht zurück.\nAbbrechen: zurücklegen.",
   "Remove {name}?": "{name} entfernen?",
   "Remove {name}? A version is saved first, so it can come back.": "{name} entfernen? Vorher wird eine Version gespeichert, du kannst es also zurückholen.",
+  "Remove {name}? Devices only it reported are marked gone after two scans.": "{name} entfernen? Geräte, die nur diese Quelle gemeldet hat, gelten nach zwei Scans als verschwunden.",
   "Remove {zone}?": "{zone} entfernen?",
   "Removed a Wi-Fi group": "WLAN-Gruppe entfernt",
   "Removed from the rack.": "Aus dem Rack entfernt.",
@@ -1402,6 +1426,8 @@
   "Server, 2U (8× 3.5″)": "Server, 2 HE (8× 3,5″)",
   "Servers": "Server",
   "Services": "Dienste",
+  "Set for you once you've typed the address.": "Wird für dich gesetzt, sobald du die Adresse eingegeben hast.",
+  "Set in {file}": "Festgelegt in {file}",
   "Set it out in {ap}'s Wi-Fi group again": "Wieder in der WLAN-Gruppe von {ap} anordnen",
   "Set it up as a media app": "Als Medien-App einrichten",
   "Set it up as a source": "Als Quelle einrichten",
@@ -1512,6 +1538,7 @@
   "Status": "Status",
   "Status unknown": "Status unbekannt",
   "Stay where they are ({n})": "Bleiben, wo sie sind ({n})",
+  "Steps": "Schritte",
   "Still looking the address up: a moment.": "Die Adresse wird noch nachgesehen: einen Moment.",
   "Storage": "Speicher",
   "Storage / NAS": "Speicher / NAS",
@@ -1541,6 +1568,8 @@
   "Take out of {ap}'s Wi-Fi group": "Aus der WLAN-Gruppe von {ap} nehmen",
   "Taken out of {ap}'s Wi-Fi group: it stays where it was put.": "Aus der WLAN-Gruppe von {ap} genommen: Es bleibt, wo es hingelegt wurde.",
   "Teal": "Blaugrün",
+  "Test": "Testen",
+  "Test fills in the device's own name when it reads just one. It can't be changed after saving.": "Der Test trägt den Namen des Geräts ein, wenn er nur eins liest. Nach dem Speichern lässt er sich nicht mehr ändern.",
   "Text": "Text",
   "That device": "Dieses Gerät",
   "That rail holds {n} things already.": "Auf dieser Schiene sind schon {n} Dinge.",
@@ -1620,6 +1649,7 @@
   "This host's resources, Glances, the weather, stocks…": "Werte dieses Hosts, Glances, Wetter, Aktien …",
   "This is made for 10″ racks; it's drawn full width here.": "Das ist für 10″-Racks gemacht, hier wird es in voller Breite gezeichnet.",
   "This is the built-in demo lab: its sources are built in, so there's nothing to set up.": "Das ist das eingebaute Demo-Labor: Seine Quellen sind fest eingebaut, es gibt also nichts einzurichten.",
+  "This is the demo lab": "Das ist das Demo-Lab",
   "This link is no longer on the map.": "Diese Verbindung ist nicht mehr auf der Karte.",
   "This link would be a second card for it.": "Dieser Link wäre eine zweite Karte dafür.",
   "This looks like {app} gateway": "Das Gateway sieht nach {app} aus",
@@ -1742,6 +1772,7 @@
   "What's wrong now, and where messages go.": "Was gerade nicht stimmt und wohin Meldungen gehen.",
   "When you're ready": "Wenn du so weit bist",
   "Where Rackward reads your network from.": "Woraus Rackward dein Netzwerk ausliest.",
+  "Where Rackward reads your network from. Read-only access is enough.": "Von hier liest Rackward dein Netzwerk. Nur-Lese-Zugriff reicht.",
   "Where does it go?": "Wohin geht es?",
   "Where it ends": "Wo es endet",
   "Where logs come from": "Woher Protokolle kommen",
@@ -1780,6 +1811,7 @@
   "You can undo it.": "Du kannst es rückgängig machen.",
   "You have a place to send alerts. One step left: choose what you want to hear about.": "Ein Ziel für Alarme hast du schon. Es fehlt noch ein Schritt: Wähle, worüber du Bescheid wissen willst.",
   "You have view-only access: only the admin can change this.": "Du hast nur Lesezugriff: Das kann nur der Admin ändern.",
+  "You need": "Du brauchst",
   "You need:": "Du brauchst:",
   "Your Home is already laid out this way: there's nothing to change.": "Deine Startseite ist schon so angeordnet: Es gibt nichts zu ändern.",
   "Your browser opens the results page. Rackward sends nothing you type anywhere.": "Dein Browser öffnet die Ergebnisseite. Rackward schickt nichts, was du tippst, irgendwohin.",
@@ -1794,6 +1826,7 @@
   "Your password comes from {setting}. Changing that hash overrides any password you set here. Your username stays the same. Running {reset} restores the name admin.": "Dein Passwort kommt aus {setting}. Ein anderer Hash dort ersetzt jedes Passwort, das du hier setzt. Dein Benutzername bleibt gleich. {reset} stellt den Namen admin wieder her.",
   "Your racks, what's mounted where, and the patching.": "Deine Racks, was wo eingebaut ist, und die Verkabelung.",
   "Your reverse proxy handles the login.": "Dein Reverse-Proxy übernimmt die Anmeldung.",
+  "Your sources": "Deine Quellen",
   "Your username, password and recovery code": "Dein Benutzername, Passwort und Wiederherstellungscode",
   "Your username, password and recovery code.": "Dein Benutzername, Passwort und Wiederherstellungscode.",
   "Zone": "Zone",
@@ -1818,6 +1851,7 @@
   "a {name}": "{name}",
   "about {cm} cm of mounting space": "etwa {cm} cm Einbauhöhe",
   "access point": "Access Point",
+  "added": "hinzugefügt",
   "added by hand": "von Hand hinzugefügt",
   "alerts": "Alarme",
   "all day": "ganztägig",
@@ -1953,6 +1987,7 @@
   "labels": "Labels",
   "last read {when}": "zuletzt gelesen: {when}",
   "layout::Main": "Hauptlayout",
+  "leave empty to keep the current one": "leer lassen, um den aktuellen Wert zu behalten",
   "leaves the rack: {where}": "verlässt das Rack: {where}",
   "left out: add it with its {keys} afterwards": "ausgelassen: später mit {keys} hinzufügen",
   "left side": "linke Seite",
@@ -2249,6 +2284,11 @@
     "one": "{n} Hutschiene",
     "other": "{n} Hutschienen"
   },
+  "{n} added": "{n} hinzugefügt",
+  "{n} addresses": {
+    "one": "{n} Adresse",
+    "other": "{n} Adressen"
+  },
   "{n} alerts": {
     "one": "{n} Alarm",
     "other": "{n} Alarme"
@@ -2256,6 +2296,14 @@
   "{n} apps": {
     "one": "{n} App",
     "other": "{n} Apps"
+  },
+  "{n} backup copies": {
+    "one": "{n} Backup-Kopie",
+    "other": "{n} Backup-Kopien"
+  },
+  "{n} backup jobs": {
+    "one": "{n} Backup-Job",
+    "other": "{n} Backup-Jobs"
   },
   "{n} cables": "{n} Kabel",
   "{n} cables carry it": {
@@ -2324,6 +2372,10 @@
     "other": "{n} Geräte ausgewählt"
   },
   "{n} devices show what it last said, at {when}": "{n} Geräte zeigen den letzten gemeldeten Stand von {when}",
+  "{n} dhcp leases": {
+    "one": "{n} DHCP-Lease",
+    "other": "{n} DHCP-Leases"
+  },
   "{n} discovered links not routed yet": {
     "one": "{n} entdeckte Verbindung noch ohne Weg",
     "other": "{n} entdeckte Verbindungen noch ohne Weg"
@@ -2379,6 +2431,10 @@
     "other": "{n} verknüpfte Geräte kommen zurück in die Liste."
   },
   "{n} linked to a device": "{n} mit einem Gerät verknüpft",
+  "{n} mac table": {
+    "one": "{n} MAC-Eintrag",
+    "other": "{n} MAC-Einträge"
+  },
   "{n} matches, all 19″ models.": {
     "one": "Der einzige Treffer ist ein 19″-Modell.",
     "other": "{n} Treffer, alles 19″-Modelle."
@@ -2404,7 +2460,12 @@
     "one": "{n} braucht Aufmerksamkeit",
     "other": "{n} brauchen Aufmerksamkeit"
   },
+  "{n} neighbors": {
+    "one": "{n} Nachbar",
+    "other": "{n} Nachbarn"
+  },
   "{n} no data": "{n} ohne Daten",
+  "{n} not answering": "{n} antwortet nicht",
   "{n} not running": "{n} nicht aktiv",
   "{n} notes are due for review": {
     "one": "{n} Notiz ist zur Durchsicht fällig",
@@ -2429,6 +2490,10 @@
     "other": "{n} Ports"
   },
   "{n} ports, in their places": "{n} Ports an ihrem Platz",
+  "{n} power readings": {
+    "one": "{n} Stromwert",
+    "other": "{n} Stromwerte"
+  },
   "{n} problems": {
     "one": "{n} Problem",
     "other": "{n} Probleme"
@@ -2448,6 +2513,10 @@
     "other": "{n} Einstellungen, die Rackward nicht übernimmt"
   },
   "{n} skipped": "{n} übersprungen",
+  "{n} sources": {
+    "one": "{n} Quelle",
+    "other": "{n} Quellen"
+  },
   "{n} sources can't be read:": {
     "one": "Eine Quelle kann nicht gelesen werden:",
     "other": "{n} Quellen können nicht gelesen werden:"
@@ -2473,6 +2542,7 @@
     "other": "{n} Dinge sind noch zu beheben, bevor du es übernehmen kannst:"
   },
   "{n} to check": "{n} zu prüfen",
+  "{n} turned off": "{n} ausgeschaltet",
   "{n} unknown": "{n} unbekannt",
   "{n} unknown MACs": {
     "one": "{n} unbekannte MAC",
@@ -2595,6 +2665,9 @@
   "The TLS certificate isn't verified (self-signed, or not issued for this address)": "Das TLS-Zertifikat wird nicht geprüft (selbst signiert oder nicht für diese Adresse ausgestellt)",
   "Timeout (s)": "Zeitlimit (s)",
   "Tunnel": "Tunnel",
+  "Turn off": "Ausschalten",
+  "Turn on": "Einschalten",
+  "Turned off": "Ausgeschaltet",
   "Uptime": "Verfügbarkeit",
   "Uptime window": "Zeitraum der Verfügbarkeit",
   "Uptime {window}": "Verfügbarkeit ({window})",
@@ -2631,12 +2704,20 @@
     "one": "{n} Datenträger wird voll",
     "other": "{n} Datenträger werden voll"
   },
+  "{n} dns records": {
+    "one": "{n} DNS-Eintrag",
+    "other": "{n} DNS-Einträge"
+  },
   "{n} h left": "noch {n} Std.",
   "{n} not checked yet": "{n} noch nicht geprüft",
   "{n} paused": "{n} pausiert",
   "{n} removed services": {
     "one": "{n} entfernter Dienst",
     "other": "{n} entfernte Dienste"
+  },
+  "{n} routes": {
+    "one": "{n} Route",
+    "other": "{n} Routen"
   },
   "{n} running containers aren't checked": {
     "one": "{n} laufender Container wird nicht geprüft",
@@ -2650,6 +2731,7 @@
   "off": "aus",
   "looking at port {port}…": "Port {port} wird angesehen …",
   "nothing answered at port {port} yet, which you added": "an Port {port}, den du hinzugefügt hast, antwortet noch nichts",
+  "nothing reported": "nichts gemeldet",
   "{check} every {interval}s, timeout {timeout}s": "{check} alle {interval} s, Zeitlimit {timeout} s",
   "{value}% used": "{value} % belegt",
   "{when}: {pct} ({ok}, {failed})": "{when}: {pct} ({ok}, {failed})",
