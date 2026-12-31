@@ -19,6 +19,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { api, HttpError, type Asset, type BMC, type CableEnd, type Ports, type PowerMeter, type PowerReport, type Rack, type RackCable, type RackItem, type RackItemInput, type RackItemKind, type RackUndo, type TopoLink, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
 import { placementMessage } from "./RackPlacement";
+import { awaitingFace, useRackPorts } from "./rackFaces";
 import { kindLabel, statusOf } from "./DeviceNodeView";
 import { DeviceIcon } from "./DevicePictureView";
 import { tc, tn, tr } from "./i18n";
@@ -136,7 +137,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const [nodes, setNodes] = useState<TopoNode[]>([]);
   const [heights, setHeights] = useState<Map<string, number>>(new Map());
   const [gears, setGears] = useState<Map<string, string>>(new Map()); // device → its exact model
-  const [live, setLive] = useState<Map<string, Ports>>(new Map());
+  const [nodesReady, setNodesReady] = useState(false);
   const [err, setErr] = useState("");
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null);
   const edits = useCanEdit();
@@ -204,7 +205,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const loadNodes = useCallback(() => {
     // Extra: the page works without it (a UPS's own state, watts).
     api.power().then(setPower, () => undefined);
-    return api.topology().then((t) => (setNodes(t.nodes), setLinks(t.links))).catch(fail);
+    return api.topology().then((t) => (setNodes(t.nodes), setLinks(t.links))).catch(fail).finally(() => setNodesReady(true));
   }, [fail]);
   useEffect(() => {
     void loadRacks();
@@ -218,10 +219,16 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       .catch(() => undefined);
   }, [loadRacks, loadNodes]);
 
-  const { lib } = useGear(); // redraws when the exact models arrive
+  const { lib, ready: gearReady, error: gearError } = useGear();
+  const [netBoxRead, setNetBoxRead] = useState("");
   const fromNetBox = (racks ?? []).flatMap((r) => r.items.map((it) => it.gear ?? "")).filter((id) => id.startsWith("nb/")).join(" ");
   useEffect(() => {
-    if (fromNetBox) wantGear(fromNetBox.split(" "), api.gearFromNetBox).catch(() => undefined);
+    if (!fromNetBox) return;
+    let active = true;
+    void wantGear(fromNetBox.split(" "), api.gearFromNetBox).catch(() => undefined).then(() => {
+      if (active) setNetBoxRead(fromNetBox);
+    });
+    return () => { active = false; };
   }, [fromNetBox]);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const ups = useMemo(() => upsByDevice(power), [power]);
@@ -245,16 +252,26 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
         .join(","),
     [racks, byId],
   );
+  const { live, results } = useRackPorts(linked, scan);
+  // Keep the rack in place, but don't draw the wrong sockets while a model is being identified.
+  const [timedOut, setTimedOut] = useState(false);
+  const faceData = { nodesReady, results, gearPending: !gearReady && !gearError, netBoxPending: fromNetBox !== netBoxRead, models: lib.byId };
+  const waiting = new Set<number>();
+  for (const r of racks ?? []) for (const it of r.items) {
+    const ports = it.device_id ? byId.get(it.device_id)?.ports ?? 0 : 0;
+    if (awaitingFace(it, ports, faceData)) waiting.add(it.id);
+  }
+  const pendingFaces = waiting.size > 0;
+  if (timedOut) waiting.clear();
   useEffect(() => {
-    if (!linked) return;
-    let alive = true;
-    Promise.all(linked.split(",").map((id) => api.ports(id).then((p) => [id, p] as const).catch(() => null))).then((rs) => {
-      if (alive) setLive(new Map(rs.filter((x): x is readonly [string, Ports] => x !== null)));
-    });
-    return () => {
-      alive = false;
-    };
-  }, [linked, scan]);
+    if (!pendingFaces) {
+      setTimedOut(false);
+      return;
+    }
+    // A stalled request must not leave the rack unusable. A late reply still updates the face.
+    const timer = window.setTimeout(() => setTimedOut(true), 3000);
+    return () => window.clearTimeout(timer);
+  }, [pendingFaces]);
   const stream = useStream({
     onEvents: () => void loadNodes(),
     onCycle: () => (void loadNodes(), setScan((s) => s + 1)),
@@ -854,7 +871,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   ].filter(Boolean).join(" · ");
   // Anything that moves a port on screen: the racks, each item's place and look (which can change
   // when its device's model arrives), and the live ports drawn on it.
-  const layoutKey = `${mode}/${face}/${(racks ?? [])
+  const layoutKey = `${mode}/${face}/${[...waiting].join(",")}/${(racks ?? [])
     .map(
       (r) =>
         `${r.id}:${r.units}:${r.width}:${r.form ?? ""}:${r.items
@@ -872,6 +889,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const rackViews = (racks ?? []).map((r) => (
     <RackView
       key={r.id}
+      waiting={waiting}
       mgmtFor={mgmtFor}
       r={r}
       byId={byId}
@@ -907,7 +925,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     <CableOverlay
       // Re-measure from an empty SVG so the old height can't keep a compact rack's scroll area tall.
       key={compact ? "compact" : "scaled"}
-      wires={seen}
+      wires={waiting.size ? seen.filter((w) => !waiting.has(w.a.item) && (!w.b || !waiting.has(w.b.item))) : seen}
       all={wires}
       panels={panels}
       names={runNames}
@@ -1618,8 +1636,9 @@ function onRail(it: Pick<RackItem, "ports" | "kind" | "preset" | "height" | "gea
 const dinWidth = (r: Rack, of: (it: RackItem) => OnRail) =>
   Math.max(rackSize({ width: 19 }, false).bayW, Math.min(1100, ...[Math.max(0, ...r.items.filter((it) => !it.shelf_id).map((rail) => dinNeeds(onShelf(r, rail.id).map(of))))]));
 
-function RackView({ r, byId, live, ups, mmOf, dinOf, compact, plugs, locked, viewing, face, tints, found, onTouchDrag, onStep, picked, pending, onPort, dragging, hover, onEdit, onItem, onFree, onDragStart, onDragEnd, onOver, onLeave, onDrop, mgmtFor }: {
+function RackView({ r, byId, live, waiting, ups, mmOf, dinOf, compact, plugs, locked, viewing, face, tints, found, onTouchDrag, onStep, picked, pending, onPort, dragging, hover, onEdit, onItem, onFree, onDragStart, onDragEnd, onOver, onLeave, onDrop, mgmtFor }: {
   r: Rack;
+  waiting: ReadonlySet<number>;
   mgmtFor: (it: RackItem, p: Preset, node?: TopoNode) => { kind: string; on: boolean; name?: string };
   byId: Map<string, TopoNode>;
   live: Map<string, Ports>;
@@ -1677,6 +1696,7 @@ function RackView({ r, byId, live, ups, mmOf, dinOf, compact, plugs, locked, vie
       <div
         key={it.id}
         data-item={it.id}
+        aria-busy={waiting.has(it.id) || undefined}
         // Which side its cables leave by (rackPaths.ts); on or as a shelf, upward.
         data-edge={din ? "bottom" : boxed ? (it.shelf_id || it.kind === "shelf" ? "top" : edgeOf(it)) : undefined}
         role={locked ? undefined : "button"}
@@ -1702,7 +1722,7 @@ function RackView({ r, byId, live, ups, mmOf, dinOf, compact, plugs, locked, vie
         }}
         title={`${name} · ${spot(r, it.position, it.height, it)}${node && st ? ` · ${statusWord(st)}${trouble && trouble !== statusWord(st) ? `, ${trouble}` : ""}` : ""}${tint ? ` · ${tint.text}` : ""}${locked || viewing ? "" : `\n${tr("Drag to move, click to edit")}`}`}
       >
-        {children}
+        {waiting.has(it.id) ? <span className="rk-wait">{it.label || node?.name || it.model || tr("Loading…")}</span> : children}
         {tint && (
           <span className={`rk-tint t-${tint.level}`}>
             <b>{tint.text}</b>
