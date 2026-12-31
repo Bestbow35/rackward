@@ -12,7 +12,9 @@ import { facilities } from "./facilities";
 export function planFor(p: GearPreset, face: FaceName, compact=false): Plan | undefined {
   const g=p.gear;
   if(g.panel || g.own || /^(my|nb)\//.test(g.id) || (face!=="front" && !p.faces[face]))return;
-  const design = g.category==="network" ? network :
+  // The four-tray drawing is of this one product; other shelves for boards are plain.
+  const plain = g.kind==="shelf" && g.id!=="uctronics-pi-rack-1u";
+  const design = plain ? facilities : g.category==="network" ? network :
     g.category==="servers"||g.category==="storage" ? storage :
     g.category==="boards"||g.category==="computers"||g.category==="console" ? compute : facilities;
   const plan=design(p,face,compact);

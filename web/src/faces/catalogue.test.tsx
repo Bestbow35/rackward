@@ -71,6 +71,16 @@ describe("catalogue faces", () => {
     expect(compactFront(base, extra, lib)).toBe(base);
   });
 
+  it("draws the UCTRONICS trays only for the UCTRONICS rack", () => {
+    const shelf = (id: string, brand: string) => {
+      const g: Gear = { id, brand, model: id, category: "boards", kind: "shelf", u: 1, mount: "rack19", faces: {} };
+      const p = gearPreset(g, undefined, makeLibrary([g], []));
+      return renderToStaticMarkup(<RackFace {...props} preset={p} live={undefined} item={{ ...props.item, device_id: undefined, kind: "shelf" }} />);
+    };
+    expect(shelf("uctronics-pi-rack-1u", "UCTRONICS")).toContain("UCTRONICS</text>");
+    expect(shelf("racknex-um-sbc-202", "Racknex")).not.toContain("UCTRONICS");
+  });
+
   it("falls back when the model gains a socket that the drawing cannot position", () => {
     const more = [...sockets, { ...sockets[0]!, key: "s9", label: "9", col: 4 }];
     const changed = { ...gear, faces: { front: { checked: true, lines: [[{ rows: 2, cols: 5, ports: more }]] } } };
