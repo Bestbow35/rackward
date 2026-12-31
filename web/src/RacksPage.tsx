@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type TouchEvent } from "react";
 import { api, HttpError, type Asset, type BMC, type CableEnd, type Ports, type PowerMeter, type PowerReport, type Rack, type RackCable, type RackItem, type RackItemInput, type RackItemKind, type RackUndo, type TopoLink, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
+import { placementMessage } from "./RackPlacement";
 import { kindLabel, statusOf } from "./DeviceNodeView";
 import { DeviceIcon } from "./DevicePictureView";
 import { tc, tn, tr } from "./i18n";
@@ -193,7 +194,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const fail = useCallback(
     (e: unknown) => {
       if (e instanceof HttpError && e.status === 401) onLoggedOut();
-      else setErr(e instanceof Error ? e.message : String(e));
+      else setErr(e instanceof Error ? placementMessage(e.message) : String(e));
     },
     [onLoggedOut],
   );
@@ -604,12 +605,13 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     if (!l) return undefined;
     const ends = new Set(cables.filter((x) => x.link_id === c.link_id).flatMap((x) => [x.a_item, x.b_item ?? 0]));
     for (const e of [l.a, l.b]) {
-      const mountedItem = [...allItems.values()].find((it) => it.device_id === e.device_id);
-      const item = mountedItem?.id ?? bmcItem.get(e.device_id);
-      if (!item || ends.has(item)) continue;
-      const port = mountedItem ? e.interface || "nic" : "bmc";
-      const what = mountedItem ? itemName(mountedItem, byId) : tr("the {kind} of {name}", { kind: mgmtFor(allItems.get(item)!, lookFor(allItems.get(item)!), undefined).kind, name: itemName(allItems.get(item), byId) });
-      return { item, port, why: tr("{name} is {what}.", { name: byId.get(e.device_id)?.name ?? tr("The other end"), what }) };
+      const direct = mounted.get(e.device_id)?.item;
+      const host = allItems.get(bmcItem.get(e.device_id) ?? 0);
+      const item = host ?? direct;
+      if (!item || ends.has(item.id) || (direct && ends.has(direct.id))) continue;
+      const port = host ? "bmc" : e.interface || "nic";
+      const what = host ? tr("the {kind} of {name}", { kind: mgmtFor(host, lookFor(host), undefined).kind, name: itemName(host, byId) }) : itemName(item, byId);
+      return { item: item.id, port, why: tr("{name} is {what}.", { name: byId.get(e.device_id)?.name ?? tr("The other end"), what }) };
     }
     return undefined;
   };
@@ -807,9 +809,9 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   useEffect(() => {
     if (!target.mount || !racks?.length || !nodes.length) return;
     const n = byId.get(target.mount);
-    const has = mounted.get(target.mount);
-    navigate(has ? { page: "racks", item: has.item.id } : { page: "racks" }, true);
-    if (n && !has) setDraft({ init: newFromDevice(n) });
+    const at = mounted.get(target.mount)?.item.id ?? bmcItem.get(target.mount);
+    navigate(at ? { page: "racks", item: at } : { page: "racks" }, true);
+    if (n && !at && !n.bmc_of) setDraft({ init: newFromDevice(n) });
   }, [target.mount, racks, nodes]); // eslint-disable-line react-hooks/exhaustive-deps
   // A link to one rack: bring it into view.
   const haveRacks = !!racks?.length;
@@ -936,7 +938,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       </div>
       {tab === "devices" ? (
         <DeviceList
-          nodes={nodes.filter((n) => !mounted.has(n.id))}
+          nodes={nodes.filter((n) => !n.bmc_of && !mounted.has(n.id))}
           lookOf={newFromDevice}
           onTouchDrag={(e, n) => {
             const it = newFromDevice(n);
@@ -1288,6 +1290,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                     item={pickedItem}
                     rack={racks.find((r) => r.id === pickedItem.rack_id)!}
                     node={pickedNode}
+                    scan={scan}
                     preset={lookFor(pickedItem, pickedNode, pickedNode && live.get(pickedNode.id))}
                     wires={wires}
                     routeText={(w) => runText(runOf(wires, w, panels), runNames)}
@@ -1506,7 +1509,7 @@ function DeviceList({ nodes, lookOf, onDrag, onTouchDrag, onEnd, onMount }: {
                 <span className="rk-dev-text">
                   <span className="rk-dev-name">
                     <span className={`dot dot-${statusOf(n)}`} />
-                    {n.name || n.mgmt_ip || "unnamed"}
+                    {n.name || n.mgmt_ip || tr("unnamed")}
                   </span>
                   <span className="rk-dev-sub">{f.preset ? presetById.get(f.preset)!.name : n.model_name || n.model || n.mgmt_ip || kindLabel[n.kind]}</span>
                 </span>
@@ -2104,7 +2107,9 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
   const choices = presets.filter((x) => fitsWidth(x, rack.width) || x.id === preset);
   const s = devQ.trim().toLowerCase();
   const linkable = nodes
-    .filter((n) => n.id === deviceId || !mounted.has(n.id) || mounted.get(n.id)!.item.id === draft.id)
+    // A linked controller can only be picked for the management port. Keep a legacy
+    // placement editable so the user can check its cables before removing it.
+    .filter((n) => (draft.id && n.id === i.device_id) || (!n.bmc_of && (!mounted.has(n.id) || mounted.get(n.id)!.item.id === draft.id)))
     .filter((n) => !s || n.id === deviceId || [n.name, n.model_name, n.model, n.vendor, n.mgmt_ip].some((x) => x?.toLowerCase().includes(s)))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
@@ -2162,7 +2167,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
     try {
       await onSave(input, hasMgmtPort(p) && ctl !== (ctl0 ?? "") ? ctl : undefined);
     } catch (x) {
-      setErr(x instanceof Error ? x.message : String(x));
+      setErr(x instanceof Error ? placementMessage(x.message) : String(x));
     } finally {
       setBusy(false);
     }
@@ -2329,7 +2334,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
               value={ctl}
               onChange={setCtl}
               host={{ id: deviceId || undefined, vendor: node?.vendor || p.vendor, model: model || p.name, preset }}
-              nodes={nodes.filter((n) => n.id !== deviceId && (!n.bmc_of || n.id === ctl0) && !mounted.has(n.id))}
+              nodes={nodes.filter((n) => n.id !== deviceId && (n.id === ctl0 || (!n.bmc_of && !mounted.has(n.id))))}
             />
           )}
           <label>
@@ -2501,7 +2506,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           <span className="spacer" />
           {draft.id ? (
             <>
-              <SaveStatus state={saver.state} error={saver.error} />
+              <SaveStatus state={saver.state} error={placementMessage(saver.error)} />
               <button type="button" onClick={() => void saver.flush().then(() => onDuplicate({ ...input, id: draft.id! }))} title={tr("Another one like it, not linked to a device")}>
                 {tr("Duplicate")}
               </button>

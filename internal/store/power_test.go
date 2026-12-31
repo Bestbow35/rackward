@@ -15,7 +15,20 @@ func TestPowerRoundTripAndRollups(t *testing.T) {
 	s := open(t)
 	now := time.Date(2026, 11, 26, 12, 10, 0, 0, time.UTC)
 	next, evs := diff.Diff(nil, labResult(t), diff.Options{Now: now, GoneAfter: 2})
-	devID := next.Devices[0].ID
+	var devID, other string
+	for _, d := range next.Devices {
+		if d.IsGuest() {
+			continue
+		}
+		if d.Kind == model.KindSwitch {
+			other = d.ID
+		} else {
+			devID = d.ID
+		}
+	}
+	if devID == "" || other == "" {
+		t.Fatal("need a physical device and a switch")
+	}
 	ups := diff.PowerState{PowerInfo: model.PowerInfo{DeviceID: devID, Source: "snmp", Kind: model.PowerUPS, Name: "ups",
 		LoadPct: model.F(20), State: model.UPSOnline}, ReadAt: now, Fresh: true}
 	plug := diff.PowerState{PowerInfo: model.PowerInfo{DeviceID: devID, Source: "p", Kind: model.PowerPlug, Name: "plug",
@@ -68,7 +81,6 @@ func TestPowerRoundTripAndRollups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other := next.Devices[1].ID
 	linked, err := s.AddRackItem(ctx, RackItem{RackID: rackID, Kind: "switch", DeviceID: other, Position: 5, Height: 1})
 	if err != nil {
 		t.Fatal(err)
