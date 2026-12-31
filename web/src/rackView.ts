@@ -4,7 +4,27 @@ import type { Asset, CableEnd, ManualDeviceInput, Ports, PowerMeter, PowerReport
 import { tc, tn, tr } from "./i18n";
 import type { Wire, WireEnd } from "./RackCables";
 import { kindNames, type Preset } from "./hardware";
-import { isBox, isDin, sameColumn } from "./boxView";
+import { BOX_W, HOLE_PX, isBox, isDin, RAIL_PX, sameColumn } from "./boxView";
+
+/** A rack unit is 1.75 inches high. Scale it to the face, excluding the cabinet and rails. */
+export function unitPitch(inches: Rack["width"], faceWidth: number, compact: boolean): number {
+  return compact ? 30 : Math.round(faceWidth * 1.75 / inches);
+}
+
+/** Unzoomed cabinet width, bay width and pixels per rack unit (per hole in a media box, per rail of a wall with DIN rails).
+ *  `din` is how wide such a wall is drawn. */
+export function rackSize(r: Pick<Rack, "width" | "form">, compact: boolean, din = 0) {
+  const rails = 72; // cabinet padding + both number rails
+  if (isDin(r)) return { W: din + rails, bayW: din, U: RAIL_PX };
+  if (isBox(r)) return { W: BOX_W + rails, bayW: BOX_W, U: HOLE_PX };
+  const W = Math.round(560 * (r.width === 10 ? 0.56 : 1));
+  return { W, bayW: W - rails, U: unitPitch(r.width, W - rails, compact) };
+}
+
+/** The unit under the pointer, counted from the bottom of the bay at its on-screen scale. */
+export function unitAt(units: number, bay: Pick<DOMRect, "bottom" | "height">, y: number): number {
+  return Math.max(1, Math.min(units, Math.floor((bay.bottom - y) / (bay.height / units)) + 1));
+}
 
 // "24 ports" and "2U" in a drawing's name, as the language writes them.
 const portsInName = new RegExp(`\\b\\d+(?=${tn(24, "{n} port", "{n} ports").replace("24", "")}\\b)`);
