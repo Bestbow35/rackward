@@ -20,16 +20,16 @@ function stepHref(s: RouteStep): string | undefined {
 }
 
 const stepWord: Record<RouteStep["kind"], string> = {
-  domain: "Domain",
-  proxy: "Proxy",
-  tunnel: "Tunnel",
-  service: "Service",
-  backend: "Backend",
-  guest: "Runs on",
-  host: "Host",
-  device: "Device",
-  port: "Cabled to",
-  forward: "Port forward",
+  domain: tr("Domain"),
+  proxy: tr("Proxy"),
+  tunnel: tr("Tunnel"),
+  service: tr("Service"),
+  backend: tr("Backend"),
+  guest: tr("Runs on"),
+  host: tr("Host"),
+  device: tr("Device"),
+  port: tr("Cabled to"),
+  forward: tr("Port forward"),
   upnp: "UPnP",
   vpn: "VPN",
 };

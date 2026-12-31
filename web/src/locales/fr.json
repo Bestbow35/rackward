@@ -3184,5 +3184,12 @@
   "{when}: {pct} ({ok}, {failed})": "{when} · {pct} ({ok}, {failed})",
   "{where}. It names the disk, and what ZFS advises:": "{where}, exécutez cette commande pour identifier le disque et consulter les recommandations de ZFS.",
   "“{note}”": "« {note} »",
-  "…or once when (no follow-up)": "…ou une seule fois quand… (sans suivi)"
+  "…or once when (no follow-up)": "…ou une seule fois quand… (sans suivi)",
+  "Domain": "Domaine",
+  "Proxy": "Proxy",
+  "Tunnel": "Tunnel",
+  "Backend": "Serveur cible",
+  "Host": "Hôte",
+  "Cabled to": "Câblé à",
+  "Port forward": "Redirection de port"
 }
