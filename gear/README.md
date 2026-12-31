@@ -26,3 +26,18 @@ For a model without a NetBox slug, the optional `look` uses the same finish, dis
 alignment words as `faceplates/_looks.yaml`. Leave it out to keep the default appearance.
 
 No photos, logos or drawings from makers in the repository.
+
+## One model, two levels of detail
+
+- **Map.** Keep the chassis recognizable at card size. Leave out small details so port numbers are easy to read and cables are easy
+  to follow to their sockets.
+- **Rack, device page and sidebar.** Reuse the same detailed drawing for each documented face. Show the sockets in their physical
+  positions as you look at that face.
+
+Draw each socket once on its face. Use the same socket keys, labels and port assignments in both drawings. Keep released keys
+stable because saved cables use them. Preserve hand-edited layouts and prefer the user's choice of model over automatic detection.
+If you can't match the sockets reliably, keep the standard port view.
+
+**Follow one cable through all four views.** Try a rack-mounted [USW Pro Max 16 PoE](ubiquiti/usw-pro-max-16-poe.yaml) with a
+network link on port 3. Find the cable on the map. In the sidebar, select port 3 and choose **Open this port on the device page**.
+Check that port 3 stays selected and that the cable lands on socket 3 in the rack.
