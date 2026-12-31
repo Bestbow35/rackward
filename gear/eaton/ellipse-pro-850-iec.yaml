@@ -1,0 +1,19 @@
+brand: Eaton
+model: Ellipse PRO 850 IEC
+category: power
+kind: ups
+match: [ELP850IEC]
+u: 0
+mm: [82, 285, 260]
+mount: desk
+watts: 510
+va: 850
+rear:
+  checked: true
+  groups:
+    - {type: usb-b}
+    - {type: rj45, role: pass, count: 2, labels: [In, Out]}
+    - {type: c13, count: 4, rows: 4, break: true}
+    - {type: c14, break: true}
+source: https://docs.rs-online.com/f30c/A700000006584059.pdf
+seen: manual

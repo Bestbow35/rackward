@@ -1432,6 +1432,17 @@
   side: 1 dc, 2 rj45/2.5G, 1 usb-c, 1 card, 1 dp, 1 hdmi, 2 usb-a/5G, 2 usb-a/480M, 1 audio
   side_panel: DC 1 2 USB-C/microSD DP/HDMI USB/USB USB/USB Audio
   note: Every socket is on the side. The review gives 228, 150 and 185 mm; the photos show which is which.
+- gear: [synology-ds1019-plus]
+  source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/19-year/DS1019+/enu/Synology_DS1019_Plus_Data_Sheet_enu.pdf
+  seen: datasheet
+  u: 0
+  mm: [230, 223, 166]
+  bays: front 5x3.5, inside 2xm.2
+  front: 1 usb-a/5G
+  front_panel: USB
+  rear: 2 rj45/1G, 1 esata, 1 usb-a/5G, 1 dc
+  rear_panel: 1 2 | eSATA | DC USB
+  note: Figure and sizes on page 3. The M.2 slots are on the bottom.
 - gear: [synology-ds923-plus]
   source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/23-year/DS923+/enu/Synology_DS923+_Data_Sheet_enu.pdf
   seen: datasheet
@@ -1591,6 +1602,16 @@
   rear: 2 rj45/pass, 1 console-rj45, 10 nema-5-15r, 1 cord
   rear_panel: Net/Net Data | 1/2/3/4/5 AC 6/7/8/9/10
   note: Figure on page 2. The data socket takes a USB or a serial cable. Outlets 1 to 5 have battery, 6 to 10 only surge protection; the numbers are ours. Two coaxial sockets and the one for a battery pack are left out. The BR1500GI is the 230 V model with other outlets.
+- gear: [eaton-ellipse-pro-850-iec]
+  source: https://docs.rs-online.com/f30c/A700000006584059.pdf
+  seen: manual
+  u: 0
+  mm: [82, 285, 260]
+  watts: 510
+  va: 850
+  rear: 1 usb-b, 2 rj45/pass, 4 c13, 1 c14
+  rear_panel: USB-B In Out | 1/2/3/4 | AC
+  note: Figures on pages 3 and 6, sizes on page 5; figure B shows the FR outlets, figure A that the IEC ones sit in the same column. Outlets are numbered by us, 1 to 3 have battery, 4 only surge protection. The FR and DIN models have other outlets, and the UPS only reports "Ellipse PRO 850" over USB, so that name isn't in match.
 - gear: [cyberpower-cps1215rms]
   source: https://content.etilize.com/Manufacturer-Brochure/10580352.pdf
   seen: datasheet
@@ -1636,6 +1657,13 @@
   seen: definition
   u: 1
   ports: none
+- gear: [racknex-um-sbc-202]
+  source: https://web.archive.org/web/20260510111848/https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-202/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: Holds up to four Raspberry Pis. The maker says 1.33U; 1.5 because u goes in halves. The page is no longer on the maker's site.
 - gear: [uctronics-pi-rack-1u]
   source: https://www.uctronics.com/raspberry-pi/1u-rack-mount.html
   seen: page
