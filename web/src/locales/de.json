@@ -2680,5 +2680,13 @@
   "timeout after {time}": "Zeitlimit nach {time} überschritten",
   "no echo reply within {time}": "keine Ping-Antwort innerhalb von {time}",
   "TLS certificate not trusted: {reason}": "TLS-Zertifikat nicht vertrauenswürdig: {reason}",
-  "bad URL {url}": "ungültige URL {url}"
+  "bad URL {url}": "ungültige URL {url}",
+  "Add to zone": "Zu Zone hinzufügen",
+  "Add {n} to {zone}": "{n} zu {zone} hinzufügen",
+  "Add the devices to the zone they stand on": "Die Geräte zu der Zone hinzufügen, auf der sie stehen",
+  "Add the selected devices to a zone": "Die ausgewählten Geräte zu einer Zone hinzufügen",
+  "Added {n} devices to {zone}": {
+    "one": "{n} Gerät zu {zone} hinzugefügt",
+    "other": "{n} Geräte zu {zone} hinzugefügt"
+  }
 }

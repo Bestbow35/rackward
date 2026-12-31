@@ -87,6 +87,7 @@ import { uiScale } from "./uiSize";
 import { useCanEdit } from "./role";
 
 import { avoidZones, otherFrames, zoneEdges, zoneFrames, zoneNodeID, zoneTree, zoneUnder } from "./mapZones";
+import { ZoneMenu } from "./ZoneField";
 import { useMapZones, type HiddenWiFi } from "./useMapZones";
 import { ZoneNodeView, type ZoneNode } from "./ZoneNodeView";
 
@@ -1161,17 +1162,30 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     onCleared: (what) => say(what, true),
   });
   // Of the devices in no zone, the ones that look as if they are in one: their card stands on its frame.
-  const onZone = useMemo(() => {
-    const m = new Map<string, Mark>();
+  const standsOn = useMemo(() => {
+    const m = new Map<string, string>();
     if (lens?.kind !== "unzoned") return m;
-    const names = new Map(topo?.zones?.map((z) => [z.id, z.name]));
     for (const id of new Set(loose.map((n) => stand(n.id)))) {
       const box = zones.boxes.get(id);
       const under = box && zoneUnder(box, zones.bounds);
-      if (under) m.set(id, { tone: "warn", note: tr("Not in {zone}", { zone: names.get(under) ?? "" }) });
+      if (under) m.set(id, under);
     }
     return m;
-  }, [lens?.kind, loose, stand, topo, zones.boxes, zones.bounds]);
+  }, [lens?.kind, loose, stand, zones.boxes, zones.bounds]);
+  const onZone = useMemo(() => {
+    const names = new Map(topo?.zones?.map((z) => [z.id, z.name]));
+    return new Map([...standsOn].map(([id, z]): [string, Mark] => [id, { tone: "warn", note: tr("Not in {zone}", { zone: names.get(z) ?? "" }) }]));
+  }, [standsOn, topo]);
+  // Per zone the devices that one click puts in it.
+  const addable = useMemo(() => zones.choices.flatMap((z) => {
+    const ids = loose.filter((n) => standsOn.get(stand(n.id)) === z.id).map((n) => n.id);
+    return ids.length ? [{ ...z, ids }] : [];
+  }), [zones.choices, loose, standsOn, stand]);
+  const addTo = async (ids: string[], zone: string) => {
+    const done = await zones.assignAll(ids, zone);
+    if (done) say(done, true);
+    return !!done;
+  };
   const shownNodes = useMemo(
     () => (onZone.size === 0 ? zones.shown : zones.shown.map((n) => (onZone.has(n.id) ? { ...n, data: { ...n.data, mark: onZone.get(n.id) } } : n))),
     [zones.shown, onZone],
@@ -1655,6 +1669,9 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   // A box being drawn (Shift-drag, or a drag in Select mode): it picks devices as Select mode does.
   const boxing = useRef(false);
   const pickedSeveral = useRef(false); // the last pick was one of those (a first Shift-click is kept, see below)
+  // While the devices in no zone are pointed out, a box leaves the faded ones between them alone.
+  const boxOnly = useRef<ReadonlySet<string> | null>(null);
+  boxOnly.current = lens?.kind === "unzoned" ? new Set(loose.map((n) => stand(n.id))) : null;
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -1680,7 +1697,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         const adding = !escaping.current; // Escape never picks (see escaping)
         setGroup((g) => {
           const next = new Set(g);
-          for (const c of picks) if (c.type === "select") c.selected ? adding && next.add(c.id) : next.delete(c.id);
+          for (const c of picks) if (c.type === "select") c.selected ? adding && (!boxing.current || boxOnly.current?.has(c.id) !== false) && next.add(c.id) : next.delete(c.id);
           // Picking several (Select mode, a box, Shift- or Ctrl/Cmd-click), a Wi-Fi group is picked and dropped whole, so
           // it can't be split (decision 0062). A plain click picks just that device and opens its panel.
           const several = pickingRef.current || boxing.current || flowStore.getState().multiSelectionActive;
@@ -2671,6 +2688,15 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                 of={looseList.length}
                 onStep={stepLoose}
                 onClose={() => setLens(null)}
+                action={edits && addable.length > 0 && (addable.length === 1 ? (
+                  <button disabled={addable[0]!.locked} title={addable[0]!.locked ? tr("{name} (locked)", { name: addable[0]!.path }) : addable[0]!.path}
+                    onClick={() => void addTo(addable[0]!.ids, addable[0]!.id)}>
+                    {tr("Add {n} to {zone}", { n: addable[0]!.ids.length, zone: addable[0]!.name })}
+                  </button>
+                ) : (
+                  <ZoneMenu title={tr("Add the devices to the zone they stand on")} zones={addable.map((z) => ({ ...z, about: tn(z.ids.length, "{n} device", "{n} devices") }))}
+                    onPick={(id) => void addTo(addable.find((z) => z.id === id)!.ids, id)} />
+                ))}
               >
                 {onZone.size > 0 && tn(onZone.size, "{n} card stands on a zone it isn't in.", "{n} cards stand on a zone they aren't in.")}
               </LensBar>
@@ -2757,6 +2783,10 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   <span className="map-group-end">
                     {!arranging && assignable.length > 0 && (
                       <button className="ghost" onClick={() => zones.create(assignable)}>{tr("Create zone")}</button>
+                    )}
+                    {!arranging && assignable.length > 0 && zones.choices.length > 0 && (
+                      <ZoneMenu className="ghost" title={tr("Add the selected devices to a zone")} zones={zones.choices}
+                        onPick={(id) => void addTo(assignable, id).then((done) => done && clearGroup())} />
                     )}
                     {(movable.length > 1 || arranging) && (
                       <button className="ghost" aria-expanded={arrangeOpen} onClick={() => setArrangeOpen(!arrangeOpen)}>

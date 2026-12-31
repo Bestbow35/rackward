@@ -17,6 +17,7 @@ source carries; set it to the new number with the release's section.
 - **Self-signed certificates are remembered.** When you add a source whose device signs its own certificate, Rackward used to stop checking it. Now it shows the certificate's
   fingerprint, to compare with your browser's, and from then on accepts only that one: no password or key is sent to a server that presents another. Sources you already have work
   as before; open one and press *Check the certificate* to remember its certificate. In `config.yaml` it is `cert_sha256`, for actions too. (Contributed by pepo72.)
+- **Put many devices in a zone at once:** in *View → Devices not in a zone*, **Add 8 to Rack 01** takes in every device that already stands on that zone. Anywhere on the map, select devices and choose **Add to zone**. One *Undo* takes it all back. (Contributed by dsmitty166.)
 
 ## v1.37.0 — 2026-12-31
 

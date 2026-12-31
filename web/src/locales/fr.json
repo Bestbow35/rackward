@@ -3231,5 +3231,14 @@
   "Backend": "Serveur cible",
   "Host": "Hôte",
   "Cabled to": "Câblé à",
-  "Port forward": "Redirection de port"
+  "Port forward": "Redirection de port",
+  "Add to zone": "Ajouter à une zone",
+  "Add {n} to {zone}": "Ajouter {n} à {zone}",
+  "Add the devices to the zone they stand on": "Ajouter les appareils à la zone sur laquelle ils se trouvent",
+  "Add the selected devices to a zone": "Ajouter les appareils sélectionnés à une zone",
+  "Added {n} devices to {zone}": {
+    "one": "{n} appareil ajouté à {zone}",
+    "many": "{n} appareils ajoutés à {zone}",
+    "other": "{n} appareils ajoutés à {zone}"
+  }
 }

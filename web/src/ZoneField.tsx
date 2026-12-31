@@ -25,6 +25,20 @@ const Name = ({ zone }: { zone?: Choice }) => (
   </>
 );
 
+/** Puts several devices in one of these zones. */
+export function ZoneMenu({ title, zones, className, onPick }: { title: string; zones: (Choice & { about?: string })[]; className?: string; onPick: (id: string) => void }) {
+  return (
+    <Menu align="left" className={className} title={title} label={<>{t("Add to zone")}<Icon name="chevronDown" size={15} /></>}>
+      {zones.map((z) => (
+        <button key={z.id} role="menuitem" className="zone-choice" disabled={z.locked} onClick={() => onPick(z.id)}>
+          <Name zone={z.locked ? { ...z, path: t("{name} (locked)", { name: z.path }) } : z} />
+          {z.about && <small>{z.about}</small>}
+        </button>
+      ))}
+    </Menu>
+  );
+}
+
 /** The zone of the device whose panel is open, to see and to change (decision 0191). */
 export function ZoneField({ zone, follows, choices, onSet, onNew }: DeviceZone) {
   const edits = useCanEdit();

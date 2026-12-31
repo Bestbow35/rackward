@@ -2820,6 +2820,8 @@ a.linklike:hover {
 .map-group-end {
   margin-left: auto;
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
 }
 .map-arrange {
@@ -3155,6 +3157,15 @@ button.stat-btn.warn {
 }
 .lens .icon-btn {
   flex: none;
+}
+.lens-act {
+  flex: none;
+  max-width: 45%;
+  margin-left: 6px;
+}
+.lens-act button {
+  max-width: 100%;
+  white-space: normal;
 }
 .map-notice {
   position: absolute;
@@ -13039,6 +13050,18 @@ button.ip-edit:hover {
   .map-top > .lens {
     order: 3;
     align-self: stretch;
+  }
+  .lens:has(.lens-act) {
+    flex-wrap: wrap;
+  }
+  .lens:has(.lens-act) .lens-text {
+    flex: 1 1 0;
+  }
+  .lens-act {
+    order: 1;
+    flex: 1 1 100%;
+    max-width: none;
+    margin-left: 0;
   }
   .map-actions .mb-label,
   .stat-more {

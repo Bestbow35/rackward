@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ReactFlowProvider } from "@xyflow/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { MapZone, TopoNode, Topology } from "./api";
+import type { MapZone, Point, TopoNode, Topology } from "./api";
 import type { DeviceNode } from "./DeviceNodeView";
 import { useMapZones } from "./useMapZones";
 
@@ -14,6 +14,7 @@ function map(seen: MapZone[], now: MapZone[], act: (zones: ReturnType<typeof use
   after?: (zones: ReturnType<typeof useMapZones>) => void, cards: DeviceNode[] = []) {
   const saved: MapZone[][] = [];
   const moved: string[] = [];
+  const places = new Map<string, Point>();
   const boxOf = (n: DeviceNode) => ({ ...n.position, w: 230, h: 100 });
   const onOutdated = vi.fn();
   const turns: (() => Promise<unknown>)[] = [];
@@ -25,14 +26,14 @@ function map(seen: MapZone[], now: MapZone[], act: (zones: ReturnType<typeof use
     const it = useMapZones({ topo, cards, collapsed: none, issues: none, selected: null, onFold: vi.fn(), stand: (id) => id, clearSelection: vi.fn(),
       boxOf, fullBoxOf: boxOf, hiddenWiFi: async () => new Map(), onUnread: vi.fn(), onOutdated, onCleared: vi.fn(),
       inTurn: async (edit) => void turns.push(() => edit(async () => true)),
-      commit: async (next, places) => (moved.push(...places.keys()), !!saved.push(next)) });
+      commit: async (next, to) => (moved.push(...to.keys()), to.forEach((p, id) => places.set(id, p)), !!saved.push(next)) });
     if (!turns.length) act(it);
     else after?.(it);
     if (turns.length) zones = now;
     return null;
   };
   renderToStaticMarkup(<ReactFlowProvider><Map_ /></ReactFlowProvider>);
-  return { saved, moved, onOutdated, turn: () => turns[0]!() };
+  return { saved, moved, places, onOutdated, turn: () => turns[0]!() };
 }
 
 describe("a zone change after one that was refused", () => {
@@ -83,5 +84,30 @@ describe("a zone change after one that was refused", () => {
     expect(frame).toMatchObject({ x: 30, y: 40 });
     await m.turn();
     expect(m.saved).toEqual([[room({ x: 30, y: 40 })]]);
+  });
+});
+
+describe("several devices put in a zone at once", () => {
+  const card = (id: string, x: number, y: number) => ({ id, position: { x, y }, data: { device: { id } } }) as unknown as DeviceNode;
+  const add = async (zones: MapZone[], cards: DeviceNode[], to = "a") => {
+    let said: Promise<string | undefined> | undefined;
+    const m = map(zones, zones, (it) => (said = it.assignAll(["ups", "pdu"], to)), undefined, cards);
+    await said;
+    return { said: await m.turn(), saved: m.saved.map((s) => s.map((z) => z.members)), places: Object.fromEntries(m.places) };
+  };
+  it("saves them together, and moves only the card that isn't in the frame yet", async () => {
+    const r = await add([room()], [card("ups", 20, 100), card("pdu", 900, 100)]);
+    expect(r).toMatchObject({ said: "Added 2 devices to Room A", saved: [[["ups", "pdu"]]], places: { ups: { x: 20, y: 100 } } });
+    expect(r.places.pdu).not.toEqual({ x: 900, y: 100 });
+  });
+  it("gives each its own place", async () => {
+    const { ups, pdu } = (await add([room()], [card("ups", 900, 100), card("pdu", 900, 300)])).places;
+    expect(Math.abs(ups!.x - pdu!.x) >= 230 || Math.abs(ups!.y - pdu!.y) >= 100).toBe(true);
+  });
+  it("leaves the devices of a locked zone where they are, and puts nothing in one", async () => {
+    const lab = room({ id: "b", name: "Lab", x: 2000, members: ["pdu"], locked: true });
+    const cards = [card("ups", 20, 100), card("pdu", 2020, 100)];
+    expect(await add([room(), lab], cards)).toMatchObject({ said: "Moved ups to Room A", saved: [[["ups"], ["pdu"]]] });
+    expect(await add([room(), lab], cards, "b")).toMatchObject({ said: undefined, saved: [] });
   });
 });
