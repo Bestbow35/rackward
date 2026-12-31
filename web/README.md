@@ -20,6 +20,10 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
 - [Map zones](../docs/decisions/0191-map-zones.md) are optional. Editors can use **Add → Create zone** or
   start from selected cards. `src/ZoneEditor.tsx` edits direct membership and nesting. `src/mapZones.ts`
   works out which devices belong in each frame, including Wi-Fi-only clients through their access point.
+  With a zone's **Devices plugged into this zone's switches belong to it too** its wired clients come along
+  ([0205](../docs/decisions/0205-zones-follow-switch.md)): `plugged` says who, `zonesOf` has the zones with them in it, which
+  are never saved, and `replugged` finds whose cable was moved. One without a place that leaves the frame clear of other
+  cards stays out (`no_room`, worked out by the browser), and every refresh tries it again.
   `src/ZoneNodeView.tsx` draws each frame and handles moving and resizing it. The `useMapZones` hook
   connects these edits to the map and Undo. **Tidy up** leaves assigned cards in place.
   `src/ZoneField.tsx` shows and sets the zone in a device's panel, and has the menu that adds several devices to one. `spotInZone` finds the card's new place.

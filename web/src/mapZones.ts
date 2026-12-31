@@ -1,5 +1,5 @@
 // Zones describe a layout. Membership is independent of discovered cabling.
-import type { MapZone, Point } from "./api";
+import type { MapZone, Point, TopoNode, Topology } from "./api";
 import { buildEdges, isBond, type JoinEdge, type LinkEdge, type MapEdge } from "./edges";
 import { t } from "./i18n";
 import { PILL } from "./layout";
@@ -46,6 +46,7 @@ export function zoneFromEditor(zones: MapZone[], submitted: MapZone, opened?: Ma
     name: submitted.name === opened.name ? current.name : submitted.name,
     color: submitted.color === opened.color ? current.color : submitted.color,
     parent: submitted.parent === opened.parent ? current.parent : submitted.parent,
+    follow: !!submitted.follow === !!opened.follow ? current.follow : submitted.follow,
     members: [...members],
   };
 }
@@ -77,6 +78,70 @@ export function removeZone(zones: MapZone[], gone: MapZone): MapZone[] {
     if (z.id === gone.parent) return { ...z, members: [...z.members, ...gone.members] };
     return z;
   });
+}
+
+/** The zone each client would be in by its cable (decision 0205): the innermost one around the switch it is plugged into
+ * that takes in such clients. Not when it is plugged into switches of different zones. A management controller goes with
+ * its server. In the order of the ports, for places in the same order. */
+export function byCable(t: Pick<Topology, "nodes" | "links">, zones: MapZone[] | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!zones?.some((z) => z.follow)) return out;
+  const home = new Map<string, string>();
+  for (const z of zones) {
+    const to = [z, ...ancestors(zones, z.id)].find((p) => p.follow);
+    if (to) for (const id of z.members) home.set(id, to.id);
+  }
+  const nodes = new Map(t.nodes.map((n) => [n.id, n]));
+  const on = new Map<string, { zones: Set<string | undefined>; port: string }>();
+  for (const l of t.links) for (const [me, it] of [[l.a, l.b], [l.b, l.a]] as const) {
+    const n = nodes.get(me.device_id), sw = nodes.get(it.device_id);
+    if (n?.kind !== "client" || n.wifi_only || n.bmc_of || !sw || !["switch", "unmanaged"].includes(sw.kind)) continue;
+    const at = on.get(n.id) ?? { zones: new Set(), port: `${sw.name} ${it.label || it.interface}` };
+    at.zones.add(home.get(sw.id));
+    on.set(n.id, at);
+  }
+  for (const [id, at] of [...on].sort(([, a], [, b]) => a.port.localeCompare(b.port, undefined, { numeric: true }))) {
+    const [to] = at.zones;
+    if (to && at.zones.size === 1) out.set(id, to);
+  }
+  return out;
+}
+
+/** The clients that follow their switch into a zone. One whose zone was chosen by hand doesn't, also when that is none. */
+export function plugged(t: Pick<Topology, "nodes" | "links">, zones: MapZone[] | undefined, none: readonly string[] | undefined): Map<string, string> {
+  const chosen = new Set([...(zones ?? []).flatMap((z) => z.members), ...(none ?? [])]);
+  return new Map([...byCable(t, zones)].filter(([id]) => !chosen.has(id)));
+}
+
+/** The zones with these devices among their members: for who is in a zone, not to be saved. */
+export function withPlugged(zones: MapZone[], follows: ReadonlyMap<string, string>): MapZone[] {
+  if (!follows.size) return zones;
+  return zones.map((z) => {
+    const more = [...follows].filter(([, to]) => to === z.id).map(([id]) => id);
+    return more.length ? { ...z, members: [...z.members, ...more] } : z;
+  });
+}
+
+type Wired = Pick<Topology, "nodes" | "links" | "zones" | "no_zone" | "no_room">;
+
+/** Those of them that are in that zone: not while it has no room for them. */
+export const seated = (t: Wired) => new Map([...plugged(t, t.zones, t.no_zone)].filter(([id, z]) => t.no_room?.[id] !== z));
+
+/** Everyone in the zones of this map, by hand or by cable. */
+export const zonesOf = (t: Wired) => t.zones && withPlugged(t.zones, seated(t));
+
+/** The zone a client has its place in because it followed its switch there: its anchor, unless that is an access point. */
+export const zoneAnchor = (n: Pick<TopoNode, "anchor">, zones: MapZone[] | undefined) => (zones?.some((z) => z.id === n.anchor) ? n.anchor : undefined);
+
+/** Whose cable brought them to a zone since they got their place on the map (`joined`, with the zone), or out of one (`left`). */
+export function replugged(t: Wired) {
+  const follows = plugged(t, t.zones, t.no_zone);
+  const nodes = new Map(t.nodes.map((n) => [n.id, n]));
+  const chosen = new Set([...(t.zones ?? []).flatMap((z) => z.members), ...(t.no_zone ?? [])]);
+  return {
+    joined: new Map([...follows].filter(([id, z]) => nodes.get(id)!.anchor !== z)),
+    left: new Set(t.nodes.filter((n) => !n.wifi_only && zoneAnchor(n, t.zones) && !follows.has(n.id) && !chosen.has(n.id)).map((n) => n.id)),
+  };
 }
 
 /** Wi-Fi-only clients follow their current AP even if they used to be
@@ -239,13 +304,19 @@ const BESIDE = 24, BELOW = 40;
 const hits = (a: Box, b: Box, dx = 0, dy = 0) =>
   a.x < b.x + b.w + dx && b.x < a.x + a.w + dx && a.y < b.y + b.h + dy && b.y < a.y + a.h + dy;
 
-/** Where a card goes when its device is assigned to a zone: undefined when it already stands there. A frame
+/** Where a card goes when its device is assigned to a zone: undefined when it already stands there. */
+export function spotInZone(...args: Parameters<typeof bestSpot>): Point | undefined {
+  const p = bestSpot(...args);
+  return p && { x: p.x, y: p.y };
+}
+
+/** That place, and how much the zone's frame and those around it would cover by growing for it. A frame
  * nested in the zone is another place, so a card in one of those moves out of it. `cards` has every card at
  * its full size, also those that aren't shown now. An access point brings the Wi-Fi cards around it. A device
  * that had no card of its own (`shown` false: in a fold, or in its server's card) only keeps an earlier place that
  * is still free. `full` is the box of a card that is small now for want of room, and grows where it has more. */
-export function spotInZone(zones: MapZone[], to: string, id: string, cards: ReadonlyMap<string, Box>,
-  size: { w: number; h: number }, wifi?: ReadonlyMap<string, string>, shown = true, full?: Box): Point | undefined {
+function bestSpot(zones: MapZone[], to: string, id: string, cards: ReadonlyMap<string, Box>,
+  size: { w: number; h: number }, wifi?: ReadonlyMap<string, string>, shown = true, full?: Box): (Point & { over: number }) | undefined {
   const own = (k: string) => k === id || wifi?.get(k) === id;
   const tree = zoneTree(assignZone(zones, id, to), wifi);
   // A Wi-Fi pill can grow with the zoom. Reserve the same space whether measured or hidden.
@@ -265,6 +336,21 @@ export function spotInZone(zones: MapZone[], to: string, id: string, cards: Read
     ...[...frames].filter(([k]) => !above.has(k)).map(([, b]) => b)];
   const here = all.filter((b) => hits(b, frame)), outside = all.filter((b) => !hits(b, frame));
   const left = frame.x + PAD, top = frame.y + HEADER;
+  // The frames around this one grow with it.
+  const rings = ancestors(zones, to).map((z) => {
+    const f = frames.get(z.id)!, mine = new Set(tree.contents.get(z.id));
+    return { f, beyond: [...[...others].filter(([k]) => !mine.has(k)), ...[...frames].filter(([k]) => !above.has(k) && !ancestors(zones, k).some((p) => p.id === z.id))]
+      .flatMap(([, b]) => (hits(b, f) ? [] : [b])) };
+  });
+  const covers = (grown: Box) => {
+    let n = outside.filter((o) => hits(grown, o)).length, g = grown;
+    for (const { f, beyond } of rings) {
+      const x = Math.min(f.x, g.x - PAD), y = Math.min(f.y, g.y - HEADER);
+      g = { x, y, w: Math.max(f.x + f.w, g.x + g.w + PAD) - x, h: Math.max(f.y + f.h, g.y + g.h + PAD) - y };
+      n += beyond.filter((o) => hits(g, o)).length;
+    }
+    return n;
+  };
   // The best free place right of or below any of these. Growing least comes first, but better further than over something.
   const beside = (boxes: Box[], w: number, h: number) => {
     const xs = new Set([left, ...boxes.map((b) => Math.max(left, b.x + b.w + BESIDE))]);
@@ -280,7 +366,7 @@ export function spotInZone(zones: MapZone[], to: string, id: string, cards: Read
       const b = { x, y, w, h };
       // In the frame as it is nothing outside is in the way, however near.
       if ((area > room ? all : here).some((o) => hits(b, o, BESIDE, BELOW))) continue;
-      const over = outside.filter((o) => hits(grown, o)).length;
+      const over = covers(grown);
       if (!best || over < best.over) best = { x, y, over };
       if (!over || ++tries > 500) break;
     }
@@ -298,7 +384,59 @@ export function spotInZone(zones: MapZone[], to: string, id: string, cards: Read
   // Best with room for all of it. If that covers something, as it is now may cover less.
   const roomy = full && spot(full);
   const p = roomy && !roomy.over ? roomy : spot(me);
-  return roomy && roomy.over <= p.over ? { x: roomy.x, y: roomy.y } : { x: p.x, y: p.y };
+  return roomy && roomy.over <= p.over ? roomy : p;
+}
+
+/** Of the devices that come to a zone by their cable (`joined`, already in `zones`), those that need another place: not
+ * the ones that stand in its frame as the rest makes it. Those had a card there (`shown`), or their place is still free.
+ * The others are taken off `cards`, so that none of them is in the way of the next. */
+export function unseat(zones: MapZone[], joined: ReadonlyMap<string, string>, cards: Map<string, Box>, wifi?: ReadonlyMap<string, string>,
+  shown: (id: string) => boolean = () => true): Map<string, string> {
+  const were = new Map([...joined.keys()].flatMap((id) => (cards.has(id) ? [[id, cards.get(id)!] as const] : [])));
+  for (const id of joined.keys()) cards.delete(id);
+  const tree = zoneTree(zones, wifi);
+  const frames = zoneFrames(tree, new Map(cards));
+  const stay = [...were].filter(([id, b]) => {
+    const to = joined.get(id)!, f = frames.get(to);
+    return f && b.x >= f.x && b.y >= f.y && b.x + b.w <= f.x + f.w && b.y + b.h <= f.y + f.h
+      && !(tree.children.get(to) ?? []).some((z) => hits(b, frames.get(z.id)!)) && (shown(id) || ![...cards.values()].some((c) => hits(c, b)));
+  });
+  for (const [id, b] of stay) cards.set(id, b);
+  return new Map([...joined].filter(([id]) => !cards.has(id)));
+}
+
+/** A free place in their zone for each of those, one after another. Null for one that has none without a frame growing over
+ * something else: nobody asked for that, so it stays out. */
+export function seat(zones: MapZone[], waiting: ReadonlyMap<string, string>, cards: Map<string, Box>, size: (id: string) => { w: number; h: number },
+  wifi?: ReadonlyMap<string, string>): Map<string, Point | null> {
+  const out = new Map<string, Point | null>();
+  const tooBig = new Set<string>(); // for the zones as they are now
+  for (const [id, to] of waiting) {
+    const { w, h } = size(id), key = `${to} ${w} ${h}`;
+    const p = tooBig.has(key) ? undefined : bestSpot(zones, to, id, cards, { w, h }, wifi);
+    if (!p || p.over) {
+      tooBig.add(key);
+      out.set(id, null);
+      continue;
+    }
+    tooBig.clear();
+    out.set(id, { x: p.x, y: p.y });
+    cards.set(id, { x: p.x, y: p.y, w, h });
+  }
+  return out;
+}
+
+/** Works out who gets which place, and again without those that have none until everyone else has theirs: one that stays
+ * where it is can be in the way. `out` are the ones that stay. */
+export function fitting<T extends { places: ReadonlyMap<string, Point | null> }>(plan: (out: ReadonlySet<string>) => T,
+  stay: Iterable<string> = []): Omit<T, "places"> & { places: ReadonlyMap<string, Point>; out: ReadonlySet<string> } {
+  const out = new Set(stay);
+  for (;;) {
+    const made = plan(out);
+    const none = [...made.places].flatMap(([id, p]) => (p ? [] : [id]));
+    if (!none.length) return { ...made, places: made.places as ReadonlyMap<string, Point>, out };
+    for (const id of none) out.add(id);
+  }
 }
 
 /** The shortest way for these boxes, moved together, to a place clear of all others: from what is in the way, on

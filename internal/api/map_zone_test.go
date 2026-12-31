@@ -62,7 +62,7 @@ func TestMapZonesAPI(t *testing.T) {
 	if len(got.Nodes) != len(first.Nodes) || len(got.Links) != len(first.Links) {
 		t.Error("zones changed which devices or links were served")
 	}
-	if len(got.ZonePositions) != 1 || got.ZonePositions[hidden] != (Point{X: 50.5, Y: 90}) {
+	if len(got.ZonePositions) != 1 || got.ZonePositions[hidden] != (ZonePosition{Point: Point{X: 50.5, Y: 90}}) {
 		t.Errorf("hidden positions: %+v", got.ZonePositions)
 	}
 	if code, data := showGet(t, srv.URL, "topology", ""); code != 200 ||
@@ -105,7 +105,7 @@ func TestMapZonePositionsExcludeWiFiOnlyClients(t *testing.T) {
 		if top.WiFiMore != 1 || len(top.Zones) != 1 || !slices.Contains(top.Zones[0].Members, "phone") {
 			t.Fatalf("Wi-Fi membership %q: %+v", query, top)
 		}
-		if len(top.ZonePositions) != 1 || top.ZonePositions["away"] != (Point{X: 20, Y: 50}) {
+		if len(top.ZonePositions) != 1 || top.ZonePositions["away"] != (ZonePosition{Point: Point{X: 20, Y: 50}}) {
 			t.Errorf("zone positions %q: %+v", query, top.ZonePositions)
 		}
 		pinned := slices.ContainsFunc(top.Nodes, func(n Node) bool {
@@ -114,6 +114,59 @@ func TestMapZonePositionsExcludeWiFiOnlyClients(t *testing.T) {
 		if pinned != (query != "") {
 			t.Errorf("phone pin %q: %+v", query, top.Nodes)
 		}
+	}
+}
+
+// A zone can take in the clients of its switches (decision 0205). "No zone" by
+// hand is kept beside the tree, and an absent client moves with its zone.
+func TestMapZonesFollowSwitchAPI(t *testing.T) {
+	st, _ := labStore(t)
+	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})
+	var ids []string
+	for _, name := range []string{"printer", "camera"} {
+		id, err := st.AddManualDevice(t.Context(), store.ManualDevice{Name: name, Kind: model.KindClient})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	save := func(body string) {
+		t.Helper()
+		if resp, out := do(t, nil, "PUT", srv.URL+"/api/layout", body); resp.StatusCode != 200 {
+			t.Fatalf("save: %d %s", resp.StatusCode, out)
+		}
+	}
+	read := func() Topology {
+		t.Helper()
+		_, body := do(t, nil, "GET", srv.URL+"/api/topology", "")
+		return decode[Topology](t, body)
+	}
+	zone := func(follow string) string {
+		return `{"positions":[{"device_id":"` + ids[0] + `","x":40,"y":90,"anchor":"rack"}],"no_zone":["` + ids[1] + `","dev_gone"],
+			"zones":[{"id":"rack","name":"Rack 01","color":"blue","w":360,"h":230` + follow + `}]}`
+	}
+	save(zone(`,"follow":true`))
+	got := read()
+	if len(got.Zones) != 1 || !got.Zones[0].Follow || !slices.Equal(got.NoZone, ids[1:]) {
+		t.Fatalf("saved: %+v, no zone %v", got.Zones, got.NoZone)
+	}
+	if len(got.ZonePositions) != 1 || got.ZonePositions[ids[0]] != (ZonePosition{Point: Point{X: 40, Y: 90}, Anchor: "rack"}) {
+		t.Errorf("place of the absent client: %+v", got.ZonePositions)
+	}
+	if _, data := showGet(t, srv.URL, "topology", ""); strings.Contains(data, `"no_zone"`) || strings.Contains(data, ids[1]) {
+		t.Error("the showcase should leave out who is in no zone")
+	}
+	save(`{"positions":[]}`) // an older page
+	if got := read(); !slices.Equal(got.NoZone, ids[1:]) {
+		t.Errorf("no zone after another edit: %v", got.NoZone)
+	}
+	save(zone("")) // turned off
+	if got := read(); got.Zones[0].Follow || got.ZonePositions != nil {
+		t.Errorf("turned off: %+v, %+v", got.Zones, got.ZonePositions)
+	}
+	save(`{"no_zone":[]}`)
+	if got := read(); got.NoZone != nil || len(got.Zones) != 1 {
+		t.Errorf("cleared: %v, %+v", got.NoZone, got.Zones)
 	}
 }
 

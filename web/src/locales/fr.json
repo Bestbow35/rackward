@@ -308,6 +308,7 @@
   "Devices as Markdown": "Appareils au format Markdown",
   "Devices not in a zone": "Appareils hors zone",
   "Devices outside zones were set out again.": "Les appareils hors des zones ont été réorganisés.",
+  "Devices plugged into this zone's switches belong to it too": "Les appareils branchés sur les commutateurs de cette zone en font aussi partie",
   "Devices up, guests running, Wi-Fi clients, the fullest storage": "Appareils en ligne, invités actifs, clients Wi-Fi et espace de stockage le plus rempli",
   "Devices, a row each (CSV)": "CSV avec une ligne par appareil",
   "Discard": "Abandonner",
@@ -389,6 +390,9 @@
   "Fold clients": "Regrouper les clients",
   "Folded (click the heading to open it)": "Replié (cliquez sur le titre pour déplier le groupe)",
   "Follows its access point": "Suit son point d’accès",
+  "Follows its switch": "Suit son commutateur",
+  "Follows its switch, but there's no room for it in {zone} yet.": "Suit son commutateur, mais {zone} n’a pas encore de place pour lui.",
+  "Make the zone larger, or clear some space beside it, and it moves in by itself.": "Agrandissez la zone ou libérez de la place à côté, et il y entrera tout seul.",
   "For a rack, choose its room.": "Pour un rack, choisissez la salle où il se trouve.",
   "For dark backgrounds (optional)": "Pour les fonds sombres (facultatif)",
   "For every browser. Hide IPs on Home changes it for one browser only, until it's clicked again": "Ce réglage s’applique à tous les navigateurs. Sur l’Accueil, « Masquer les IP » s’applique uniquement au navigateur actuel, jusqu’au prochain clic",
@@ -1328,6 +1332,16 @@
     "many": "{n} appareils ne sont dans aucune zone",
     "other": "{n} appareils ne sont dans aucune zone"
   },
+  "{n} devices followed their switch.": {
+    "one": "{n} appareil a suivi son commutateur.",
+    "many": "{n} appareils ont suivi leur commutateur.",
+    "other": "{n} appareils ont suivi leur commutateur."
+  },
+  "{n} devices stay where they are, because there's no room for them in the zone without covering another card.": {
+    "one": "{n} appareil reste où il est : la zone n’a pas de place pour lui sans recouvrir une autre carte.",
+    "many": "{n} appareils restent où ils sont : la zone n’a pas de place pour eux sans recouvrir une autre carte.",
+    "other": "{n} appareils restent où ils sont : la zone n’a pas de place pour eux sans recouvrir une autre carte."
+  },
   "{n} devices selected": {
     "one": "{n} appareil sélectionné",
     "many": "{n} appareils sélectionnés",
@@ -1505,6 +1519,7 @@
   "Fold away": "Replier la liste",
   "Folded a list of {name}": "Liste repliée sur {name}",
   "Follow a VLAN": "Suivre un VLAN",
+  "Follow its switch: {zone}": "Suivre son commutateur : {zone}",
   "For things no source can see: a dumb switch, a patch panel's far end, a device without an API. Discovery never changes or removes it.": "Ajoutez ici ce qu’aucune source ne détecte, par exemple un commutateur non administrable, une prise reliée à un panneau de brassage ou un appareil sans API. La découverte automatique ne modifie ni ne supprime ces éléments.",
   "Forget where it was put: it is placed under {ap} again and follows it": "Oublier la position manuelle et replacer l’appareil sous {ap} pour qu’il suive ses déplacements",
   "Found by LLDP: the devices announce themselves to each other": "Liaison détectée par LLDP grâce aux annonces échangées entre les appareils",
@@ -1965,6 +1980,7 @@
   "(optional: live status and ports)": "(facultatif, état et ports en temps réel)",
   "(optional: live status)": "(facultatif, état en temps réel)",
   "Also show clients and other devices ({n}), e.g. a networked UPS, PDU or iDRAC": "Afficher aussi les clients et les autres appareils ({n}), par exemple un onduleur réseau, un PDU ou un iDRAC",
+  "Also those you plug in later. Only clients with a cable straight to a switch, and a zone you choose for a device always wins.": "Y compris ceux que vous brancherez plus tard. Uniquement les clients reliés directement à un commutateur. La zone que vous choisissez pour un appareil l’emporte toujours.",
   "Cables to it are drawn into this server's {name} port, even while the server itself is off.": "Les câbles reliés à cet appareil aboutissent au port {name} de ce serveur, même quand celui-ci est éteint.",
   "Details of {name}": "Détails de {name}",
   "Drag onto a rack": "Faire glisser dans une baie",
@@ -3028,6 +3044,8 @@
   "{name} battery low": "batterie faible sur {name}",
   "{name} degraded": "État dégradé pour {name}",
   "{name} down": "{name} est indisponible",
+  "{name} follows its switch": "{name} suit son commutateur",
+  "{name} doesn't follow its switch any more": "{name} ne suit plus son commutateur",
   "{name} gone": "{name} n’est plus détecté",
   "{name} in {device} is slow or stopped. Clean out the dust and check its plug; replace it if it doesn't turn freely.": "Le ventilateur {name} de {device} tourne lentement ou est à l’arrêt. Dépoussiérez-le et vérifiez son branchement. Remplacez-le s’il ne tourne pas librement.",
   "{name} in {device} is too warm. Check that its fans turn, that nothing blocks the air in front and behind, and that the room isn't hot. Clean out the dust.": "La température de {name} sur {device} est trop élevée. Vérifiez que les ventilateurs tournent, que l’air circule à l’avant comme à l’arrière et que la pièce n’est pas trop chaude. Retirez la poussière.",

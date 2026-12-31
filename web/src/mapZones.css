@@ -160,7 +160,7 @@
 .sp-zone { margin-top: 16px; }
 .sp-zone h3 { margin-bottom: 6px; }
 .sp-zone p { margin: 0; overflow-wrap: anywhere; }
-.sp-zone p + p { margin-top: 4px; }
+.sp-zone p + p, .sp-zone .dropdown + p { margin-top: 4px; }
 .zone-dot {
   display: inline-block;
   flex: none;

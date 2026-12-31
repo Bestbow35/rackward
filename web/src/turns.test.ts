@@ -110,14 +110,15 @@ describe("a refused change of the layout", () => {
     const was = topo([ups, nas], saved, { gone: { x: 1, y: 1 } });
     const made = topo([node("ups", 500), nas], zones("ups"), { gone: { x: 9, y: 9 } });
     const dragged = node("nas", 70);
-    expect(refuse({ ...made, nodes: [made.nodes[0]!, dragged] }, made, was, saved)).toEqual({ ...was, nodes: [ups, dragged] });
+    expect(refuse({ ...made, nodes: [made.nodes[0]!, dragged] }, made, was, { zones: saved })).toEqual({ ...was, nodes: [ups, dragged] });
     const later = zones("nas");
-    expect(refuse({ ...made, zones: later }, made, was, saved).zones).toBe(later);
+    expect(refuse({ ...made, zones: later }, made, was, { zones: saved }).zones).toBe(later);
   });
   it("goes back to the zones the server has when the change before it was refused as well", () => {
     const saved = zones();
     const first = topo([], zones("ups"));
     const second = topo([], zones("ups", "pdu"));
-    expect(refuse(second, second, first, saved).zones).toBe(saved);
+    expect(refuse(second, second, first, { zones: saved }).zones).toBe(saved);
+    expect(refuse({ ...second, no_zone: ["ups"] }, second, first, { zones: saved, no_zone: ["nas"] }).no_zone).toEqual(["nas"]);
   });
 });

@@ -13,8 +13,11 @@ interface Choice {
 export interface DeviceZone {
   zone?: Choice;
   follows: boolean; // on Wi-Fi only: it is where its access point is
+  cable?: Choice; // the zone that the switch it is plugged into puts it in, unless another is chosen by hand (decision 0205)
+  auto: boolean; // it goes there because of that. Without `zone` there is no room for it yet
   choices: Choice[];
   onSet: (id?: string) => void;
+  onFollow: () => void;
   onNew: () => void;
 }
 
@@ -40,7 +43,7 @@ export function ZoneMenu({ title, zones, className, onPick }: { title: string; z
 }
 
 /** The zone of the device whose panel is open, to see and to change (decision 0191). */
-export function ZoneField({ zone, follows, choices, onSet, onNew }: DeviceZone) {
+export function ZoneField({ zone, follows, cable, auto, choices, onSet, onFollow, onNew }: DeviceZone) {
   const edits = useCanEdit();
   return (
     <section className="sp-zone">
@@ -48,16 +51,27 @@ export function ZoneField({ zone, follows, choices, onSet, onNew }: DeviceZone) 
       {edits && !follows && !zone?.locked ? (
         <Menu align="left" className="sp-zone-pick" title={t("Zone: {zone}", { zone: zone?.path ?? t("No zone") })}
           label={<><Name zone={zone} /><Icon name="chevronDown" size={15} /></>}>
+          {cable && (
+            <button role="menuitemradio" className="zone-choice" aria-checked={auto} disabled={cable.locked} onClick={onFollow}>
+              <Name zone={{ ...cable, path: t("Follow its switch: {zone}", { zone: cable.locked ? t("{name} (locked)", { name: cable.path }) : cable.path }) }} />
+              {auto && <Icon name="check" size={15} />}
+            </button>
+          )}
           {[undefined, ...choices].map((z) => (
-            <button key={z?.id ?? ""} role="menuitemradio" className="zone-choice" aria-checked={z?.id === zone?.id} disabled={z?.locked} onClick={() => onSet(z?.id)}>
+            <button key={z?.id ?? ""} role="menuitemradio" className="zone-choice" aria-checked={!auto && z?.id === zone?.id} disabled={z?.locked} onClick={() => onSet(z?.id)}>
               <Name zone={z?.locked ? { ...z, path: t("{name} (locked)", { name: z.path }) } : z} />
-              {z?.id === zone?.id && <Icon name="check" size={15} />}
+              {!auto && z?.id === zone?.id && <Icon name="check" size={15} />}
             </button>
           ))}
           <button role="menuitem" className="zone-new" onClick={onNew}><Icon name="plus" size={15} />{t("New zone…")}</button>
         </Menu>
       ) : <p><Name zone={zone} /></p>}
       {follows && <p className="muted small">{t("Follows its access point")}</p>}
+      {auto && zone && <p className="muted small">{t("Follows its switch")}</p>}
+      {auto && !zone && cable && (
+        <p className="muted small">{t("Follows its switch, but there's no room for it in {zone} yet.", { zone: cable.path })}
+          {edits && <> {t("Make the zone larger, or clear some space beside it, and it moves in by itself.")}</>}</p>
+      )}
       {edits && !follows && zone?.locked && <p className="muted small">{t("This zone is locked. Unlock it on the map to move the device.")}</p>}
     </section>
   );

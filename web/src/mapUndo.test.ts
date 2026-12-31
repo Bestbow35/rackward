@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { MapCard, Point, WiFiGroup } from "./api";
-import { back, forget, neverMade, remember, type Snapshot, type Step } from "./mapUndo";
+import { back, forget, neverMade, remember, undoStep, type Snapshot, type Step } from "./mapUndo";
 
 const group = (ap_id: string, x: Partial<WiFiGroup> = {}): WiFiGroup => ({ ap_id, by: "columns", count: 2, gap_x: 10, gap_y: 10, dx: 0, dy: 120, out: [], ...x });
 const snap = (at: Record<string, [number, number] | null>, groups: WiFiGroup[] = []): Snapshot => ({
@@ -78,5 +78,21 @@ describe("a change that was refused", () => {
     const again: Step = { label: "Moved nas", before: at(to, nas) };
     neverMade([bad, again], bad, new Map([["ups", to]]));
     expect(again.before.at.get("ups")).toBeNull();
+  });
+});
+
+describe("an edit of who follows their switch", () => {
+  const rack = (follow?: boolean) => ({ id: "rack", name: "Rack 01", color: "blue", x: 0, y: 0, w: 400, h: 300, locked: false, members: [], follow });
+  const at = new Map([["cam", { x: 10, y: 80 }]]);
+  const map = (zones: Snapshot["zones"], none?: string[]): Snapshot => ({ zones, none, at, groups: [] });
+  it("is undone together with who was set to no zone", () => {
+    const step: Step = { label: "Edited Rack 01", before: map([rack()], ["pc"]), zoneEdit: { after: [rack(true)], none: [], moved: [] } };
+    expect(undoStep(step, map([rack(true)]))).toMatchObject({ zones: [rack()], none: ["pc"] });
+    expect(undoStep(step, map([rack(true)], ["tv"]))).toBeNull(); // someone changed it since
+    expect(undoStep(step, map([rack()]))).toBeNull();
+  });
+  it("saves no zones when neither changed, and doesn't need the option to be spelled out", () => {
+    expect(back(map([rack()]), map([rack(false)], [])).zones).toBeUndefined();
+    expect(back(map([rack()], ["pc"]), map([rack()]))).toMatchObject({ zones: [rack()], none: ["pc"] });
   });
 });

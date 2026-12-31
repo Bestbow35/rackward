@@ -60,13 +60,16 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   (`http.CrossOriginProtection`), and the UI gets a strict CSP. `AuthConfig.Demo` (M9, `serve --demo`) adds
   `"demo": true` to `/api/session` (the map shows a badge) and makes `/api/sources` say the sources are built in.
 - Map zones. `GET /api/topology` adds `zones` when the map has any. Each has
-  `{id, name, parent?, color, x, y, w, h, locked, members}`. A parent is another zone ID.
+  `{id, name, parent?, color, x, y, w, h, locked, follow?, members}`. A parent is another zone ID.
   Members are direct device IDs, including those hidden by a filter. `zone_positions` maps absent members
   with a saved position to `{x, y}` so they can move with the zone. Wi-Fi-only clients stay out of this
   field even when hidden. Their pins follow their access point. Devices and links follow the usual map rules.
-  Viewers can read zones. The showcase omits both fields.
+  With `follow` the clients plugged into the zone's switches belong to it too (decision 0205). The map works out who
+  from the links, so they aren't in `members`. `no_zone` lists the devices that don't follow because someone set them to
+  no zone. A following client's `anchor`, on its node or in `zone_positions`, is the zone its place is in.
+  Viewers can read zones. The showcase omits these fields.
   `PUT /api/layout` accepts the whole tree in `zones` alongside `positions`, `clear` and `cards` in one
-  transaction. Omitting `zones` keeps the tree, `[]` removes it. When a zone edit moves a pinned access
+  transaction. Omitting `zones` keeps the tree, `[]` removes it, and `no_zone` works the same way. When a zone edit moves a pinned access
   point, the server moves its pinned Wi-Fi clients by the same amount.
 - Map rules (`onMap`): non-guest devices except clients, plus clients with a cable. Guests are counted on
   their host. Link speed = the slower end (a bond = the sum of its up members).

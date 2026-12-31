@@ -156,3 +156,20 @@ dialog.zone-editor {
   .zone-editor .form-actions:has(.danger) .primary { flex-basis: 100%; }
   .zone-members label { min-height: 44px; }
 }
+.zone-editor .zone-follow {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 14px 0 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+.zone-editor .zone-follow input {
+  flex: none;
+  width: auto;
+  margin: 3px 0 0;
+}
+.zone-editor .zone-follow small {
+  display: block;
+  margin-top: 2px;
+}

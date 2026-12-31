@@ -46,6 +46,7 @@ func (n *Names) Clean(route string, body []byte, o Options) (Cleaned, error) {
 		if top, ok := v.(map[string]any_); ok {
 			delete(top, "zones")
 			delete(top, "zone_positions")
+			delete(top, "no_zone")
 		}
 	}
 	n.mu.Lock()
