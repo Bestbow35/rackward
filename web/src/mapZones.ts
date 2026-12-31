@@ -192,9 +192,9 @@ const BESIDE = 24, BELOW = 40;
  * nested in the zone is another place, so a card in one of those moves out of it. `cards` has every card at
  * its full size, also those that aren't shown now. An access point brings the Wi-Fi cards around it. A device
  * that had no card of its own (`shown` false: in a fold, or in its server's card) only keeps an earlier place that
- * is still free. */
+ * is still free. `full` is the box of a card that is small now for want of room, and grows where it has more. */
 export function spotInZone(zones: MapZone[], to: string, id: string, cards: ReadonlyMap<string, Box>,
-  size: { w: number; h: number }, wifi?: ReadonlyMap<string, string>, shown = true): Point | undefined {
+  size: { w: number; h: number }, wifi?: ReadonlyMap<string, string>, shown = true, full?: Box): Point | undefined {
   const own = (k: string) => k === id || wifi?.get(k) === id;
   const tree = zoneTree(assignZone(zones, id, to), wifi);
   const others = new Map([...cards].filter(([k]) => !own(k)));
@@ -208,10 +208,6 @@ export function spotInZone(zones: MapZone[], to: string, id: string, cards: Read
   if (at && at.x >= frame.x && at.y >= frame.y && at.x + at.w <= frame.x + frame.w && at.y + at.h <= frame.y + frame.h
     && !nested.some((b) => hits(at, b)) && (shown || ![...others.values()].some((b) => hits(at, b)))) return;
 
-  const block = at ? [...cards].filter(([k]) => own(k)).map(([, b]) => b) : [{ x: 0, y: 0, ...size }];
-  const x0 = Math.min(...block.map((b) => b.x)), y0 = Math.min(...block.map((b) => b.y));
-  const w = Math.max(...block.map((b) => b.x + b.w)) - x0, h = Math.max(...block.map((b) => b.y + b.h)) - y0;
-
   const above = new Set([to, ...ancestors(zones, to).map((z) => z.id)]);
   const inner = new Set((tree.children.get(to) ?? []).flatMap((z) => tree.contents.get(z.id)!));
   const all = [...[...others].filter(([k]) => !inner.has(k)).map(([, b]) => b),
@@ -219,7 +215,7 @@ export function spotInZone(zones: MapZone[], to: string, id: string, cards: Read
   const here = all.filter((b) => hits(b, frame)), outside = all.filter((b) => !hits(b, frame));
   const left = frame.x + PAD, top = frame.y + HEADER;
   // The best free place right of or below any of these. Growing least comes first, but better further than over something.
-  const beside = (boxes: Box[]) => {
+  const beside = (boxes: Box[], w: number, h: number) => {
     const xs = new Set([left, ...boxes.map((b) => Math.max(left, b.x + b.w + BESIDE))]);
     const ys = new Set([top, ...boxes.map((b) => Math.max(top, b.y + b.h + BELOW))]);
     const places = [...ys].flatMap((y) => [...xs].map((x) => {
@@ -239,9 +235,19 @@ export function spotInZone(zones: MapZone[], to: string, id: string, cards: Read
     }
     return best;
   };
-  const near = beside(here);
-  const p = near && !near.over ? near : beside(all)!; // past everything there is always room
-  return { x: Math.round(p.x + (at ? at.x - x0 : 0)), y: Math.round(p.y + (at ? at.y - y0 : 0)) };
+  const spot = (me: Box) => {
+    const block = at ? [...cards].filter(([k]) => own(k)).map(([k, b]) => (k === id ? me : b)) : [me];
+    const x0 = Math.min(...block.map((b) => b.x)), y0 = Math.min(...block.map((b) => b.y));
+    const w = Math.max(...block.map((b) => b.x + b.w)) - x0, h = Math.max(...block.map((b) => b.y + b.h)) - y0;
+    const near = beside(here, w, h);
+    const p = near && !near.over ? near : beside(all, w, h)!; // past everything there is always room
+    return { over: p.over, x: Math.round(p.x + (at ? at.x - x0 : 0)), y: Math.round(p.y + (at ? at.y - y0 : 0)) };
+  };
+  const me = at ?? { x: 0, y: 0, ...size };
+  // Best with room for all of it. If that covers something, as it is now may cover less.
+  const roomy = full && spot(full);
+  const p = roomy && !roomy.over ? roomy : spot(me);
+  return roomy && roomy.over <= p.over ? { x: roomy.x, y: roomy.y } : { x: p.x, y: p.y };
 }
 
 export interface ZoneMotion {

@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Zones and Wi-Fi devices leave room for the tall real fronts:** a switch with its real front can no longer grow over a neighbouring device after you put it in a zone, when there is a place where
+  it fits. Wi-Fi devices no longer take the room of a front, which made it shrink. A device put in a collapsed zone no longer lands on a server whose lists were turned on while the zone was
+  collapsed. (Contributed by dsmitty166.)
+
 ## v1.36.0 — 2026-12-31
 
 - **Rackward is on Discord:** a help forum, a place to show your setup, and a channel for trying new things on your own gear. [Join the server](https://discord.gg/JwuEU7hmTB).

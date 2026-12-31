@@ -36,13 +36,14 @@ interface Options {
   issues: ReadonlySet<string>;
   clearSelection: () => void;
   boxOf: (n: DeviceNode) => Box;
+  fullBoxOf: (n: DeviceNode) => Box; // with all the room it wants, for a real front that is small now
   hiddenWiFi: () => Promise<HiddenWiFi>;
   /** Whether it was saved. If not, the map is back to what the server has. */
   commit: (zones: MapZone[], moved: Map<string, Point>, label: string, followers?: Map<string, Point>) => Promise<boolean>;
 }
 
 /** Frames are a projection of the device layout. Only a completed edit reaches the store. */
-export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, problem, issues, clearSelection, boxOf, hiddenWiFi, commit }: Options) {
+export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, problem, issues, clearSelection, boxOf, fullBoxOf, hiddenWiFi, commit }: Options) {
   const flow = useReactFlow();
   const edits = useCanEdit();
   const zones = topo?.zones ?? EMPTY;
@@ -147,11 +148,13 @@ export function useMapZones({ topo, cards, collapsed, onFold, stand, selected, p
     if (target) {
       // Every card counts, also what this browser hides now: the View menu's choices, collapsed zones, Wi-Fi devices.
       // Not those drawn in another card, such as a controller in its server's, unless it is the one to move.
-      const full = new Map(cards.filter((c) => stand(c.id) === c.id || c.id === id).map((c) => [c.id, boxOf(c)]));
+      // What was measured before a card was hidden can be out of date: lists or real fronts turned on since, more room for one.
+      const now = (c: DeviceNode) => boxOf(c.hidden || tree.hidden.has(c.id) ? { ...c, measured: undefined } : c);
+      const full = new Map(cards.filter((c) => stand(c.id) === c.id || c.id === id).map((c) => [c.id, now(c)]));
       const aps = new Map(wifi);
       for (const [k, { ap, box }] of unseen) if (!full.has(k)) (full.set(k, box), aps.set(k, ap));
       if (was && !card) full.set(id, { ...was, w: NODE_W, h: NODE_H }); // folded into a client card
-      const spot = spotInZone(zones, target.id, id, full, card ? boxOf(card) : { w: NODE_W, h: NODE_H }, aps, !!card && stand(id) === id);
+      const spot = spotInZone(zones, target.id, id, full, card ? now(card) : { w: NODE_W, h: NODE_H }, aps, !!card && stand(id) === id, card && fullBoxOf(card));
       if (spot) {
         const place = { x: spot.x - (card?.data.frontX ?? 0), y: spot.y };
         moved.set(id, place);

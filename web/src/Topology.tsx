@@ -735,7 +735,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     if (edits && let_go.size > 0) void api.saveLayout([], [...let_go]).catch(handleAuthError);
     savePositions(new Map(pinned.filter((n) => !n.anchor).map((n) => [n.id, n.position!])));
     const dragged = new Map(t.nodes.filter((n) => n.wifi_only && n.position && !let_go.has(n.id)).map((n) => [n.id, n.position!]));
-    const { pos: air, members: inside } = onAirPositions({ ...t, nodes: drawn.nodes }, (id) => placed.get(id) ?? fresh.get(id), sizeOf, dragged);
+    const { pos: air, members: inside } = onAirPositions({ ...t, nodes: drawn.nodes }, (id) => placed.get(id) ?? fresh.get(id), roomOf, dragged);
     members.current = inside;
     setNodes(
       drawn.nodes.map((d) => ({
@@ -1029,6 +1029,13 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const due = isPill(n) ? { w: NODE_W, h: PILL.h } : front ? { w: front.w, h: HEAD_H + front.h } : sizeOf(n.id);
     return { x: n.position.x + frontX, y: n.position.y, w: front?.w ?? n.measured?.width ?? due.w, h: n.measured?.height ?? due.h };
   }, [sizeOf]);
+  // The same with all the room it wants. A real front (decision 0195) is smaller above another card, and grows when that goes.
+  const fullBoxOf = useCallback((n: DeviceNode): Box => {
+    const face = isPill(n) || n.data.wifi ? null : drawnOf(n.id);
+    if (!face) return boxOf(n);
+    const full = fullSize(face);
+    return { ...full, x: Math.round(n.position.x + (sizeOf(n.id).w - full.w) / 2), y: n.position.y };
+  }, [boxOf, sizeOf]);
   // Where the Wi-Fi devices are that aren't shown now, set out as when they are: their pins move with an access point too.
   const hiddenWiFiAt = useCallback(async (): Promise<HiddenWiFi> => {
     const out = new Map<string, { ap: string; box: Box }>();
@@ -1037,16 +1044,16 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const at = new Map(nodesRef.current.map((n) => [n.id, n.position]));
     const apOf = new Map(t.wireless.map((w) => [w.device_id, w.ap_id]));
     const pins = new Map(t.nodes.filter((n) => n.wifi_only && n.position && (!n.anchor || n.anchor === apOf.get(n.id))).map((n) => [n.id, n.position!]));
-    const { pos } = onAirPositions({ ...t, nodes: folded(t, foldsRef.current).nodes }, (id) => at.get(id), sizeOf, pins);
+    const { pos } = onAirPositions({ ...t, nodes: folded(t, foldsRef.current).nodes }, (id) => at.get(id), roomOf, pins);
     for (const n of t.nodes) {
       const p = pins.get(n.id) ?? pos.get(n.id);
       const ap = apOf.get(n.id);
       if (n.wifi_only && p && ap && !at.has(n.id)) out.set(n.id, { ap, box: { ...p, w: NODE_W, h: PILL.h } });
     }
     return out;
-  }, [sizeOf]);
+  }, [roomOf]);
   const zones = useMapZones({
-    boxOf, hiddenWiFi: hiddenWiFiAt,
+    boxOf, fullBoxOf, hiddenWiFi: hiddenWiFiAt,
     topo, cards: deviceCards, stand, issues, collapsed, selected: open,
     problem: lens?.kind === "problems" ? problems[problemAt]?.nodes : undefined,
     onFold: (next) => {
@@ -1737,7 +1744,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       avoidZones(ps, topo.zones, ps, (id) => pills.has(id) ? PILL : roomOf(id), zones.wifi, parents);
     }
     // The Wi-Fi groups keep their grids and go under their own access points (decision 0059).
-    const groups = groupsUnder(topo, ps, sizeOf, zones.tree.owner);
+    const groups = groupsUnder(topo, ps, roomOf, zones.tree.owner);
     for (const c of groups) {
       const was = topo.wifi_groups?.find((x) => x.ap_id === c.ap_id);
       if (!was || (was.dx === c.dx && was.dy === c.dy)) continue;
@@ -1752,7 +1759,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const arranged = { ...topo, wifi_groups: groups, nodes: topo.nodes.map((n) => (old.has(n.id) ? { ...n, position: null } : n)) };
     topoRef.current = arranged;
     setTopo(arranged);
-    const { pos: air } = onAirPositions({ ...arranged, nodes: drawn.nodes }, (id) => ps.get(id), sizeOf, new Map());
+    const { pos: air } = onAirPositions({ ...arranged, nodes: drawn.nodes }, (id) => ps.get(id), roomOf, new Map());
     setNodes((ns) => ns.map((n) => ({ ...n, position: ps.get(n.id) ?? air.get(n.id) ?? n.position })));
     // A Wi-Fi device that had been dragged is saved at its new place too, or it would jump back.
     for (const n of topo.nodes) {

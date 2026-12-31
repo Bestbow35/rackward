@@ -30,10 +30,13 @@ stands in the frame, outside the zones nested in it. The frame grows only
 when it has no room left, and then over as little as it can. Choosing
 **No zone** leaves the card in place.
 
-The place is free of every card, also of those this browser doesn't show:
-hidden clients and Wi-Fi devices, and what is in a collapsed zone, at the size
-it will be drawn. A device that was drawn in another card, such as a client in
-a folded group, only gets its earlier place back if that is still free. If the change can't be saved, the
+The place is free of every card, also of those this browser doesn't
+show: hidden clients and Wi-Fi devices, and what is in a collapsed zone,
+at the size it will be drawn. A device that was drawn in another card,
+such as a client in a folded group, only gets its earlier place back if
+that is still free. A real front (decision 0195) that is small now, for
+want of room below it, gets a place with room for all of it. If there is
+none, it goes where it fits as it is. If the change can't be saved, the
 map goes back to what it was, without a step to undo.
 
 Moving a card across a border leaves its membership alone. The assignment
