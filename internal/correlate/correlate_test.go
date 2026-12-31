@@ -618,6 +618,27 @@ func TestRouterOSVariant(t *testing.T) {
 
 // --- M8: unmanaged-switch suggestions, manual devices and links ---
 
+// Two devices on a radio are its Wi-Fi clients and no unmanaged switch, whether a source lists them as such or not. The same two on
+// a socket are still a suggestion.
+func TestNoSuggestionOnARadio(t *testing.T) {
+	for _, listed := range []bool{false, true} {
+		ap := snap("ap", "mikrotik").
+			dev(model.Device{Key: "s", Name: "ap-01", Kind: model.KindRouter, MACs: []string{mac(1)}}).
+			port("s", "wifi1", "", kind(model.IfWireless)).port("s", "ether2", "").
+			fdb("s", "wifi1", mac(0x41), mac(0x42)).fdb("s", "ether2", mac(0x43), mac(0x44))
+		for i, n := range []string{"phone", "laptop", "pc", "tv"} {
+			ap.dev(model.Device{Key: n, Kind: model.KindClient, Name: n, Observed: true}).port(n, "", mac(0x41+i))
+		}
+		if listed {
+			ap.s.WiFi = []model.WiFiAP{{DeviceKey: "s", Source: "ap", Clients: []model.WiFiClient{{DeviceKey: "phone", MAC: mac(0x41)}, {DeviceKey: "laptop", MAC: mac(0x42)}}}}
+		}
+		r := run(t, ap)
+		if len(r.Suggestions) != 1 || r.Suggestions[0].Port != "ether2" {
+			t.Errorf("listed %v: suggestions = %+v, want ether2 only", listed, r.Suggestions)
+		}
+	}
+}
+
 // Ports holding two or more devices (known or unknown) with no cable, no LLDP
 // and no switch behind them are suggested as unmanaged switches.
 func TestSuggestions(t *testing.T) {

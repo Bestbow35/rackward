@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **No "possible unmanaged switch" on an access point's radio.** Two devices on the same Wi-Fi looked like two behind one port, so the map suggested a switch there. A socket with several devices is
+  still suggested. (Contributed by pepo72.)
+
 ## v1.36.0 — 2026-12-31
 
 - **Rackward is on Discord:** a help forum, a place to show your setup, and a channel for trying new things on your own gear. [Join the server](https://discord.gg/JwuEU7hmTB).
