@@ -461,7 +461,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 }
                 onClose={() => setMode("")}
                 onSave={async (l) => {
-                  await api.saveFaceplate(id, { model: ov?.model ?? "", layout: l });
+                  await api.saveFaceplate(id, { model: ov?.model ?? "", parts: ov?.parts, layout: l });
                   load();
                 }}
               />

@@ -67,8 +67,12 @@ func (s *Store) FaceplateLayoutDevices(ctx context.Context) ([]string, error) {
 // SaveFaceplateOverride stores a device's faceplate choice. An override with
 // no model and no layout deletes the row. Returns ErrNoDevice for an unknown device.
 func (s *Store) SaveFaceplateOverride(ctx context.Context, o faceplate.Override) error {
+	return saveFaceplateOverride(ctx, s.db, o)
+}
+
+func saveFaceplateOverride(ctx context.Context, db execer, o faceplate.Override) error {
 	if o.Model == "" && o.Layout == nil {
-		_, err := s.db.ExecContext(ctx, `DELETE FROM faceplate_override WHERE device_id = ?`, o.DeviceID)
+		_, err := db.ExecContext(ctx, `DELETE FROM faceplate_override WHERE device_id = ?`, o.DeviceID)
 		if err != nil {
 			return fmt.Errorf("store: delete faceplate override: %w", err)
 		}
@@ -87,7 +91,7 @@ func (s *Store) SaveFaceplateOverride(ctx context.Context, o faceplate.Override)
 			return err
 		}
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO faceplate_override (device_id, model, layout, parts)
+	res, err := db.ExecContext(ctx, `INSERT INTO faceplate_override (device_id, model, layout, parts)
 		SELECT id, ?, ?, ? FROM device WHERE id = ?
 		ON CONFLICT (device_id) DO UPDATE SET model = excluded.model, layout = excluded.layout, parts = excluded.parts,
 		updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`, o.Model, layout, partsText(o.Parts), o.DeviceID)
