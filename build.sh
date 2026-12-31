@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-IMAGE="registry.lab.kikoretrospace.com.br/krs-rackward:latest"
+IMAGE="$REGISTRY/$IMAGE_NAME:latest"
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 if command -v git >/dev/null 2>&1 && git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
