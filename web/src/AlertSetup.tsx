@@ -3,6 +3,7 @@
 // form for one rule by hand; the switches are in AlertChoices.tsx.
 import { useState, type FormEvent } from "react";
 import { api, type AlertRuleDTO, type TargetInfo } from "./api";
+import { tc, tr } from "./i18n";
 import { Icon } from "./Icons";
 import { RemindPick } from "./Remind";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
@@ -41,20 +42,20 @@ export const TARGET_SERVICES: TargetService[] = [
   {
     id: "ntfy",
     label: "ntfy",
-    blurb: "Free push notifications to your phone. The easiest start.",
+    blurb: tr("Free push notifications to your phone. The easiest start."),
     steps: [
-      "Install the ntfy app (Android, iOS) or open ntfy.sh in a browser.",
-      "Subscribe to a topic: pick a long name nobody would guess, e.g. rackward-7f3k9q2m. On ntfy.sh anyone who knows the name can read it.",
-      "Type the same topic here. Self-hosting ntfy? Put your server's address instead of ntfy.sh.",
+      tr("Install the ntfy app (Android, iOS) or open ntfy.sh in a browser."),
+      tr("Subscribe to a topic: pick a long name nobody would guess, e.g. rackward-7f3k9q2m. On ntfy.sh anyone who knows the name can read it."),
+      tr("Type the same topic here. Self-hosting ntfy? Put your server's address instead of ntfy.sh."),
     ],
     fields: [
-      { name: "server", label: "Server", default: "ntfy.sh", help: "ntfy.sh, or your own: https://ntfy.example.com (http:// works too)" },
-      { name: "topic", label: "Topic", placeholder: "rackward-7f3k9q2m" },
-      { name: "token", label: "Access token", secret: true, optional: true, help: "Only for a protected topic on your own server (tk_…)." },
+      { name: "server", label: tr("Server"), default: "ntfy.sh", help: tr("ntfy.sh, or your own: https://ntfy.example.com (http:// works too)") },
+      { name: "topic", label: tr("Topic"), placeholder: "rackward-7f3k9q2m" },
+      { name: "token", label: tr("Access token"), secret: true, optional: true, help: tr("Only for a protected topic on your own server (tk_…).") },
     ],
     url: (v) => {
-      if (!v.topic) return { error: "Enter the topic." };
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(v.topic)) return { error: "A topic uses letters, digits, - and _ only." };
+      if (!v.topic) return { error: tr("Enter the topic.") };
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(v.topic)) return { error: tr("A topic uses letters, digits, - and _ only.") };
       const { host, http } = splitServer(v.server || "ntfy.sh");
       return `ntfy://${v.token ? `:${enc(v.token)}@` : ""}${host}/${v.topic}${http ? "?scheme=http" : ""}`;
     },
@@ -62,56 +63,56 @@ export const TARGET_SERVICES: TargetService[] = [
   {
     id: "discord",
     label: "Discord",
-    blurb: "A message in a Discord channel.",
+    blurb: tr("A message in a Discord channel."),
     steps: [
-      "In Discord, open the channel's settings (gear) → Integrations → Webhooks → New Webhook.",
-      "Name it Rackward, then Copy Webhook URL.",
-      "Paste it here.",
+      tr("In Discord, open the channel's settings (gear) → Integrations → Webhooks → New Webhook."),
+      tr("Name it Rackward, then Copy Webhook URL."),
+      tr("Paste it here."),
     ],
-    fields: [{ name: "webhook", label: "Webhook URL", secret: true, placeholder: "https://discord.com/api/webhooks/…/…" }],
+    fields: [{ name: "webhook", label: tr("Webhook URL"), secret: true, placeholder: "https://discord.com/api/webhooks/…/…" }],
     url: (v) => {
       const m = /discord(?:app)?\.com\/api\/webhooks\/(\d+)\/([A-Za-z0-9_-]+)/.exec(v.webhook ?? "");
-      if (!m) return { error: "That doesn't look like a Discord webhook URL (…/api/webhooks/<id>/<token>)." };
+      if (!m) return { error: tr("That doesn't look like a Discord webhook URL (…/api/webhooks/<id>/<token>).") };
       return `discord://${m[2]}@${m[1]}`;
     },
   },
   {
     id: "telegram",
     label: "Telegram",
-    blurb: "A message from your own Telegram bot.",
+    blurb: tr("A message from your own Telegram bot."),
     steps: [
-      "In Telegram, talk to @BotFather: send /newbot and follow the prompts. It gives you the bot token.",
-      "Open your new bot and send it any message (a bot can't write to you first).",
-      "Get your chat ID: talk to @userinfobot, or open https://api.telegram.org/bot<token>/getUpdates and look for \"chat\":{\"id\":…}.",
+      tr("In Telegram, talk to @BotFather: send /newbot and follow the prompts. It gives you the bot token."),
+      tr("Open your new bot and send it any message (a bot can't write to you first)."),
+      tr("Get your chat ID: talk to @userinfobot, or open https://api.telegram.org/bot<token>/getUpdates and look for \"chat\":{\"id\":…}."),
     ],
     fields: [
-      { name: "token", label: "Bot token", secret: true, placeholder: "123456789:AA…" },
-      { name: "chat", label: "Chat ID", placeholder: "123456789 (a group: -100…)" },
+      { name: "token", label: tr("Bot token"), secret: true, placeholder: "123456789:AA…" },
+      { name: "chat", label: tr("Chat ID"), placeholder: tr("123456789 (a group: -100…)") },
     ],
     url: (v) => {
-      if (!/^\d+:[A-Za-z0-9_-]+$/.test(v.token ?? "")) return { error: "The bot token looks like 123456789:AA…" };
-      if (!v.chat) return { error: "Enter the chat ID." };
+      if (!/^\d+:[A-Za-z0-9_-]+$/.test(v.token ?? "")) return { error: tr("The bot token looks like 123456789:AA…") };
+      if (!v.chat) return { error: tr("Enter the chat ID.") };
       return `telegram://${v.token}@telegram?chats=${enc(v.chat.trim())}`;
     },
   },
   {
     id: "email",
-    label: "Email",
-    blurb: "An email through any SMTP server (Gmail, Outlook, your own).",
+    label: tr("Email"),
+    blurb: tr("An email through any SMTP server (Gmail, Outlook, your own)."),
     steps: [
-      "Use your mail provider's SMTP server. Gmail: smtp.gmail.com, port 587, and an app password (Google Account → Security → App passwords), not your normal password.",
-      "From is the sender address (usually the same account); To is where alerts go.",
+      tr("Use your mail provider's SMTP server. Gmail: smtp.gmail.com, port 587, and an app password (Google Account → Security → App passwords), not your normal password."),
+      tr("From is the sender address (usually the same account); To is where alerts go."),
     ],
     fields: [
-      { name: "host", label: "SMTP server", placeholder: "smtp.gmail.com" },
-      { name: "port", label: "Port", default: "587" },
-      { name: "username", label: "Username", placeholder: "you@gmail.com" },
-      { name: "password", label: "Password / app password", secret: true },
-      { name: "from", label: "From", placeholder: "you@gmail.com" },
-      { name: "to", label: "To", placeholder: "you@example.com (several: a,b)" },
+      { name: "host", label: tr("SMTP server"), placeholder: "smtp.gmail.com" },
+      { name: "port", label: tr("Port"), default: "587" },
+      { name: "username", label: tr("Username"), placeholder: "you@gmail.com" },
+      { name: "password", label: tr("Password / app password"), secret: true },
+      { name: "from", label: tc("email", "From"), placeholder: "you@gmail.com" },
+      { name: "to", label: tc("email", "To"), placeholder: tr("you@example.com (several: a,b)") },
     ],
     url: (v) => {
-      if (!v.host || !v.from || !v.to) return { error: "Server, From and To are needed." };
+      if (!v.host || !v.from || !v.to) return { error: tr("Server, From and To are needed.") };
       const auth = v.username ? `${enc(v.username)}${v.password ? `:${enc(v.password)}` : ""}@` : "";
       return `smtp://${auth}${v.host.trim()}:${v.port || "587"}/?from=${enc(v.from.trim())}&to=${enc(v.to.replace(/\s+/g, ""))}`;
     },
@@ -119,30 +120,30 @@ export const TARGET_SERVICES: TargetService[] = [
   {
     id: "slack",
     label: "Slack",
-    blurb: "A message in a Slack channel.",
+    blurb: tr("A message in a Slack channel."),
     steps: [
-      "Go to api.slack.com/apps → Create New App → From scratch, pick your workspace.",
-      "Incoming Webhooks → turn it on → Add New Webhook to Workspace → pick the channel.",
-      "Copy the webhook URL (https://hooks.slack.com/services/…) and paste it here.",
+      tr("Go to api.slack.com/apps → Create New App → From scratch, pick your workspace."),
+      tr("Incoming Webhooks → turn it on → Add New Webhook to Workspace → pick the channel."),
+      tr("Copy the webhook URL (https://hooks.slack.com/services/…) and paste it here."),
     ],
-    fields: [{ name: "webhook", label: "Webhook URL", secret: true, placeholder: "https://hooks.slack.com/services/T…/B…/…" }],
+    fields: [{ name: "webhook", label: tr("Webhook URL"), secret: true, placeholder: "https://hooks.slack.com/services/T…/B…/…" }],
     url: (v) => {
       const m = /hooks\.slack\.com\/services\/([A-Z0-9]+)\/([A-Z0-9]+)\/([A-Za-z0-9]+)/.exec(v.webhook ?? "");
-      if (!m) return { error: "That doesn't look like a Slack webhook URL (…/services/T…/B…/…)." };
+      if (!m) return { error: tr("That doesn't look like a Slack webhook URL (…/services/T…/B…/…).") };
       return `slack://hook:${m[1]}-${m[2]}-${m[3]}@webhook`;
     },
   },
   {
     id: "gotify",
     label: "Gotify",
-    blurb: "Your own self-hosted push server.",
-    steps: ["In Gotify: Apps → Create Application, name it Rackward.", "Copy its token and your Gotify address."],
+    blurb: tr("Your own self-hosted push server."),
+    steps: [tr("In Gotify: Apps → Create Application, name it Rackward."), tr("Copy its token and your Gotify address.")],
     fields: [
-      { name: "server", label: "Gotify address", placeholder: "https://gotify.example.com" },
-      { name: "token", label: "App token", secret: true },
+      { name: "server", label: tr("Gotify address"), placeholder: "https://gotify.example.com" },
+      { name: "token", label: tr("App token"), secret: true },
     ],
     url: (v) => {
-      if (!v.server || !v.token) return { error: "Enter the address and the app token." };
+      if (!v.server || !v.token) return { error: tr("Enter the address and the app token.") };
       const { host, http } = splitServer(v.server);
       return `gotify://${host}/${enc(v.token.trim())}${http ? "?disabletls=yes" : ""}`;
     },
@@ -150,86 +151,86 @@ export const TARGET_SERVICES: TargetService[] = [
   {
     id: "pushover",
     label: "Pushover",
-    blurb: "Push notifications through Pushover (paid app).",
+    blurb: tr("Push notifications through Pushover (paid app)."),
     steps: [
-      "Your user key is on your Pushover dashboard (pushover.net).",
-      "Create an Application (bottom of the dashboard), name it Rackward, copy its API token.",
+      tr("Your user key is on your Pushover dashboard (pushover.net)."),
+      tr("Create an Application (bottom of the dashboard), name it Rackward, copy its API token."),
     ],
     fields: [
-      { name: "user", label: "User key", secret: true },
-      { name: "token", label: "API token", secret: true },
+      { name: "user", label: tr("User key"), secret: true },
+      { name: "token", label: tr("API token"), secret: true },
     ],
-    url: (v) => (v.user && v.token ? `pushover://shoutrrr:${enc(v.token.trim())}@${enc(v.user.trim())}/` : { error: "Enter both keys." }),
+    url: (v) => (v.user && v.token ? `pushover://shoutrrr:${enc(v.token.trim())}@${enc(v.user.trim())}/` : { error: tr("Enter both keys.") }),
   },
   {
     id: "wecom",
     label: "WeCom （企业微信）",
-    blurb: "A message in a WeCom group, through its group robot.",
+    blurb: tr("A message in a WeCom group, through its group robot."),
     steps: [
-      "In WeCom, open the group (or make a new one just for alerts) → group settings (top right) → Group robots （群机器人） → Add robot.",
-      "Name it Rackward, then copy the webhook address it shows.",
-      "Paste it here.",
+      tr("In WeCom, open the group (or make a new one just for alerts) → group settings (top right) → Group robots （群机器人） → Add robot."),
+      tr("Name it Rackward, then copy the webhook address it shows."),
+      tr("Paste it here."),
     ],
-    fields: [{ name: "webhook", label: "Webhook URL", secret: true, placeholder: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…" }],
+    fields: [{ name: "webhook", label: tr("Webhook URL"), secret: true, placeholder: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…" }],
     url: (v) => {
       const m = /qyapi\.weixin\.qq\.com\/cgi-bin\/webhook\/send\?key=([A-Za-z0-9-]+)/.exec(v.webhook ?? "");
-      if (!m) return { error: "That doesn't look like a WeCom robot webhook URL (…/webhook/send?key=…)." };
+      if (!m) return { error: tr("That doesn't look like a WeCom robot webhook URL (…/webhook/send?key=…).") };
       return `wecom://${m[1]}`;
     },
   },
   {
     id: "feishu",
     label: "Feishu （飞书）",
-    blurb: "A message in a Feishu group, through its custom bot.",
+    blurb: tr("A message in a Feishu group, through its custom bot."),
     steps: [
-      "In Feishu, open the group → group settings → Bots （群机器人） → Add bot → Custom bot （自定义机器人）.",
-      "Name it Rackward. If you turn on signature verification （签名校验）, copy the secret too.",
-      "Copy the webhook address and paste it here.",
+      tr("In Feishu, open the group → group settings → Bots （群机器人） → Add bot → Custom bot （自定义机器人）."),
+      tr("Name it Rackward. If you turn on signature verification （签名校验）, copy the secret too."),
+      tr("Copy the webhook address and paste it here."),
     ],
     fields: [
-      { name: "webhook", label: "Webhook URL", secret: true, placeholder: "https://open.feishu.cn/open-apis/bot/v2/hook/…" },
-      { name: "secret", label: "Signing secret", secret: true, optional: true, help: "Only if the bot uses signature verification （签名校验）." },
+      { name: "webhook", label: tr("Webhook URL"), secret: true, placeholder: "https://open.feishu.cn/open-apis/bot/v2/hook/…" },
+      { name: "secret", label: tr("Signing secret"), secret: true, optional: true, help: tr("Only if the bot uses signature verification （签名校验）.") },
     ],
     url: (v) => {
       const m = /open\.feishu\.cn\/open-apis\/bot\/v2\/hook\/([A-Za-z0-9-]+)/.exec(v.webhook ?? "");
-      if (!m) return { error: "That doesn't look like a Feishu bot webhook URL (…/bot/v2/hook/…)." };
+      if (!m) return { error: tr("That doesn't look like a Feishu bot webhook URL (…/bot/v2/hook/…).") };
       return `feishu://${m[1]}${v.secret ? `?secret=${enc(v.secret.trim())}` : ""}`;
     },
   },
   {
     id: "dingtalk",
     label: "DingTalk （钉钉）",
-    blurb: "A message in a DingTalk group, through its custom robot.",
+    blurb: tr("A message in a DingTalk group, through its custom robot."),
     steps: [
-      "In DingTalk, open the group → group settings → Group assistant （智能群助手） → Add robot → Custom （自定义）.",
-      "Name it Rackward. Under security settings, pick signing （加签） and copy the secret — or a keyword every Rackward message contains.",
-      "Copy the webhook address and paste it here.",
+      tr("In DingTalk, open the group → group settings → Group assistant （智能群助手） → Add robot → Custom （自定义）."),
+      tr("Name it Rackward. Under security settings, pick signing （加签） and copy the secret — or a keyword every Rackward message contains."),
+      tr("Copy the webhook address and paste it here."),
     ],
     fields: [
-      { name: "webhook", label: "Webhook URL", secret: true, placeholder: "https://oapi.dingtalk.com/robot/send?access_token=…" },
-      { name: "secret", label: "Signing secret", secret: true, optional: true, help: "Only if the robot uses signing （加签）, the SEC… value." },
+      { name: "webhook", label: tr("Webhook URL"), secret: true, placeholder: "https://oapi.dingtalk.com/robot/send?access_token=…" },
+      { name: "secret", label: tr("Signing secret"), secret: true, optional: true, help: tr("Only if the robot uses signing （加签）, the SEC… value.") },
     ],
     url: (v) => {
       const m = /oapi\.dingtalk\.com\/robot\/send\?access_token=([A-Za-z0-9]+)/.exec(v.webhook ?? "");
-      if (!m) return { error: "That doesn't look like a DingTalk robot webhook URL (…/robot/send?access_token=…)." };
+      if (!m) return { error: tr("That doesn't look like a DingTalk robot webhook URL (…/robot/send?access_token=…).") };
       return `dingtalk://${m[1]}${v.secret ? `?secret=${enc(v.secret.trim())}` : ""}`;
     },
   },
   {
     id: "webhook",
     label: "Webhook",
-    blurb: "POST the message to any URL (Home Assistant, n8n, your own script).",
-    steps: ["Rackward sends an HTTP POST with the message to this URL."],
+    blurb: tr("POST the message to any URL (Home Assistant, n8n, your own script)."),
+    steps: [tr("Rackward sends an HTTP POST with the message to this URL.")],
     fields: [{ name: "url", label: "URL", secret: true, placeholder: "https://example.com/hook" }],
-    url: (v) => (/^https?:\/\/\S+$/.test(v.url ?? "") ? `generic+${v.url!.trim()}` : { error: "Enter an http:// or https:// URL." }),
+    url: (v) => (/^https?:\/\/\S+$/.test(v.url ?? "") ? `generic+${v.url!.trim()}` : { error: tr("Enter an http:// or https:// URL.") }),
   },
   {
     id: "other",
-    label: "Other",
-    blurb: "Matrix, Teams, Mattermost and more: a shoutrrr URL.",
-    steps: ["Any service shoutrrr supports works. Its URL format for each one is at shoutrrr.nickfedor.com → Services."],
-    fields: [{ name: "url", label: "Shoutrrr URL", secret: true, placeholder: "matrix://user:password@host/?rooms=!room" }],
-    url: (v) => (/^[a-z][a-z0-9+]*:\/\//i.test(v.url ?? "") ? v.url!.trim() : { error: "Enter a URL like service://…" }),
+    label: tc("notification service", "Other"),
+    blurb: tr("Matrix, Teams, Mattermost and more: a shoutrrr URL."),
+    steps: [tr("Any service shoutrrr supports works. Its URL format for each one is at shoutrrr.nickfedor.com → Services.")],
+    fields: [{ name: "url", label: tr("Shoutrrr URL"), secret: true, placeholder: "matrix://user:password@host/?rooms=!room" }],
+    url: (v) => (/^[a-z][a-z0-9+]*:\/\//i.test(v.url ?? "") ? v.url!.trim() : { error: tr("Enter a URL like service://…") }),
   },
 ];
 
@@ -277,7 +278,7 @@ export function TargetPicker({
     try {
       const r = await api.testTargetURL(url);
       setTested(r.ok);
-      setMsg(r.ok ? { ok: true, text: "Test message sent. Check that it arrived, then save." } : { ok: false, text: r.error ?? "failed" });
+      setMsg(r.ok ? { ok: true, text: tr("Test message sent. Check that it arrived, then save.") } : { ok: false, text: r.error ?? tr("failed") });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -302,7 +303,7 @@ export function TargetPicker({
   if (!svc) {
     return (
       <div className="al-pick">
-        <p className="muted small">{replace ? `Where should ${replace} send from now on?` : "Pick how you want to get messages:"}</p>
+        <p className="muted small">{replace ? tr("Where should {name} send from now on?", { name: replace }) : tr("Pick how you want to get messages:")}</p>
         <div className="sp-kinds">
           {TARGET_SERVICES.map((s) => (
             <button key={s.id} type="button" className="sp-kind" onClick={() => choose(s)}>
@@ -314,7 +315,7 @@ export function TargetPicker({
         {onCancel && (
           <div className="svc-actions">
             <button type="button" onClick={onCancel}>
-              Cancel
+              {tr("Cancel")}
             </button>
           </div>
         )}
@@ -326,16 +327,16 @@ export function TargetPicker({
     <form className="sp-setup al-target-form" onSubmit={save}>
       <div className="ms-form">
         <h4>
-          {replace ? `New ${svc.label} settings for ${replace}` : `Send alerts with ${svc.label}`}{" "}
+          {replace ? tr("New {service} settings for {name}", { service: svc.label, name: replace }) : tr("Send alerts with {service}", { service: svc.label })}{" "}
           <button type="button" className="linklike small" onClick={() => setSvc(null)}>
-            pick another
+            {tr("pick another")}
           </button>
         </h4>
         <div className="ms-grid">
           {svc.fields.map((f) => (
             <label key={f.name} className="ms-wide">
               {f.label}
-              {f.optional && <span className="muted"> (optional)</span>}
+              {f.optional && <span className="muted"> {tr("(optional)")}</span>}
               <input
                 type={f.secret ? "password" : "text"}
                 autoComplete="off"
@@ -348,9 +349,9 @@ export function TargetPicker({
           ))}
           {!replace && (
             <label className="ms-wide">
-              Name
+              {tr("Name")}
               <input value={name} onChange={(e) => setName(e.target.value)} required />
-              <span className="muted small">What rules call it, e.g. phone or discord.</span>
+              <span className="muted small">{tr("What rules call it, e.g. phone or discord.")}</span>
             </label>
           )}
         </div>
@@ -361,22 +362,22 @@ export function TargetPicker({
         )}
         <div className="svc-actions">
           <button type="button" className={tested ? "" : "primary"} onClick={test} disabled={busy !== ""}>
-            {busy === "test" ? "Sending…" : "Send a test message"}
+            {busy === "test" ? tr("Sending…") : tr("Send a test message")}
           </button>
           <button type="submit" className={tested ? "primary" : ""} disabled={busy !== "" || !url}>
-            {busy === "save" ? "Saving…" : "Save"}
+            {busy === "save" ? tr("Saving…") : tr("Save")}
           </button>
           {onCancel && (
             <button type="button" onClick={onCancel}>
-              Cancel
+              {tr("Cancel")}
             </button>
           )}
         </div>
-        <p className="muted small">The settings carry your token: they're stored encrypted and never shown again.</p>
+        <p className="muted small">{tr("The settings carry your token: they're stored encrypted and never shown again.")}</p>
       </div>
       <aside className="sp-guide">
         <h4>
-          <Icon name="book" size={16} /> How to set up {svc.label}
+          <Icon name="book" size={16} /> {tr("How to set up {service}", { service: svc.label })}
         </h4>
         <ol className="sp-steps small">
           {svc.steps.map((s) => (
@@ -392,41 +393,41 @@ export function TargetPicker({
 
 /** What each event kind means, in plain words. */
 export const KIND_TEXT: Record<string, string> = {
-  service_down: "a checked service stops answering",
-  guest_stopped: "a VM or container stops",
-  device_down: "a device is reported offline",
-  device_gone: "a device disappears from the network",
-  link_down: "a cable or link goes down",
-  health_degraded: "a disk, pool, storage, VPN tunnel or certificate is in trouble",
-  ups_on_battery: "a UPS loses mains power and runs on its battery",
-  ups_low_battery: "a UPS's battery is low (it will shut down soon)",
-  media_stage_down: "a media app stops working",
-  media_request_stuck: "a media request gets stuck",
-  device_new: "a new device appears",
-  ip_changed: "a device's IP address changes",
-  link_moved: "a device moves to another port",
-  health_warning: "an early health warning (disk filling up, certificate expiring soon)",
-  media_request_available: "a requested movie or show is ready to watch",
-  ip_conflict: "two devices use the same IP address",
-  ip_conflict_cleared: "an IP address is no longer shared",
-  exposure_new: "something new is reachable from the internet (a port forward, a tunnel name, UPnP)",
-  exposure_gone: "something is no longer reachable from the internet",
-  backup_failed: "a backup, replication, sync or verify job fails, or a script says so",
-  backup_missing: "a VM, container or dataset has no recent backup, or a script didn't call",
-  restore_test_due: "it is time to try a restore from your backups",
-  version_changed: "a device's firmware, an app or a container image changed version",
-  config_changed: "a device's configuration changed (a setting changed by hand, a guest edited)",
-  warranty_ending: "an asset's warranty ends soon (Assets page), once per date",
-  wifi_roamed: "a device on Wi-Fi moves to another access point (phones do it all day: pick a rule with care)",
-  login_failures: "someone keeps failing to log in: 5 failed logins or SSH attempts from one address in 10 minutes",
-  port_down: "any switch port goes down",
-  port_up: "any switch port comes up",
-  port_speed: "a port changes speed",
-  port_flapping: "a port keeps going up and down (6 times in 30 minutes)",
-  source_failing: "Rackward can't read a source, 3 scans in a row",
-  source_answers: "Rackward can read that source again",
-  update_available: "an update is available for a system, an app or a container image",
-  security_issue: "a serious security hole becomes known in something you run (needs online version checks)",
+  service_down: tr("a checked service stops answering"),
+  guest_stopped: tr("a VM or container stops"),
+  device_down: tr("a device is reported offline"),
+  device_gone: tr("a device disappears from the network"),
+  link_down: tr("a cable or link goes down"),
+  health_degraded: tr("a disk, pool, storage, VPN tunnel or certificate is in trouble"),
+  ups_on_battery: tr("a UPS loses mains power and runs on its battery"),
+  ups_low_battery: tr("a UPS's battery is low (it will shut down soon)"),
+  media_stage_down: tr("a media app stops working"),
+  media_request_stuck: tr("a media request gets stuck"),
+  device_new: tr("a new device appears"),
+  ip_changed: tr("a device's IP address changes"),
+  link_moved: tr("a device moves to another port"),
+  health_warning: tr("an early health warning (disk filling up, certificate expiring soon)"),
+  media_request_available: tr("a requested movie or show is ready to watch"),
+  ip_conflict: tr("two devices use the same IP address"),
+  ip_conflict_cleared: tr("an IP address is no longer shared"),
+  exposure_new: tr("something new is reachable from the internet (a port forward, a tunnel name, UPnP)"),
+  exposure_gone: tr("something is no longer reachable from the internet"),
+  backup_failed: tr("a backup, replication, sync or verify job fails, or a script says so"),
+  backup_missing: tr("a VM, container or dataset has no recent backup, or a script didn't call"),
+  restore_test_due: tr("it is time to try a restore from your backups"),
+  version_changed: tr("a device's firmware, an app or a container image changed version"),
+  config_changed: tr("a device's configuration changed (a setting changed by hand, a guest edited)"),
+  warranty_ending: tr("an asset's warranty ends soon (Assets page), once per date"),
+  wifi_roamed: tr("a device on Wi-Fi moves to another access point (phones do it all day: pick a rule with care)"),
+  login_failures: tr("someone keeps failing to log in: 5 failed logins or SSH attempts from one address in 10 minutes"),
+  port_down: tr("any switch port goes down"),
+  port_up: tr("any switch port comes up"),
+  port_speed: tr("a port changes speed"),
+  port_flapping: tr("a port keeps going up and down (6 times in 30 minutes)"),
+  source_failing: tr("Rackward can't read a source, 3 scans in a row"),
+  source_answers: tr("Rackward can read that source again"),
+  update_available: tr("an update is available for a system, an app or a container image"),
+  security_issue: tr("a serious security hole becomes known in something you run (needs online version checks)"),
 };
 export const NOTICE_KINDS = ["device_new", "ip_changed", "link_moved", "media_request_available", "ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "restore_test_due", "version_changed", "config_changed", "warranty_ending", "wifi_roamed", "login_failures", "port_down", "port_up", "port_speed", "port_flapping", "source_failing", "source_answers", "update_available", "security_issue"];
 export const PROBLEM_KINDS = Object.keys(KIND_TEXT).filter((k) => !NOTICE_KINDS.includes(k));
@@ -504,8 +505,8 @@ export function RuleForm({
       if (saver.state !== "error" && !saver.invalid) onSaved();
       return;
     }
-    if (taken.includes(name.trim())) return setErr("A rule with that name exists.");
-    if (!okCooldown) return setErr("Cooldown: 0 to 1440 minutes.");
+    if (taken.includes(name.trim())) return setErr(tr("A rule with that name exists."));
+    if (!okCooldown) return setErr(tr("Cooldown: 0 to 1440 minutes."));
     setBusy(true);
     setErr("");
     try {
@@ -527,7 +528,7 @@ export function RuleForm({
 
   return (
     <form className="card ms-form" onSubmit={save}>
-      <h4>{editing ? `Edit ${rule.name}` : "Add a rule"}</h4>
+      <h4>{editing ? tr("Edit {name}", { name: rule.name }) : tr("Add a rule")}</h4>
       {draft.restored && (
         <DraftNote
           onDiscard={() => {
@@ -545,15 +546,15 @@ export function RuleForm({
       )}
       <div className="ms-grid">
         <label className="ms-wide">
-          Name
-          <input value={name} onChange={(e) => setName(e.target.value)} disabled={editing} required placeholder="Critical services" />
+          {tr("Name")}
+          <input value={name} onChange={(e) => setName(e.target.value)} disabled={editing} required placeholder={tr("Critical services")} />
         </label>
       </div>
-      <h5 className="al-h5">Tell me when… (with a message when it's fixed)</h5>
+      <h5 className="al-h5">{tr("Tell me when… (with a message when it's fixed)")}</h5>
       <div className="al-kinds">{PROBLEM_KINDS.map(box)}</div>
-      <h5 className="al-h5">…or once when (no follow-up)</h5>
+      <h5 className="al-h5">{tr("…or once when (no follow-up)")}</h5>
       <div className="al-kinds">{NOTICE_KINDS.map(box)}</div>
-      <h5 className="al-h5">Send to</h5>
+      <h5 className="al-h5">{tr("Send to")}</h5>
       <div className="al-kinds">
         {targets.map((t) => (
           <label key={t.name} className="al-preset">
@@ -565,32 +566,31 @@ export function RuleForm({
         ))}
       </div>
       <details className="al-more">
-        <summary>Only for some devices or services, cooldown, reminders, urgent</summary>
+        <summary>{tr("Only for some devices or services, cooldown, reminders, urgent")}</summary>
         <div className="ms-grid">
           <label>
-            Only these devices
+            {tr("Only these devices")}
             <input value={device} onChange={(e) => setDevice(e.target.value)} placeholder="plex, pve-*" />
-            <span className="muted small">Names, comma separated; * matches anything. A VM also matches its host's name. Empty = all.</span>
+            <span className="muted small">{tr("Names, comma separated; * matches anything. A VM also matches its host's name. Empty = all.")}</span>
           </label>
           <label>
-            Only these services
+            {tr("Only these services")}
             <input value={service} onChange={(e) => setService(e.target.value)} placeholder="HTTP*, SSH" />
-            <span className="muted small">Service names as on the Services page. Empty = all.</span>
+            <span className="muted small">{tr("Service names as on the Services page. Empty = all.")}</span>
           </label>
           <label>
-            Cooldown (minutes)
+            {tr("Cooldown (minutes)")}
             <input inputMode="numeric" value={cooldown} onChange={(e) => setCooldown(e.target.value)} />
-            <span className="muted small">After a message about something, wait this long before another about the same thing.</span>
+            <span className="muted small">{tr("After a message about something, wait this long before another about the same thing.")}</span>
           </label>
           <div className="rm-field">
-            Remind me while it lasts
-            <RemindPick key={draft.restored ? "draft" : "new"} value={remind} label="Remind me while it lasts" onChange={setRemind} />
-            <span className="muted small">Until it is over, or somebody acknowledges the alert.</span>
+            {tr("Remind me while it lasts")}
+            <RemindPick key={draft.restored ? "draft" : "new"} value={remind} label={tr("Remind me while it lasts")} onChange={setRemind} />
+            <span className="muted small">{tr("Until it is over, or somebody acknowledges the alert.")}</span>
           </div>
           <label className="small ms-wide">
-            <input type="checkbox" checked={immediate} onChange={(e) => setImmediate(e.target.checked)} /> Urgent: send as soon as it
-            happens, without the ~1 minute Rackward normally waits to find the root cause and group related problems. For a
-            few critical services; pair it with “Only these devices”.
+            <input type="checkbox" checked={immediate} onChange={(e) => setImmediate(e.target.checked)} />{" "}
+            {tr("Urgent: send as soon as it happens, without the ~1 minute Rackward normally waits to find the root cause and group related problems. For a few critical services; pair it with “Only these devices”.")}
           </label>
         </div>
       </details>
@@ -599,20 +599,20 @@ export function RuleForm({
         {editing ? (
           <>
             <button type="submit" className="primary">
-              Done
+              {tr("Done")}
             </button>
             <SaveStatus state={saver.state} error={saver.error} />
             {(saver.invalid || !okCooldown) && (
-              <span className="warn-text small">Not saved until it has something to tell, somewhere to send it and a cooldown of 0 to 1440 minutes.</span>
+              <span className="warn-text small">{tr("Not saved until it has something to tell, somewhere to send it and a cooldown of 0 to 1440 minutes.")}</span>
             )}
           </>
         ) : (
           <>
             <button type="submit" className="primary" disabled={busy || kinds.length === 0 || to.length === 0 || name.trim() === ""}>
-              {busy ? "Saving…" : "Add the rule"}
+              {busy ? tr("Saving…") : tr("Add the rule")}
             </button>
-            <button type="button" onClick={() => (draft.clear(), onCancel())} title="Close and forget what was set">
-              Discard
+            <button type="button" onClick={() => (draft.clear(), onCancel())} title={tr("Close and forget what was set")}>
+              {tr("Discard")}
             </button>
           </>
         )}

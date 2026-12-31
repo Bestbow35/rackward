@@ -1,6 +1,8 @@
 // Being told again about a problem that is still there, and saying that you know about it (decision 0173).
 import { useEffect, useRef, useState } from "react";
 import { api, HttpError, type IncidentDTO } from "./api";
+import { language, t } from "./i18n";
+import { rich } from "./rich";
 import { Icon } from "./Icons";
 import { every, EVERY, fromHours } from "./howOften";
 import { forAdmins } from "./role";
@@ -23,21 +25,22 @@ export function RemindPick({ value, label, onChange }: { value?: number; label: 
           if (!c) onChange(Number(e.target.value));
         }}
       >
-        {value === undefined && <option value="">different for each</option>}
-        {EVERY.map((s) => (
-          <option key={s} value={s}>
-            {s === 0 ? "Never" : every(s).replace("every", "Every")}
-          </option>
-        ))}
-        <option value="custom">Other…</option>
+        {value === undefined && <option value="">{t("different for each")}</option>}
+        {EVERY.map((s) => {
+          const label = every(s);
+          return <option key={s} value={s}>{label.charAt(0).toLocaleUpperCase(language) + label.slice(1)}</option>;
+        })}
+        <option value="custom">{t("Other…")}</option>
       </select>
       {custom && (
         <span className="rm-own">
-          every <input inputMode="decimal" size={4} value={hours} aria-label="Hours between reminders" aria-invalid={typed === undefined} onChange={(e) => setHours(e.target.value)} /> hours
+          {rich("every {hours} hours", {
+            hours: <input inputMode="decimal" size={4} value={hours} aria-label={t("Hours between reminders")} aria-invalid={typed === undefined} onChange={(e) => setHours(e.target.value)} />,
+          })}
           <button type="button" disabled={typed === undefined || typed === value} onClick={() => typed !== undefined && onChange(typed)}>
-            Set
+            {t("Set")}
           </button>
-          {typed === undefined && <span className="warn-text small">1 to 720 hours</span>}
+          {typed === undefined && <span className="warn-text small">{t("1 to 720 hours")}</span>}
         </span>
       )}
     </span>
@@ -66,18 +69,20 @@ export function RemindMenu({ value, what, onChange }: { value?: number; what: st
         type="button"
         className={quiet ? "ac-to-quiet" : "linklike small"}
         aria-expanded={open}
-        aria-label={`Reminders for ${what}: ${value === undefined ? "they differ" : every(value)}`}
-        title={quiet ? "Remind me while it lasts" : "Reminders while it lasts"}
+        aria-label={value === undefined
+          ? t("Reminders for {what}: they differ", { what })
+          : t("Reminders for {what}: {frequency}", { what, frequency: every(value) })}
+        title={quiet ? t("Remind me while it lasts") : t("Reminders while it lasts")}
         onClick={() => setOpen(!open)}
       >
         <Icon name="clock" size={quiet ? 14 : 12} />
-        {!quiet && <span className="rm-say"> {value === undefined ? "reminders differ" : every(value)}</span>}
+        {!quiet && <span className="rm-say"> {value === undefined ? t("reminders differ") : every(value)}</span>}
       </button>
       {open && (
-        <span className="ac-to-menu rm-menu" role="group" aria-label={`Reminders: ${what}`}>
-          <strong>Remind me while it lasts</strong>
-          <RemindPick value={value} label="How often" onChange={onChange} />
-          <span className="muted small">Until it is over, or somebody acknowledges the alert.</span>
+        <span className="ac-to-menu rm-menu" role="group" aria-label={t("Reminders: {what}", { what })}>
+          <strong>{t("Remind me while it lasts")}</strong>
+          <RemindPick value={value} label={t("How often")} onChange={onChange} />
+          <span className="muted small">{t("Until it is over, or somebody acknowledges the alert.")}</span>
         </span>
       )}
     </span>
@@ -85,7 +90,9 @@ export function RemindMenu({ value, what, onChange }: { value?: number; what: st
 }
 
 export function ackText(i: IncidentDTO): string {
-  return i.acked_at ? `acknowledged${i.acked_by ? ` by ${i.acked_by}` : ""} ${timeAgo(i.acked_at)}` : "";
+  if (!i.acked_at) return "";
+  const when = timeAgo(i.acked_at);
+  return i.acked_by ? t("acknowledged by {name} {when}", { name: i.acked_by, when }) : t("acknowledged {when}", { when });
 }
 
 /** "I know about it": no more reminders, nothing else changes. */
@@ -101,25 +108,25 @@ function Ack({ i, onChanged, explain }: { i: IncidentDTO; onChanged: () => void;
         type="button"
         className="al-fix-btn"
         disabled={busy}
-        title={acked ? "Remind me about it again" : "I know about it: no more reminders"}
+        title={acked ? t("Remind me about it again") : t("I know about it: no more reminders")}
         onClick={() => {
           setBusy(true);
           setErr("");
           api
             .ackAlert(i.id, !acked)
             .then(onChanged)
-            .catch((e) => setErr(e instanceof HttpError ? e.message : "Could not save it."))
+            .catch((e) => setErr(e instanceof HttpError ? e.message : t("Could not save it.")))
             .finally(() => setBusy(false));
         }}
       >
-        {acked ? "Undo acknowledge" : "Acknowledge"}
+        {acked ? t("Undo acknowledge") : t("Acknowledge")}
       </button>
       {explain && (
         <span className="muted small">
           {" "}
           {acked
-            ? "No reminders. It stays here, and you still hear when it gets worse or is over."
-            : "Stops the reminders about it. It stays here, and you still hear when it gets worse or is over."}
+            ? t("No reminders. It stays here, and you still hear when it gets worse or is over.")
+            : t("Stops the reminders about it. It stays here, and you still hear when it gets worse or is over.")}
         </span>
       )}
       {err && <span className="error small"> {err}</span>}

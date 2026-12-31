@@ -22,3 +22,29 @@ export function textsIn(src) {
 }
 
 export const builtIn = (src) => [...code(src).matchAll(built)].map((m) => m[0]);
+
+// The notification choices are fixed texts in internal/alert/topics.go. Read them
+// there so the web client doesn't have to keep a second list of topics.
+export function alertTextsIn(src) {
+  const keys = new Set();
+  const categories = src.match(/var Categories = \[\]Category\{([\s\S]*?)\n[ \t]*\}/)?.[1] ?? "";
+  for (const [, , label, help] of categories.matchAll(new RegExp("\\{" + STR + ",\\s*" + STR + ",\\s*" + STR, "g"))) {
+    keys.add(value(label));
+    keys.add(value(help));
+  }
+  const topics = src.match(/var Topics = \[\]Topic\{([\s\S]*?)\n[ \t]*\}/)?.[1] ?? "";
+  const labels = new Map();
+  const early = [];
+  for (const entry of topics.split(/\{ID:\s*/).slice(1)) {
+    const id = entry.split(",")[0].trim();
+    const fields = Object.fromEntries([...entry.matchAll(new RegExp("\\b(Label|Help|Needs|EarlyOf):\\s*" + STR, "g"))].map(([, name, v]) => [name, value(v)]));
+    for (const text of [fields.Label, fields.Help, fields.Needs]) if (text) keys.add(text);
+    labels.set(id, fields.Label);
+    if (fields.EarlyOf) early.push([JSON.stringify(fields.EarlyOf), fields.Label]);
+  }
+  // An incident shows both labels as one sentence (internal/api/alerts.go).
+  for (const [parent, label] of early) {
+    if (labels.has(parent) && label) keys.add(`${labels.get(parent)}: ${label[0].toLowerCase()}${label.slice(1)}`);
+  }
+  return [...keys].map((text) => `alert topic::${text}`);
+}
