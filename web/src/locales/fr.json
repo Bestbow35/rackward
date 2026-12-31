@@ -289,6 +289,11 @@
   "Create your admin account": "Créer le compte administrateur",
   "Create zone": "Créer une zone",
   "Created {name}": "Création de « {name} »",
+  "Created {zone} and moved {n} cards out of its way": {
+    "one": "{zone} créée, {n} carte déplacée pour lui faire place",
+    "many": "{zone} créée, {n} cartes déplacées pour lui faire place",
+    "other": "{zone} créée, {n} cartes déplacées pour lui faire place"
+  },
   "Creating…": "Création…",
   "Custom": "Personnalisé",
   "Custom search address (the words are added at the end)": "Adresse de recherche personnalisée (les mots recherchés sont ajoutés à la fin)",
@@ -301,6 +306,7 @@
   "Device": "Appareil",
   "Devices": "Appareils",
   "Devices as Markdown": "Appareils au format Markdown",
+  "Devices not in a zone": "Appareils hors zone",
   "Devices outside zones were set out again.": "Les appareils hors des zones ont été réorganisés.",
   "Devices up, guests running, Wi-Fi clients, the fullest storage": "Appareils en ligne, invités actifs, clients Wi-Fi et espace de stockage le plus rempli",
   "Devices, a row each (CSV)": "CSV avec une ligne par appareil",
@@ -351,6 +357,7 @@
   "Enter to make it": "Appuyez sur Entrée pour le créer",
   "Every app's page and icon": "La page et l’icône de chaque application",
   "Every card, bookmark and info item. A card can have its own colour too: click it.": "Cette couleur s’applique aux tuiles, aux favoris et au bandeau d’informations. Cliquez sur une tuile pour lui attribuer sa propre couleur.",
+  "Every device is in a zone": "Chaque appareil est dans une zone",
   "Every device was set out again.": "Tous les appareils ont été réorganisés.",
   "Every name, where it goes, and its certificate.": "Retrouvez chaque nom de domaine, sa destination et son certificat.",
   "Every page": "Toutes les pages",
@@ -571,6 +578,11 @@
   "Moved {name} out of {group}": "Le groupe « {name} » ne fait plus partie de « {group} »",
   "Moved {name} to {group}": "« {name} » se trouve maintenant dans « {group} »",
   "Moved {name} to {zone}": "{name} déplacé vers {zone}",
+  "Moved {n} cards out of the way of {zone}": {
+    "one": "{n} carte déplacée pour faire place à {zone}",
+    "many": "{n} cartes déplacées pour faire place à {zone}",
+    "other": "{n} cartes déplacées pour faire place à {zone}"
+  },
   "Name": "Nom",
   "Name of the {name} layout": "Nom de la disposition « {name} »",
   "Name, model, serial, addresses, rack, floor, switch port": "Nom, modèle, numéro de série, adresses, baie, étage et port du commutateur",
@@ -605,6 +617,7 @@
   "None yet.": "Aucune ligne pour le moment.",
   "Normal": "Standard",
   "Not an address Rackward can open.": "Rackward ne peut pas ouvrir cette adresse.",
+  "Not in {zone}": "Pas dans {zone}",
   "Not now": "Pas maintenant",
   "Not on your Home ({n})": "Applications absentes de l’accueil ({n})",
   "Not saved until it has a name and a number of rails that fits.": "Indiquez un nom et un nombre de rails valide pour enregistrer.",
@@ -700,7 +713,9 @@
   "Rackward can also read {app} as a media app.": "Rackward peut aussi interroger {app} en tant qu’application multimédia.",
   "Rackward can also read {app} as a source.": "Rackward peut aussi interroger {app} en tant que source.",
   "Rackward couldn't check where the hidden Wi-Fi devices are, so {name} wasn't moved. Try again, or reload the page if it keeps failing.": "Rackward n’a pas pu vérifier où se trouvent les appareils Wi-Fi masqués. {name} n’a donc pas été déplacé. Réessayez, ou rechargez la page si le problème persiste.",
+  "Rackward couldn't check where the hidden Wi-Fi devices are, so {zone} wasn't saved. Try again, or reload the page if it keeps failing.": "Rackward n’a pas pu vérifier où se trouvent les appareils Wi-Fi masqués. {zone} n’a donc pas été enregistrée. Réessayez, ou rechargez la page si le problème persiste.",
   "Rackward couldn't find your gateway": "Rackward n’a pas trouvé votre passerelle",
+  "Rackward couldn't save {zone}. Try again, or reload the page if it keeps failing.": "Rackward n’a pas pu enregistrer {zone}. Réessayez, ou rechargez la page si le problème persiste.",
   "Rackward finds web apps on your running VMs and containers, and adds your sources' own pages.": "Rackward détecte les applications web de vos VM et conteneurs en cours d’exécution et ajoute les pages de vos sources.",
   "Rackward has found your apps.": "Rackward a détecté vos applications.",
   "Rackward isn't sure what your gateway at {address} is": "Rackward n’a pas pu identifier avec certitude la passerelle à l’adresse {address}",
@@ -1283,6 +1298,11 @@
     "many": "{n} tuiles masquées",
     "other": "{n} tuiles masquées"
   },
+  "{n} cards stand on a zone they aren't in.": {
+    "one": "{n} carte se trouve sur une zone dont elle ne fait pas partie.",
+    "many": "{n} cartes se trouvent sur une zone dont elles ne font pas partie.",
+    "other": "{n} cartes se trouvent sur une zone dont elles ne font pas partie."
+  },
   "{n} certificates running out": {
     "one": "{n} certificat expire bientôt",
     "many": "{n} certificats expirent bientôt",
@@ -1302,6 +1322,11 @@
     "one": "{n} appareil",
     "many": "{n} appareils",
     "other": "{n} appareils"
+  },
+  "{n} devices aren't in a zone": {
+    "one": "{n} appareil n’est dans aucune zone",
+    "many": "{n} appareils ne sont dans aucune zone",
+    "other": "{n} appareils ne sont dans aucune zone"
   },
   "{n} devices selected": {
     "one": "{n} appareil sélectionné",

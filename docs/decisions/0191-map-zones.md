@@ -55,6 +55,26 @@ earlier edits alone, but takes back a card that was dragged after it. If
 saving the undo itself fails, the same zone edit is still available to
 undo.
 
+A new zone's frame goes round its devices where they stand. Whatever else is
+in it makes way, to the nearest free place outside, and the same goes when
+an empty zone gets its first devices in the editor. Another zone moves as a
+whole, and an access point takes its Wi-Fi devices along. A device of the
+surrounding zone stays in that one if there is room. If the surrounding zone
+grows with the new one, what it newly covers makes way too. Locked zones and
+the devices directly in them stay. A real front that gets more room by this
+counts at its full size (0195). The same **Undo** takes back the zone and
+these moves. Later edits, moves and resizing leave other cards alone. If it
+can't be saved, its editor opens again with what was filled in, and says why.
+
+The automatic place of an access point's Wi-Fi devices is clear of the zones
+the access point isn't in.
+
+A card can still end up on a zone without belonging to it. **View → Devices
+not in a zone** points out every device that has none and fades the rest.
+Cards that stand on a zone's frame say so and come first when stepping
+through them, and each step opens the device's panel to set its zone.
+Wi-Fi-only devices aren't listed, because they follow their access point.
+
 Moving a card across a border leaves its membership alone. The assignment
 follows the device ID through port changes and temporary absences.
 Wi-Fi-only devices follow their current access point (0054). Roaming

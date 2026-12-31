@@ -11,6 +11,7 @@ import {
   NODE_H,
   NODE_W,
   placeNew,
+  placeOnAir,
   sideCorner,
   sideOf,
   strayMembers,
@@ -526,4 +527,15 @@ describe("treeLayout on a large network", () => {
       }
     }
   });
+});
+
+it("sets an access point's Wi-Fi devices out clear of the zones it isn't in", () => {
+  const ap = { x: 0, y: 0, w: NODE_W, h: NODE_H };
+  const devices = [1, 2, 3].map((n) => ({ id: `phone${n}`, ap: "ap", name: `phone${n}` }));
+  const zone = { x: -100, y: NODE_H + 20, w: 600, h: 400 }; // right under it, with no card in the way
+  const onZone = (ps: Map<string, { x: number; y: number }>) => [...ps.values()].some((p) => p.x < zone.x + zone.w && p.x > zone.x - NODE_W && p.y < zone.y + zone.h && p.y > zone.y - 30);
+  expect(onZone(placeOnAir(devices, new Map([["ap", ap]]), new Map()))).toBe(true);
+  const clear = placeOnAir(devices, new Map([["ap", ap]]), new Map(), (id) => (id === "ap" ? [zone] : []));
+  expect(clear.size).toBe(3);
+  expect(onZone(clear)).toBe(false);
 });

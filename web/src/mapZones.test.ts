@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { MapZone, TopoNode } from "./api";
 import { treeLayout } from "./layout";
 import { back, undoStep, type Snapshot } from "./mapUndo";
-import { ancestors, around, assignZone, avoidZones, editZone, MIN_ZONE, moveZone, removeZone, spotInZone, zoneFrames, zoneFromEditor, zoneNodeID, zonePath, zoneTree, zoneWithLock } from "./mapZones";
+import { ancestors, around, assignZone, avoidZones, editZone, insertZone, MIN_ZONE, moveZone, removeZone, spotInZone, zoneFrames, zoneFromEditor, zoneNodeID, zonePath, zoneTree, zoneUnder, zoneWithLock } from "./mapZones";
+import type { Box } from "./snap";
 
 const zone = (id: string, patch: Partial<MapZone> = {}): MapZone => ({
   id, name: id, color: "blue", x: 0, y: 0, w: 400, h: 300, locked: false, members: [], ...patch,
@@ -363,5 +364,87 @@ describe("setting a device's zone from its panel", () => {
     const c = undoStep({ label: "", before, zoneEdit: { after: next, moved: ["far"] } }, now)!;
     expect(c.zones).toEqual(zones);
     expect([...c.save]).toEqual([["far", { x: 4000, y: 3000 }]]);
+  });
+});
+
+it("finds the zone a card stands on, the innermost first, also when it only overlaps the edge", () => {
+  const frames = new Map([["room", { x: 0, y: 0, w: 900, h: 700 }], ["rack", { x: 20, y: 60, w: 300, h: 400 }]]);
+  const at = (x: number, y: number) => zoneUnder({ x, y, w: 230, h: 100 }, frames);
+  expect(at(40, 100)).toBe("rack");
+  expect(at(500, 100)).toBe("room");
+  expect(at(850, 650)).toBe("room");
+  expect(at(900, 100)).toBeUndefined();
+});
+
+describe("a new zone's frame", () => {
+  const card = (x: number, y: number, w = 230, h = 100) => ({ x, y, w, h });
+  const over = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  /** Every card and frame where it is afterwards. */
+  const clear = (zones: MapZone[], id: string, cards: Map<string, Box>, wifi?: Map<string, string>) => {
+    const { zones: next, by } = insertZone(zones.filter((z) => z.id !== id), zones.find((z) => z.id === id)!, cards, wifi);
+    const of = (k: string) => by.get(k) ?? by.get(wifi?.get(k) ?? "") ?? { x: 0, y: 0 };
+    const at = new Map([...cards].map(([k, b]) => [k, { ...b, x: b.x + of(k).x, y: b.y + of(k).y }]));
+    return { by, zones: next, at, frames: zoneFrames(zoneTree(next, wifi), at) };
+  };
+  const rack = zone("rack", { w: 600, h: 400, members: ["nas"] });
+
+  it("pushes out what doesn't belong there by the shortest way, and nothing else", () => {
+    const { by, at, frames } = clear([rack], "rack", new Map([
+      ["nas", card(18, 68)], ["left", card(-100, 200)], ["low", card(300, 350)], ["beside", card(620, 0)],
+    ]));
+    expect(by).toEqual(new Map([["left", { x: -154, y: 0 }], ["low", { x: 0, y: 90 }]]));
+    for (const id of ["left", "low", "beside"]) expect(over(at.get(id)!, frames.get("rack")!)).toBe(false);
+  });
+
+  it("puts no card on another, or on another zone, however many there are", () => {
+    const cards = new Map(Array.from({ length: 240 }, (_, i) => [`d${i}`, card((i % 16) * 254, Math.floor(i / 16) * 140)] as const));
+    const zones = [zone("new", { x: 900, y: 500, w: 1100, h: 800, members: ["d70"] }), zone("old", { x: 2286, y: 700, w: 300, h: 300, members: ["d89"] })];
+    const { by, at, frames } = clear(zones, "new", cards);
+    expect(by.size).toBeGreaterThan(20);
+    const own = new Set(["d70", "d89"]);
+    for (const [id, a] of at) {
+      if (own.has(id)) continue;
+      expect(over(a, frames.get("new")!)).toBe(false);
+      if (!by.has(id)) continue;
+      expect(over(a, frames.get("old")!)).toBe(false);
+      for (const [k, b] of at) if (k !== id) expect(over(a, b)).toBe(false);
+    }
+  });
+
+  it("moves another zone as a whole, with the zones in it, and leaves what is locked", () => {
+    const zones = [rack, zone("lab", { x: 500, y: 0, members: ["pc"] }), zone("bench", { parent: "lab", x: 520, y: 200, w: 260, h: 96, members: ["scope"] }),
+      zone("fixed", { x: 0, y: 380, h: 200, locked: true, members: ["cam"] })];
+    const cards = new Map([["nas", card(18, 68)], ["pc", card(518, 68)], ["scope", card(530, 268)], ["cam", card(18, 450)]]);
+    const { by, zones: next } = clear(zones, "rack", cards);
+    const d = { x: 130, y: 0 }; // lab's frame reaches 6 further left, to go round bench
+    expect(by).toEqual(new Map([["pc", d], ["scope", d]]));
+    expect(next.map((z) => [z.id, z.x])).toEqual([["lab", 630], ["bench", 650], ["fixed", 0], ["rack", 0]]);
+  });
+
+  it("keeps a device of the room in the room while there is room, and others out of it", () => {
+    const zones = [zone("room", { w: 1200, h: 700, members: ["sw"] }), zone("rack", { parent: "room", x: 20, y: 80, w: 500, h: 560, members: ["nas"] })];
+    const { at, frames } = clear(zones, "rack", new Map([["nas", card(38, 148)], ["sw", card(30, 300)], ["loose", card(200, 400)]]));
+    expect(frames.get("room")).toEqual({ x: 0, y: 0, w: 1200, h: 700 });
+    expect(at.get("sw")!.x).toBe(544);
+    expect(over(at.get("loose")!, frames.get("room")!)).toBe(false);
+  });
+
+  it("moves what the room comes to cover as it grows round the rack, not what stood on it already", () => {
+    const zones = [zone("room", { w: 266, h: 186, members: ["nas"] }), zone("rack", { parent: "room", w: 266, h: 186, members: ["nas"] })];
+    const { by, frames } = clear(zones, "rack", new Map([["nas", card(18, 68)], ["near", card(270, 60)], ["on", card(100, -90)]]));
+    expect(frames.get("room")).toEqual({ x: -18, y: -68, w: 302, h: 272 });
+    expect([...by.keys()].sort()).toEqual(["near", "on"]);
+    const still = clear([zone("room", { x: -400, y: -400, w: 900, h: 900, members: ["nas"] }), zones[1]!], "rack", new Map([["nas", card(18, 68)], ["on", card(-300, -300)]]));
+    expect(still.by.size).toBe(0);
+  });
+
+  it("takes an access point's Wi-Fi cards along, also when only one of them is in the way", () => {
+    const wifi = new Map([["phone", "ap"], ["tablet", "ap"], ["mine", "nas"]]);
+    const { by, at, frames } = clear([rack], "rack", new Map([
+      ["nas", card(18, 68)], ["mine", card(18, 200, 200, 35)], ["ap", card(700, 100)], ["phone", card(560, 220, 200, 35)], ["tablet", card(780, 220, 200, 35)],
+    ]), wifi);
+    expect([...by]).toEqual([["ap", { x: 64, y: 0 }]]);
+    expect(at.get("tablet")!.x - at.get("ap")!.x).toBe(80);
+    expect(over(at.get("phone")!, frames.get("rack")!)).toBe(false);
   });
 });

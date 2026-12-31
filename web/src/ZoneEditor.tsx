@@ -15,13 +15,14 @@ interface Props {
   draft: MapZone;
   zones: MapZone[];
   devices: TopoNode[];
+  error?: string; // why it wasn't saved the last time
   onSave: (zone: MapZone) => void;
   onRemove: () => void;
   onClose: () => void;
 }
 
 /** Only direct members are edited here. Keep assignments that the current map filters hide. */
-export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }: Props) {
+export function ZoneEditor({ draft, zones, devices, error, onSave, onRemove, onClose }: Props) {
   const [zone, setZone] = useState(draft);
   const [query, setQuery] = useState("");
   const [removing, setRemoving] = useState(false);
@@ -147,6 +148,7 @@ export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }:
                 <li>{t("Removing a zone moves its contents up one level. Choose Undo on the map to reverse the last change.")}</li>
               </ul>
             </details>
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="form-actions">
               {original && <button type="button" className="danger" disabled={original.locked} onClick={() => setRemoving(true)}>
                 <Icon name="trash" size={15} />{t("Remove zone")}

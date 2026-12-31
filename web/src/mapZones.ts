@@ -223,8 +223,21 @@ export function otherFrames(zones: MapZone[] | undefined, cards: Map<string, Box
   return (id) => frames.filter(([z]) => !tree.contents.get(z)!.includes(id)).map(([, b]) => b);
 }
 
+/** The zone a card stands on, as drawn: the innermost when they are nested. */
+export function zoneUnder(card: Box, frames: ReadonlyMap<string, Box>): string | undefined {
+  let found: { id: string; area: number } | undefined;
+  for (const [id, f] of frames) {
+    if (card.x >= f.x + f.w || f.x >= card.x + card.w || card.y >= f.y + f.h || f.y >= card.y + card.h) continue;
+    if (!found || f.w * f.h < found.area) found = { id, area: f.w * f.h };
+  }
+  return found?.id;
+}
+
 /** Between a card put in a zone and what is there already. Below a card there is a port label to read. */
 const BESIDE = 24, BELOW = 40;
+
+const hits = (a: Box, b: Box, dx = 0, dy = 0) =>
+  a.x < b.x + b.w + dx && b.x < a.x + a.w + dx && a.y < b.y + b.h + dy && b.y < a.y + a.h + dy;
 
 /** Where a card goes when its device is assigned to a zone: undefined when it already stands there. A frame
  * nested in the zone is another place, so a card in one of those moves out of it. `cards` has every card at
@@ -242,8 +255,6 @@ export function spotInZone(zones: MapZone[], to: string, id: string, cards: Read
   const frame = frames.get(to);
   if (!frame) return;
   const nested = (tree.children.get(to) ?? []).map((z) => frames.get(z.id)!);
-  const hits = (a: Box, b: Box, dx = 0, dy = 0) =>
-    a.x < b.x + b.w + dx && b.x < a.x + a.w + dx && a.y < b.y + b.h + dy && b.y < a.y + a.h + dy;
   const at = cards.get(id);
   if (at && at.x >= frame.x && at.y >= frame.y && at.x + at.w <= frame.x + frame.w && at.y + at.h <= frame.y + frame.h
     && !nested.some((b) => hits(at, b)) && (shown || ![...others.values()].some((b) => hits(at, b)))) return;
@@ -288,6 +299,112 @@ export function spotInZone(zones: MapZone[], to: string, id: string, cards: Read
   const roomy = full && spot(full);
   const p = roomy && !roomy.over ? roomy : spot(me);
   return roomy && roomy.over <= p.over ? { x: roomy.x, y: roomy.y } : { x: p.x, y: p.y };
+}
+
+/** The shortest way for these boxes, moved together, to a place clear of all others: from what is in the way, on
+ * past each of its four sides. With `within` only places in that zone's frame count, and there may be none. */
+function wayOut(boxes: Box[], taken: Box[], within?: Box): Point | undefined {
+  const fits = (d: Point) => !within || boxes.every((b) => b.x + d.x >= within.x + PAD && b.x + d.x + b.w <= within.x + within.w - PAD
+    && b.y + d.y >= within.y + HEADER && b.y + d.y + b.h <= within.y + within.h - PAD);
+  const open: Point[] = [{ x: 0, y: 0 }];
+  const seen = new Set<string>();
+  while (open.length) {
+    let i = 0;
+    for (let k = 1; k < open.length; k++) if (Math.hypot(open[k]!.x, open[k]!.y) < Math.hypot(open[i]!.x, open[i]!.y)) i = k;
+    const d = open.splice(i, 1)[0]!;
+    let hit: { b: Box; o: Box } | undefined;
+    for (const b of boxes) {
+      const at = { ...b, x: b.x + d.x, y: b.y + d.y };
+      // Past the largest first: from the middle of a frame that is one step.
+      for (const o of taken) if (hits(at, o, BESIDE, BELOW) && (!hit || o.w * o.h > hit.o.w * hit.o.h)) hit = { b, o };
+    }
+    if (!hit) return d;
+    const { b, o } = hit;
+    for (const to of [
+      { x: Math.floor(o.x - BESIDE - b.w - b.x), y: d.y }, { x: Math.ceil(o.x + o.w + BESIDE - b.x), y: d.y },
+      { x: d.x, y: Math.floor(o.y - BELOW - b.h - b.y) }, { x: d.x, y: Math.ceil(o.y + o.h + BELOW - b.y) },
+    ]) {
+      const key = `${to.x},${to.y}`;
+      if (seen.has(key) || !fits(to)) continue;
+      seen.add(key);
+      open.push(to);
+    }
+  }
+}
+
+/** Clears a zone's frame: what stands in it without belonging to it moves to the nearest free place outside.
+ * Another zone moves as a whole, an access point takes its Wi-Fi cards along, and what a lock holds stays. */
+function clearFrame(zones: MapZone[], id: string, cards: ReadonlyMap<string, Box>, wifi?: ReadonlyMap<string, string>, was?: Box) {
+  const by = new Map<string, Point>();
+  const tree = zoneTree(zones, wifi);
+  const frames = zoneFrames(tree, new Map(cards));
+  const frame = frames.get(id);
+  if (!frame) return { zones, by };
+  const above = new Set(ancestors(zones, id).map((z) => z.id));
+  const inside = new Set(tree.contents.get(id)); // what is in the new zone, then in any of the others
+
+  interface Unit { boxes: Box[]; ids: string[]; zone?: string; parent?: string; locked: boolean }
+  const units: Unit[] = [];
+  for (const z of zones) {
+    // The outermost zones that don't hold the new one. The zones in them come along.
+    if (z.id === id || above.has(z.id) || (z.parent && !above.has(z.parent))) continue;
+    const ids = tree.contents.get(z.id)!;
+    for (const k of ids) inside.add(k);
+    units.push({ boxes: [frames.get(z.id)!], ids, zone: z.id, parent: z.parent, locked: z.locked });
+  }
+  const withAP = new Map<string, Box[]>();
+  for (const [k, b] of cards) {
+    const ap = wifi?.get(k);
+    if (ap && cards.has(ap)) withAP.set(ap, [...(withAP.get(ap) ?? []), b]);
+  }
+  for (const [k, b] of cards) {
+    if (inside.has(k) || cards.has(wifi?.get(k) ?? "")) continue;
+    const owner = tree.owner.get(k);
+    units.push({ boxes: [b, ...(withAP.get(k) ?? [])], ids: [k], parent: owner?.id, locked: !!owner?.locked || !!wifi?.has(k) });
+  }
+
+  const inWay = units.filter((u) => !u.locked && u.boxes.some((b) => hits(b, frame) && !(was && hits(b, was))));
+  const taken = [frame, ...units.filter((u) => !inWay.includes(u)).flatMap((u) => u.boxes)];
+  const shifted = new Map<string, Point>();
+  // Those near the edge first: they have the shortest way, and leave the places further out to the others.
+  const depth = (u: Unit) => { const d = wayOut(u.boxes, [frame])!; return Math.hypot(d.x, d.y); };
+  for (const { u } of inWay.map((u) => ({ u, d: depth(u) })).sort((a, b) => a.d - b.d)) {
+    // One that belongs to the zone around the new one stays in that if there is room, and clear of it if it doesn't.
+    const home = new Set(u.parent ? [u.parent, ...ancestors(zones, u.parent).map((z) => z.id)] : []);
+    const blocked = [...taken, ...[...above].filter((z) => !home.has(z)).map((z) => frames.get(z)!)];
+    const d = (u.parent && wayOut(u.boxes, blocked, frames.get(u.parent))) || wayOut(u.boxes, blocked)!;
+    taken.push(...u.boxes.map((b) => ({ ...b, x: b.x + d.x, y: b.y + d.y })));
+    for (const k of u.ids) by.set(k, d);
+    if (u.zone) shifted.set(u.zone, d);
+  }
+  if (!shifted.size) return { zones, by };
+  return {
+    by,
+    zones: zones.map((z) => {
+      const d = [z, ...ancestors(zones, z.id)].map((p) => shifted.get(p.id)).find(Boolean);
+      return d ? { ...z, x: z.x + d.x, y: z.y + d.y } : z;
+    }),
+  };
+}
+
+/** Adds a zone and clears its frame, or that of an empty zone getting its first devices. A zone around it can grow
+ * with it, and is then cleared of what it didn't cover before. `cards` has every card at its full size, also those in
+ * collapsed zones. Returns how far each device moves. */
+export function insertZone(zones: MapZone[], made: MapZone, cards: ReadonlyMap<string, Box>, wifi?: ReadonlyMap<string, string>) {
+  const before = zoneFrames(zoneTree(zones, wifi), new Map(cards));
+  const by = new Map<string, Point>();
+  let next = editZone(zones, made), at = cards;
+  for (const id of [made.id, ...ancestors(next, made.id).map((z) => z.id)]) {
+    const step = clearFrame(next, id, at, wifi, id === made.id ? undefined : before.get(id));
+    if (!step.by.size) continue;
+    next = step.zones;
+    at = new Map([...at].map(([k, b]) => {
+      const d = step.by.get(k) ?? step.by.get(wifi?.get(k) ?? "");
+      return [k, d ? { ...b, x: b.x + d.x, y: b.y + d.y } : b];
+    }));
+    for (const [k, d] of step.by) by.set(k, { x: d.x + (by.get(k)?.x ?? 0), y: d.y + (by.get(k)?.y ?? 0) });
+  }
+  return { zones: next, by };
 }
 
 export interface ZoneMotion {

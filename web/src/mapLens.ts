@@ -201,6 +201,15 @@ export function problemView(ps: Problem[]): View {
   return { nodes, links };
 }
 
+/** The devices in no zone. Those on Wi-Fi only go with their access point (decision 0191), so they aren't listed, and
+ * neither is one drawn inside another's card (`within`). */
+export function unzoned(t: Topology, within: ReadonlyMap<string, string>): TopoNode[] {
+  const assigned = new Set(t.zones?.flatMap((z) => z.members));
+  return t.nodes.filter((n) => !n.wifi_only && !assigned.has(n.id) && !within.has(n.id));
+}
+
+export const unzonedView = (nodes: TopoNode[]): View => ({ nodes: new Map(nodes.map((n) => [n.id, { tone: "on", note: "" }])), links: new Map() });
+
 /** What goes down with a device, on the map. A guest or a service is counted on its host. */
 export function impactView(im: Impact, subject: string, t: Topology, devices: DeviceDTO[]): View {
   const at = onMap(t.nodes, devices);
