@@ -9,6 +9,7 @@ source carries; set it to the new number with the release's section.
 ## Unreleased
 
 - **Racks:** the Racknex UM-SBC-202 is no longer drawn as a UCTRONICS rack.
+- **Gear library:** seven more Racknex rack mounts, for four or twelve Raspberry Pis.
 
 ## v1.37.0 — 2026-12-31
 

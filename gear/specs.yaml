@@ -1664,6 +1664,55 @@
   mm: [483, 210, 58]
   ports: none
   note: Holds up to four Raspberry Pis. The maker says 1.33U; 1.5 because u goes in halves. The page is no longer on the maker's site.
+- gear: [racknex-um-sbc-204]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-204/
+  seen: page
+  u: 1
+  mm: [483, 210, 43]
+  ports: none
+  note: Holds up to four Raspberry Pis.
+- gear: [racknex-um-sbc-207]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-12x-slot-19-inch-um-sbc-207/
+  seen: page
+  u: 2
+  mm: [483, 210, 88]
+  ports: none
+  note: Holds up to twelve Raspberry Pis.
+- gear: [racknex-um-sbc-209]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-209/
+  seen: page
+  u: 1
+  mm: [483, 210, 43]
+  ports: none
+  note: Holds up to four Raspberry Pis. One keystone slot per Pi.
+- gear: [racknex-um-sbc-212]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-212/
+  seen: page
+  u: 2
+  mm: [483, 210, 88]
+  ports: none
+  note: Holds up to four Raspberry Pis. Four keystone slots per Pi, with room for a PCIe card on each.
+- gear: [racknex-um-sbc-213]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-213/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: Holds up to four Raspberry Pis. Room for a PCIe card on each. The maker says 1.33U; 1.5 because u goes in halves.
+- gear: [racknex-um-sbc-214]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-12x-slot-19-inch-um-sbc-214/
+  seen: page
+  u: 2
+  mm: [483, 335, 88]
+  ports: none
+  note: Holds up to twelve Raspberry Pis. The rails also attach to the rear posts.
+- gear: [racknex-um-sbc-215]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-215/
+  seen: page
+  u: 1.5
+  mm: [483, 310, 58]
+  ports: none
+  note: Holds up to four Raspberry Pis. Room for a PCIe card on each; the rails also attach to the rear posts. The maker says 1.33U; 1.5 because u goes in halves.
 - gear: [uctronics-pi-rack-1u]
   source: https://www.uctronics.com/raspberry-pi/1u-rack-mount.html
   seen: page
