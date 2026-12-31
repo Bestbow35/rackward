@@ -198,6 +198,7 @@ func only(cfg *config.Config, target string) *config.Config {
 	cs.FritzBox = filter(cs.FritzBox, func(x config.FritzBox) bool { return keep("fritzbox", x.Name) })
 	cs.Kubernetes = filter(cs.Kubernetes, func(x config.Kubernetes) bool { return keep("kubernetes", x.Name) })
 	cs.EdgeOS = filter(cs.EdgeOS, func(x config.EdgeOS) bool { return keep("edgeos", x.Name) })
+	cs.GenieACS = filter(cs.GenieACS, func(x config.GenieACS) bool { return keep("genieacs", x.Name) })
 	cs.Velop = filter(cs.Velop, func(x config.Velop) bool { return keep("velop", x.Name) })
 	cs.Portainer = filter(cs.Portainer, func(x config.Portainer) bool { return keep("portainer", x.Name) })
 	dm := func(kind string) func(config.DockerManager) bool {

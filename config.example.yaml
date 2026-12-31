@@ -178,6 +178,15 @@ collectors:
       # snmp_community: ${RACKWARD_EDGEOS_COMMUNITY}   # optional: also finds the devices behind it (SNMP v2c)
       insecure: true
 
+  # A router with TR-069 management, read from the GenieACS server it reports to (setup guide §5h). GET only.
+  genieacs:
+    - name: tr069-router
+      enabled: false
+      url: "http://10.0.0.5:7557"              # GenieACS's API, not its web page (3000) or router port (7547)
+      # device_id: "00AABB-Router-SERIAL0001"  # needed when GenieACS has more than one device
+      # username: rackward                     # only for a proxy in front of the API
+      # password: ${RACKWARD_GENIEACS_PASSWORD}
+
   # pfSense with the REST API package v2: a key with only its -get privileges (setup guide §5c). GET only.
   pfsense:
     - name: pfsense

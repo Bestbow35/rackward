@@ -327,6 +327,8 @@ type Collectors struct {
 	Velop []Velop `yaml:"velop"`
 	// EdgeOS is a Ubiquiti EdgeRouter over its web UI's API (decision 0180).
 	EdgeOS []EdgeOS `yaml:"edgeos"`
+	// GenieACS are routers managed over TR-069, read from their GenieACS server (decision 0203).
+	GenieACS []GenieACS `yaml:"genieacs"`
 	// Backups (M18, decision 0033).
 	PBS          []PBS          `yaml:"pbs"`
 	BackupStatus []BackupStatus `yaml:"backup_status"`
@@ -469,6 +471,18 @@ type EdgeOS struct {
 	// SNMPCommunity, when set, also reads the ARP table over SNMP v2c: the
 	// web API doesn't have it (decision 0186).
 	SNMPCommunity string `yaml:"snmp_community"`
+}
+
+// GenieACS is one TR-069 router read from the GenieACS server it reports to,
+// over that server's API (setup guide §5h).
+type GenieACS struct {
+	Common `yaml:",inline"`
+	// DeviceID is the router's ID in GenieACS; empty when it has only one device.
+	DeviceID string `yaml:"device_id"`
+	// Username and Password are for a proxy in front of the API: GenieACS's
+	// own API has no login.
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
 }
 
 // PfSense is a pfSense firewall read over the REST API package (v2) with the

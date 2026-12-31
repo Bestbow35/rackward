@@ -380,6 +380,13 @@ func (c *Config) validateCollectors(v *validator) {
 			}
 		}
 	}
+	for i, x := range c.Collectors.GenieACS {
+		p := fmt.Sprintf("collectors.genieacs[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled && (x.Username == "") != (x.Password == "") {
+			v.bad(p, "needs both username and password, or neither")
+		}
+	}
 	for i, x := range c.Collectors.PBS {
 		p := fmt.Sprintf("collectors.pbs[%d]", i)
 		checkHTTP(p, x.Common)

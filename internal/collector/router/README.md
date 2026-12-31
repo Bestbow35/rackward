@@ -55,6 +55,10 @@ subscribes to `interfaces` (`edSubscribe`); link state, MACs and a WAN's DHCP ad
 `success` 0 to what it can't do: a missing part. Objects whose keys people chose (`edNamed`, `edHosts`) are kept as lists, so the scrubber reaches the names; both forms are read. No ARP
 table: with `snmp_community` that one table is read over SNMP v2c (`snmp.ARP`, decision 0186) into `arp.json`, and only hosts on a LAN of the router count. Fixture: `testdata/edgeos/3.0.1/` (recorded, no forwards) and `testdata/edgeos/synthetic-3.0/` (synthetic).
 
+**GenieACS** (decision 0203): one TR-069 router from its ACS's API, `GET /devices/` only. `genieFlatten` makes the nested document a sorted parameter list and masks secrets
+(`genieSecret`) at fetch; `tr098` and `tr181` read the two data models. Values carry the time GenieACS read them: `fresh` keeps old ones from saying what is so now. The
+config is the writable parameters plus the capabilities. No `_host.txt`: the URL is GenieACS's, the router's address comes from `ConnectionRequestURL` or its LAN. No fixture yet.
+
 Raw files: one JSON per endpoint, plus `_host.txt` (the router's address from its URL), `_at.txt` (read time:
 relative lease / handshake times are made absolute with it) and `_missing.txt`. Parse is pure over those.
 

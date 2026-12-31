@@ -25,6 +25,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 5e. [FRITZ!Box](#5e-fritzbox)
    - 5f. [Linksys Velop](#5f-linksys-velop)
    - 5g. [Ubiquiti EdgeRouter](#5g-ubiquiti-edgerouter)
+   - 5h. [TR-069 routers (GenieACS)](#5h-tr-069-routers-genieacs)
    - 5h. [TP-Link Easy Smart](#5h-tp-link-easy-smart)
 6. [TrueNAS](#6-truenas)
    - 6a. [Unraid](#6a-unraid)
@@ -134,6 +135,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
 | Linksys Velop (§5f) | 2 × MX62, firmware 1.0.14.216738, bridge mode (a user's) | ✅ nodes and who is on their Wi-Fi (2026-12-27); ⚠️ the rest written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP) |
 | EdgeRouter (§5g) | EdgeRouter X, EdgeOS 3 | ✅ read once with an Operator login on EdgeOS 3.0.1 (2026-12-29): ports, VLANs, DHCP, WAN state. Port forwards, PPPoE and EdgeOS 2: synthetic fixtures only. ⚠️ `snmp_community`: the same table was read from this router with the SNMP source (2026-12-29); from this source only against a stand-in agent |
+| TR-069 routers through GenieACS (§5h) | Huawei Home Gateway PSDN-AX30-40, firmware 3.0.0.43(09), TR-098 | ✅ model, firmware, LAN, WAN state, connected devices and Wi-Fi with its clients read from the real router. ⚠ port forwards (the router had none) and TR-181: from the standards and made-up devices in the tests. Other models may need other paths in the provision script |
 | TP-Link Easy Smart (§5h) | TL-SG108E V3, firmware 1.0.0 Build 20171214; TL-SG108PE V3, 1.0.0 Build 20200415 | ✅ sign-in, ports, speeds, VLANs (2026-12). ⚠️ LAGs and the place on the map: from the web pages in TP-Link's V3 firmware (synthetic fixture, a stand-in over HTTP) |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | Pi-hole 6.7, AdGuard Home 1.0.3, Technitium 15.6.2; Kea 3.0.4 | ✅ records, upstreams, pools, leases and reservations with a real DHCP client on a closed network, client names, blocking switched off, a stopped server, wrong logins, Technitium's view-only token (2026-12-28); Kea with a pool, a reservation and a lease (2026-12-26). ⚠️ Kea 2 |
 | TelltaleDNS (§5d) | TelltaleDNS 0.14.0 in Docker | ✅ records, upstreams, names of configured devices, blocking paused for one group and for everyone, a wrong token, a change refused with the read token, the Home widget (2026-12-28). ⚠️ Names from a router or mDNS, and clusters: from its API document |
@@ -1323,6 +1325,79 @@ collectors:
   the rest and leaves the devices as they were. For an agent on SNMP v3 or another port, leave it empty and add the router as an SNMP device too (§9).
 - **UPnP:** Rackward sees that it is on, not which ports devices opened with it.
 - Not read: VPN peers, config history.
+
+---
+
+## 5h. TR-069 routers (GenieACS)
+
+> ⚠️ Tried on one real router (TR-098, a Huawei gateway). TR-181 and port forwards are written from the standards.
+
+A router with TR-069 management reports to a server (an ACS). Rackward isn't one: the router reports to [GenieACS](https://genieacs.com), and Rackward reads what GenieACS has stored.
+
+**Rackward reads**, every cycle: model, serial and firmware, ports, networks, DHCP pool, leases and reservations, the internet connection, connected devices, port forwards, Wi-Fi radios and
+their clients. The router's settings are shown as *TR-069 configuration* on its device page, starting with which Wi-Fi settings it lets TR-069 change. Rackward itself changes nothing.
+
+### On the router
+| Setting | Value |
+|---|---|
+| TR069 management | on |
+| ACS server address | `http://<genieacs-ip>:7547` |
+| ACS username / password | what your GenieACS asks routers for; a new one asks for nothing |
+| Connection request username / password | your own choice; Rackward doesn't need them |
+| Inform interval | `300` |
+
+If your provider manages the router over TR-069, changing the ACS address ends that.
+
+### In GenieACS
+GenieACS keeps few values up to date by itself. Add this under *Admin → Provisions* as `rackward`, then a preset under *Admin → Presets* with that provision and everything else as it is.
+It only reads from the router:
+```js
+const now = Date.now(300 * 1000);
+const roots = {
+  InternetGatewayDevice: [
+    "DeviceInfo.*", "ManagementServer.*",
+    "LANDevice.*.LANHostConfigManagement.*", "LANDevice.*.LANHostConfigManagement.IPInterface.*.*",
+    "LANDevice.*.LANHostConfigManagement.DHCPStaticAddress.*.*", "LANDevice.*.LANEthernetInterfaceConfig.*.*",
+    "LANDevice.*.Hosts.Host.*.*", "LANDevice.*.WLANConfiguration.*.*", "LANDevice.*.WLANConfiguration.*.PreSharedKey.1.*",
+    "LANDevice.*.WLANConfiguration.*.AssociatedDevice.*.*", "WANDevice.*.WANEthernetInterfaceConfig.*",
+    "WANDevice.*.WANConnectionDevice.*.WANIPConnection.*.*", "WANDevice.*.WANConnectionDevice.*.WANIPConnection.*.PortMapping.*.*",
+    "WANDevice.*.WANConnectionDevice.*.WANPPPConnection.*.*", "WANDevice.*.WANConnectionDevice.*.WANPPPConnection.*.PortMapping.*.*"
+  ],
+  Device: [
+    "DeviceInfo.*", "ManagementServer.*", "Ethernet.Interface.*.*", "IP.Interface.*.*", "IP.Interface.*.IPv4Address.*.*",
+    "Routing.Router.*.IPv4Forwarding.*.*", "NAT.InterfaceSetting.*.*", "NAT.PortMapping.*.*",
+    "DHCPv4.Server.Pool.*.*", "DHCPv4.Server.Pool.*.StaticAddress.*.*", "DHCPv4.Server.Pool.*.Client.*.*",
+    "DHCPv4.Server.Pool.*.Client.*.IPv4Address.*.*", "Hosts.Host.*.*", "WiFi.Radio.*.*", "WiFi.SSID.*.*",
+    "WiFi.AccessPoint.*.*", "WiFi.AccessPoint.*.Security.*", "WiFi.AccessPoint.*.AssociatedDevice.*.*"
+  ]
+};
+for (const root in roots)
+  for (const p of roots[root])
+    declare(root + "." + p, {path: now, value: now});
+```
+
+### Verify
+```sh
+curl -s 'http://10.0.0.5:7557/devices/?projection=_id,_lastInform'
+```
+**Read-only:** Rackward sends only `GET /devices/`; its HTTP client refuses every other method. GenieACS's API has no login and can change routers, so let only the Rackward host reach port 7557.
+
+### Config
+```yaml
+collectors:
+  genieacs:
+    - name: tr069-router
+      enabled: true
+      url: "http://10.0.0.5:7557"
+      device_id: "00AABB-Router-SERIAL0001"   # may be left out when GenieACS has one device
+```
+**In the app:** Sources → **TR-069 router (GenieACS)** → API address and device ID, **Test**, **Save**. One source per router.
+
+### Notes
+- Values are as old as the router's last inform. After three missed ones (at least an hour) the router's state is unknown, and its devices and internet connection are left as they were.
+- Passwords and keys are masked before anything is stored. Routers usually report an empty Wi-Fi password over TR-069; that doesn't mean the network is open.
+- A part the router or GenieACS doesn't have is listed as a warning. Vendors' own parameters (`X_…`) are shown in the configuration when writable, but mostly not interpreted.
+- *Reboot* is shown as not verified: it is a TR-069 command, which the parameters say nothing about.
 
 ---
 
