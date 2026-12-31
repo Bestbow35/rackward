@@ -55,7 +55,8 @@ Weaker agreeing evidence is merged into the link's `evidence`; disagreeing evide
   ID `manual/<stable id>`, never merged with anything (veto). Manual links' discovered ends are found through
   `Manual.CorrelateIDs` (last cycle's correlate ID); a link whose end isn't present is skipped (the store keeps it).
 - `Result.Suggestions`: possible unmanaged switches — a port with no link, no manual/LLDP/LACP evidence, no LLDP
-  neighbour, holding MACs of ≥ 2 devices (known or unknown) none of which is a switch/router/AP/MAC-table device.
+  neighbour, holding MACs of ≥ 2 devices (known or unknown) none of which is a switch/router/AP/MAC-table device. Never a radio: those are its
+  Wi-Fi clients.
 Bond grouping: each endpoint carries `bond` (its BondParent); member links are listed individually.
 
 Neighbour port resolution: name → alias (ifname/altname) → port MAC → "port ID is the chassis

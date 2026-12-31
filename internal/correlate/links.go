@@ -428,8 +428,8 @@ func (s *state) suggestions(covered map[end]bool, links []model.Link) []Suggesti
 		if k.port == "" || linked[k] || s.nbrPorts[k] || s.coveredPort(covered, k) || s.infraBehind(v) {
 			continue
 		}
-		if p := s.port(k.dev, k.port); p != nil && (p.BondParent != "" && linked[end{k.dev, p.BondParent}]) {
-			continue
+		if p := s.port(k.dev, k.port); p != nil && (p.Kind == model.IfWireless || p.BondParent != "" && linked[end{k.dev, p.BondParent}]) {
+			continue // a radio: several devices on it are its Wi-Fi clients
 		}
 		n := len(v.known) + len(v.unknownMACs)
 		if n < 2 {
