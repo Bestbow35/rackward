@@ -69,7 +69,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | UniFi Network | UniFi OS console (UDM-SE), Network app | ✅ every step in §3, incl. networks, port VLANs, reservations and forwards (M16, View Only account, 2026-11-25) |
 | TP-Link Omada (§3a) | Software controller 6.4.0, new and without devices | ⚠️ the credential, sign-in, site, networks and port profiles read without a refusal, and a *Viewer* is refused changes (2026-12-28); switches, access points, gateway, cabling, clients and Wi-Fi: written from TP-Link's API description, synthetic fixtures only |
 | MikroTik SwitchOS | SwOS 2.18 on CRS317-1G-16S+ | ✅ every step in §5 (incl. `lacp.b`, `sfp.b`, 2026-11-21; `fwd.b` + an empty `vlan.b`, 2026-11-25) |
-| CUPS printers (§2a) | CUPS 2.4.10 in a Debian container, made-up printers | ⚠️ the steps in §2a, a refused address, a refused server name, a login, a USB printer, a network printer that only gives a name, a stopped queue (2026-12-30). Not yet with a physical printer, so which warnings a real one gives (offline, low toner) isn't checked |
+| CUPS printers (§2a) | CUPS 2.4.10 in a Debian container, made-up printers; and a real CUPS server with one USB printer | ⚠️ the steps in §2a, a refused address, a refused server name, a login, a USB printer, a network printer that only gives a name, a stopped queue (2026-12-30). On the real server: the USB printer with its serial, location and machine; switched off without a job, CUPS kept calling it idle (2026-12-31). Not seen on a real printer: a warning (offline, low toner) |
 | TrueNAS | TrueNAS 25.10.3, 25.10.8 | ✅ every step in §6, incl. the M7 collector (2026-11-22); 25.10.8 read over API v25.10.5 (older versions fail there), 2026-11-27 |
 | Health (disks, SMART, pools, storage, backups) | PVE 9.2 (10 disks, 2 pools, 8 storages, vzdump), TrueNAS 25.10.3 (4 pools, 26 disks) | ✅ §14: all visible; a disk taken offline → pool degraded → 1 message, 1 on recovery (2026-11-22) |
 | `lldpd` | Proxmox VE 9.2 (Debian 13) | ✅ every step in §7 |
@@ -451,7 +451,8 @@ logs from inside guests are in §14a; `lldpd` on each Proxmox host (§7) puts th
 
 ## 2a. CUPS printers
 
-> Tried on CUPS 2.4.10 in a container with made-up printers. Not yet tried with a physical printer.
+> Tried on CUPS 2.4.10 in a container with made-up printers, and on a real server with one USB printer. That printer never gave a warning, so offline
+> and low toner are only tried with made-up printers.
 
 **Rackward reads** from a CUPS print server, every cycle and with one request (the list of printers): each queue's name, description, location,
 model, state and warnings, toner and ink levels, and how the printer is connected. It never reads print jobs.
