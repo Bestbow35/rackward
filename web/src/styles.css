@@ -11190,6 +11190,11 @@ button.copy-btn.ip-copy {
 .ab-chat p {
   margin: 0;
 }
+.ab-chat-links {
+  flex-wrap: wrap;
+  gap: 8px;
+  display: flex;
+}
 .ab-chat .button {
   flex: none;
 }
