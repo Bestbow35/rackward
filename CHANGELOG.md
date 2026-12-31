@@ -16,6 +16,7 @@ source carries; set it to the new number with the release's section.
 - **Map zones:** devices put in a zone leave room for tall real fronts. A change that can't be saved leaves nothing behind, and *Undo* waits its turn. (Contributed by dsmitty166 and Eltarius.)
 - **Find the devices that aren't in a zone:** *View → Devices not in a zone* points them out, and you can step through them and set each one's zone. (Contributed by dsmitty166.)
 - **A new zone makes room for itself:** whatever stands in its frame without belonging to it moves outside, and one *Undo* takes it all back. (Contributed by dsmitty166.)
+- **Get started is clearer:** it names what Rackward reads now, such as Docker, ESXi and more routers, and lists Backups and Power. A step that isn't for you can be skipped. Pi-hole and other sources that can't draw the map no longer tick the network step, so it can show up again for you.
 - **About has a button for the Discord server,** beside the Telegram chat.
 - **Updates lists only what is still there:** a device that is gone, such as a second entry of the same router from long ago, no longer shows up as needing an update.
 - **Stratix switches keep their cables in place** when you fit an expansion module. (Contributed by Eltarius.)
