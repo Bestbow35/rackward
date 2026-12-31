@@ -83,7 +83,7 @@ func NewEdgeOS(c config.EdgeOS, log *slog.Logger) (*EdgeOS, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: 15 * time.Second,
+	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: 15 * time.Second,
 		Cookies: true, AllowWrite: []string{"POST " + edLogin, "POST " + edLoginOld}}
 	hc, err := httpx.New(o)
 	if err != nil {

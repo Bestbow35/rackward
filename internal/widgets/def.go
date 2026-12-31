@@ -319,9 +319,10 @@ type Def struct {
 
 // Conf is one widget's settings with its secrets opened, for one read.
 type Conf struct {
-	URL      string
-	Insecure bool
-	Inputs   map[string]string // settings and opened secrets
+	URL        string
+	Insecure   bool
+	CertSHA256 string            // a borrowed source's remembered certificate (decision 0204)
+	Inputs     map[string]string // settings and opened secrets
 	// Source / Media: the borrowed source or media app's name ("" = none).
 	Source string
 	Media  string

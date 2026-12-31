@@ -67,7 +67,7 @@ func NewPfSense(c config.PfSense, log *slog.Logger) (*PfSense, error) {
 		return nil, err
 	}
 	key := c.APIKey
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 10 * time.Second, Auth: func(r *http.Request) { r.Header.Set("X-API-Key", key) }})
 	if err != nil {
 		return nil, err

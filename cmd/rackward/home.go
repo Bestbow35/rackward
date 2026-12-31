@@ -44,6 +44,11 @@ func homeSources(srcs *sources.Catalog) func(ctx context.Context) ([]home.Source
 				continue
 			}
 			insecure, _ := s.Fields["insecure"].(bool)
+			// Its public page is read without a login, so a remembered certificate only
+			// says that it wouldn't verify.
+			if pin, _ := s.Fields["cert_sha256"].(string); pin != "" {
+				insecure = true
+			}
 			out = append(out, home.SourceRef{Name: s.Name, Kind: s.Kind, URL: u, Insecure: insecure})
 		}
 		return out, err

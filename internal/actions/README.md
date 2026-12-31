@@ -10,7 +10,7 @@ The only package that writes to anything outside Rackward. **Collectors never im
 - `Run(ctx, Action)` runs one offered action within `actions.timeout`. A `Result` with `Pending` means accepted but
   not seen to finish.
 - Each HTTP system has its own client: an **allow list** of method + path (anything else never leaves the process),
-  no redirects, TLS verified unless `insecure`.
+  no redirects, TLS verified unless `insecure`, or only the certificate in `cert_sha256` accepted.
 - **Look before writing**: Proxmox (the VMID is still that guest), Docker / Portainer (the engine is the
   container's host), UniFi (the controller lists the device; the port supplies PoE).
 - SSH: pinned host key, two fixed commands (`systemctl restart -- <unit>`, `is-active`), listed units only.

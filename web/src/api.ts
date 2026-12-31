@@ -985,11 +985,15 @@ export interface GuideStep {
   code?: string;
 }
 // How to get a source working, step by step (internal/sources/guides.go).
-/** Whether a source's address needs "Don't verify the TLS certificate". */
+/** What certificate a source's address presents: verified, or to be remembered. */
 export interface CertificateCheck {
   state: "none" | "trusted" | "untrusted" | "wrong_name" | "expired" | "unreachable";
   /** What the checkbox should be; null = leave it. */
   insecure: boolean | null;
+  /** The certificate's fingerprint, when one was read. */
+  sha256?: string;
+  /** Remember it unasked: this host has no other way to trust it. */
+  remember?: boolean;
   message: string;
 }
 export interface GuideSection {
@@ -3928,7 +3932,7 @@ export const api = {
   editSource: (name: string, s: SourceInput) => call<{ saved: string }>("PUT", `/api/sources/${encodeURIComponent(name)}`, s),
   removeSource: (name: string) => call<{ removed: string }>("DELETE", `/api/sources/${encodeURIComponent(name)}`),
   testSource: (s: SourceInput) => call<SourceTestResult>("POST", "/api/sources/test", s),
-  checkCertificate: (url: string) => call<CertificateCheck>("POST", "/api/sources/certificate", { url }),
+  checkCertificate: (kind: string, url: string) => call<CertificateCheck>("POST", "/api/sources/certificate", { kind, url }),
   addDevice: (d: ManualDeviceInput) => call<{ id: string }>("POST", "/api/devices", d),
   editDevice: (id: string, d: ManualDeviceInput) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { manual: d }),
   /** "" takes back the name its source reports. */

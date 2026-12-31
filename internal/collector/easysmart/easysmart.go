@@ -81,7 +81,7 @@ type Collector struct {
 // New builds a collector from its config entry.
 func New(c config.EasySmart, log *slog.Logger) (*Collector, error) {
 	hc, err := httpx.New(httpx.Options{
-		Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: 10 * time.Second,
+		Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: 10 * time.Second,
 		AllowWrite: []string{"POST " + loginPath},
 		Cookies:    true, // V3 knows a session by the client's address; later hardware sets a cookie
 	})

@@ -31,7 +31,7 @@ func (l widgetLender) Lend(ctx context.Context, from, name string) (widgets.Lent
 			return widgets.Lent{}, err
 		}
 		insecure, _ := strconv.ParseBool(f["insecure"])
-		return widgets.Lent{Name: name, Kind: kind, URL: f["url"], Insecure: insecure, Fields: f}, nil
+		return widgets.Lent{Name: name, Kind: kind, URL: f["url"], Insecure: insecure, CertSHA256: f["cert_sha256"], Fields: f}, nil
 	case from == "media" && l.media != nil:
 		kind, u, insecure, key, err := l.media.Lend(ctx, name)
 		if err != nil {

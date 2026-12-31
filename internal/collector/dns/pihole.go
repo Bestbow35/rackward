@@ -79,7 +79,7 @@ func NewPihole(c config.Pihole, log *slog.Logger) (*Pihole, error) {
 	}
 	p := &Pihole{common: common{name: c.Name, kind: KindPihole, url: u.String()}, base: u.String(), pass: c.Password,
 		now: time.Now}
-	p.hc, err = httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	p.hc, err = httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 10 * time.Second, AllowWrite: []string{"POST /api/auth"},
 		Auth: func(r *http.Request) {
 			if p.sid != "" && r.URL.Path != "/api/auth" {

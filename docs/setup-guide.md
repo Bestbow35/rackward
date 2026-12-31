@@ -229,6 +229,25 @@ Each block deletes its file at the end.
 Put anything containing `!` in **single quotes**: inside double quotes, interactive bash
 treats `!` as history expansion.
 
+### Self-signed certificates
+Most devices sign their own certificate, so nobody vouches for it. Rackward remembers it instead: from then on it accepts
+only that certificate, and sends no password or key to a server that presents another (decision 0204).
+- **In the app** this happens when you type the address. The form shows the certificate's SHA-256 fingerprint; to be sure it is
+  your device, compare it with the one your browser shows (the icon beside the address → certificate). For a source you added
+  before, open it, press **Check the certificate**, then **Remember this certificate**.
+- **In `config.yaml`** it is `cert_sha256`, in place of `insecure: true`, for any source or action with an `https://` address:
+  ```yaml
+      cert_sha256: "AB:CD:…"     # 64 hex digits, with or without colons
+  ```
+  Read it with
+  ```sh
+  openssl s_client -connect 10.0.0.2:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
+  ```
+- **When the certificate changes,** because you renewed it or reset the device, the source fails and says so, until you remember the
+  new one the same way. A certificate that is replaced on its own every few weeks or months, or that differs between the
+  servers behind one address, is better verified by its authority: `ca_file` with the authority's certificate.
+- `insecure: true` still accepts any certificate. Then nobody can tell the server from an impostor: use it only on a network you trust.
+
 ### The security model
 - Every source gets a **dedicated, read-only** identity named `rackward`, never your admin login.
 - "The login works" proves nothing about permissions. Every section below includes a step
@@ -380,8 +399,9 @@ VM.GuestAgent.Audit`. Anything like `VM.PowerMgmt` or `Sys.Modify` means the wro
 
 **In the app (easiest):** Sources → **Proxmox VE** → fill in the same values, **Test**, **Save**. The secret is stored
 encrypted and the source is read on the next scan, with no restart. For every source with an `https://` address, the
-form reads its certificate and sets *Don't verify the TLS certificate*: on for a self-signed one, off for a trusted one
-(a trusted certificate with the wrong name or past its date stays verified, and the form says why). **Or** in `config.yaml`:
+form reads its certificate: a trusted one is verified as usual, and a self-signed one is remembered, so that only the server
+that has it is accepted (*Self-signed certificates* in §1). A trusted certificate with the wrong name or past its date isn't
+accepted, and the form says why. **Or** in `config.yaml`:
 ```yaml
 collectors:
   proxmox:
@@ -651,7 +671,7 @@ switch's config, and RouterOS's L2 setup must be rebuilt correctly to keep hardw
 /user group add name=rackward-ro policy=read,api,rest-api
 /user add name=rackward group=rackward-ro password=<strong> address=10.0.0.5/32
 
-# HTTPS for REST (self-signed; use insecure: true, or ca_file with the exported CA)
+# HTTPS for REST (self-signed: Rackward remembers it, or use ca_file with the exported CA)
 /certificate add name=rackward-ca common-name=rackward-ca key-usage=key-cert-sign,crl-sign
 /certificate sign rackward-ca
 /certificate add name=rest common-name=10.0.0.2 subject-alt-name=IP:10.0.0.2
@@ -699,7 +719,7 @@ collectors:
       url: "https://10.0.0.2"
       username: rackward
       password: ${RACKWARD_MIKROTIK_PASSWORD}
-      insecure: true            # or ca_file: /etc/rackward/mikrotik-ca.pem
+      cert_sha256: "AB:CD:…"    # its fingerprint (§1), or ca_file: /etc/rackward/mikrotik-ca.pem
 ```
 
 **Clients (decision 0161):** the hosts in the ARP table (`GET /rest/ip/arp`) are listed as clients with their addresses, named by the router's own DHCP leases if it gives any out. With DHCP somewhere else
@@ -2255,7 +2275,7 @@ name leads to which app and what each app uses (decision 0139). Nodes merge with
          enabled: true
          url: "https://10.0.0.10:6443"      # a control plane node
          token: "${RACKWARD_K3S_TOKEN}"
-         insecure: true                     # the cluster signs its own certificate; or ca_file with its CA
+         insecure: true                     # the cluster signs its own certificate; better ca_file with its CA, or cert_sha256 (§1)
          # namespaces: "apps,monitoring"    # only these
          # prometheus: "http://10.0.0.10:9090"  # only with Istio: requests between apps
    ```
@@ -2682,7 +2702,7 @@ body markers, and matches them against ~330 common homelab apps. It never guesse
 number. It then fetches the app's **own icon** (the one the page links to, or `/favicon.ico`,
 ≤ 128 KiB, same address only). Nothing is sent to any other host, and no logos ship with Rackward.
 Service checks and `services.timeout` are unaffected. TLS follows the service's check (a
-self-signed certificate is read as discovery found it) or the source's `insecure` setting.
+self-signed certificate is read as discovery found it) or the source's `insecure` or `cert_sha256` setting.
 - An app whose every page needs a login (Sonarr with basic auth) gets its name from the realm or
   from the guest's name (a guest called `sonarr` or `sonarr-4k`), and a colored letter tile.
 - Unknown apps are named by their page title, or `<guest> · :<port>`.

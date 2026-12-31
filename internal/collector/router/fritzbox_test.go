@@ -240,7 +240,7 @@ func TestTR64Base(t *testing.T) {
 	for in, want := range map[string]string{"http://10.0.0.1": "http://10.0.0.1:49000", "https://10.0.0.1": "https://10.0.0.1:49443",
 		"http://10.0.0.1:80": "http://10.0.0.1:49000", "http://10.0.0.1:49000": "http://10.0.0.1:49000", "http://10.0.0.1:8080": "http://10.0.0.1:8080"} {
 		u, _ := parseBase(in)
-		if got := tr64Base(u); got != want {
+		if got := TR064Base(u); got != want {
 			t.Errorf("%s: got %s", in, got)
 		}
 	}

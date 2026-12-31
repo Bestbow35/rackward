@@ -56,10 +56,11 @@ type ActionWoL struct {
 
 // ActionTarget is what HTTP action entries share: their own address.
 type ActionTarget struct {
-	Allow    []string `yaml:"allow"`
-	URL      string   `yaml:"url"`
-	Insecure bool     `yaml:"insecure"`
-	CAFile   string   `yaml:"ca_file"`
+	Allow      []string `yaml:"allow"`
+	URL        string   `yaml:"url"`
+	Insecure   bool     `yaml:"insecure"`
+	CAFile     string   `yaml:"ca_file"`
+	CertSHA256 string   `yaml:"cert_sha256"` // as in Common
 }
 
 // ActionProxmox starts and stops guests with its own API token.
@@ -204,7 +205,7 @@ func (c *Config) validateActions(v *validator) {
 		case err != nil || !slices.Contains(schemes, u.Scheme) || (u.Host == "" && u.Scheme != "unix"):
 			v.bad(path+".url", "must be %s://…, got %q", strings.Join(schemes, ":// or "), t.URL)
 		}
-		if t.Insecure {
+		if v.tls(path, t.CertSHA256, t.URL, t.Insecure) {
 			v.warn(path+".insecure", "TLS certificate verification is off for an address that receives a write credential")
 		}
 	}

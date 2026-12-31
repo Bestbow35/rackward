@@ -88,7 +88,7 @@ func New(c config.ILO, log *slog.Logger) (*Collector, error) {
 	x := &Collector{name: c.Name, base: u.String(),
 		server: request(c.Username, c.Password, "GET_SERVER_NAME", "GET_HOST_POWER_STATUS", "GET_POWER_READINGS", "GET_HOST_DATA"),
 		health: request(c.Username, c.Password, "GET_EMBEDDED_HEALTH")}
-	x.hc, err = httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: callTimeout, OldTLS: true,
+	x.hc, err = httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: callTimeout, OldTLS: true,
 		AllowBody: []string{"POST " + ribclPath + " " + x.server, "POST " + ribclPath + " " + x.health}})
 	if err != nil {
 		return nil, err

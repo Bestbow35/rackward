@@ -83,7 +83,7 @@ func New(c config.Redfish, log *slog.Logger) (*Collector, error) {
 	}
 	u.Path = ""
 	user, pass := c.Username, c.Password
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: callTimeout,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: callTimeout,
 		Auth: func(r *http.Request) {
 			r.SetBasicAuth(user, pass)
 			r.Header.Set("Accept", "application/json")

@@ -57,7 +57,7 @@ func New(c config.CUPS, log *slog.Logger) (*Collector, error) {
 	// CUPS answers on any path, so this one only matters to a proxy in front.
 	path := strings.TrimRight(u.Path, "/") + "/"
 	// IPP is always a POST: allow this one request, byte for byte.
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		AllowBody: []string{"POST " + path + " " + string(getPrinters)}})
 	if err != nil {
 		return nil, err

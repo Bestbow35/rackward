@@ -10697,6 +10697,13 @@ button.src-kind .badge {
   margin: 4px 0 0;
   line-height: 1.5;
 }
+.sp-cert p {
+  margin: 0 0 6px;
+}
+.sp-fingerprint,
+.sp-form .bad {
+  overflow-wrap: anywhere;
+}
 .sp-guide {
   min-width: 0;
   padding: 14px 16px;

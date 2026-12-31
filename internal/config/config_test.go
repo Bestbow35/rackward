@@ -158,6 +158,34 @@ collectors:
 	}
 }
 
+// A remembered certificate takes the place of insecure (decision 0204).
+func TestRememberedCertificate(t *testing.T) {
+	fp := strings.Repeat("0A:", 31) + "0A"
+	yml := func(url, pin string) string {
+		return `
+collectors:
+  unifi:
+    - { name: u, enabled: true, url: "https://10.0.0.1", api_key: k, cert_sha256: "` + fp + `" }
+  mikrotik:
+    - { name: m, enabled: true, url: "` + url + `", username: a, password: b, insecure: true, cert_sha256: "` + pin + `" }
+`
+	}
+	r := mustParse(t, yml("https://10.0.0.2", strings.ReplaceAll(fp, ":", "")), nil)
+	w := strings.Join(r.Warnings, "\n")
+	if r.Config.Collectors.UniFi[0].CertSHA256 != fp || strings.Contains(w, "verification is disabled") || strings.Contains(w, "unifi[0]") {
+		t.Errorf("a remembered certificate is verification: %q", w)
+	}
+	if !strings.Contains(w, "collectors.mikrotik[0].insecure: not used") {
+		t.Errorf("insecure beside cert_sha256: %q", w)
+	}
+	if w := strings.Join(mustParse(t, yml("http://10.0.0.2", fp), nil).Warnings, "\n"); !strings.Contains(w, "collectors.mikrotik[0].cert_sha256: not used") {
+		t.Errorf("cert_sha256 without https: %q", w)
+	}
+	if _, err := Parse([]byte(yml("https://10.0.0.2", "AB:CD")), env(nil)); err == nil || !strings.Contains(err.Error(), "collectors.mikrotik[0].cert_sha256: must be") {
+		t.Errorf("not a fingerprint: %v", err)
+	}
+}
+
 func TestSwOSAndSNMPv1(t *testing.T) {
 	yml := `
 collectors:

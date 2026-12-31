@@ -197,18 +197,19 @@ func (s *server) testSource(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, ss.Test(ctx, in))
 }
 
-// sourceCertificate is POST /api/sources/certificate {url}: whether that
-// address needs "Don't verify the TLS certificate" (decision 0049). Only a TLS
-// handshake; nothing is saved.
+// sourceCertificate is POST /api/sources/certificate {kind, url}: whether that
+// address's certificate verifies or is to be remembered (decisions 0049, 0204).
+// Only a TLS handshake; nothing is saved.
 func (s *server) sourceCertificate(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.sourceSetup(w); !ok {
 		return
 	}
 	var b struct {
-		URL string `json:"url"`
+		Kind string `json:"kind"`
+		URL  string `json:"url"`
 	}
 	if !decodeStrict(w, r, &b) {
 		return
 	}
-	writeJSON(w, http.StatusOK, sources.CheckCertificate(r.Context(), b.URL))
+	writeJSON(w, http.StatusOK, sources.CheckCertificate(r.Context(), b.Kind, b.URL))
 }

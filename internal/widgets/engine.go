@@ -77,7 +77,7 @@ type Client struct {
 type Transport func(o httpx.Options) (*http.Client, error)
 
 // NewClient builds a widget's client: httpx (timeout, TLS verify unless
-// Insecure, the Def's allow-lists) and the Def's sign-in.
+// Insecure or with a source's remembered certificate, the Def's allow-lists) and the Def's sign-in.
 func NewClient(d *Def, c *Conf, log *slog.Logger, tr Transport) (*Client, error) {
 	if log == nil {
 		log = slog.Default()
@@ -92,7 +92,7 @@ func NewClient(d *Def, c *Conf, log *slog.Logger, tr Transport) (*Client, error)
 			return nil, fmt.Errorf("%w, got %q", err, c.URL)
 		}
 	}
-	o := httpx.Options{Collector: "widget " + d.Slug, Insecure: c.Insecure, Timeout: ReadTimeout, Log: log,
+	o := httpx.Options{Collector: "widget " + d.Slug, Insecure: c.Insecure, CertSHA256: c.CertSHA256, Timeout: ReadTimeout, Log: log,
 		AllowWrite: d.AllowWrite, AllowRPC: d.AllowRPC, AllowBody: d.AllowBody, AllowForm: d.AllowForm, Cookies: true}
 	newHC := httpx.New
 	if tr != nil {

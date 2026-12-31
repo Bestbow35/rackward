@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Self-signed certificates are remembered.** When you add a source whose device signs its own certificate, Rackward used to stop checking it. Now it shows the certificate's
+  fingerprint, to compare with your browser's, and from then on accepts only that one: no password or key is sent to a server that presents another. Sources you already have work
+  as before; open one and press *Check the certificate* to remember its certificate. In `config.yaml` it is `cert_sha256`, for actions too. (Contributed by pepo72.)
+
 ## v1.37.0 — 2026-12-31
 
 - **IP addresses: one list of every address, and your own notes on them.** *All addresses* shows what was discovered and what you wrote down, with a name, a description and who to ask. A planned address is never offered as free, and Rackward tells you when a different device is on one. A scan never changes what you wrote. (Contributed by dsmitty166.)

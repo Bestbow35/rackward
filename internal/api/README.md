@@ -106,8 +106,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   A cable added by hand answers `down` when a port it is plugged into has no link; it is stored as up.
 - Sources (decision 0015, `sources.go`): `GET /api/sources` (every source + last run + addable kinds with their
   fields; secrets only as "set"), `POST /api/sources`, `PUT|DELETE /api/sources/{name}` (config sources: 409),
-  `POST /api/sources/test` (one collection; one at a time), `POST /api/sources/certificate {url}` (a TLS handshake:
-  whether the address needs `insecure`, decision 0049). `/api/collectors` lists the live catalog.
+  `POST /api/sources/test` (one collection; one at a time), `POST /api/sources/certificate {kind, url}` (a TLS handshake:
+  the certificate's fingerprint and whether to remember it, decisions 0049, 0204). `/api/collectors` lists the live catalog.
   Targets: `PUT|DELETE /api/alerts/targets/{name}` (`{"url"}`, sealed, never returned; DELETE 409 while an app
   rule sends there); `POST /api/alerts/test` also takes `{"url"}` to test before saving. `GET /api/sources` adds
   `categories`, and each kind its `category`, `adds` and step-by-step `guide` (decision 0027).
