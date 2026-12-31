@@ -158,6 +158,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - IPAM (M16, migration `00024`, decision 0031): `interface.vlan_all` (the port passes every VLAN tag); `ip_conflict`
   (ip, sorted device IDs, since, last seen, missing cycles) rewritten whole by `SaveCycle` from `State.Conflicts`, read
   back by `LoadState`. The IP addresses page itself is computed (`internal/ipam`), not stored.
+- Subnet VLANs and virtual addresses (`subnet_vlans.go`, migration `00094`, decision 0206): `subnet_vlan` and
+  `ip_record.virtual`, written only by the API, read by `LoadState` into `State.SubnetVLANs` / `State.VirtualIPs`.
 - Address records (`ip_records.go`, migration `00092`, decision 0199): `ip_record` (one per address: name, description, contact, status `in_use | planned`, and optionally
   a device without a foreign key, its name when saved, its interface, a MAC). Written **only** by the API (`AddIPRecord`, `UpdateIPRecord`, `DeleteIPRecord`), never by a
   cycle and not part of `LoadState`. The status has no `CHECK`, so another one needs no table rebuild.

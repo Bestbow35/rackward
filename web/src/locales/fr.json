@@ -3231,5 +3231,17 @@
   "Backend": "Serveur cible",
   "Host": "Hôte",
   "Cabled to": "Câblé à",
-  "Port forward": "Redirection de port"
+  "Port forward": "Redirection de port",
+  "virtual": "virtuelle",
+  "Virtual IP": "IP virtuelle",
+  "Moves between devices: never reported as a conflict": "Passe d’un appareil à l’autre : jamais signalée comme conflit",
+  "Moves between devices (keepalived, VRRP, a cluster): no conflict and no warning when its MAC address changes.": "Passe d’un appareil à l’autre (keepalived, VRRP, un cluster) : ni conflit ni avertissement quand son adresse MAC change.",
+  "Assign": "Attribuer",
+  "Remove assignment": "Retirer l’attribution",
+  "Discovered: VLAN {id}": "Détecté : VLAN {id}",
+  "It's a virtual IP": "C’est une IP virtuelle",
+  "An address that is meant to move between devices (keepalived, VRRP, a cluster) can be marked as a virtual IP.": "Une adresse censée passer d’un appareil à l’autre (keepalived, VRRP, un cluster) peut être marquée comme IP virtuelle.",
+  "IP conflict cleared: {ip} is a virtual IP": "Conflit d’adresses IP résolu : {ip} est une IP virtuelle",
+  "Meant to move?": "Censée se déplacer ?",
+  "A virtual IP (keepalived, VRRP, a cluster) is meant to be on more than one device. Press “It's a virtual IP” beside it on IP addresses.": "Une IP virtuelle (keepalived, VRRP, un cluster) est censée être sur plusieurs appareils. Cliquez à côté sur « C’est une IP virtuelle » dans Adresses IP."
 }

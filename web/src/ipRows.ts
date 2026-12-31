@@ -105,7 +105,7 @@ export function rowAt(rep: IPAMReport, ip: string): IPRow | undefined {
   return (subnetAt(rep, ip)?.ips ?? rep.outside).find((r) => same(a, parseIP(r.ip)));
 }
 
-export const emptyRecord: IPRecordInput = { ip: "", name: "", description: "", contact: "", status: "in_use", device_id: "", interface: "", mac: "" };
+export const emptyRecord: IPRecordInput = { ip: "", name: "", description: "", contact: "", status: "in_use", device_id: "", interface: "", mac: "", virtual: false };
 
 /** What the form opens with. */
 export interface FormStart {
@@ -130,7 +130,7 @@ export function startAt(r: AddressRow): FormStart {
   const x = r.record;
   if (x) {
     const input = { ip: r.ip, name: x.name ?? "", description: x.description ?? "", contact: x.contact ?? "", status: x.status, device_id: x.device_id ?? "" };
-    return { id: x.id, input: { ...input, interface: x.interface ?? "", mac: x.mac ?? "" }, cidr };
+    return { id: x.id, input: { ...input, interface: x.interface ?? "", mac: x.mac ?? "", virtual: !!x.virtual }, cidr };
   }
   const [d, more] = r.devices;
   const its = d && !more && !d.from_lease && !handedOut(r) ? { device_id: d.id, interface: d.interface ?? "" } : {};
@@ -172,6 +172,6 @@ export const macOK = (s: string) => /^$|^([0-9a-f]{1,2}[:-]){5}[0-9a-f]{1,2}$|^[
 /** What a record still lacks; "" = it can be saved. */
 export function missing(f: IPRecordInput): "" | "address" | "name" | "mac" {
   if (!parseIP(f.ip)) return "address";
-  if (!f.name.trim() && !f.description.trim() && !f.device_id) return "name";
+  if (!f.name.trim() && !f.description.trim() && !f.device_id && !f.virtual) return "name";
   return macOK(f.mac) ? "" : "mac";
 }

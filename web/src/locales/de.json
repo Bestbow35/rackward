@@ -2680,5 +2680,17 @@
   "timeout after {time}": "Zeitlimit nach {time} überschritten",
   "no echo reply within {time}": "keine Ping-Antwort innerhalb von {time}",
   "TLS certificate not trusted: {reason}": "TLS-Zertifikat nicht vertrauenswürdig: {reason}",
-  "bad URL {url}": "ungültige URL {url}"
+  "bad URL {url}": "ungültige URL {url}",
+  "virtual": "virtuell",
+  "Virtual IP": "Virtuelle IP",
+  "Moves between devices: never reported as a conflict": "Wandert zwischen Geräten: wird nie als Konflikt gemeldet",
+  "Moves between devices (keepalived, VRRP, a cluster): no conflict and no warning when its MAC address changes.": "Wandert zwischen Geräten (keepalived, VRRP, ein Cluster): kein Konflikt und keine Warnung, wenn sich ihre MAC-Adresse ändert.",
+  "Assign": "Zuweisen",
+  "Remove assignment": "Zuweisung entfernen",
+  "Discovered: VLAN {id}": "Erkannt: VLAN {id}",
+  "It's a virtual IP": "Das ist eine virtuelle IP",
+  "An address that is meant to move between devices (keepalived, VRRP, a cluster) can be marked as a virtual IP.": "Eine Adresse, die zwischen Geräten wandern soll (keepalived, VRRP, ein Cluster), kann als virtuelle IP markiert werden.",
+  "IP conflict cleared: {ip} is a virtual IP": "IP-Konflikt behoben: {ip} ist eine virtuelle IP",
+  "Meant to move?": "Soll sie wandern?",
+  "A virtual IP (keepalived, VRRP, a cluster) is meant to be on more than one device. Press “It's a virtual IP” beside it on IP addresses.": "Eine virtuelle IP (keepalived, VRRP, ein Cluster) darf auf mehr als einem Gerät liegen. Klicke unter IP-Adressen daneben auf „Das ist eine virtuelle IP“."
 }

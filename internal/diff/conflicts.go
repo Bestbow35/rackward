@@ -2,6 +2,7 @@ package diff
 
 import (
 	"fmt"
+	"maps"
 	"net/netip"
 	"slices"
 	"sort"
@@ -71,6 +72,8 @@ func (d *differ) conflicts(next *State) {
 	now := SharedAddresses(next.Devices, next.Addresses, func(x *Device) bool {
 		return x.Present && x.LastSeen.Equal(d.o.Now) && x.Status != model.StatusDown
 	})
+	// A virtual address is meant to be on more than one device (decision 0206).
+	maps.DeleteFunc(now, func(ip string, _ []string) bool { return d.prev.VirtualIPs[ip] })
 	prev := map[string]*Conflict{}
 	for i := range d.prev.Conflicts {
 		prev[d.prev.Conflicts[i].IP] = &d.prev.Conflicts[i]
@@ -95,6 +98,10 @@ func (d *differ) conflicts(next *State) {
 			continue
 		}
 		p := *prev[ip]
+		if d.prev.VirtualIPs[ip] {
+			d.cleared(p, "it is a virtual IP")
+			continue
+		}
 		var live []string
 		for _, id := range p.DeviceIDs {
 			if d.next[id] != nil {

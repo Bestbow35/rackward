@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Give a subnet its VLAN.** Open a subnet on *IP addresses* and assign one, also when no source reports it. A scan never changes it.
+- **Virtual IP addresses.** Mark an address that moves between devices (keepalived, VRRP, a cluster), from the conflict list or its description: it is no longer reported as a conflict or as a changed address.
+
 ## v1.37.0 — 2026-12-31
 
 - **IP addresses: one list of every address, and your own notes on them.** *All addresses* shows what was discovered and what you wrote down, with a name, a description and who to ask. A planned address is never offered as free, and Rackward tells you when a different device is on one. A scan never changes what you wrote. (Contributed by dsmitty166.)

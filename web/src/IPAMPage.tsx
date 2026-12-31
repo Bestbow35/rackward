@@ -9,7 +9,7 @@ import { errText } from "./autosave";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
 import { AddressDescription, AddressForm, AddressName, AddressUse, AllAddresses, DeviceLink, Devices, useText } from "./IPRecords";
-import { hay, startAt, startNew, wordsOf, worthShowing, type FormStart } from "./ipRows";
+import { hay, rowAt, startAt, startNew, wordsOf, worthShowing, type FormStart } from "./ipRows";
 import { t, tn } from "./i18n";
 import { PageBar, PageHeader } from "./Shell";
 import { href, type Route } from "./route";
@@ -24,6 +24,7 @@ interface Edit {
   about: (r: IPRow, s?: SubnetDTO) => void;
   add: (s: SubnetDTO) => void;
   inUse: (r: IPRow) => void;
+  vlan: (s: SubnetDTO, vlan: number) => void;
 }
 
 function Usage({ s }: { s: SubnetDTO }) {
@@ -51,6 +52,38 @@ function countsText(s: SubnetDTO): string {
     .join(" · ");
 }
 
+/** The VLAN a subnet is on: what the sources report, or what someone says instead (decision 0206). */
+function SubnetVLAN({ s, save }: { s: SubnetDTO; save: (vlan: number) => void }) {
+  const [v, setV] = useState(String(s.vlan ?? ""));
+  useEffect(() => setV(String(s.vlan ?? "")), [s.vlan]);
+  const n = Number(v);
+  const valid = Number.isInteger(n) && n >= 1 && n <= 4094;
+  return (
+    <form
+      className="ip-vlan"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) save(n);
+      }}
+    >
+      <label>
+        VLAN <input type="number" min={1} max={4094} value={v} onChange={(e) => setV(e.target.value)} placeholder="20" />
+      </label>
+      <button type="submit" disabled={!valid || (n === s.vlan && !!s.vlan_by_hand)}>
+        {t("Assign")}
+      </button>
+      {s.vlan_by_hand && (
+        <>
+          <button type="button" className="linklike small" onClick={() => save(0)}>
+            {t("Remove assignment")}
+          </button>
+          {!!s.vlan_found && <span className="muted small">{t("Discovered: VLAN {id}", { id: s.vlan_found })}</span>}
+        </>
+      )}
+    </form>
+  );
+}
+
 function SubnetDetail({ s, edit }: { s: SubnetDTO; edit?: Edit }) {
   const [all, setAll] = useState(false);
   const rows = all ? s.ips : s.ips.filter(worthShowing);
@@ -59,6 +92,7 @@ function SubnetDetail({ s, edit }: { s: SubnetDTO; edit?: Edit }) {
   return (
     <div className="ip-detail">
       <div className="ip-detail-head">
+        {edit && <SubnetVLAN s={s} save={(v) => edit.vlan(s, v)} />}
         {s.gateway && (
           <span>
             Gateway <span className="mono">{s.gateway}</span>
@@ -218,7 +252,10 @@ function Subnets({ rep, q, edit }: { rep: IPAMReport; q: string; edit?: Edit }) 
                     {s.role && <span className="muted"> · {roleText[s.role]}</span>}
                   </div>
                 </td>
-                <td>{s.vlan ? s.vlan : <span className="muted">—</span>}</td>
+                <td>
+                  {s.vlan ? s.vlan : <span className="muted">—</span>}
+                  {s.vlan_by_hand && <div className="small muted">{t("by hand")}</div>}
+                </td>
                 <td>
                   <Usage s={s} />
                 </td>
@@ -407,8 +444,17 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
           const { id, input } = startAt(r);
           if (id) api.saveIPRecord(id, { ...input, status: "in_use" }).then(load, (x: unknown) => setErr(errText(x, t("Could not save."))));
         },
+        vlan: (s, vlan) => api.setSubnetVLAN(s.cidr, vlan).then(load, (x: unknown) => setErr(errText(x, t("Could not save.")))),
       }
     : undefined;
+
+  const markVirtual = (ip: string) => {
+    const row = rep && rowAt(rep, ip);
+    if (!row) return;
+    const { id, input } = startAt(row);
+    const next = { ...input, virtual: true };
+    (id ? api.saveIPRecord(id, next) : api.addIPRecord(next)).then(load, (x: unknown) => setErr(errText(x, t("Could not save."))));
+  };
 
   const used = rep?.subnets.reduce((n, s) => n + s.used, 0) ?? 0;
   const planned = rep?.subnets.reduce((n, s) => n + (s.planned ?? 0), 0) ?? 0;
@@ -471,10 +517,18 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
                     since {timeAgo(c.since)}
                     {c.fading ? " · not seen in the last cycle" : ""}
                   </span>
+                  {edits && (
+                    <>
+                      {" · "}
+                      <button type="button" className="linklike small" onClick={() => markVirtual(c.ip)}>
+                        {t("It's a virtual IP")}
+                      </button>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
-            <p className="muted small">Usually a static address inside the DHCP pool, or a device cloned from another. Give one of them another address.</p>
+            <p className="muted small">Usually a static address inside the DHCP pool, or a device cloned from another. Give one of them another address. {t("An address that is meant to move between devices (keepalived, VRRP, a cluster) can be marked as a virtual IP.")}</p>
           </section>
         )}
 

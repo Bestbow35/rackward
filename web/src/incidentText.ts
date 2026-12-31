@@ -96,6 +96,8 @@ export function noticeText(key: string, text: string): string {
   if (key.startsWith("ip:")) {
     const conflict = /^IP conflict: (\S+) is used by (.+) and (.+)$/.exec(text);
     if (conflict) return t("IP conflict: {ip} is used by {first} and {last}", { ip: conflict[1]!, first: conflict[2]!, last: conflict[3]! });
+    const virtual = /^IP conflict cleared: (\S+) is no longer shared \(it is a virtual IP\)$/.exec(text);
+    if (virtual) return t("IP conflict cleared: {ip} is a virtual IP", { ip: virtual[1]! });
     const clear = /^IP conflict cleared: (\S+) is no longer shared( \(a device was removed\))?$/.exec(text);
     if (clear) return clear[2]
       ? t("IP conflict cleared: {ip} is no longer shared (a device was removed)", { ip: clear[1]! })

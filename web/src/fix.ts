@@ -413,6 +413,7 @@ const NOTICES: Record<string, (a: AlertDTO, d: DeviceDTO | undefined) => FixStep
   ip_conflict: (a) => [
     { title: tr("Find both devices"), text: tr("The alert names them. Two devices with one address take turns at being unreachable."), link: { to: href({ page: "ipam" }), label: tr("Open IP addresses") } },
     { title: tr("Give one another address"), text: tr("Change the one with a fixed address to one outside your router's DHCP range, or make a DHCP reservation for it. To see who answers now:"), code: /^ip:[\da-fA-F.:]+$/.test(a.subject) && !a.subject.slice(3).includes(":") ? `for i in 1 2 3; do ping -c 1 ${a.subject.slice(3)} >/dev/null; ip neigh show ${a.subject.slice(3)}; sleep 2; done` : undefined },
+    { title: tr("Meant to move?"), text: tr("A virtual IP (keepalived, VRRP, a cluster) is meant to be on more than one device. Press “It's a virtual IP” beside it on IP addresses."), link: { to: href({ page: "ipam" }), label: tr("Open IP addresses") } },
   ],
   exposure_new: () => [
     { title: tr("Did you do this?"), text: tr("If you opened it yourself, nothing is wrong. Exposure shows what it leads to."), link: { to: href({ page: "exposure" }), label: tr("Open Exposure") } },

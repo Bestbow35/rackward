@@ -99,6 +99,11 @@ export function AddressUse({ r, onInUse }: { r: IPRow; onInUse?: (r: IPRow) => v
       <span className={`ip-use ip-use-${r.use}`} title={useHelp[r.use]}>
         {useText[r.use]}
       </span>
+      {r.record?.virtual && (
+        <span className="ip-use" title={t("Moves between devices: never reported as a conflict")}>
+          {t("virtual")}
+        </span>
+      )}
       {isPlanned(r) && r.use !== "planned" && (
         <span className="ip-use ip-use-planned" title={t("Written down as planned")}>
           {useText.planned}
@@ -563,6 +568,13 @@ export function AddressForm({ rep, start, row, devices, onOpen, onDone }: {
             </span>
             <input className="mono" value={f.mac} onChange={(e) => set("mac", e.target.value)} maxLength={40} placeholder="02:00:00:00:00:01" autoCapitalize="off" spellCheck={false} />
             {lacks === "mac" && <span className="warn-text small">{t("Not a MAC address yet; not saved until it is.")}</span>}
+          </label>
+          <label className="wide check">
+            <input type="checkbox" checked={f.virtual} onChange={(e) => set("virtual", e.target.checked)} />
+            <span>
+              {t("Virtual IP")}
+              <span className="muted small"> {t("Moves between devices (keepalived, VRRP, a cluster): no conflict and no warning when its MAC address changes.")}</span>
+            </span>
           </label>
           <div className="callout wide ip-only">
             <Icon name="info" />

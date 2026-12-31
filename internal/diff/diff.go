@@ -127,6 +127,11 @@ type State struct {
 	// Conflicts are open IP conflicts (M16): addresses two or more devices
 	// carry, until they've been gone GoneAfter cycles.
 	Conflicts []Conflict
+	// VirtualIPs are the addresses the user said move between devices, and
+	// SubnetVLANs the VLAN they put a subnet on, by CIDR (decision 0206). Read
+	// from the store, never written by a cycle.
+	VirtualIPs  map[string]bool
+	SubnetVLANs map[string]int
 	// Exposures are what the internet can reach (M17), with when each
 	// appeared; gone ones are kept until GoneAfter cycles without them.
 	Exposures []Exposure
@@ -541,7 +546,8 @@ func (d *differ) update(p *Device, c *model.Device, parent string) {
 		d.emit(model.Event{Kind: kind, DeviceID: p.ID, Summary: d.describe(&n) + " " + verb,
 			Before: map[string]any{"status": was}, After: map[string]any{"status": is}})
 	}
-	if p.MgmtIP != "" && n.MgmtIP != "" && p.MgmtIP != n.MgmtIP {
+	// A virtual address coming or going is what it is for, not a change of the device.
+	if p.MgmtIP != "" && n.MgmtIP != "" && p.MgmtIP != n.MgmtIP && !d.prev.VirtualIPs[p.MgmtIP] && !d.prev.VirtualIPs[n.MgmtIP] {
 		d.emit(model.Event{Kind: model.EventIPChanged, DeviceID: p.ID,
 			Summary: fmt.Sprintf("%s management IP %s → %s", label(&n.Device), p.MgmtIP, n.MgmtIP),
 			Before:  map[string]any{"mgmt_ip": p.MgmtIP}, After: map[string]any{"mgmt_ip": n.MgmtIP}})

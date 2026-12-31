@@ -10915,6 +10915,19 @@ button.copy-btn.ip-copy {
   margin-bottom: 12px;
   display: flex;
 }
+.ip-vlan {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ip-vlan input {
+  width: 84px;
+}
+.form-grid label.check {
+  flex-direction: row;
+  align-items: flex-start;
+}
 .ip-detail-grid {
   grid-template-columns: minmax(0, 1fr) 220px;
   align-items: start;
