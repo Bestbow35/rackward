@@ -30,14 +30,18 @@ var IPRecords = []IPRecordSeed{
 	{IP: "10.10.1.11", Device: "dns-01", Description: "DNS for the whole house: change with care"},
 }
 
+// SubnetNames for the demo lab: one its DHCP server calls "dhcp".
+var SubnetNames = map[string]string{"10.10.20.0/24": "Clients"}
+
 // IPRecordStore is what SeedIPRecords writes through (the store).
 type IPRecordStore interface {
 	LoadState(ctx context.Context) (*diff.State, error)
 	IPRecords(ctx context.Context) ([]store.IPRecord, error)
 	AddIPRecord(ctx context.Context, in store.IPRecordInput, by string, now time.Time) (int64, error)
+	NameSubnet(ctx context.Context, cidr, name, by string, now time.Time) error
 }
 
-// SeedIPRecords writes IPRecords once, on a demo database that has none yet,
+// SeedIPRecords writes IPRecords and SubnetNames once, on a demo database that has none yet,
 // after the first cycle (it needs the devices' IDs).
 func SeedIPRecords(ctx context.Context, st IPRecordStore, now time.Time) error {
 	if list, err := st.IPRecords(ctx); err != nil || len(list) > 0 {
@@ -57,6 +61,11 @@ func SeedIPRecords(ctx context.Context, st IPRecordStore, now time.Time) error {
 		}
 		in := store.IPRecordInput{IP: r.IP, Name: r.Name, Description: r.Description, Contact: r.Contact, Status: r.Status, DeviceID: id[r.Device]}
 		if _, err := st.AddIPRecord(ctx, in, "demo", now); err != nil {
+			return err
+		}
+	}
+	for cidr, name := range SubnetNames {
+		if err := st.NameSubnet(ctx, cidr, name, "demo", now); err != nil {
 			return err
 		}
 	}

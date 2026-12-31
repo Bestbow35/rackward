@@ -11019,6 +11019,18 @@ button.ip-edit {
 button.ip-edit:hover {
   color: var(--accent);
 }
+.ip-name {
+  overflow-wrap: anywhere;
+}
+.ip-name-field {
+  display: inline-grid;
+  gap: 2px;
+  width: 220px;
+  max-width: 100%;
+}
+.ip-name-field input {
+  width: 100%;
+}
 .ip-csv {
   margin-left: auto;
 }

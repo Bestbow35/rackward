@@ -40,7 +40,7 @@ export function search(rows: AddressRow[], q: string, cidr = ""): AddressRow[] {
     if (cidr && (r.subnet?.cidr ?? "-") !== cidr) return false;
     if (words.length === 0) return true;
     const s = r.subnet;
-    const h = `${hay(r)} ${s ? `${s.cidr} ${s.name ?? ""} ${s.vlan ? `vlan ${s.vlan}` : ""}`.toLowerCase() : ""}`;
+    const h = `${hay(r)} ${s ? `${s.cidr} ${s.name ?? ""} ${s.reported ?? ""} ${s.vlan ? `vlan ${s.vlan}` : ""}`.toLowerCase() : ""}`;
     return words.every((w) => h.includes(w));
   });
 }

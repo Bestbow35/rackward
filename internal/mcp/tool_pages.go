@@ -381,7 +381,7 @@ func ipamTool(ctx context.Context, r Reader, a args) (O, error) {
 			if !s.IPv6 {
 				size, free = s.Size, s.FreeAll
 			}
-			subs = append(subs, O{{"cidr", s.CIDR}, {"name", s.Name}, {"role", s.Role}, {"vlan", nonZero(s.VLAN)},
+			subs = append(subs, O{{"cidr", s.CIDR}, {"name", s.Name}, {"reported_name", s.Reported}, {"role", s.Role}, {"vlan", nonZero(s.VLAN)},
 				{"gateway", s.Gateway}, {"used", s.Used}, {"size", size}, {"free", free}, {"next_free", s.NextFree}})
 		}
 		pg, pf, err := page(a, subs)
@@ -395,7 +395,7 @@ func ipamTool(ctx context.Context, r Reader, a args) (O, error) {
 	ip := net.ParseIP(want)
 	for _, s := range rep.Subnets {
 		_, n, _ := net.ParseCIDR(s.CIDR)
-		if s.CIDR != want && !strings.EqualFold(s.Name, want) && (ip == nil || n == nil || !n.Contains(ip)) {
+		if s.CIDR != want && !strings.EqualFold(s.Name, want) && !strings.EqualFold(s.Reported, want) && (ip == nil || n == nil || !n.Contains(ip)) {
 			continue
 		}
 		var ips []O
@@ -425,7 +425,7 @@ func ipamTool(ctx context.Context, r Reader, a args) (O, error) {
 			pools = append(pools, p.Start+"–"+p.End+" ("+p.Source+")")
 		}
 		free, moreFree := capped(free)
-		out := O{{"cidr", s.CIDR}, {"name", s.Name}, {"role", s.Role}, {"vlan", nonZero(s.VLAN)}, {"gateway", s.Gateway},
+		out := O{{"cidr", s.CIDR}, {"name", s.Name}, {"reported_name", s.Reported}, {"role", s.Role}, {"vlan", nonZero(s.VLAN)}, {"gateway", s.Gateway},
 			{"used", s.Used}, {"next_free", s.NextFree}, {"dhcp_pools", pools}, {"free_outside_pools", free},
 			{"free_more", moreFree}, {"addresses", pg}}
 		out = append(out, pf...)

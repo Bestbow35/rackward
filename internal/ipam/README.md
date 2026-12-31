@@ -1,6 +1,6 @@
-# internal/ipam — M16 (decisions 0031, 0199)
-`Build(state, records, now) *Report`: the IP addresses page, computed from a stored `diff.State` and what people wrote
-down (`store.IPRecord`). Pure: no I/O, no clock of its own, nothing stored. Served by `GET /api/ipam`.
+# internal/ipam — M16 (decisions 0031, 0199, 0200)
+`Build(state, records, names, now) *Report`: the IP addresses page, computed from a stored `diff.State` and what people wrote
+down (`store.IPRecord`, and subnet names by CIDR). Pure: no I/O, no clock of its own, nothing stored. Served by `GET /api/ipam`.
 
 - **Subnets**: routers' networks (UniFi, OpenWrt, OPNsense, pfSense), DHCP servers' pools, and every countable
   interface address with a prefix (`model.CountableIP`: no container / VM plumbing, loopback, link-local). Named by a
@@ -9,6 +9,7 @@ down (`store.IPRecord`). Pure: no I/O, no clock of its own, nothing stored. Serv
   `gateway | reserved | dynamic | pool | static | planned`, its devices (a lease's device by MAC when no device carries it),
   sources, last seen, `Active` (a present device that isn't down, or a current lease), `Conflict` (open in
   `State.Conflicts`).
+- **Subnet names**: a name given by hand wins (`Named`), what the sources call it is then `Reported`. A VLAN keeps its router's name.
 - **Records**: `IP.Record` is laid next to what was found and never changes it. A recorded address is listed even when nothing
   is on it, also outside every subnet; an `in_use` one then counts as used, a `planned` one in `Subnet.Planned`. `Seen` =
   a device that answers or a lease that was handed out (a reservation alone isn't), `Match` = `expected | different` against

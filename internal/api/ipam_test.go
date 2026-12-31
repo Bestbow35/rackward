@@ -150,3 +150,75 @@ func TestIPRecordsInMCP(t *testing.T) {
 		t.Error("the page lacks the description or contact")
 	}
 }
+
+// Naming a subnet: who may, who reads it, and going back to the reported name.
+func TestSubnetNameAPI(t *testing.T) {
+	l, viewer, _ := newViewerLab(t, nil)
+	token, _ := l.mint(t, "dashboard")
+	first := func(c *http.Client, hdr ...string) ipam.Subnet {
+		t.Helper()
+		_, body := do(t, c, "GET", l.url+"/api/ipam", "", hdr...)
+		rep := decode[ipam.Report](t, body)
+		if len(rep.Subnets) == 0 {
+			t.Fatal("no subnets")
+		}
+		return rep.Subnets[0]
+	}
+	was := first(l.c)
+	put := func(c *http.Client, cidr, name string, hdr ...string) int {
+		t.Helper()
+		resp, _ := do(t, c, "PUT", l.url+"/api/ip-subnets", `{"cidr":"`+cidr+`","name":"`+name+`"}`, hdr...)
+		return resp.StatusCode
+	}
+	for want, got := range map[int]int{
+		http.StatusBadRequest: put(l.c, "10.0.0.5/24", "x"),
+		http.StatusForbidden:  put(viewer, was.CIDR, "x"),
+	} {
+		if got != want {
+			t.Errorf("%d, want %d", got, want)
+		}
+	}
+	if code := put(nil, was.CIDR, "x", bearerOf(token)...); code != http.StatusForbidden {
+		t.Errorf("with a token: %d", code)
+	}
+	if s := first(l.c); s.Named {
+		t.Errorf("named after refusals: %+v", s.Name)
+	}
+	if code := put(l.c, was.CIDR, "Clients"); code != http.StatusNoContent {
+		t.Fatalf("name: %d", code)
+	}
+	for who, s := range map[string]ipam.Subnet{"admin": first(l.c), "view-only": first(viewer), "token": first(nil, bearerOf(token)...)} {
+		if s.Name != "Clients" || !s.Named || s.Reported != was.Name {
+			t.Errorf("%s reads %q %v %q", who, s.Name, s.Named, s.Reported)
+		}
+	}
+	if _, body := do(t, l.c, "GET", l.url+"/api/ipam.csv", ""); !strings.Contains(body, was.CIDR+",Clients,") {
+		t.Error("the export has the old name")
+	}
+	if code := put(l.c, was.CIDR, ""); code != http.StatusNoContent {
+		t.Fatalf("clear: %d", code)
+	}
+	if s := first(l.c); s.Name != was.Name || s.Named || s.Reported != "" {
+		t.Errorf("cleared: %q %v %q, was %q", s.Name, s.Named, s.Reported, was.Name)
+	}
+}
+
+// An assistant finds a renamed subnet by either name.
+func TestSubnetNameInMCP(t *testing.T) {
+	u := apiServer(t, Deps{Data: demoStore(t), Auth: AuthConfig{Mode: AuthNone}}).URL
+	was, cidr := "", ""
+	_, body := do(t, nil, "GET", u+"/api/ipam", "")
+	for _, s := range decode[ipam.Report](t, body).Subnets {
+		if s.Name != "" {
+			was, cidr = s.Name, s.CIDR
+		}
+	}
+	if resp, body := do(t, nil, "PUT", u+"/api/ip-subnets", `{"cidr":"`+cidr+`","name":"Quite another"}`); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("%d %s", resp.StatusCode, body)
+	}
+	for _, want := range []string{was, "quite another", cidr} {
+		if got := callTool(t, u, "ipam", map[string]any{"subnet": want}); got["cidr"] != cidr || got["name"] != "Quite another" || got["reported_name"] != was {
+			t.Errorf("%s: %v %v %v", want, got["cidr"], got["name"], got["reported_name"])
+		}
+	}
+}
