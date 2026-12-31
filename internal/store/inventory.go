@@ -304,7 +304,7 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if err != nil {
 		return nil, err
 	}
-	if st.Versions, err = s.Versions(ctx); err != nil {
+	if st.Versions, err = s.versions(ctx, ""); err != nil {
 		return nil, err
 	}
 	if st.Configs, err = s.loadConfigs(ctx); err != nil {

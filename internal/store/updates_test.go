@@ -57,3 +57,32 @@ func TestUpdatesRoundTrip(t *testing.T) {
 		t.Errorf("setting = %q %v %v", v, ok, err)
 	}
 }
+
+// What a gone device ran isn't listed any more, but the state remembers it.
+func TestVersionsLeaveOutGoneDevices(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+	next, evs := diff.Diff(nil, labResult(t), diff.Options{Now: now, GoneAfter: 2})
+	here, gone := next.Devices[0].ID, next.Devices[1].ID
+	next.Versions = nil
+	for _, id := range []string{here, gone} {
+		next.Versions = append(next.Versions, diff.VersionState{Key: "os:" + id, DeviceID: id, Kind: diff.VersionOS, Name: "OpenWrt", Version: "24.10.2", Since: now})
+	}
+	if _, err := s.SaveCycle(ctx, next, evs, nil); err != nil {
+		t.Fatal(err)
+	}
+	if vs, err := s.Versions(ctx); err != nil || len(vs) != 2 {
+		t.Fatalf("both there: %+v, %v", vs, err)
+	}
+	next.Devices[1].Present = false
+	if _, err := s.SaveCycle(ctx, next, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if vs, err := s.Versions(ctx); err != nil || len(vs) != 1 || vs[0].DeviceID != here {
+		t.Errorf("versions = %+v, %v", vs, err)
+	}
+	if st, err := s.LoadState(ctx); err != nil || len(st.Versions) != 2 {
+		t.Errorf("stored = %+v, %v", st.Versions, err)
+	}
+}
