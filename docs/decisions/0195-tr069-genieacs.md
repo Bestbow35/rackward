@@ -21,4 +21,4 @@ for such a router as a source, and later to control it.
 
 ## Consequences
 - Reboot and Wi-Fi changes are left for later. They belong in `internal/actions` (0042), aimed at the paths found here.
-- Written from the data models and GenieACS's API, without a recording or fixtures: the owner checks it on a staging router.
+- Written from the data models and GenieACS's API, then run against a real router, where it read what it should. The tests use made-up devices, not recordings.

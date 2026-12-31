@@ -10,7 +10,7 @@ source carries; set it to the new number with the release's section.
 
 - **Routers with TR-069 management, through GenieACS.** A new source reads such a router from the GenieACS server it reports to: model and firmware, ports, networks, DHCP, the internet
   connection, connected devices, port forwards and Wi-Fi. Its settings are on the device page with passwords masked, and say which Wi-Fi settings can be changed over TR-069. Rackward only reads.
-  Not yet tried on a real router.
+  Tried on a real router.
 
 ## v1.35.0 — 2026-12-30
 
