@@ -188,7 +188,7 @@ All from the built-in demo, but the Cluster page above: that is a made-up cluste
 | **Services** | **Updates** |
 | ![Discovered services, uptime and the last 24 hours](docs/screenshots/services.png) | ![What needs updating, with the steps to update the Proxmox host](docs/screenshots/updates.png) |
 | **Alerts** | **Racks** |
-| ![Incidents grouped by root cause](docs/screenshots/alerts.png) | ![A rack with a server selected, its cables, power and guests beside it, and a media box below](docs/screenshots/racks.png) |
+| ![Incidents grouped by root cause](docs/screenshots/alerts.png) | ![A rack with a server selected, and its cables, power and what runs on it beside it](docs/screenshots/racks.png) |
 
 ## Updating
 
