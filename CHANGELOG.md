@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **A device put in a zone never lands on another card,** also when the zone is full, collapsed, or has clients or Wi-Fi devices in it that you hid. If the change can't be saved, the map no longer
+  says it moved, and *Undo* takes back the change before it. On a phone, *Undo* is now within reach while the device's panel is open. (Found by Eltarius, contributed by dsmitty166.)
+
 ## v1.35.0 — 2026-12-30
 
 - **Set a device's zone from the device itself:** click it on the map and its panel says which zone it is in, such as *Equipment room › Rack 01*. Pick another one, *No zone* or *New zone…* there.

@@ -29,6 +29,12 @@ export function remember(steps: Step[], step: Step) {
   if (steps.length > MOST) steps.shift();
 }
 
+/** Takes back what was remembered of a change that couldn't be saved. The steps before it stay. */
+export function forget(steps: Step[], step: Step) {
+  const at = steps.indexOf(step);
+  if (at >= 0) steps.splice(at, 1);
+}
+
 export interface Changes {
   zones?: MapZone[];
   save: Map<string, Point>;
