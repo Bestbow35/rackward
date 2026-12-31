@@ -3,6 +3,7 @@ package mikrotik
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -48,6 +49,42 @@ var rosRuntime = map[string]bool{
 	"contribution": true,
 }
 
+// menuRuntime are properties that are state in one menu only (elsewhere the name could be a setting): what the menu's GET shows and
+// `/export verbose` doesn't. Without them a busy port or a spanning tree event would be a new version of the configuration.
+var menuRuntime = map[string]map[string]bool{
+	"interface/bridge/port": set("actual-path-cost", "declared-vlan-ids", "designated-bridge-id", "designated-cost", "designated-port-id",
+		"discard-transitions", "edge-port", "edge-port-discovery", "external-fdb-status", "forward-transitions", "forwarding", "host-moves",
+		"hw-offload-group", "internal-root-path-cost", "last-topology-change", "learning", "parent", "point-to-point-port", "port-id",
+		"registered-vlan-ids", "role", "root-path-cost", "sending-rstp", "topology-changes"),
+	"interface/bridge/vlan": set("current-tagged", "current-untagged"),
+	"interface/ethernet":    set("loop-protect-status"),
+	"interface/vlan":        set("loop-protect-status"),
+	"ip/address":            set("actual-interface"),
+	"ip/dhcp-client": set("address", "caps-managers", "cmr-address", "dhcp-server", "gateway", "netmask", "primary-dns", "primary-ntp",
+		"reconfigure-key", "reconfigure-last-counter", "secondary-dns", "secondary-ntp"),
+	"ip/pool": set("available", "total", "used"),
+}
+
+func set(names ...string) map[string]bool {
+	m := make(map[string]bool, len(names))
+	for _, n := range names {
+		m[n] = true
+	}
+	return m
+}
+
+// counterPrefixes start the names of traffic counters, except for the settings in counterLike.
+var (
+	counterPrefixes = []string{"rx-", "tx-", "fp-", "driver-rx-", "driver-tx-"}
+	counterLike     = set("rx-flow-control", "tx-flow-control")
+)
+
+// isState: a property of a menu's item that is state or a counter, not configuration.
+func isState(menu, k string) bool {
+	return rosRuntime[k] || menuRuntime[menu][k] ||
+		!counterLike[k] && slices.ContainsFunc(counterPrefixes, func(p string) bool { return strings.HasPrefix(k, p) })
+}
+
 // secretProps are properties that hold secrets beyond configs.IsSecret: an
 // SNMP community's name is the community string.
 var secretProps = map[string]map[string]bool{"snmp/community": {"name": true}}
@@ -79,7 +116,7 @@ func renderConfig(raw collector.Raw) (string, error) {
 			}
 			keys := make([]string, 0, len(it))
 			for k := range it {
-				if !rosRuntime[k] && !strings.HasPrefix(k, "rx-") && !strings.HasPrefix(k, "tx-") && !strings.HasPrefix(k, "fp-") {
+				if !isState(menu, k) {
 					keys = append(keys, k)
 				}
 			}
