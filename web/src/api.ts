@@ -576,6 +576,7 @@ export type AccountResult = Session & { recovery_code?: string };
 export interface UISettings {
   default_page: string;
   nav: string[] | null; // null = the app's own choice
+  setup_skipped?: string[]; // steps of Get started someone skipped
   own_icon_first?: boolean; // Home cards: the app's own icon before the bundled one (M32)
   /** Home widgets that call internet services are allowed (M34, off by default). */
   internet_widgets?: boolean;

@@ -93,7 +93,7 @@ var auditActions = map[string]auditAction{
 	"POST /api/home/links/identify":          {}, // only reads the page a pasted address opens
 	"PUT /api/home/order":                    {model.LogConfig, "Rearranged the start page"},
 	"POST /api/home/refresh":                 {model.LogTask, "Read the start page's apps again"},
-	"PUT /api/settings":                      {model.LogConfig, "Changed the start page or the sidebar"},
+	"PUT /api/settings":                      {model.LogConfig, "Changed the start page, the sidebar or the setup steps"},
 	"POST /api/notes":                        {model.LogConfig, "Added a note"},
 	"PUT /api/notes/{id}":                    {model.LogConfig, "Changed note {id}"},
 	"POST /api/notes/{id}/reviewed":          {model.LogConfig, "Marked note {id} reviewed"},

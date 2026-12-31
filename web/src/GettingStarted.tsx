@@ -7,10 +7,11 @@ import { errText } from "./HomeDrawer";
 import { tn, tr } from "./i18n";
 import { Icon } from "./Icons";
 import { rich } from "./rich";
-import { progressOf, useSetupState } from "./setup";
+import { progressOf, stepCategory, useSetupState, type SkippableStep } from "./setup";
 import { PageHeader, PageBar } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
+import { useUI } from "./uiSettings";
 
 function Step({
   n,
@@ -19,6 +20,8 @@ function Step({
   children,
   action,
   current,
+  skipped = false,
+  onSkip,
 }: {
   n: number;
   done: boolean;
@@ -26,7 +29,27 @@ function Step({
   children: React.ReactNode;
   action?: React.ReactNode;
   current?: boolean;
+  skipped?: boolean;
+  /** Skip the step, or put it back; none for a step that can't be skipped. */
+  onSkip?: (on: boolean) => void;
 }) {
+  if (skipped)
+    return (
+      <li className="gs-step gs-skipped">
+        <span className="gs-num" aria-hidden="true">
+          –
+        </span>
+        <div className="gs-body">
+          <h3>{title}</h3>
+          <p className="muted small">
+            {tr("Skipped.")}{" "}
+            <button type="button" className="linklike" onClick={() => onSkip?.(false)}>
+              {tr("Put this step back")}
+            </button>
+          </p>
+        </div>
+      </li>
+    );
   return (
     <li className={`gs-step ${done ? "gs-done" : ""} ${current ? "gs-current" : ""}`}>
       <span className="gs-num" aria-hidden="true">
@@ -39,6 +62,13 @@ function Step({
         </h3>
         <div className="gs-text">{children}</div>
         {action && <div className="svc-actions">{action}</div>}
+        {!done && onSkip && (
+          <p className="gs-skip small">
+            <button type="button" className="linklike" onClick={() => onSkip(true)}>
+              {tr("Skip this step")}
+            </button>
+          </p>
+        )}
       </div>
     </li>
   );
@@ -122,6 +152,7 @@ function FindRouter() {
 
 export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedOut: () => void }) {
   const { state, reload } = useSetupState(onLoggedOut, demo);
+  const ui = useUI();
   useEffect(() => {
     const t = window.setInterval(reload, 15000); // a scan finishing ticks step 3
     return () => window.clearInterval(t);
@@ -137,7 +168,10 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
       </div>
     );
   }
-  const p = progressOf(state);
+  const p = progressOf(state, ui.skipped);
+  const skipped = (step: SkippableStep) => !p[step] && ui.skipped.includes(step);
+  const skip = (step: SkippableStep) => (state.demo ? undefined : (on: boolean) => ui.skipStep(step, on));
+  const open = (step: SkippableStep) => !p[step] && !skipped(step);
   const failing = state.sources.filter((s) => s.enabled && s.last_run && !s.last_run.ok);
   const devices = state.sources.reduce((n, s) => n + (s.last_run?.ok ? (s.last_run.counts?.devices ?? 0) : 0), 0);
   const lastScan = state.sources
@@ -145,8 +179,12 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
     .filter((x): x is string => !!x)
     .sort()
     .pop();
-  const current = !p.network ? 1 : !p.servers ? 2 : !p.scanned ? 3 : !p.alerts ? 4 : 0;
-  const hasProxy = state.sources.some((x) => state.kinds.find((k) => k.kind === x.kind)?.category === "proxies");
+  const current = open("network") ? 1 : open("servers") ? 2 : !p.scanned ? 3 : open("alerts") ? 4 : 0;
+  const has = (category: string) => state.sources.some((x) => stepCategory(state, x) === category);
+  // Every source was tried and none could be read: it isn't "reading now".
+  const allFailed = failing.length > 0 && state.sources.every((s) => !s.enabled || s.last_run);
+  // Pi-hole and the like are connected, but nothing that draws the map is.
+  const namesOnly = p.network ? undefined : state.sources.find((x) => x.last_run?.ok && state.kinds.find((k) => k.kind === x.kind)?.category === "network");
 
   return (
     <div className="page">
@@ -161,6 +199,11 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
                 ? tr("All set. Rackward keeps everything below up to date by itself.")
                 : tr("{done} of {total} done · each step ticks itself off once it works", { done: p.done, total: p.total })}
         />
+        {ui.error && (
+          <p className="error" role="alert">
+            {ui.error}
+          </p>
+        )}
         <section className="card gs-intro">
           <p>
             {rich("Rackward learns your network from a few {readOnly} connections, called {sources}: your router or switches, your servers, your NAS. Everything else (the map, cables, VMs, web apps, health, the start page and media) is discovered from them, so the order below matters: the network first, then what runs on it.", {
@@ -178,6 +221,8 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
             n={1}
             done={p.network}
             current={current === 1}
+            skipped={skipped("network")}
+            onSkip={skip("network")}
             title={tr("Connect your network")}
             action={
               !p.network && (
@@ -188,29 +233,38 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
             }
           >
             <p>
-              {rich("Add the device that knows your cables: a {unifi} controller, a {mikrotik} router or switch, or any switch that speaks {snmp}. This draws the map: every device, every port and which cable goes where.", {
-                unifi: <strong>UniFi</strong>,
-                mikrotik: <strong>MikroTik</strong>,
+              {rich("Add your router, your switches or your Wi-Fi controller: {brands} and more, or any switch that speaks {snmp}. This draws the map: your devices, their ports and which cable goes where. Switches know the most about cables, so add those too.", {
+                brands: <strong>UniFi, Omada, MikroTik, Cisco, OpenWrt, OPNsense, pfSense, FRITZ!Box</strong>,
                 snmp: <strong>SNMP</strong>,
               })}
             </p>
+            {namesOnly && (
+              <p className="muted small">
+                {tr("{name} is connected, but it can't draw the map by itself. Add a router or a switch too.", { name: namesOnly.name })}
+              </p>
+            )}
             {(!p.network || state.demo) && <FindRouter />}
           </Step>
           <Step
             n={2}
             done={p.servers}
             current={current === 2}
+            skipped={skipped("servers")}
+            onSkip={skip("servers")}
             title={tr("Add your servers and storage")}
             action={
               !p.servers && (
                 <a className="button primary" href={href({ page: "sources", add: "servers" })}>
-                  {tr("Add Proxmox, TrueNAS, Unraid, Synology, QNAP or UniFi NAS")}
+                  {tr("Add a server or NAS")}
                 </a>
               )
             }
           >
             <p>
-              {rich("Add your {proxmox} hosts and your NAS. Rackward then finds every VM and container, their addresses and the web apps on them, and starts checking those apps (Services), filling your start page (Home) and watching disks and pools (Health).", { proxmox: <strong>Proxmox</strong> })}
+              {rich("Add what your apps run on: {servers} or any Linux machine, and your NAS ({nas}). One is enough to begin. Rackward then finds your VMs, containers and web apps, checks those apps (Services), fills your start page (Home) and watches your disks (Health).", {
+                servers: <strong>Docker, Proxmox, VMware ESXi, Kubernetes</strong>,
+                nas: "TrueNAS, Unraid, Synology, QNAP, UniFi NAS",
+              })}
             </p>
           </Step>
           <Step
@@ -235,6 +289,8 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
               </p>
             ) : state.sources.length === 0 ? (
               <p className="muted">{tr("Starts as soon as you save your first source; it takes about a minute.")}</p>
+            ) : allFailed ? (
+              <p>{tr("Rackward tried, but couldn't read anything yet. It tries again by itself every few minutes, so once you've fixed the problem below, this step ticks itself off.")}</p>
             ) : (
               <p>{tr("Reading your sources now. This takes about a minute; this page updates by itself.")}</p>
             )}
@@ -256,6 +312,8 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
             n={4}
             done={p.alerts}
             current={current === 4}
+            skipped={skipped("alerts")}
+            onSkip={skip("alerts")}
             title={tr("Get told when something breaks")}
             action={
               !p.alerts && (
@@ -283,8 +341,16 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
               <span className="muted">{tr("Needs step 2 first: the apps are found on your servers.")}</span>
             </li>
             <li>
-              <span className={`dot dot-${hasProxy ? "up" : "gone"}`} />{" "}
+              <span className={`dot dot-${has("proxies") ? "up" : "gone"}`} />{" "}
               {rich("{domains}: add your reverse proxy (Nginx Proxy Manager, Caddy, Traefik), Cloudflare Tunnel or Pangolin to see every name and when its certificate expires.", { domains: <a href={href({ page: "sources", add: "proxies" })}>{tr("Domains and certificates")}</a> })}
+            </li>
+            <li>
+              <span className={`dot dot-${has("backups") ? "up" : "gone"}`} />{" "}
+              {rich("{backups}: see what has no recent copy. Proxmox and TrueNAS backups show up by themselves; add Proxmox Backup Server, Duplicati, Kopia, Backrest or UrBackup if you use them.", { backups: <a href={href({ page: "sources", add: "backups" })}>{tr("Backups")}</a> })}
+            </li>
+            <li>
+              <span className={`dot dot-${has("power") ? "up" : "gone"}`} />{" "}
+              {rich("{power}: add a UPS, a smart plug or a server's controller to see what your gear draws, what it costs and what happens in a power cut.", { power: <a href={href({ page: "sources", add: "power" })}>{tr("Power")}</a> })}
             </li>
             <li>
               <span className="dot dot-gone" />{" "}

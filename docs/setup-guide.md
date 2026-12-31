@@ -158,6 +158,8 @@ When you verify an unverified section, update this table.
 
 A new install opens on **Get started**, a checklist that ticks itself off: (1) connect your network (router,
 switches, Wi-Fi controller), (2) add your servers and storage, (3) let the first scan finish, (4) set up alerts.
+A step that isn't for you can be skipped, and put back later. DNS, DHCP and private-network sources (Pi-hole, Kea,
+NetBird, …) don't tick step 1: they give your devices names, but only a router or a switch draws the map.
 Every source on the **Sources** page has these same steps beside its form (what you need, what to do on the
 device, how to tell the access is read-only, common failures). The sections below are the long form, with
 commands to check each access by hand.

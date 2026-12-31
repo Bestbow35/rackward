@@ -5,6 +5,7 @@ import { api, HttpError, type InternetService, type UISettings } from "./api";
 import { t } from "./i18n";
 import { defaultNav, pageInfo, type NavPage } from "./pages";
 import { useCanEdit, viewerMayOpen } from "./role";
+import type { SkippableStep } from "./setup";
 import { insertTab, knownTabs, placeTab, usualOrder } from "./sidebar";
 
 export interface UI {
@@ -23,6 +24,9 @@ export interface UI {
   /** Back to the usual order, keeping the same tabs. */
   sortTabs: () => void;
   resetPinned: () => void;
+  /** Steps of Get started someone skipped. */
+  skipped: string[];
+  skipStep: (step: SkippableStep, on: boolean) => void;
   /** Home cards show the app's own icon before the bundled one (M32). */
   ownIconFirst: boolean;
   setOwnIconFirst: (on: boolean) => void;
@@ -107,6 +111,11 @@ export function UIProvider({ initial, onLoggedOut, children }: {
       },
       sortTabs: () => change({ nav: usualOrder(now()) }),
       resetPinned: () => change({ nav: null }),
+      skipped: settings.setup_skipped ?? [],
+      skipStep: (step, on) => {
+        const rest = (latest.current.setup_skipped ?? []).filter((x) => x !== step);
+        change({ setup_skipped: on ? [...rest, step] : rest });
+      },
       ownIconFirst: !!settings.own_icon_first,
       setOwnIconFirst: (on) => change({ own_icon_first: on }),
       internetWidgets: !!settings.internet_widgets,

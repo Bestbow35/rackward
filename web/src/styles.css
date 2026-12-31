@@ -10314,6 +10314,19 @@ button.map-btn {
 .gs-done .gs-body h3 {
   color: var(--muted);
 }
+.gs-skipped {
+  background: none;
+  border-style: dashed;
+}
+.gs-skipped .gs-body h3 {
+  color: var(--muted);
+}
+.gs-skipped .gs-body p {
+  margin: 0;
+}
+.gs-body .gs-skip {
+  margin: 10px 0 0;
+}
 .gs-text p {
   margin: 0 0 6px;
   line-height: 1.5;
