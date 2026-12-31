@@ -36,7 +36,7 @@ import { useStream } from "./useStream";
 import { TOUCH, useMedia } from "./usePhone";
 import { takeFiles } from "./files";
 import { useCanEdit } from "./role";
-import { isBox, spot } from "./boxView";
+import { isBox, isDin, rails, spot } from "./boxView";
 
 const PX = 48; // pixels per metre at 100 %
 type Mode = "select" | "wall" | "room" | "measure" | "place";
@@ -1141,7 +1141,7 @@ function PlacePanel({
                 return (
                   <li key={`r${r.id}`}>
                     <button className={picked(it) ? "sel" : ""} onClick={() => onPick(it)}>
-                      {r.name} <span className="muted small">{isBox(r) ? `media box, ${r.units} holes` : `${r.units}U rack`}</span>
+                      {r.name} <span className="muted small">{isDin(r) ? rails(r.units) : isBox(r) ? `media box, ${r.units} holes` : `${r.units}U rack`}</span>
                     </button>
                   </li>
                 );

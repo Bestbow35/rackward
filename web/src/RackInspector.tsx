@@ -8,6 +8,7 @@ import { speedText } from "./cables";
 import { tc, tr } from "./i18n";
 import { modelText, onShelf, sideOf, troubleOf, usedUnits } from "./rackView";
 import type { Preset } from "./hardware";
+import { isDin, rails, thingsOn } from "./boxView";
 import { Icon } from "./Icons";
 import { duration, watts } from "./PowerPage";
 import type { Wire, WireEnd } from "./RackCables";
@@ -245,7 +246,7 @@ export function RackOverview({ racks, byId, ups, power, nameOf, onPick }: {
             <li key={r.id}>
               <span>{r.name}</span>
               <span className="muted">
-                {r.form === "box" ? tr("{n} of {total} holes free", { n: r.units - usedUnits(r), total: r.units }) : tr("{n} of {total} U free", { n: r.units - usedUnits(r), total: r.units })}
+                {isDin(r) ? tr("{n} on {rails}", { n: thingsOn(r), rails: rails(r.units) }) : r.form === "box" ? tr("{n} of {total} holes free", { n: r.units - usedUnits(r), total: r.units }) : tr("{n} of {total} U free", { n: r.units - usedUnits(r), total: r.units })}
                 {w && w.meters > 0 ? ` · ${watts(w.watts, w.estimated)}` : ""}
               </span>
             </li>

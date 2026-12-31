@@ -204,7 +204,7 @@ type ShowRack struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`
 	Units int    `json:"units"`
-	Form  string `json:"form,omitempty"` // "box": a media box, sized in holes
+	Form  string `json:"form,omitempty"` // "box": a media box, sized in holes; "din": DIN rails
 }
 
 func (s *server) showcasePage(w http.ResponseWriter, r *http.Request) {

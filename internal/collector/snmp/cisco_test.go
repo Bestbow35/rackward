@@ -1,6 +1,7 @@
 package snmp
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -193,6 +194,42 @@ func TestCiscoGhostPorts(t *testing.T) {
 	s, err := Parse("t", collector.Raw{WalkFile: w.Encode()})
 	if err != nil || len(s.Interfaces) != 10 || s.Devices[0].Model != "CBS350-8P-2G" {
 		t.Fatalf("%v: %d ports, %+v", err, len(s.Interfaces), s.Devices)
+	}
+}
+
+// stratix is what an industrial switch says of itself and its ports: ifIndex → name, and ifOperStatus.
+func stratix(code string, ports map[int]string, oper map[int]int64) Walk {
+	w := Walk{sysDescr: text1("Cisco IOS Software [Dublin], IE3x00 Switch Software (IE3x00-UNIVERSALK9-M), Version 17.12.4, RELEASE SOFTWARE (fc1)"),
+		sysObjectID:             {Type: 'o', Str: ".1.3.6.1.4.1.9.1.2977"},
+		entPhysicalClass + ".1": {Type: 'i', Int: 3}, entPhysicalModelName + ".1": text1(code), entPhysicalMfgName + ".1": text1("Cisco Systems, Inc.")}
+	for n, name := range ports {
+		w[fmt.Sprintf("%s.%d", ifName, n)] = text1(name)
+		w[fmt.Sprintf("%s.%d", ifType, n)] = Value{Type: 'i', Int: 6}
+		w[fmt.Sprintf("%s.%d", ifOperStatus, n)] = Value{Type: 'i', Int: cmp.Or(oper[n], 2)}
+	}
+	return w
+}
+
+// A Stratix is Rockwell Automation's, and keeps its empty cages: they are "not present" beside ports that are. A module
+// with nothing present isn't fitted, and the port to the switch's own apps is no socket (decision 0195).
+func TestStratix(t *testing.T) {
+	w := stratix("1783-MMS10AR", map[int]string{1: "Gi1/1", 2: "Gi1/2", 3: "Gi1/3", 4: "Gi1/4", 5: "Ap1/1", 6: "Gi2/1", 7: "Gi2/2", 8: "Gi3/1", 9: "Gi3/2"},
+		map[int]int64{1: 6, 2: 6, 3: 1, 5: 1, 6: 1, 7: 6, 8: 6, 9: 6})
+	s, err := Parse("t", collector.Raw{WalkFile: w.Encode()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := s.Devices[0]; d.Vendor != "Rockwell Automation" || d.Model != "1783-MMS10AR" || d.OS != "IOS XE" {
+		t.Errorf("switch: %+v", d)
+	}
+	var ports []string
+	for _, i := range s.Interfaces {
+		if i.Kind.IsPhysical() {
+			ports = append(ports, fmt.Sprintf("%d %s", i.PortIndex, i.Name))
+		}
+	}
+	if want := []string{"1 Gi1/1", "2 Gi1/2", "3 Gi1/3", "4 Gi1/4", "5 Gi2/1", "6 Gi2/2"}; !slices.Equal(ports, want) {
+		t.Errorf("ports %q", ports)
 	}
 }
 

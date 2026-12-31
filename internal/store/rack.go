@@ -19,6 +19,11 @@ import (
 // numbered holes of the backboard, hole 1 lowest. An item there lies flat or
 // stands upright, at the left, middle or right, and takes one to three thirds of
 // the box's width: what takes different thirds can share holes.
+//
+// DIN rails on a wall or in a control panel (decision 0195) are a rack of the
+// form "din": its units are the rails, rail 1 lowest. Each rail is there from the
+// start as an item of the kind "shelf" that can't be moved away or removed, and
+// what is clipped on it stands on that shelf.
 
 // MaxRackUnits is the tallest rack that can be drawn.
 const MaxRackUnits = 60
@@ -33,6 +38,15 @@ var RackItemKinds = []string{"server", "storage", "switch", "router", "patch", "
 
 // BoxForm is the Form of a media box. Its Units are holes, at most MaxRackUnits.
 const BoxForm = "box"
+
+// DINForm is the Form of DIN rails. Its Units are rails, at most MaxRails.
+const DINForm = "din"
+
+// MaxRails is the most DIN rails one drawing has.
+const MaxRails = 12
+
+// railPreset is how a DIN rail is drawn (web/src/hardware.ts).
+const railPreset = "din-rail"
 
 // BoxMounts are the ways an item sits in a media box: lying flat, or upright.
 var BoxMounts = []string{"", "upright"}
@@ -64,15 +78,29 @@ type Rack struct {
 	Name  string     `json:"name"`
 	Units int        `json:"units"`
 	Width int        `json:"width"`          // of a rack; a box ignores it
-	Form  string     `json:"form,omitempty"` // "" = a rack, "box" = a media box
+	Form  string     `json:"form,omitempty"` // "" = a rack, "box" = a media box, "din" = DIN rails
 	Items []RackItem `json:"items"`
 }
 
 // Box reports a media box.
 func (r Rack) Box() bool { return r.Form == BoxForm }
 
-// Where says where an item is: "U4", "U4–U5", or in a box "holes 1–9, left side".
+// DIN reports DIN rails.
+func (r Rack) DIN() bool { return r.Form == DINForm }
+
+// Spot is where an item is in short: "U4", or as Where says it when that isn't counted in U.
+func (r Rack) Spot(it RackItem) string {
+	if r.Form == "" {
+		return fmt.Sprintf("U%d", it.Position)
+	}
+	return r.Where(it)
+}
+
+// Where says where an item is: "U4", "U4–U5", in a box "holes 1–9, left side", or on DIN rails "rail 2".
 func (r Rack) Where(it RackItem) string {
+	if r.DIN() {
+		return fmt.Sprintf("rail %d", it.Position)
+	}
 	top := it.Position + it.Height - 1
 	if !r.Box() {
 		if it.Height > 1 {
@@ -225,6 +253,48 @@ func (s *Store) AddBox(ctx context.Context, name string, holes int) (int64, erro
 	return s.addRack(ctx, name, holes, RackWidths[0], BoxForm)
 }
 
+// AddDIN draws a wall or control panel with that many empty DIN rails and returns its ID.
+func (s *Store) AddDIN(ctx context.Context, name string, rails int) (int64, error) {
+	if rails < 1 || rails > MaxRails {
+		return 0, errRails
+	}
+	name, err := cleanRack(name, rails, RackWidths[0])
+	if err != nil {
+		return 0, err
+	}
+	return s.addRack(ctx, name, rails, RackWidths[0], DINForm)
+}
+
+var errRails = fmt.Errorf("%w: 1 to %d rails", ErrInvalid, MaxRails)
+
+// layRails gives a DIN drawing its rails: it adds the missing ones and takes away the empty ones past the last.
+func layRails(ctx context.Context, tx *sql.Tx, id int64, units int) error {
+	var full sql.NullInt64
+	if err := tx.QueryRowContext(ctx, `SELECT max(position) FROM rack_item WHERE rack_id = ? AND shelf_id IS NOT NULL`, id).Scan(&full); err != nil {
+		return err
+	}
+	if full.Valid && int(full.Int64) > units {
+		return fmt.Errorf("%w: something is clipped on rail %d; move it before removing that rail", ErrConflict, full.Int64)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM rack_item WHERE rack_id = ? AND position > ?`, id, units); err != nil {
+		return err
+	}
+	for rail := 1; rail <= units; rail++ {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO rack_item (rack_id, kind, label, model, preset, ports, position, height, slot, side, depth)
+			SELECT ?, 'shelf', '', '', ?, 0, ?, 1, 0, 'front', '' WHERE NOT EXISTS (SELECT 1 FROM rack_item WHERE rack_id = ? AND shelf_id IS NULL AND position = ?)`,
+			id, railPreset, rail, id, rail); err != nil {
+			return fmt.Errorf("store: add rail: %w", err)
+		}
+	}
+	return nil
+}
+
+func rackForm(ctx context.Context, tx *sql.Tx, id int64) (string, error) {
+	var form string
+	err := tx.QueryRowContext(ctx, `SELECT form FROM rack WHERE id = ?`, id).Scan(&form)
+	return form, err
+}
+
 func (s *Store) addRack(ctx context.Context, name string, units, width int, form string) (int64, error) {
 	var id int64
 	err := s.rackChange(ctx, func(tx *sql.Tx) (string, string, error) {
@@ -232,7 +302,9 @@ func (s *Store) addRack(ctx context.Context, name string, units, width int, form
 		if err != nil {
 			return "", "", rackConflict(fmt.Errorf("store: add rack: %w", err), name)
 		}
-		id, err = res.LastInsertId()
+		if id, err = res.LastInsertId(); err == nil && form == DINForm {
+			err = layRails(ctx, tx, id, units)
+		}
 		return "Added " + name, "", err
 	})
 	return id, err
@@ -251,6 +323,14 @@ func (s *Store) UpdateRack(ctx context.Context, id int64, name string, units, wi
 				return "", "", ErrNotFound
 			}
 			return "", "", err
+		}
+		if form == DINForm {
+			if units > MaxRails {
+				return "", "", errRails
+			}
+			if err := layRails(ctx, tx, id, units); err != nil {
+				return "", "", err
+			}
 		}
 		var top sql.NullInt64
 		if err := tx.QueryRowContext(ctx, `SELECT max(position + height - 1) FROM rack_item WHERE rack_id = ?`, id).Scan(&top); err != nil {
@@ -297,6 +377,9 @@ func checkSpace(ctx context.Context, tx *sql.Tx, id int64, it *RackItem) error {
 			return fmt.Errorf("%w: no such rack", ErrInvalid)
 		}
 		return err
+	}
+	if r.DIN() && (it.Kind != "shelf" || it.Preset != railPreset || it.Height != 1) {
+		return fmt.Errorf("%w: in %s things are clipped on a rail: choose which one", ErrInvalid, r.Name)
 	}
 	if err := settleForm(r, it); err != nil {
 		return err
@@ -507,6 +590,9 @@ func (s *Store) AddRackItem(ctx context.Context, it RackItem) (int64, error) {
 		if err := checkDevice(ctx, tx, it.DeviceID, 0); err != nil {
 			return "", "", err
 		}
+		if err := oneMoreRail(ctx, tx, it); err != nil {
+			return "", "", err
+		}
 		if err := place(ctx, tx, 0, &it); err != nil {
 			return "", "", err
 		}
@@ -545,6 +631,9 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 		if err := checkDevice(ctx, tx, it.DeviceID, id); err != nil {
 			return "", "", err
 		}
+		if err := keepsRail(ctx, tx, was, it); err != nil {
+			return "", "", err
+		}
 		if err := place(ctx, tx, id, &it); err != nil {
 			return "", "", err
 		}
@@ -581,12 +670,44 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 
 func rackItem(ctx context.Context, tx *sql.Tx, id int64) (RackItem, error) {
 	it := RackItem{ID: id}
-	err := tx.QueryRowContext(ctx, `SELECT rack_id, kind, position, height, coalesce(shelf_id, 0), slot, side, depth, mount, across, cols, edge FROM rack_item WHERE id = ?`, id).
-		Scan(&it.RackID, &it.Kind, &it.Position, &it.Height, &it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Mount, &it.Across, &it.Cols, &it.Edge)
+	err := tx.QueryRowContext(ctx, `SELECT rack_id, kind, preset, position, height, coalesce(shelf_id, 0), slot, side, depth, mount, across, cols, edge FROM rack_item WHERE id = ?`, id).
+		Scan(&it.RackID, &it.Kind, &it.Preset, &it.Position, &it.Height, &it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Mount, &it.Across, &it.Cols, &it.Edge)
 	if errors.Is(err, sql.ErrNoRows) {
 		return it, ErrNotFound
 	}
 	return it, err
+}
+
+// oneMoreRail refuses a rail added by hand to DIN rails: how many there are is said by the drawing itself.
+func oneMoreRail(ctx context.Context, tx *sql.Tx, it RackItem) error {
+	if it.ShelfID != 0 || it.Preset != railPreset {
+		return nil
+	}
+	form, err := rackForm(ctx, tx, it.RackID)
+	switch {
+	case errors.Is(err, sql.ErrNoRows): // checkSpace says so
+		return nil
+	case err == nil && form == DINForm:
+		return errRailStays
+	}
+	return err
+}
+
+var errRailStays = fmt.Errorf("%w: a wall's rails are part of it: change how many rails it has instead", ErrInvalid)
+
+// keepsRail refuses to move a wall's rail away, or to make something else of it.
+func keepsRail(ctx context.Context, tx *sql.Tx, was, it RackItem) error {
+	if was.ShelfID != 0 {
+		return nil
+	}
+	form, err := rackForm(ctx, tx, was.RackID)
+	if err != nil || form != DINForm {
+		return err
+	}
+	if it.ShelfID != 0 || it.RackID != was.RackID || it.Position != was.Position || it.Kind != was.Kind || it.Preset != was.Preset {
+		return errRailStays
+	}
+	return nil
 }
 
 // carryShelf gives everything on a shelf the shelf's place.
@@ -616,11 +737,18 @@ func (s *Store) SwapRackItems(ctx context.Context, a, b int64) error {
 		if lo.Position > hi.Position {
 			lo, hi = hi, lo
 		}
-		var boxes int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM rack WHERE id IN (?, ?) AND form = ?`, x.RackID, y.RackID, BoxForm).Scan(&boxes); err != nil {
+		fx, err := rackForm(ctx, tx, x.RackID)
+		if err != nil {
 			return "", "", err
 		}
-		if x.RackID != y.RackID && boxes == 1 {
+		fy, err := rackForm(ctx, tx, y.RackID)
+		if err != nil {
+			return "", "", err
+		}
+		switch {
+		case x.RackID != y.RackID && (fx == DINForm || fy == DINForm):
+			return "", "", errRailStays
+		case fx != fy:
 			return "", "", fmt.Errorf("%w: a media box is counted in holes, a rack in U: move them one at a time", ErrInvalid)
 		}
 		if x.RackID == y.RackID && x.Side == y.Side && x.Across == y.Across && lo.Position+lo.Height == hi.Position {
@@ -662,6 +790,11 @@ func (s *Store) DeleteRackItem(ctx context.Context, id int64) error {
 		was, err := rackItem(ctx, tx, id)
 		if err != nil {
 			return "", "", err
+		}
+		if form, err := rackForm(ctx, tx, was.RackID); err != nil {
+			return "", "", err
+		} else if form == DINForm && was.ShelfID == 0 {
+			return "", "", errRailStays
 		}
 		name, err := itemName(ctx, tx, id)
 		if err != nil {

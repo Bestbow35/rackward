@@ -29,6 +29,8 @@ import { BundleEdgeView, LinkEdgeView, look, MgmtEdgeView, WifiEdgeView } from "
 import { buildEdges, foldEdge, midText, wifiEdges, type BundleEdge, type BundleEdgeData, type JoinEdge, type LinkEdge, type MapEdge } from "./edges";
 import { routeCables, type BundleRoute, type Route } from "./cableRoutes";
 import { frontOf, frontRooms, plugInto, HEAD_H, type Front } from "./front";
+import { faceOf, fullSize, panelFront, panelPlug, panelRooms, type Face } from "./panelFront";
+import { gearLibrary, loadGear, useGear, type GearLibrary } from "./gear";
 import { CoveredPorts, FrontDefs } from "./FrontView";
 import { folded, foldClients, type Fold } from "./fold";
 import { rich } from "./rich";
@@ -297,6 +299,7 @@ const frontKinds = new Set(["router", "switch", "unmanaged"]);
 async function readFaces(t: Topo, was: Map<string, Ports>, servers: boolean): Promise<Map<string, Ports>> {
   const ids = t.nodes.filter((n) => (frontKinds.has(n.kind) && canFront(n)) || (servers && n.kind === "server" && n.guests?.total && !n.bmc_of)).map((n) => n.id);
   const read = await Promise.all(ids.map((id) => api.ports(id).catch(() => undefined)));
+  if (read.some((p) => p?.faceplate?.drawn)) await loadGear().catch(() => undefined); // their fronts are in it
   return new Map(
     ids.flatMap((id, i) => {
       const old = was.get(id);
@@ -456,10 +459,21 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const h = NODE_H + detailsHeight(lists, card) + added;
     return { w: card?.w ?? NODE_W, h: panel && card?.h ? Math.min(h, Math.max(card.h, 214)) : h };
   }, []);
-  const extra = useCallback((id: string) => sizeOf(id).h - NODE_H, [sizeOf]);
+  // A model's real front is much taller than a card (decision 0195): what is placed leaves room for it.
+  const drawnOf = (id: string) => {
+    const of = showFrontsRef.current ? facesRef.current.get(id) : undefined;
+    return of && frontKinds.has(of.kind) ? faceOf(of, gearLibrary()) : null;
+  };
+  const extra = useCallback((id: string) => {
+    const face = drawnOf(id);
+    return Math.max(sizeOf(id).h, face ? fullSize(face).h : 0) - NODE_H;
+  }, [sizeOf]);
+  const roomOf = useCallback((id: string) => ({ w: sizeOf(id).w, h: NODE_H + extra(id) }), [sizeOf, extra]);
   // A front, or a card that was made wider, is set out over several columns.
   const span = (id: string) => {
     const of = showFrontsRef.current ? facesRef.current.get(id) : undefined;
+    const face = drawnOf(id);
+    if (face) return spanOf(fullSize(face).w);
     return of && frontKinds.has(of.kind) && (frontOf(of)?.w ?? 0) > NODE_W + 20 ? 2 : spanOf(sizeOf(id).w);
   };
   const [query, setQuery] = useState("");
@@ -711,7 +725,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     }
     const here = new Set(base.map((n) => n.id));
     const fresh = placeNew(base, [...joins(t), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), placed, extra, span, (id) => sizeOf(id).w);
-    avoidZones(fresh, t.zones, placed, sizeOf);
+    avoidZones(fresh, t.zones, placed, roomOf);
     savePositions(fresh);
     // A pinned Wi-Fi device whose access point has changed since it was put there is let go: it is
     // placed under the new one. One pinned before the access point was recorded is recorded now.
@@ -748,7 +762,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       };
       setTimeout(() => open(0), 60);
     }
-  }, [handleAuthError, savePositions, setNodes, takeInventory, extra, sizeOf, edits]);
+  }, [handleAuthError, savePositions, setNodes, takeInventory, extra, sizeOf, roomOf, edits]);
 
   loadRef.current = load;
 
@@ -919,33 +933,44 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   }, [topo]);
   // Routers and switches as the hardware they are (decision 0120): each as wide as the room beside it allows. Worked out
   // again when a drag ends, not during it.
-  const lastFronts = useRef(new Map<string, { of: Ports; w: number; front: Front; x: number }>());
+  const { lib } = useGear(useMemo(() => [...faces.values()].some((p) => p.faceplate?.drawn), [faces]));
+  const lastFronts = useRef(new Map<string, { of: Ports; w: number; h?: number; lib: GearLibrary; front: Front; x: number }>());
   const fronts = useMemo(() => {
     if (dragging) return lastFronts.current;
     const next: typeof lastFronts.current = new Map();
     if (showFronts) {
       const want = new Map<string, number>();
       const cards = new Map<string, Box>();
+      const drawn = new Map<string, Face>();
       for (const n of nodes) {
         const d = n.data.device;
         cards.set(n.id, { ...n.position, ...(isPill(n) ? PILL : sizeOf(n.id)) });
         const of = faces.get(n.id);
-        const w = of && frontKinds.has(d.kind) && canFront(d) && !onWiFi.has(n.id) ? frontOf(of)?.w : undefined;
-        if (w) want.set(n.id, w);
+        if (!of || !frontKinds.has(d.kind) || !canFront(d) || onWiFi.has(n.id)) continue;
+        const face = faceOf(of, lib);
+        const w = face ? undefined : frontOf(of)?.w;
+        if (face) drawn.set(n.id, face);
+        else if (w) want.set(n.id, w);
+      }
+      const rooms = panelRooms(cards, drawn, want);
+      for (const [id, r] of rooms) {
+        want.set(id, r.w);
+        cards.set(id, { ...cards.get(id)!, h: r.h });
       }
       for (const [id, r] of frontRooms(cards, want)) {
         const of = faces.get(id)!;
         const x = Math.round(r.x - cards.get(id)!.x);
         const w = Math.round(r.w);
         const was = lastFronts.current.get(id);
-        const same = was && was.of === of && was.w === w;
-        const front = same ? was.front : frontOf(of, w);
-        if (front) next.set(id, same && was.x === x ? was : { of, w, front, x });
+        const h = rooms.get(id)?.h;
+        const same = was && was.of === of && was.w === w && was.h === h && was.lib === lib;
+        const front = same ? was.front : h ? panelFront(drawn.get(id)!, w, h) : frontOf(of, w);
+        if (front) next.set(id, same && was.x === x ? was : { of, w, h, lib, front, x });
       }
     }
     lastFronts.current = next;
     return next;
-  }, [nodes, faces, showFronts, dragging, details, showDetails, onWiFi, topo, sizeOf]);
+  }, [nodes, faces, showFronts, dragging, details, showDetails, onWiFi, topo, sizeOf, lib]);
   const cardOf = useMemo(() => new Map((topo?.nodes ?? []).flatMap((n) => (n.card ? [[n.id, n.card] as const] : []))), [topo]);
   const deviceCards = useMemo(
     () =>
@@ -1233,7 +1258,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       if (panel && box) return serverPlug(panel, links, box.w, box.h);
       const h = hw.get(id);
       const names = links.flatMap((l) => [l.a, l.b].filter((x) => x.device_id === id && x.interface).map((x) => x.interface));
-      const [bottom, top] = h ? [plugInto(h.f, names, "bottom", h.text), plugInto(h.f, names, "top", h.text)] : [];
+      const into = h?.f.panel ? panelPlug : plugInto;
+      const [bottom, top] = h ? [into(h.f, names, "bottom", h.text), into(h.f, names, "top", h.text)] : [];
       return bottom && top ? { bottom, top } : undefined;
     };
     const compact = new Set(topo?.nodes.filter((n) => compactKinds.has(n.kind) || n.wifi_only).map((n) => n.id));
@@ -1679,7 +1705,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         if (zones.tree.owner.has(n.id)) ps.set(n.id, n.position);
         if (isPill(n)) pills.add(n.id);
       }
-      avoidZones(ps, topo.zones, ps, (id) => pills.has(id) ? PILL : sizeOf(id), zones.wifi, parents);
+      avoidZones(ps, topo.zones, ps, (id) => pills.has(id) ? PILL : roomOf(id), zones.wifi, parents);
     }
     // The Wi-Fi groups keep their grids and go under their own access points (decision 0059).
     const groups = groupsUnder(topo, ps, sizeOf, zones.tree.owner);

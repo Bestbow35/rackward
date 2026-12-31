@@ -83,6 +83,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - Media boxes (migration `00075`, decision 0154): a `rack` with `form = 'box'`, whose units are the numbered holes of its
   backboard. Its items also have `mount` ('' flat, `upright`), `across` (`left` / '' middle / `right`), `cols` (thirds of the
   width, 1–3) and `edge` (where the ports face). Items share holes when their thirds differ.
+- DIN rails (migration `00091`, decision 0195): a `rack` with `form = 'din'`, whose units are the rails (at most `MaxRails`). Each rail is a `rack_item` of the
+  kind `shelf` with the preset `din-rail`, made and removed with the rack's size only; what is clipped on it has it as `shelf_id`.
 - Racks (`rack.go`, migrations `00012` + `00013`, decision 0019): `rack(id, name, units, width 19|10)` and
   `rack_item(rack_id, kind, device_id NULL, label, model, preset, ports, position, height)`, written **only** by the API
   (`AddRack`, `UpdateRack`, `DeleteRack`, `AddRackItem`, `UpdateRackItem`, `DeleteRackItem`); discovery never touches them.

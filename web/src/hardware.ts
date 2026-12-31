@@ -22,7 +22,7 @@ export type Look =
   | { t: "kvm" }
   | { t: "console" } // folding LCD keyboard drawer
   | { t: "monitor" } // fixed rack-mount screen
-  | { t: "shelf"; holds?: "minipc" | "pi" | "desktop" }
+  | { t: "shelf"; holds?: "minipc" | "pi" | "desktop" | "din" }
   | { t: "pi" } // Raspberry Pi mount
   | { t: "brush" }
   | { t: "dring" }
@@ -231,7 +231,10 @@ export const presets: Preset[] = [
   { id: "mini-nas", name: tr("10″ NAS (4 bays on a shelf)"), category: "mini", kind: "storage", height: 2, width: 10, look: { t: "server", bays: 4, bay: "lff", style: "generic" } },
 ];
 
-export const presetById = new Map(presets.map((p) => [p.id, p]));
+/** A rail of a wall with DIN rails (decision 0195): it comes with the wall, so it isn't among the choices. */
+export const dinRail: Preset = { id: "din-rail", name: "DIN rail", category: "other", kind: "shelf", height: 1, width: 0, look: { t: "shelf", holds: "din" } };
+
+export const presetById = new Map([...presets, dinRail].map((p) => [p.id, p]));
 
 /** Fits a rack of this width? */
 export function fitsWidth(p: Preset, width: number): boolean {

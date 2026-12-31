@@ -11,6 +11,7 @@ import { tc, tr } from "./i18n";
 import { noDataText } from "./status";
 import { cablePorts, formatSpeed, midText, portText, type BundleEdge, type LinkEdge, type LinkEdgeData, type MgmtEdge, type WifiEdge } from "./edges";
 import { bandText, originText, qualityText, rateText, signalColor, signalText } from "./wifi";
+import { PortTag } from "./FrontView";
 import { Icon } from "./Icons";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
 import { anchor, exit } from "./cableRoutes";
@@ -89,11 +90,16 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
                 </g>
               );
             })}
-            {[pa?.num, pb?.num].map((n, i) => n && (
+            {[pa?.num, pb?.num].map((n, i) => n && !n.tag && (
               <text key={`n${i}`} x={n.x} y={n.y} textAnchor="middle" fontSize={7} fill={n.light ? "#1d232b" : "#e8edf3"}>
                 {n.text}
               </text>
             ))}
+          </svg>
+        )}
+        {(pa?.num?.tag || pb?.num?.tag) && (
+          <svg className={`edge-plug tags ${lit ? "lit" : ""} ${faint ? "faint" : ""}`} width="1" height="1" aria-hidden="true">
+            {[pa?.num, pb?.num].map((n, i) => n?.tag && <PortTag key={i} x={n.x} y={n.y} text={n.text} {...n.tag} />)}
           </svg>
         )}
         {data.tip && (

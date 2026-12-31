@@ -1,0 +1,102 @@
+brand: Rockwell Automation
+model: 1783-HMS4SG8EG4CGN
+name: Allen-Bradley Stratix 5400, 16 ports
+category: network
+kind: switch
+netbox: rockwell-automation-1783-hms4sg8eg4cgn
+look: grey desk
+u: 0
+mm: [155.4, 130.3, 155.4]
+mount: din
+watts: 40
+front:
+  checked: true
+  groups:
+    - {type: sfp, speed: 1G, count: 4, rows: 4, start: 1, shared: true}
+    - {type: sfp, speed: 1G, count: 4, rows: 4, start: 5, names: "Gi1/{n}", below: true}
+    - {type: rj45, speed: 1G, count: 4, rows: 2, order: sequential, start: 1, names: "Gi1/{n}"}
+    - {type: rj45, speed: 1G, poe: poe+, count: 8, rows: 4, order: sequential, start: 9, names: "Gi1/{n}", below: true}
+    - {type: console-rj45}
+    - {type: console-usb, below: true}
+    - {type: card, label: SD, below: true}
+    - {type: dc, count: 2, rows: 2, labels: [Pwr A, Pwr B]}
+panel:
+  color: "#b2b2a8"
+  radius: 3
+  lamp: arrow
+  sockets:
+    - {of: [s1-s4], at: [20.1, 7.9], size: [10.7, 58.6], num: [[38.2, 15.5], [38.2, 29.8], [38.2, 44.6], [38.2, 59.3]], lamps: [[35.3, 15.5], [35.3, 29.8], [35.3, 44.6], [35.3, 59.3]]}
+    - {of: [s5-s8], at: [20.1, 80.1], size: [10.7, 58.3], num: [[38.9, 87.9], [38.9, 102.4], [38.9, 116.7], [38.9, 131]], lamps: [[35.7, 87.9], [35.7, 102.4], [35.7, 116.7], [35.7, 131]]}
+    - {of: [p1-p4], at: [58.6, 30], size: [25.8, 31.5], cols: 2, turn: out, num: [[56.1, 37.2], [91.1, 43.1], [56.1, 48.8], [91.1, 54.9]], lamps: [[87.6, 37.2], [87.4, 43.1], [87.6, 48.8], [87.4, 54.9]]}
+    - {of: [p5-p8], at: [58.6, 76.1], size: [25.8, 31.5], cols: 2, turn: out, num: [[56.8, 83.3], [91.1, 89.2], [56.8, 95], [91.1, 101]], lamps: [[87.6, 83.3], [87.4, 89.2], [87.6, 95], [87.4, 101]]}
+    - {of: [p9-p12], at: [58.6, 110.8], size: [25.8, 31.5], cols: 2, turn: out, num: [[56.6, 118], [91.1, 123.9], [56.6, 129.6], [91.1, 135.7]], lamps: [[87.6, 118], [87.4, 123.9], [87.6, 129.6], [87.4, 135.7]]}
+    - {of: [c1], at: [116.2, 17.2], size: [11.6, 15.8], turn: left}
+    - {of: [c2], at: [97.5, 34.5], size: [26.1, 12]}
+    - {of: [d1], at: [115, 60.6], size: [9, 44.3]}
+    - {of: [in1], at: [128.8, 34.2], size: [14.1, 23.1]}
+    - {of: [in2], at: [128.8, 67], size: [14.1, 21.4]}
+  marks:
+    - {draw: text, at: [131.6, 7.2], text: Allen-Bradley, size: [38.9, 4.6], bold: true, italic: true}
+    - {draw: text, at: [124.3, 13.1], text: Stratix, size: [15.6, 3.4], bold: true}
+    - {draw: text, at: [137.2, 13.1], text: "5400", size: [9.3, 3.4]}
+    - {draw: line, path: M18.6 4.7H41.7Q43 4.7 43 6.1V26.1Q43 28.1 45 28.1H92.1Q93.4 28.1 93.4 29.5V68.5Q93.4 69.9 92.1 69.9H18.6Q17.2 69.9 17.2 68.5V6.1Q17.2 4.7 18.6 4.7Z}
+    - {draw: line, path: M93.6 88.4V76.1H53.6V107.6H93.6V95.8}
+    - {draw: line, path: M93.6 122.9V111H53.6V142.1H93.6V130.5}
+    - {draw: text, at: [93.4, 92.1], text: PoE, turn: -90}
+    - {draw: text, at: [93.4, 126.6], text: PoE, turn: -90}
+    - {draw: text, at: [59.1, 17.3], text: Speed, turn: -90}
+    - {draw: lamp, at: [57.9, 22.1], size: [2.3, 2.7]}
+    - {draw: text, at: [62.8, 17.2], text: Duplex, turn: -90}
+    - {draw: lamp, at: [61.6, 22.1], size: [2.3, 2.7]}
+    - {draw: text, at: [66.5, 18.5], text: PRP, turn: -90}
+    - {draw: lamp, at: [65.3, 22.1], size: [2.3, 2.7]}
+    - {draw: text, at: [70.3, 18.5], text: DLR, turn: -90}
+    - {draw: lamp, at: [69.2, 22.1], size: [2.3, 2.7]}
+    - {draw: text, at: [74, 18.5], text: PoE, turn: -90}
+    - {draw: lamp, at: [72.8, 22.1], size: [2.3, 2.7]}
+    - {draw: button, at: [80.2, 22.9], size: [4.4, 4.4]}
+    - {draw: text, at: [87.9, 21.2], text: Display}
+    - {draw: text, at: [87.9, 24.1], text: Mode}
+    - {draw: text, at: [110.2, 32], text: Console}
+    - {draw: text, at: [114.7, 51.2], text: Express}
+    - {draw: text, at: [114.7, 54], text: Setup}
+    - {draw: hole, at: [121.7, 52.5], size: [1.8, 1.8]}
+    - {draw: warn, at: [103, 59.3], size: [6.4, 6.4]}
+    - {draw: text, at: [146.5, 39.1], text: "DC −"}
+    - {draw: text, at: [147, 46.3], text: Pwr A}
+    - {draw: text, at: [146.5, 53.9], text: "DC +"}
+    - {draw: text, at: [146.2, 70.2], text: "DC −"}
+    - {draw: text, at: [146.9, 77.8], text: Pwr B}
+    - {draw: text, at: [146.4, 85.2], text: "DC +"}
+    - {draw: line, path: M135.6 57.2V62.3H126.6V101.2H129.4}
+    - {draw: line, path: M136.8 88.4V98.8}
+    - {draw: led, at: [131.6, 101.2]}
+    - {draw: led, at: [136.6, 101.2]}
+    - {draw: text, at: [109.3, 67.9], text: Setup, from: end}
+    - {draw: lamp, at: [111.2, 66.3], size: [2.3, 3]}
+    - {draw: text, at: [109.3, 73.4], text: EIP Net, from: end}
+    - {draw: lamp, at: [111.2, 71.9], size: [2.3, 3]}
+    - {draw: text, at: [109.3, 79.1], text: EIP Mod, from: end}
+    - {draw: lamp, at: [111.2, 77.6], size: [2.3, 3]}
+    - {draw: text, at: [109.3, 84.7], text: IN1, from: end}
+    - {draw: lamp, at: [111.2, 83.2], size: [2.3, 3]}
+    - {draw: text, at: [109.3, 90.2], text: IN2, from: end}
+    - {draw: lamp, at: [111.2, 88.7], size: [2.3, 3]}
+    - {draw: text, at: [109.3, 95.8], text: OUT, from: end}
+    - {draw: lamp, at: [111.2, 94.3], size: [2.3, 3]}
+    - {draw: line, path: M103.8 82.5H100.6V86.7}
+    - {draw: line, path: M100.6 96.1V98.2H103.8}
+    - {draw: text, at: [100.3, 91.4], text: Alarm, turn: -90}
+    - {draw: terminal, at: [116.9, 105.7], size: [9.5, 34], poles: 6}
+    - {draw: text, at: [114.4, 113.3], text: "┤├", from: end}
+    - {draw: text, at: [114.4, 117.2], text: Com, from: end}
+    - {draw: text, at: [114.4, 120.9], text: "┤/├", from: end}
+    - {draw: text, at: [114.4, 124.8], text: IN2, from: end}
+    - {draw: text, at: [114.4, 129], text: Ref, from: end}
+    - {draw: text, at: [114.4, 132.5], text: IN1, from: end}
+    - {draw: plate, at: [129.1, 118.9], size: [7, 24.1], points: [[132.6, 125.1], [132.6, 137.4]]}
+    - {draw: earth, at: [144.9, 131], size: [5.6, 5.6]}
+    - {draw: badge, at: [140.2, 105.2], size: [9.2, 7.7]}
+    - {draw: text, at: [132.5, 150.7], text: "1783-HMS4SG8EG4CGN", size: [31.8, 3.3]}
+source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+seen: photo

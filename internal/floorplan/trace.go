@@ -189,11 +189,7 @@ func (t *tracer) itemName(it *store.RackItem) string {
 func (t *tracer) where(it *store.RackItem) string {
 	name := t.itemName(it)
 	if r := t.racks[it.RackID]; r != nil {
-		spot := fmt.Sprintf("U%d", it.Position)
-		if r.Box() {
-			spot = r.Where(*it)
-		}
-		return fmt.Sprintf("%s (%s, %s)", name, r.Name, spot)
+		return fmt.Sprintf("%s (%s, %s)", name, r.Name, r.Spot(*it))
 	}
 	return name
 }

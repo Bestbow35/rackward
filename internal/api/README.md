@@ -135,6 +135,7 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   Decision 0154: `POST /api/racks` takes `form: "box"` (a media box of `units` holes; fixed afterwards), and its items
   take `mount` (`""` flat | `upright`), `across` (`left` | `""` middle |
   `right`), `cols` (1–3 thirds of the width; 0 = two flat, one upright) and `edge`. A box item's `position` is its lowest hole, `height` the holes it covers.
+  Decision 0195: `form: "din"` is `units` DIN rails (1–12). The rails come as its items; clip something on one with `shelf_id`.
   Decision 0111: items also take `shelf_id`, `slot`, `side`, `depth`; `POST /api/rack-items/{id}/swap` (`{with}`);
   `GET /api/racks` adds `undo` (`{id, what, at}` or null) and `POST /api/racks/undo` (`{id}`, 409 when the racks changed since).
   Cables: `GET /api/racks` adds `cables`, `colors`, `media`; `POST /api/rack-cables` (`{a_item, a_port, b_item?, b_port?,

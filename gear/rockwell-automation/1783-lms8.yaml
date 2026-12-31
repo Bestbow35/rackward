@@ -1,0 +1,38 @@
+brand: Rockwell Automation
+model: 1783-LMS8
+name: Allen-Bradley Stratix 2500, 8 ports
+category: network
+kind: switch
+look: grey desk
+u: 0
+mm: [45.7, 115, 127]
+mount: din
+watts: 5.3
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 100M, count: 8, rows: 4, order: sequential}
+panel:
+  color: "#c2c7c1"
+  radius: 3
+  sockets:
+    - {of: [p1-p8], at: [9.9, 12.2], size: [26.1, 65.5], cols: 2, turn: out, color: "#857874", num: [[6.2, 20.8], [40.2, 20.8], [6.2, 37.1], [40.2, 37.1], [6.2, 53.3], [40.2, 53.3], [6.2, 69.1], [40.2, 69.1]]}
+  marks:
+    - {draw: text, at: [26.6, 5.1], text: Allen-Bradley, size: [27.8, 4.4], bold: true, italic: true}
+    - {draw: text, at: [34.3, 9.9], text: Stratix 2500, size: [12.1, 3]}
+    - {draw: warn, at: [36, 91.7], size: [8, 8]}
+    - {draw: text, at: [14.4, 104.9], text: EXPRESS, size: [0, 1.9]}
+    - {draw: text, at: [14.4, 107], text: SETUP, size: [0, 1.9]}
+    - {draw: hole, at: [14.2, 109.7], size: [1.8, 1.8]}
+    - {draw: text, at: [12.7, 113.5], text: EIP, size: [0, 1.9]}
+    - {draw: text, at: [12.7, 115.5], text: Mod, size: [0, 1.9]}
+    - {draw: text, at: [17.7, 113.5], text: EIP, size: [0, 1.9]}
+    - {draw: text, at: [17.7, 115.5], text: Net, size: [0, 1.9]}
+    - {draw: text, at: [22.8, 114.8], text: Setup, size: [0, 1.9]}
+    - {draw: led, at: [12.7, 117.8]}
+    - {draw: led, at: [17.7, 117.8]}
+    - {draw: led, at: [22.8, 117.8]}
+    - {draw: badge, at: [31.3, 111], size: [9, 7.6]}
+    - {draw: text, at: [35.8, 122.7], text: "1783-LMS8", size: [9, 2.6], bold: true}
+source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+seen: photo

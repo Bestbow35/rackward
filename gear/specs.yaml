@@ -1757,3 +1757,142 @@
 - part: [raspberry-pi-cm4, raspberry-pi-cm5]
   seen: definition
   ports: none
+# --- industrial switches on a DIN rail, and two FortiSwitches (decision 0195) ---
+- gear: [fortinet-fs-124g]
+  source: https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/1c64a2db-dd9e-11ef-8766-ca4255feedd9/FortiSwitch-124G-Series-QSG.pdf
+  seen: manual
+  u: 1
+  front: 1 console-rj45, 24 rj45/2.5G, 1 usb-a, 6 sfp+/10G
+  front_panel: Console 1/2 3/4 .. 23/24 USB 25/26 27/28 29/30
+  rear: 1 c14
+  rear_panel: AC
+- gear: [fortinet-fs-124g-fpoe]
+  source: https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/1c64a2db-dd9e-11ef-8766-ca4255feedd9/FortiSwitch-124G-Series-QSG.pdf
+  seen: manual
+  u: 1
+  poe: 780
+  front: 1 console-rj45, 8 rj45/2.5G/poe++, 16 rj45/2.5G/poe+, 1 usb-a, 6 sfp+/10G
+  front_panel: Console 1/2 3/4 .. 23/24 USB 25/26 27/28 29/30
+  rear: 1 c14
+  rear_panel: AC
+- gear: [fortinet-fsr-112f-poe]
+  source: https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/ee25faa8-375c-11f0-a9d0-d2b0d2e22f7d/FSR-112F-POE-QSG.pdf
+  seen: manual
+  u: 0
+  mm: [66.5, 150, 127]
+  poe: 240
+  front: 1 console-rj45, 8 rj45/1G/poe++, 4 sfp/1G, 1 rj45/1G/mgmt, 1 dc
+  front_panel: Console/7/5/3/1 8/6/4/2 12/11/10/9/MGMT/DC
+  note: The figure shows the switch upright on its rail, its lettering turned a quarter, so the pairs count up from the bottom and "1/2" has 1 at the left. The USB beside the console is under a screwed cover, so its kind can't be seen; it is left out, as is the alarm terminal.
+- gear: [rockwell-automation-1783-mms10ar]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/um/1783-um012_-en-p.pdf
+  seen: manual
+  u: 0
+  mm: [91.4, 134.6, 152.4]
+  watts: 36
+  slots: exp
+  front: 1 console-rj45, 1 console-usb, 2 sfp/1G, 1 card, 8 rj45/1G, 2 dc
+  front_panel: Console/Console/1/2/SD 3/4/5/6/7/8/9/10 Pwr-A/Pwr-B [exp]
+  note: The figure on page 18 is the PoE model's; all 10-port switches share its front, and photos of an AR and of a 1783-MMS10 show the same. The width is the one 1783-TD002 gives on page 57 for all but the PoE ones with advanced features; the photo agrees. The two USB sockets are under a screwed cover, so how they sit can't be seen; they are left out, as is the alarm terminal.
+- gear: [rockwell-automation-1783-bms20cgn]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  u: 0
+  mm: [127, 135.8, 129.5]
+  watts: 30
+  front: 16 rj45/100M, 1 console-rj45, 1 console-usb, 2 dc, 2 sfp/100M, 2 sfp/1G/shared, 2 rj45/1G, 1 card
+  front_panel: 1/3/5/7 2/4/6/8 9/11/13/15 10/12/14/16 Console/Console Pwr-A/Pwr-B | 17/18 1/2 1/2 SD
+  note: Page 46. Ports 1 and 2 have a cage and a copper socket each. The alarm terminal is left out.
+- part: [rockwell-1783-mmx8t]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  mm: [51.9, 134.6, 152.4]
+  front: 8 rj45/1G
+  front_panel: 1/2/3/4/5/6/7/8
+- part: [rockwell-1783-mmx8s]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  mm: [77.3, 134.6, 152.4]
+  front: 8 sfp/1G
+  front_panel: 1/2/3/4/5/6/7/8
+  note: Page 58 draws one of the 8-port modules for all, the one with copper ports. A photo of an MMX8SA beside its switch shows one column of cages.
+- part: [rockwell-1783-mmx6t2s]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  mm: [51.9, 134.6, 152.4]
+  front: 6 rj45/1G, 2 sfp/1G
+  note: Page 58 draws one of the 8-port modules for all, the one with copper ports; that the cages are the last two is taken from the 16-port one.
+- part: [rockwell-1783-mmx16t]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  mm: [77.3, 134.6, 152.4]
+  front: 16 rj45/1G
+  note: Page 58 draws one of the 16-port modules for all, the one with two cages.
+- part: [rockwell-1783-mmx14t2s]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  mm: [77.3, 134.6, 152.4]
+  front: 14 rj45/1G, 2 sfp/1G
+  front_panel: 1/2/3/4/5/6/7/8 9/10/11/12/13/14/15/16
+- gear: [rockwell-automation-1783-mms10]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/um/1783-um012_-en-p.pdf
+  seen: manual
+  u: 0
+  mm: [91.4, 134.6, 152.4]
+  watts: 23
+  slots: exp
+  front: 1 console-rj45, 1 console-usb, 2 sfp/1G, 1 card, 8 rj45/1G, 2 dc
+  front_panel: Console/Console/1/2/SD 3/4/5/6/7/8/9/10 Pwr-A/Pwr-B [exp]
+  note: As the 1783-MMS10AR; a photo of one agrees.
+- part: [rockwell-1783-mmx8e]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  mm: [51.9, 134.6, 152.4]
+  front: 8 rj45/1G/poe+
+  front_panel: 1/2/3/4/5/6/7/8
+  note: Page 58. Page 53 says it works in switches with PoE only.
+- gear: [rockwell-automation-1783-lms8]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  u: 0
+  mm: [45.7, 115, 127]
+  watts: 5.3
+  front: 8 rj45/100M
+  front_panel: 1/3/5/7 2/4/6/8
+  note: Page 20, and a photo. Its power terminal is on the top edge, so it isn't on the front.
+- gear: [rockwell-automation-1783-cms6b]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  u: 0
+  mm: [64.8, 110, 127]
+  watts: 14
+  front: 2 sfp/1G, 4 rj45/100M, 2 dc, 1 console-rj45, 1 console-usb, 1 card
+  front_panel: 1/2/3/4/5/6 Pwr-A/Pwr-B/Console/Console/SD
+  note: Page 26 and a photo. 1783-UM012, page 17, draws the front and appendix B gives the port names. The USB console and the card are side by side under one cover, left of the RJ45 console's column. The alarm terminal is left out.
+- gear: [rockwell-automation-1783-cms10dn]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  u: 0
+  mm: [76.2, 129, 127]
+  watts: 28
+  front: 2 sfp/1G/shared, 10 rj45/1G, 2 dc, 1 console-rj45, 1 console-usb, 1 card
+  front_panel: 1/1/3/5/7/9 2/2/4/6/8/10 Pwr-A/Pwr-B/Console/Console/SD
+  note: Page 26 and a photo. Ports 1 and 2 have a cage and a copper socket each. 1783-UM012, page 17, draws the front and appendix B gives the port names. The USB console and the card are side by side under one cover, left of the RJ45 console's column. The alarm terminal is left out.
+- gear: [rockwell-automation-1783-cms20dn]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  u: 0
+  mm: [109.2, 129, 127]
+  watts: 36.7
+  front: 2 sfp/1G/shared, 20 rj45/1G, 2 dc, 1 console-rj45, 1 console-usb, 1 card
+  front_panel: 1/1/3/5/7/9 2/2/4/6/8/10 11/13/15/17/19 12/14/16/18/20 Pwr-A/Pwr-B/Console/Console/SD
+  note: Page 26 and a photo. Ports 1 and 2 have a cage and a copper socket each. Ports 11 and 12 are level with the copper 1 and 2, one row lower than the drawing has them. 1783-UM012, page 17, draws the front and appendix B gives the port names. The USB console and the card are side by side under one cover, left of the RJ45 console's column. The alarm terminal is left out.
+- gear: [rockwell-automation-1783-hms4sg8eg4cgn]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  u: 0
+  mm: [155.4, 130.3, 155.4]
+  watts: 40
+  front: 4 sfp/1G/shared, 4 sfp/1G, 4 rj45/1G, 8 rj45/1G/poe+, 1 console-rj45, 1 console-usb, 1 card, 2 dc
+  front_panel: 1/2/3/4/5/6/7/8 1/3/9/11/13/15 2/4/10/12/14/16 Console/Console/SD Pwr-A/Pwr-B
+  note: Pages 27 and 31, which draws the 20-port one; the places are from a photo. Ports 1 to 4 have a cage and a copper socket each. The USB console is under a cover. The alarm terminal is left out.

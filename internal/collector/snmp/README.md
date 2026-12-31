@@ -89,7 +89,8 @@ Agents under 1.3.6.1.4.1.9 and .14179 (Airespace).
   IF-MIB has a radio (an access point of its own): `ciscoWiFiRoots`.
 - **One MAC table per VLAN** (`fetchVLANs`): community `<community>@<VLAN>` or v3 context `vlan-<VLAN>`, on the same connection, into the raw file `vlan-<VLAN>.txt`. The plain walk's is VLAN 1's.
   Skipped for agents with Q-BRIDGE rows, for controllers, and when the community has an `@` itself. `quietVLANs` remembers for 15 minutes which ones didn't answer.
-- **Ports** (`ciscoRows`): rows with ifOperStatus notPresent and those of an absent IOS XE module are dropped; port channels are bonds; the management port is last.
+- **Ports** (`ciscoRows`): rows with ifOperStatus notPresent and those of an absent IOS XE module are dropped (on a Stratix, `Gi1/1`, one stays while another port of its module is there: an empty cage); `Ap1/1` is virtual; port channels are bonds; the management port is last.
+- **Maker** (`ciscoMaker`): `1783-…` is Rockwell Automation, on the switch itself and as a CDP neighbour (decision 0195).
 - **CDP** (`cdp`): every row is a neighbour; Cisco access points, phones, switches and routers with an address or MAC are observed devices `cdp:<name>` too.
 - **Controller** (`controller`): access points `ap:<radio MAC>` with the MAC of their cable first, clients `client:<MAC>`.
 - **Scrubbing:** names, serials, MACs in values and table indices, addresses given as four bytes; a network's name in an index becomes "wifi".
