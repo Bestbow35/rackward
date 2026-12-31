@@ -38,10 +38,14 @@ export interface FaceProps {
   mgmt?: { kind: string; on: boolean; name?: string };
   ups?: PowerMeter; // what a linked UPS reports about itself
   slim?: boolean; // a shelf with things on it: only a strip of its name shows
+  ears?: boolean; // false: it isn't screwed to a rack's rails (a media box, a thing on a shelf)
 }
 
 const quiet = new Set(["blank", "brush", "dring", "fan", "shelf", "drawer", "pi"]);
 const DEFAULT_PLUG = "#5d6b80";
+
+/** How wide the mounting ears are drawn, by the width of the face. */
+export const earWidth = (f: Pick<FaceProps, "narrow" | "thumb" | "ears">) => (f.ears === false ? 0 : f.thumb ? 5 : f.narrow ? 8 : 11);
 
 function range(n: number) {
   return Array.from({ length: Math.max(0, n) }, (_, i) => i);
@@ -627,6 +631,7 @@ export function BoxFace({ item, preset, node, live, widthPx, heightPx, plugs, se
 
 /** Gear seen from its other side (decision 0111): a patch panel's back, a server's power supplies and network ports. */
 export function RackBack({ item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, mgmt, ups }: FaceProps) {
+  const ear = earWidth({ narrow });
   const look = preset.look;
   const ctx: PortCtx = { itemId: item.id, plugs, selected, onPort };
   const name = item.label || node?.name || item.model || preset.name;
@@ -636,7 +641,7 @@ export function RackBack({ item, preset, node, live, narrow, widthPx, heightPx, 
   const n = item.ports || preset.ports || 24;
   return (
     <span className={`hw back t-${look.t} s-${"style" in look ? look.style : "generic"} h${Math.min(item.height, 4)} ${narrow ? "narrow" : ""}`}>
-      <span className="hw-ear l" />
+      <span className="hw-ear l" style={{ width: ear }} />
       <span className="hw-plate" style={{ flexBasis: `${plate * 100}%` }}>
         <span className="hw-name">
           {node && <Led lamp={lampOf(node, ups)} />}
@@ -646,9 +651,9 @@ export function RackBack({ item, preset, node, live, narrow, widthPx, heightPx, 
       </span>
       <span className="hw-main">
         {look.t === "patch" ? (
-          <PatchPorts n={n} rows={Math.max(item.height === 1 && n > 24 ? 2 : 1, Math.ceil(n / (narrow ? 12 : 24)))} fiber={look.fiber} rear ctx={ctx} mainW={Math.max(20, (widthPx - 14) * (1 - plate) - 10)} mainH={Math.max(8, heightPx - 4)} />
+          <PatchPorts n={n} rows={Math.max(item.height === 1 && n > 24 ? 2 : 1, Math.ceil(n / (narrow ? 12 : 24)))} fiber={look.fiber} rear ctx={ctx} mainW={Math.max(20, (widthPx - 2 * ear) * (1 - plate) - 10)} mainH={Math.max(8, heightPx - 4)} />
         ) : isGear(preset) && preset.faces.rear ? (
-          <GearFace gear={preset.gear} side={preset.faces.rear} lib={gearLibrary()} parts={preset.parts} live={live} itemId={item.id} plugs={plugs} selected={selected} onPort={onPort} w={Math.max(20, (widthPx - 14) * (1 - plate) - 10)} h={Math.max(8, heightPx - 4)} />
+          <GearFace gear={preset.gear} side={preset.faces.rear} lib={gearLibrary()} parts={preset.parts} live={live} itemId={item.id} plugs={plugs} selected={selected} onPort={onPort} w={Math.max(20, (widthPx - 2 * ear) * (1 - plate) - 10)} h={Math.max(8, heightPx - 4)} />
         ) : (
           <span className="hw-rear">
             {server &&
@@ -670,13 +675,14 @@ export function RackBack({ item, preset, node, live, narrow, widthPx, heightPx, 
           </span>
         )}
       </span>
-      <span className="hw-ear r" />
+      <span className="hw-ear r" style={{ width: ear }} />
     </span>
   );
 }
 
 /** The whole front: ears, a name plate and the hardware. */
-export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, thumb, mgmt: mgmtIn, ups, slim }: FaceProps) {
+export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, thumb, mgmt: mgmtIn, ups, slim, ears }: FaceProps) {
+  const ear = earWidth({ narrow, thumb, ears });
   const look = preset.look;
   const st = node ? statusOf(node) : "";
   const on = st === "up";
@@ -690,7 +696,7 @@ export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, 
   const mgmt = mgmtIn ?? { kind: bmcKind(preset.vendor, item.model, item.preset, node?.vendor), on: false };
   const portHeavy = look.t === "switch" || look.t === "patch";
   const plateFrac = !showPlate ? 0 : slim ? SHELF_PLATE : narrow ? 0.4 : portHeavy ? 0.25 : 0.32;
-  const mainW = Math.max(20, (widthPx - 14) * (1 - plateFrac) - 10);
+  const mainW = Math.max(20, (widthPx - 2 * ear) * (1 - plateFrac) - 10);
   const mainH = Math.max(8, heightPx - 4);
   const speed = live?.ports.filter((p) => p.physical && p.oper_up).reduce((m, p) => Math.max(m, p.speed_mbps ?? 0), 0) ?? 0;
   const ctx: PortCtx = { itemId: item.id, plugs, selected, onPort };
@@ -698,7 +704,7 @@ export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, 
   const finish = front ? `f-${front.finish} ${front.light ? "f-light" : "f-dark"} ${front.desk && !narrow && !isServer ? "desk" : ""}` : "";
   return (
     <span className={`hw t-${look.t} s-${style} ${finish} h${Math.min(item.height, 4)} ${narrow ? "narrow" : ""} ${thumb ? "thumb" : ""}`}>
-      <span className="hw-ear l" />
+      {ear > 0 && <span className="hw-ear l" style={{ width: ear }} />}
       {showPlate && (
         <span className="hw-plate" style={{ flexBasis: `${plateFrac * 100}%` }}>
           <span className="hw-name">
@@ -728,7 +734,7 @@ export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, 
       <span className="hw-main">
         <Main look={look} item={item} preset={preset} node={node} live={live} on={on} ups={ups} ctx={ctx} narrow={narrow} mainW={mainW} mainH={mainH} />
       </span>
-      <span className="hw-ear r" />
+      {ear > 0 && <span className="hw-ear r" style={{ width: ear }} />}
     </span>
   );
 }

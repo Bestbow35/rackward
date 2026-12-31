@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Racks: you can see where one thing ends and the next begins.** Everything mounted has a clear edge and ears with screws, front and rear, also in *Compact view*. A shelf shows the lip
+  its things stand on. What stands on a shelf or hangs in a media box has the edge without the ears. DIN rails look as before.
+
 ## v1.36.0 — 2026-12-31
 
 - **Rackward is on Discord:** a help forum, a place to show your setup, and a channel for trying new things on your own gear. [Join the server](https://discord.gg/JwuEU7hmTB).
