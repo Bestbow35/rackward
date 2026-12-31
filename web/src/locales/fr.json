@@ -6,6 +6,7 @@
   "(hidden)": "(masquée)",
   "(its page is called “{title}”)": "(sa page s’intitule « {title} »)",
   "(optional)": "(facultatif)",
+  "(where it is now)": "(emplacement actuel)",
   "(your link)": "(votre lien)",
   "({n} of them take something away)": {
     "one": "(dont {n} suppression)",
@@ -200,6 +201,7 @@
   "Clip it on {place}": "Clipser sur le {place}",
   "Clip something on {place}": "Clipser un appareil sur le {place}",
   "Clip something on {place} of {rack}": "Clipser un appareil sur le {place} de « {rack} »",
+  "Clipped on": "Rail de fixation",
   "Clips on a DIN rail": "Se clipse sur un rail DIN",
   "Clock": "Horloge",
   "Close": "Fermer",

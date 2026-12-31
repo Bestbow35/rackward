@@ -2344,13 +2344,13 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           </label>
           {din ? (
             <label>
-              Clipped on
+              {tr("Clipped on")}
               <select value={shelf?.id ?? 0} onChange={(e) => setShelfId(Number(e.target.value))} disabled={shelves.length < 2}>
                 {!shelf && <option value={0}>{tr("Nothing: this type doesn't go on a rail")}</option>}
                 {[...shelves].sort((a, b) => b.position - a.position).map((x) => (
                   <option key={x.id} value={x.id}>
                     {spot(rack, x.position, 1)[0]!.toUpperCase() + spot(rack, x.position, 1).slice(1)}
-                    {x.id === i.shelf_id ? " (where it is now)" : ""}
+                    {x.id === i.shelf_id ? ` ${tr("(where it is now)")}` : ""}
                   </option>
                 ))}
               </select>
