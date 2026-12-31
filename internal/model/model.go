@@ -89,6 +89,12 @@ type Device struct {
 	GuestKind GuestKind `json:"guest_kind,omitempty"`
 	GuestID   string    `json:"guest_id,omitempty"`
 
+	// Attached is a connection that isn't a network one (a printer on USB).
+	// AttachedIP is the address of the machine it is plugged into, for
+	// correlation only, not stored; correlate sets AttachedID to that machine.
+	AttachedIP string `json:"attached_ip,omitempty"`
+	AttachedID string `json:"attached_id,omitempty"`
+
 	Status Status `json:"status,omitempty"`
 
 	// Image is the image a container runs ("nginx:1.27") and ImageDigest that
@@ -357,6 +363,9 @@ const (
 	// the machine has to sign in again (decision 0178). Name: the machine, or
 	// VPNKeyOwn.
 	HealthVPNKey HealthKind = "vpn_key"
+	// HealthPrinter is a printer's queue, errors and supplies, as its print
+	// server says them. Name: always "printer".
+	HealthPrinter HealthKind = "printer"
 )
 
 // VPNKeyOwn names the API key Rackward itself reads a private network with.

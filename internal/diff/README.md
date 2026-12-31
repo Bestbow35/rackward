@@ -4,6 +4,8 @@ Rules in detail: package doc in `diff.go` and decision 0008.
 
 - Stable IDs: `dev_<hash>` / `lnk_<hash>`. Match order: last correlate ID → serial → guest
   (host + kind + id) → shared MAC. An observed-only record never overwrites a self-reported device.
+- `AttachedID` (what a USB device is plugged into) is a stable ID here and in the store. A scan that doesn't find the
+  machine keeps the stored one; a change raises no event.
 - Debounce: a device/link must be missing `gone_after_cycles` (default 2) consecutive cycles
   before `device_gone` / `link_down`. A cycle with a failed collector (`Options.Failed`) doesn't
   count its devices/links as missing, and neither does one asked for ahead of schedule (`Options.Early`): an alert asks
@@ -87,4 +89,4 @@ Rules in detail: package doc in `diff.go` and decision 0008.
   `ups_low_battery` / `ups_battery_ok` instead of the generic health kinds (`upsEvent`).
 - Fine as it is (`accepted.go`, `fineoff.go`, decisions 0141, 0190): `State.AcceptedHealth` holds the user's words by `HealthSubject`; an item in trouble that one covers has `Status` ok and `Was` its real
   status (`Real()`). `AcceptHealth` applies them on load, `health` on what was read now. `OffOnPurpose` is what its source says is off, `SwitchedOff` a machine nothing answers on,
-  `QuietSources` the sources that read only such a machine.
+  `QuietSources` the sources that read only such a machine (a USB device counts as the machine it is plugged into).

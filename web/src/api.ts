@@ -81,7 +81,7 @@ export interface BMC {
 // --- health (M7; internal/api/health.go) ---
 
 export type HealthStatus = "unknown" | "ok" | "warning" | "degraded";
-export type HealthKind = "restart" | "disk" | "pool" | "storage" | "filesystem" | "backup" | "cert" | "gateway" | "vpn" | "vpn_key" | "container" | "dns" | "ups" | "battery" | "sensor" | "psu";
+export type HealthKind = "restart" | "disk" | "pool" | "storage" | "filesystem" | "backup" | "cert" | "gateway" | "vpn" | "vpn_key" | "container" | "dns" | "ups" | "battery" | "sensor" | "psu" | "printer";
 
 export interface HealthBadge {
   status: HealthStatus;
@@ -171,6 +171,15 @@ export interface MapZone extends Point {
   members: string[];
 }
 
+/** A device and the machine it is plugged into over USB. Not a cable. */
+export interface AttachedLink {
+  device_id: string;
+  device_name: string;
+  host_id: string;
+  host_name: string;
+  type: "usb";
+}
+
 export interface Topology {
   zones?: MapZone[];
   zone_positions?: Record<string, Point>; // saved zone members currently off the map
@@ -178,6 +187,7 @@ export interface Topology {
   links: TopoLink[];
   wireless: WirelessLink[];
   wifi_more: number; // devices on those access points that only ?wifi=1 shows
+  attached?: AttachedLink[]; // what is plugged in over USB; an older server sends none
   last_cycle: string | null;
   wifi_groups: WiFiGroup[];
 }
@@ -297,6 +307,7 @@ export interface NASPort {
 export interface DeviceDetail extends DeviceDTO {
   nas_ports?: NASPort[];
   wireless: WirelessLink[]; // the access point it's on, or every device on it
+  attached?: AttachedLink[]; // the machine it's on over USB, or what is on it
   parent_name?: string;
   interfaces: InterfaceDTO[];
   addresses: { ip: string; prefix_len?: number; interface?: string }[];
@@ -3205,7 +3216,7 @@ export interface ImpactDevice {
   name: string;
   kind: DeviceKind;
   guest?: boolean;
-  reason: "runs_on" | "cut_off" | "power";
+  reason: "runs_on" | "cut_off" | "power" | "attached";
   via: string;
   via_id: string;
   status: string;

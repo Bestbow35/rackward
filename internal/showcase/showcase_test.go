@@ -273,3 +273,17 @@ func TestGatewayNamesAreLeftOut(t *testing.T) {
 		t.Errorf("%s", s)
 	}
 }
+
+// A print queue and a printer's place are the owner's words.
+func TestCleanAPrinter(t *testing.T) {
+	_, body := clean(t, testNames(), "health", `{"items":[{"device_name":"Label printer","kind":"printer","name":"printer",
+	 "detail":{"state":"idle","queues":["jane-printer","hall_queue"],"location":"Janes office"}}]}`, Options{})
+	for _, no := range []string{"hall", "office"} {
+		if strings.Contains(body, no) {
+			t.Errorf("%q shows: %s", no, body)
+		}
+	}
+	if !strings.Contains(body, "Queue 1") || !strings.Contains(body, `"state":"idle"`) {
+		t.Errorf("got %s", body)
+	}
+}

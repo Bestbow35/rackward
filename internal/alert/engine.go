@@ -131,8 +131,9 @@ type Loop struct {
 	confirmed time.Time // when confirmDeleted last asked for a cycle (guarded by step)
 	active    []Rule    // config + app rules as of the last load
 	wake      chan struct{}
-	step      sync.Mutex // one step at a time
-	choose    sync.Mutex // one change of the choices at a time
+	held      map[int64]bool // pending warnings that wait for their device, as of the last assign (guarded by step)
+	step      sync.Mutex     // one step at a time
+	choose    sync.Mutex     // one change of the choices at a time
 }
 
 func (l *Loop) init() {
@@ -364,7 +365,7 @@ func (l *Loop) follow(w *working, lastCycle time.Time) error {
 	l.mu.Lock()
 	cycles := l.cycles
 	l.mu.Unlock()
-	if onlyWarnings(live, w.now) && cycles == l.lookedAt && w.now.Sub(l.looked) < quietLook {
+	if l.onlyWarnings(live, w.now) && cycles == l.lookedAt && w.now.Sub(l.looked) < quietLook {
 		return nil // one can stay open for months: no need to read the whole lab every few seconds
 	}
 	l.looked, l.lookedAt = w.now, cycles
@@ -393,9 +394,9 @@ func (l *Loop) follow(w *working, lastCycle time.Time) error {
 	return l.deliver(w, g)
 }
 
-// onlyWarnings: warnings are all that is open, and nothing is due to be sent.
-func onlyWarnings(live *store.LiveAlerts, now time.Time) bool {
-	return len(live.Pending) == 0 &&
+// onlyWarnings: warnings are all that is open or waiting, and nothing is due to be sent.
+func (l *Loop) onlyWarnings(live *store.LiveAlerts, now time.Time) bool {
+	return !slices.ContainsFunc(live.Pending, func(a store.Alert) bool { return !l.held[a.ID] }) &&
 		!slices.ContainsFunc(live.Incidents, func(in store.Incident) bool { return !in.Warning }) &&
 		!slices.ContainsFunc(live.Queued, func(n store.Notification) bool { return !n.Due.After(now) })
 }
@@ -462,12 +463,17 @@ func (l *Loop) rule(name string) (Rule, bool) {
 
 func (l *Loop) assign(w *working, g *Graph, pending []store.Alert, lastCycle time.Time) error {
 	w.pending = pending
+	l.held = map[int64]bool{}
 	for i := range pending {
 		a := &pending[i]
 		var in *store.Incident
 		var err error
 		switch {
 		case IsWarning(model.EventKind(a.Kind)):
+			if g.mustWait(a.Subject) || w.closing(g, a.Subject) {
+				l.held[a.ID] = true
+				continue
+			}
 			if in, err = l.warning(w, g, a); in == nil && err == nil {
 				a.State = store.AlertDropped
 				if err := l.Store.UpdateAlert(w.ctx, *a); err != nil {

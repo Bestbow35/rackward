@@ -97,6 +97,41 @@ rules:
 `
 
 var guides = map[string]kindInfo{
+	"cups": {Category: "servers",
+		Short: "USB printers on the map, toner and ink",
+		Adds:  "The USB printers of a CUPS print server, each a device on the map with a dashed \"USB\" line to its machine, with its state and warnings such as low toner. A network printer Rackward knows and has no name for gets its name from CUPS.",
+		Guide: Guide{
+			Needs: []string{
+				"A CUPS server, and the LAN address of the machine it runs on.",
+				"The Rackward host must reach TCP 631 on it.",
+				"A user name and password only if CUPS asks for them.",
+			},
+			Steps: []GuideStep{
+				{Text: "On the CUPS server, keep a copy of its settings (-n keeps the first copy if you do this again):", Code: "sudo cp -n /etc/cups/cupsd.conf /etc/cups/cupsd.conf.before-rackward"},
+				{Text: "Let CUPS listen on the network. In /etc/cups/cupsd.conf, change the line Listen localhost:631 into Port 631, or keep it and add this line:", Code: "Listen <cups-address>:631"},
+				{Text: "In the <Location /> part of the same file, add this line for Rackward's address only. Don't remove the Allow lines already there: other computers that print on this server need them.", Code: "Allow from <rackward-address>"},
+				{Text: "Check the file and restart CUPS:", Code: "sudo cupsd -t && sudo systemctl restart cups"},
+				{Text: "Check from the Rackward host that it lists the printers (lpstat is in the package cups-client):", Code: "lpstat -h <cups-address>:631 -v"},
+				{Text: "In Rackward: the address is http://<cups-address>:631, not localhost."},
+				{Text: stepTest},
+			},
+			More: []GuideSection{{Title: "Undo", Steps: []GuideStep{
+				{Text: "Put the copy back and restart CUPS:", Code: "sudo cp /etc/cups/cupsd.conf.before-rackward /etc/cups/cupsd.conf\nsudo systemctl restart cups"},
+			}}},
+			Check: "CUPS has no list-only access by address: an address that may list printers may usually print too. Rackward itself refuses to send anything but the question for the list.",
+			Tips: []string{
+				"CUPS in a container: publish port 631, and use the address of the Docker host.",
+				"Rackward in Docker on the CUPS machine itself: CUPS sees a Docker address, not the LAN address, so that is the one to allow. To see it, add the line AccessLogLevel all to cupsd.conf, restart CUPS and press Test: the last line of /var/log/cups/access_log starts with the address. Take the line out again after that. In Rackward, always use the machine's LAN address, not 172.17.0.1 or host.docker.internal.",
+				"HTTP 400: CUPS doesn't know itself by this address. Add a ServerAlias line with it to cupsd.conf and restart CUPS.",
+				"HTTP 426: CUPS wants encryption. Start the address with https://. With a login on http://, the password goes over the network unencrypted.",
+				"Status \"unknown\" is normal: CUPS doesn't notice that an idle printer is off. When it does say that a printer is offline, you get a printer warning.",
+				"No USB line? The machine must be known from another source, with this address.",
+				"Moved a printer to another CUPS server? Delete its queue on the old one, or Rackward can't tell which machine it is on.",
+				"Two printers of one model without a serial number show as one.",
+				"A printer on both USB and Wi-Fi can show twice.",
+			},
+			Doc: "§7b CUPS printers",
+		}},
 	"nut": {Category: "power",
 		Short: "Every UPS it watches: battery, runtime, load",
 		Adds:  "Every UPS a Network UPS Tools server watches (a UPS on USB to your NAS, Proxmox host or a Pi): on battery or mains, charge, runtime, load and watts, and the machines set to shut down on its signal. A power cut is noticed within seconds.",

@@ -356,21 +356,10 @@ func (r *record) macs() []string {
 	return out
 }
 
-var junkSerials = map[string]bool{
-	"": true, "0": true, "NONE": true, "N/A": true, "NA": true, "DEFAULT STRING": true,
-	"TO BE FILLED BY O.E.M.": true, "SYSTEM SERIAL NUMBER": true, "0123456789": true,
-}
-
 func serial(d *model.Device) string { return SerialKey(d.Serial) }
 
-// SerialKey is a serial number to compare by, "" for what boards say that have none.
-func SerialKey(s string) string {
-	s = strings.ToUpper(strings.TrimSpace(s))
-	if junkSerials[s] {
-		return ""
-	}
-	return s
-}
+// SerialKey is model.SerialKey.
+func SerialKey(s string) string { return model.SerialKey(s) }
 
 // --- identity merge (union-find with veto rules) ---
 
@@ -882,6 +871,7 @@ func (s *state) build() {
 		}
 	}
 	s.names()
+	s.attach()
 	sort.SliceStable(s.order, func(a, b int) bool { return s.less(s.order[a], s.order[b]) })
 }
 
@@ -927,6 +917,26 @@ func (s *state) less(a, b string) bool {
 	return a < b
 }
 
+// attach finds the machine a USB device is plugged into: the one that has the
+// address its source reports (a VM's or container's: its host, and none when
+// that isn't known). Not exactly one such machine, or only the device itself:
+// none.
+func (s *state) attach() {
+	hosts := map[string][]string{} // device id → machines at its AttachedIP
+	for _, r := range s.recs {
+		for _, id := range s.byIP[usableIP(r.dev.AttachedIP)] {
+			if h := s.physical(id); h != r.id && !s.devs[h].IsGuest() && !slices.Contains(hosts[r.id], h) {
+				hosts[r.id] = append(hosts[r.id], h)
+			}
+		}
+	}
+	for id, h := range hosts {
+		if len(h) == 1 {
+			s.devs[id].AttachedID = h[0]
+		}
+	}
+}
+
 // fill copies empty fields of dst from src.
 func fill(dst, src *model.Device) {
 	str := func(d *string, v string) {
@@ -952,6 +962,7 @@ func fill(dst, src *model.Device) {
 	str(&dst.Image, src.Image)
 	str(&dst.ImageDigest, src.ImageDigest)
 	str(&dst.PortNote, src.PortNote)
+	str(&dst.AttachedIP, src.AttachedIP)
 	if dst.Install == nil {
 		dst.Install = src.Install
 	}

@@ -225,6 +225,16 @@ func (c *Config) validateCollectors(v *validator) {
 			v.required(p+".password", x.Password)
 		}
 	}
+	for i, x := range c.Collectors.CUPS {
+		p := fmt.Sprintf("collectors.cups[%d]", i)
+		// Refused before checkURL, whose messages repeat the address and so the password in it.
+		if x.Enabled && strings.Contains(x.URL, "@") {
+			checkName(p, x.Name)
+			v.bad(p+".url", "leave the login out of the address: use username and password")
+			continue
+		}
+		checkHTTP(p, x.Common)
+	}
 	// Reverse proxies and tunnels (M11).
 	checkPort := func(p string, n int) {
 		if n < 1 || n > 65535 {

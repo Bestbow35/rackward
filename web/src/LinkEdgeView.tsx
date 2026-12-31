@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BaseEdge, EdgeLabelRenderer, useInternalNode, useStore, type EdgeProps, type InternalNode } from "@xyflow/react";
 import { tc, tr } from "./i18n";
 import { noDataText } from "./status";
-import { cablePorts, formatSpeed, midText, portText, type BundleEdge, type LinkEdge, type LinkEdgeData, type MgmtEdge, type WifiEdge } from "./edges";
+import { cablePorts, formatSpeed, midText, portText, type BundleEdge, type LinkEdge, type LinkEdgeData, type MgmtEdge, type UsbEdge, type WifiEdge } from "./edges";
 import { bandText, originText, qualityText, rateText, signalColor, signalText } from "./wifi";
 import { PortTag } from "./FrontView";
 import { Icon } from "./Icons";
@@ -320,6 +320,27 @@ export function WifiEdgeView({ id, source, target, data }: EdgeProps<WifiEdge>) 
           </div>
         )}
       </EdgeLabelRenderer>
+    </>
+  );
+}
+
+/** A device plugged in over USB: a straight dashed line that says so. */
+export function UsbEdgeView({ id, source, target, data }: EdgeProps<UsbEdge>) {
+  const s = useInternalNode(source);
+  const t = useInternalNode(target);
+  if (!s || !t || !data || s.hidden || t.hidden) return null;
+  const { a, b } = ends(s, t);
+  const lit = !!data.highlight || !!data.pointed;
+  return (
+    <>
+      <BaseEdge id={id} path={`M ${a.x},${a.y} L ${b.x},${b.y}`} className={`usb ${lit ? "hl" : ""} ${data.faint && !lit ? "faint" : ""}`} interactionWidth={14} />
+      {(!data.faint || lit) && (
+        <EdgeLabelRenderer>
+          <div className={`edge-usb ${lit ? "show" : ""}`} style={{ transform: `translate(-50%, -50%) translate(${(a.x + b.x) / 2}px, ${(a.y + b.y) / 2}px)` }}>
+            {tr("USB")}
+          </div>
+        </EdgeLabelRenderer>
+      )}
     </>
   );
 }

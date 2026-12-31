@@ -87,3 +87,28 @@ func TestSwitchedOff(t *testing.T) {
 		t.Error("CanBeOff")
 	}
 }
+
+// A print server's source reads the machine the printers are plugged into, not a printer.
+func TestQuietSourcesOfAUSBPrinter(t *testing.T) {
+	for _, c := range []struct {
+		name, fineOff, host string
+		want                bool
+	}{
+		{"the print server may be off", "box", "box", true},
+		{"only the printer may be off", "prn", "box", false},
+		{"its machine isn't known", "prn", "", true},
+		{"its machine isn't there any more", "prn", "lost", true},
+	} {
+		s := &State{FineOff: map[string]bool{c.fineOff: true}, Devices: []Device{
+			{Device: model.Device{ID: "box", Sources: []string{"linux"}}, Present: true},
+			{Device: model.Device{ID: "prn", AttachedID: c.host, Sources: []string{"cups"}}, Present: true},
+			{Device: model.Device{ID: "prn2", AttachedID: c.host, Sources: []string{"cups"}}, Present: true},
+		}}
+		if c.fineOff == "prn" { // the only printer
+			s.Devices = s.Devices[:2]
+		}
+		if got := s.QuietSources()["cups"]; got != c.want {
+			t.Errorf("%s: quiet = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

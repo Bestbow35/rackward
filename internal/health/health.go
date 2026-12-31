@@ -152,6 +152,8 @@ func Label(h *model.Health) string {
 		return n
 	case model.HealthSensor, model.HealthPSU:
 		return h.Name
+	case model.HealthPrinter: // one for each device, which has the name
+		return "printer"
 	case model.HealthRestart:
 		return "updates"
 	case model.HealthFilesystem:

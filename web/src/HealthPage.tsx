@@ -14,10 +14,11 @@ import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { t } from "./i18n";
 import { AdminLink } from "./role";
 
 const statusWord: Record<HealthStatus, string> = { ok: "ok", warning: "needs a look", degraded: "degraded", unknown: "unknown" };
-const kindWord: Record<string, string> = { pool: "Pool", disk: "Disk", storage: "Storage", filesystem: "Disk space", backup: "Backups", cert: "Certificate", gateway: "Gateway", vpn: "VPN tunnel", container: "App or container", dns: "DNS / DHCP", ups: "UPS", battery: "UPS battery", sensor: "Sensor", psu: "Power supply", restart: "Updates" };
+const kindWord: Record<string, string> = { pool: "Pool", disk: "Disk", storage: "Storage", filesystem: "Disk space", backup: "Backups", cert: "Certificate", gateway: "Gateway", vpn: "VPN tunnel", container: "App or container", dns: "DNS / DHCP", ups: "UPS", battery: "UPS battery", sensor: "Sensor", psu: "Power supply", restart: "Updates", printer: t("Printer") };
 
 export function HealthDot({ s }: { s: HealthStatus }) {
   const cls = s === "ok" ? "up" : s === "degraded" ? "down" : s === "warning" ? "warn" : "gone";
@@ -100,6 +101,14 @@ function facts(h: HealthDTO): string[] {
     if (typeof d.input_w === "number") out.push(`${d.input_w} W in`);
     if (typeof d.capacity_w === "number") out.push(`${d.capacity_w} W`);
   }
+  if (h.kind === "printer") {
+    const state: Record<string, string> = { idle: t("idle"), printing: t("printing"), stopped: t("stopped") };
+    if (typeof d.state === "string" && state[d.state]) out.push(state[d.state] ?? "");
+    // A level below zero is one the printer doesn't know.
+    const supplies = Array.isArray(d.supplies) ? (d.supplies as { name: string; level: number }[]) : [];
+    for (const s of supplies) if (s.level >= 0) out.push(`${s.name} ${s.level}%`);
+    if (typeof d.location === "string" && d.location) out.push(d.location);
+  }
   if (h.kind === "cert") {
     if (h.not_after) out.push(`expires ${new Date(h.not_after).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" })}`);
     if (typeof d.issuer === "string" && d.issuer) out.push(d.issuer);
@@ -159,7 +168,7 @@ export function HealthTable({ items, showDevice = false, onChanged }: { items: H
               </td>
             )}
             <td>
-              <span className="muted small">{h.kind === "sensor" && h.detail?.type === "part" ? "Part" : (kindWord[h.kind] ?? h.kind)}</span> <strong className="mono">{h.name}</strong>
+              <span className="muted small">{h.kind === "sensor" && h.detail?.type === "part" ? "Part" : (kindWord[h.kind] ?? h.kind)}</span> {h.kind !== "printer" && <strong className="mono">{h.name}</strong>}
             </td>
             <td className="small">
               {h.reasons.length > 0 && why(h) && <div className={h.status === "degraded" ? "bad" : h.status === "warning" ? "warn-text" : "muted"}>{why(h)}</div>}

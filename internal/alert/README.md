@@ -5,7 +5,7 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
 - `Rule` (from `alerts.rules`): event kinds + optional device/service globs → target names. Problem kinds
   (`service_down guest_stopped device_down device_gone link_down`) open incidents with a recovery message;
   notice kinds (`device_new ip_changed link_moved ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing restore_test_due version_changed config_changed warranty_ending wifi_roamed login_failures port_up port_down port_speed port_flapping source_failing source_answers update_available security_issue`) are one-off messages.
-- `Graph` (`graph.go`): the stored inventory as dependencies. `chain` = subject → device → (guest) host →
+- `Graph` (`graph.go`): the stored inventory as dependencies. `chain` = subject → device → (guest) host, or (USB device, `attachedTo`) its machine →
   uplink towards the router (BFS from routers, single parent only) → … `Check(key)` says whether a thing is
   down now: service check down; device gone / reported down / **cut off** (every link to its parent down,
   debounced or a port reported down now) / **not answering** (all its and its running guests' checks
@@ -51,7 +51,7 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
   `ups_battery_ok`). Their subject is the UPS's health item, so the walk and recovery treat them like health; the
   finding's title says "on battery" / "battery low".
 - M22 (decision 0037, `impact.go`): **blast radius**. `Graph.Impact(key)` walks the graph *down* from a device or
-  service: a guest dies with its host, a device whose parents are all dead is cut off, a device whose power feeds
+  service: a guest dies with its host, a USB device without a network path of its own with its machine (`attached`; its warnings wait while that machine is down (`mustWait`) and are told when it is back, after its own alert has closed (`closing`), if they still hold, a machine that is gone takes nothing with it, and it is quiet while that machine is off on purpose), a device whose parents are all dead is cut off, a device whose power feeds
   (`SetPower`, from `PowerFeeders(power_feed rows)`) all come from dead devices loses power; repeated until nothing
   changes. Devices with only some parents / feeds dead are `Degraded` (lose redundancy). Then the services on dead
   devices and the media apps on them. Lists are `[]`, never nil. `Hops` and `Parents` expose the tree for the DR doc.

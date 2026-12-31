@@ -112,6 +112,7 @@ var rules = func() map[string]rule {
 	same(m, rule{is: isInHere}, "href")
 	same(m, named("source"), "source", "sources", "origin", "system")
 	same(m, named("App"), "app", "stage_app", "to", "manager", "plex", "arrs", "app_name", "service", "proxy")
+	m["detail.queues"] = named("Queue") // a printer's, as people named them
 	same(m, named("storage"), "dest", "storage", "store", "repository", "datastore")
 	same(m, named("pool"), "pool", "pools")
 	same(m, named("Wi-Fi"), "ssid", "ssids")
