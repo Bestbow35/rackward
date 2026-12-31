@@ -10,6 +10,8 @@ source carries; set it to the new number with the release's section.
 
 - **Gear stays in the rack when its device leaves the inventory,** whether you removed the device or its source no longer lists it. It keeps its place, name and model, the cables on it,
   what powers it and its management controller. When the device comes back, link it again in the item's form. Until now the place and every cable on it were deleted.
+- **IP addresses: see where your notes and the network disagree.** *To check* lists addresses another device is on than the one you wrote down, planned ones that are in use, and ones whose device
+  moved, was deleted or hasn't been seen for 30 days (unless it's marked *Fine when it's off*). *Not written down* lists the addresses you have no note about. A scan still never changes what you wrote. (Contributed by dsmitty166.)
 
 ## v1.38.0 — 2027-01-01
 

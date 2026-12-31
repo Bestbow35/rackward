@@ -1,4 +1,4 @@
-# internal/ipam — M16 (decisions 0031, 0199, 0200)
+# internal/ipam — M16 (decisions 0031, 0199, 0200, 0206)
 `Build(state, records, names, now) *Report`: the IP addresses page, computed from a stored `diff.State` and what people wrote
 down (`store.IPRecord`, and subnet names by CIDR). Pure: no I/O, no clock of its own, nothing stored. Served by `GET /api/ipam`.
 
@@ -14,6 +14,9 @@ down (`store.IPRecord`, and subnet names by CIDR). Pure: no I/O, no clock of its
   is on it, also outside every subnet; an `in_use` one then counts as used, a `planned` one in `Subnet.Planned`. `Seen` =
   a device that answers or a lease that was handed out (a reservation alone isn't), `Match` = `expected | different` against
   the recorded device or MAC. `Report.Trim` leaves the name and the status: what programs get.
+- **Checks**: `Record.Check` is where a record and the network disagree, one reason per address: `different | planned | moved | deleted |
+  unseen` (`UnseenAfter`, 30 days). Not on an address with an open conflict, and never about a record without a device or MAC.
+  `moved` needs the log to have seen it (`store.IPRecord.LeftAt`): that a device doesn't report an address proves nothing.
 - **Free**: IPv4 subnets up to `MaxFreeScan` (a /16); a range never includes an address a known device (present or
   not), a current lease or a record holds; split at DHCP pool boundaries; `NextFree` = first free outside the pools. WAN
   subnets aren't scanned (`Self` = the router's address).

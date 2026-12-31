@@ -11022,6 +11022,13 @@ button.copy-btn.ip-copy {
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+.ip-check {
+  color: var(--warn);
+  max-width: 420px;
+}
+.ip-fix {
+  margin: 0;
+}
 button.ip-add {
   color: var(--muted);
   font-weight: 400;

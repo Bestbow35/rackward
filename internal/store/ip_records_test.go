@@ -142,3 +142,50 @@ func TestIPRecordOutlivesItsDevice(t *testing.T) {
 		t.Errorf("record %+v", got[0])
 	}
 }
+
+// The log says when a record's device left its address: not before the record
+// was made, not another address, not another device.
+func TestIPRecordLeftAt(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	st := &diff.State{}
+	for _, id := range []string{"dev_a", "dev_b"} {
+		st.Devices = append(st.Devices, diff.Device{Device: model.Device{ID: id, Kind: model.KindServer, Name: id, Source: "proxmox"},
+			Present: true, FirstSeen: now, LastSeen: now})
+	}
+	move := func(id, from, to string, at time.Time) {
+		t.Helper()
+		if _, err := s.SaveCycle(ctx, st, []model.Event{{TS: at, Kind: model.EventIPChanged, DeviceID: id, Summary: "moved",
+			Before: map[string]any{"mgmt_ip": from}, After: map[string]any{"mgmt_ip": to}}}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move("dev_a", "10.0.0.5", "10.0.0.4", now.Add(-time.Hour)) // before anything was written down
+	for _, in := range []IPRecordInput{{IP: "10.0.0.5", DeviceID: "dev_a"}, {IP: "10.0.0.6", DeviceID: "dev_a"}, {IP: "10.0.0.7", Name: "no device"}} {
+		if _, err := s.AddIPRecord(ctx, in, "admin", now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(what string, at ...time.Time) {
+		t.Helper()
+		list, err := s.IPRecords(ctx)
+		if err != nil || len(list) != len(at) {
+			t.Fatalf("%s: %+v %v", what, list, err)
+		}
+		for i, r := range list {
+			if !r.LeftAt.Equal(at[i]) {
+				t.Errorf("%s: %s left at %v, want %v", what, r.IP, r.LeftAt, at[i])
+			}
+		}
+	}
+	var never time.Time
+	want("moved before the record was made", never, never, never)
+	move("dev_b", "10.0.0.5", "10.0.0.9", now.Add(time.Hour))
+	move("dev_b", "10.0.0.7", "10.0.0.9", now.Add(time.Hour))
+	want("another device", never, never, never)
+	move("dev_a", "10.0.0.5", "10.0.0.8", now.Add(2*time.Hour))
+	want("it left", now.Add(2*time.Hour), never, never)
+	move("dev_a", "10.0.0.5", "10.0.0.8", now.Add(4*time.Hour)) // it had come back in between
+	want("it left again", now.Add(4*time.Hour), never, never)
+}

@@ -2572,8 +2572,16 @@ export interface IPRecord {
   mac?: string;
   seen?: boolean; // something is on the address now
   match?: "expected" | "different"; // what is there against what was written down
+  check?: IPCheck; // it and the network disagree
   updated_at?: string;
   updated_by?: string;
+}
+
+/** Where a record and the network disagree (decision 0206): one reason per address. */
+export interface IPCheck {
+  kind: "different" | "planned" | "moved" | "deleted" | "unseen";
+  ip?: string; // moved: where the device is now
+  since?: string; // moved: when it left; unseen: when it was last seen
 }
 
 export interface IPRecordInput {

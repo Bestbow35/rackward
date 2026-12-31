@@ -2039,6 +2039,7 @@
   "24h": "24 h",
   "30d": "30 j",
   "7d": "7 j",
+  "A device that is switched off shows up here after 30 days, unless it's marked {fine} on its page.": "Un appareil éteint apparaît ici au bout de 30 jours, sauf si l’option {fine} est activée sur sa page.",
   "A device that is switched off takes its link down with it. Then start that one.": "Si cet appareil est éteint, la liaison est coupée. Rallumez-le.",
   "A few read errors can also come from a loose cable: check that first.": "Un câble mal branché peut aussi provoquer quelques erreurs de lecture. Vérifiez d’abord le branchement.",
   "A fresh reading follows within about 15 minutes.": "Le prochain relevé aura lieu d’ici environ 15 minutes.",

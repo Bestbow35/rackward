@@ -1,6 +1,6 @@
 // The list of every address and what someone writes down about one (decision 0199): which rows there are, what the search
 // and the filters keep, what the form starts with and what it says about an address. No React here.
-import type { IPAMReport, IPRecordInput, IPRow, SubnetDTO } from "./api";
+import type { IPAMReport, IPDeviceRef, IPRecordInput, IPRow, SubnetDTO } from "./api";
 
 export interface AddressRow extends IPRow {
   subnet?: SubnetDTO; // none: in no network Rackward knows
@@ -19,9 +19,33 @@ export const isFound = (r: IPRow) => r.sources.some((s) => s !== "manual");
 /** Was anything about it typed in: a record, or a device added by hand? */
 export const isByHand = (r: IPRow) => !!r.record || r.sources.includes("manual");
 export const isPlanned = (r: IPRow) => r.record?.status === "planned";
+/** Do its record and the network disagree (decision 0206)? */
+export const isToCheck = (r: IPRow) => !!r.record?.check;
 
-export type Filter = "all" | "found" | "hand" | "planned";
-export const keeps: Record<Filter, (r: IPRow) => boolean> = { all: () => true, found: isFound, hand: isByHand, planned: isPlanned };
+export type Filter = "all" | "found" | "hand" | "planned" | "unwritten" | "check";
+export const keeps: Record<Filter, (r: IPRow) => boolean> = {
+  all: () => true,
+  found: isFound,
+  hand: isByHand,
+  planned: isPlanned,
+  unwritten: (r) => !isByHand(r),
+  check: isToCheck,
+};
+
+/** The devices on it now: not one that is off or only has a reservation. */
+export const thereNow = (r: IPRow): IPDeviceRef[] =>
+  r.devices.filter((d) => (d.from_lease ? !!r.lease && !r.lease.expired && !r.lease.static : d.present && d.status !== "down"));
+
+/** What the form offers to change so that a record agrees with the network again; nothing where only the user can tell. */
+export function fixFor(rep: IPAMReport, r: IPRow | undefined): { device: IPDeviceRef } | { ip: string } | undefined {
+  const x = r?.record?.check;
+  if (r && x?.kind === "different") {
+    const [d, more] = thereNow(r);
+    return d && !more ? { device: d } : undefined;
+  }
+  // Its new address may have a record of its own.
+  return x?.kind === "moved" && x.ip && !rowAt(rep, x.ip)?.record ? { ip: x.ip } : undefined;
+}
 
 /** Everything the search looks at. */
 export function hay(r: IPRow): string {

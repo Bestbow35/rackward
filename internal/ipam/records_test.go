@@ -1,11 +1,16 @@
 package ipam
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/store"
 )
@@ -123,6 +128,169 @@ func TestRecordedDevice(t *testing.T) {
 	}
 }
 
+// Where a record and the network disagree, and what isn't a disagreement (decision 0206).
+func TestCheck(t *testing.T) {
+	const pi, old = "02:00:00:00:00:03", "02:00:00:00:00:09"
+	left := func(r store.IPRecord) store.IPRecord { r.LeftAt = now.Add(-48 * time.Hour); return r }
+	away := func(id string, days int) func(*diff.State) {
+		return func(st *diff.State) {
+			for i := range st.Devices {
+				if d := &st.Devices[i]; d.ID == id {
+					d.Present, d.LastSeen = false, now.AddDate(0, 0, -days)
+				}
+			}
+		}
+	}
+	at := func(id, ip string) func(*diff.State) { // its main address
+		return func(st *diff.State) {
+			for i := range st.Devices {
+				if st.Devices[i].ID == id {
+					st.Devices[i].MgmtIP = ip
+				}
+			}
+		}
+	}
+	byHand := func(ip string) func(*diff.State) { // added by hand 45 days ago, as the store keeps it
+		return func(st *diff.State) {
+			d := dev("panel", "hvac-panel", model.KindOther)
+			d.Source, d.Status, d.MgmtIP, d.LastSeen = model.SourceManual, model.StatusUnknown, ip, now.AddDate(0, 0, -45)
+			st.Devices = append(st.Devices, d)
+		}
+	}
+	found := func(id, ip string) func(*diff.State) {
+		return func(st *diff.State) {
+			st.Addresses = append(st.Addresses, model.Address{DeviceID: id, IP: ip, Source: "t"})
+		}
+	}
+	both := func(fs ...func(*diff.State)) func(*diff.State) {
+		return func(st *diff.State) {
+			for _, f := range fs {
+				f(st)
+			}
+		}
+	}
+	for _, c := range []struct {
+		name   string
+		rec    store.IPRecord
+		change func(*diff.State)
+		want   Check // Kind "" = nothing to say
+	}{
+		{"another device", rec("10.0.1.7", store.IPInUse, "nas", ""), nil, Check{Kind: CheckDifferent}},
+		{"another MAC", rec("10.0.30.5", store.IPInUse, "", pi), nil, Check{Kind: CheckDifferent}},
+		{"planned for one device, another is on it", rec("10.0.1.7", store.IPPlanned, "nas", ""), nil, Check{Kind: CheckDifferent}},
+		{"outside every subnet", rec("192.0.2.77", store.IPInUse, "nas", ""), nil, Check{Kind: CheckDifferent}},
+		{"the device that was written down", rec("10.0.1.7", store.IPInUse, "dock", ""), nil, Check{}},
+		{"whoever is there: a failover address", rec("10.0.1.7", store.IPInUse, "", ""), nil, Check{}},
+		{"an IP conflict is said on its own", rec("10.0.1.5", store.IPInUse, "dock", ""), nil, Check{}},
+		{"DHCP gave the address to another device", rec("10.0.1.150", store.IPInUse, "nas", ""), nil, Check{}},
+
+		{"planned, and in use", rec("10.0.1.7", store.IPPlanned, "", ""), nil, Check{Kind: CheckPlanned}},
+		{"planned for the device that is there now", rec("10.0.1.7", store.IPPlanned, "dock", ""), nil, Check{Kind: CheckPlanned}},
+		{"planned, and DHCP gave it to someone", rec("10.0.1.150", store.IPPlanned, "nas", ""), nil, Check{Kind: CheckPlanned}},
+		{"planned, with only a reservation", rec("10.0.1.160", store.IPPlanned, "", ""), nil, Check{}},
+		{"planned, and nothing is there", rec("10.0.1.3", store.IPPlanned, "nas", ""), nil, Check{}},
+		{"planned for a device that was deleted", rec("10.0.1.3", store.IPPlanned, "dev_deleted", ""), nil, Check{}},
+
+		{"it moved", left(rec("10.0.1.8", store.IPInUse, "dock", "")), at("dock", "10.0.1.7"), Check{Kind: CheckMoved, IP: "10.0.1.7"}},
+		{"it moved, its reservation stayed", left(rec("10.0.1.160", store.IPInUse, "nas", "")), at("nas", "10.0.30.5"), Check{Kind: CheckMoved, IP: "10.0.30.5"}},
+		{"another main address, but it still has this one", left(rec("10.0.30.5", store.IPInUse, "nas", "")), at("nas", "10.0.1.5"), Check{}},
+		{"one of several addresses, which its source doesn't report", rec("10.0.1.8", store.IPInUse, "dock", ""), at("dock", "10.0.1.7"), Check{}},
+		{"it had an address from DHCP, and got another", left(rec("10.0.1.110", store.IPInUse, "dock", "")), at("dock", "10.0.1.7"), Check{}},
+		{"it moved, and another took its place", left(rec("10.0.1.7", store.IPInUse, "nas", "")), at("nas", "10.0.30.5"), Check{Kind: CheckDifferent}},
+		{"it moved, and is off now", left(rec("10.0.1.8", store.IPInUse, "dock", "")), both(at("dock", "10.0.1.7"), away("dock", 3)), Check{}},
+
+		{"its device was deleted", rec("10.0.1.8", store.IPInUse, "dev_deleted", ""), nil, Check{Kind: CheckDeleted}},
+		{"deleted, but the same network card is there", rec("10.0.30.5", store.IPInUse, "dev_deleted", "02:00:00:00:00:02"), nil, Check{}},
+
+		{"off for a while", rec("10.0.1.120", store.IPInUse, "old", ""), nil, Check{}},
+		{"off for 29 days", rec("10.0.1.120", store.IPInUse, "old", ""), away("old", 29), Check{}},
+		{"not seen for 30 days", rec("10.0.1.120", store.IPInUse, "old", ""), away("old", 30), Check{Kind: CheckUnseen}},
+		{"not seen for 45 days, and may be off", rec("10.0.1.120", store.IPInUse, "old", ""),
+			both(away("old", 45), func(st *diff.State) { st.FineOff = map[string]bool{"old": true} }), Check{}},
+		{"not seen for 45 days, but no device was written down", rec("10.0.1.120", store.IPInUse, "", old), away("old", 45), Check{}},
+		{"a source that can't be read: its devices stay as they were", rec("10.0.1.8", store.IPInUse, "dock", ""),
+			func(st *diff.State) { st.Devices[4].LastSeen = now.AddDate(0, 0, -45) }, Check{}},
+
+		{"added by hand, read by no source", rec("10.0.1.8", store.IPInUse, "panel", ""), byHand("10.0.1.8"), Check{}},
+		{"added by hand without an address", rec("10.0.1.8", store.IPInUse, "panel", ""), byHand(""), Check{}},
+		{"added by hand, and marked as away", rec("10.0.1.8", store.IPInUse, "panel", ""), both(byHand("10.0.1.8"), away("panel", 45)), Check{}},
+		{"planned for a device added by hand: nobody has seen it there", rec("10.0.1.8", store.IPPlanned, "panel", ""), byHand("10.0.1.8"), Check{}},
+		{"written down for one, another added by hand with the address", rec("10.0.1.8", store.IPInUse, "nas", ""), byHand("10.0.1.8"), Check{}},
+		// A source that finds the same machine adds a device of its own. The record is about the one it names.
+		{"added by hand, and a source reads it too", rec("10.0.1.8", store.IPInUse, "panel", ""), both(byHand("10.0.1.8"), found("old", "10.0.1.8"), at("old", "10.0.1.8"),
+			func(st *diff.State) { st.Devices[5].Present = true }), Check{}},
+		{"added by hand, and a source did read it once", rec("10.0.1.8", store.IPInUse, "panel", ""), both(byHand("10.0.1.8"), found("old", "10.0.1.8"), away("old", 45)), Check{}},
+		{"the same, written down for the one the source found", rec("10.0.1.8", store.IPInUse, "old", ""), both(byHand("10.0.1.8"), found("old", "10.0.1.8"), away("old", 45)),
+			Check{Kind: CheckUnseen}},
+
+		{"a VM that is stopped", rec("10.0.1.8", store.IPInUse, "vm", ""), func(st *diff.State) { st.Devices[6].Status = model.StatusDown }, Check{}},
+
+		{"nothing was ever seen there", rec("10.0.1.8", store.IPInUse, "", ""), nil, Check{}},
+		{"nothing was ever seen there, and its MAC is known", rec("10.0.1.8", store.IPInUse, "", "02:00:00:00:00:77"), nil, Check{}},
+	} {
+		st := state()
+		if c.change != nil {
+			c.change(st)
+		}
+		x, _ := row(t, Build(st, []store.IPRecord{c.rec}, nil, now), c.rec.IP)
+		var got Check
+		if x.Record.Check != nil {
+			got = *x.Record.Check
+		}
+		since := got.Since
+		got.Since = nil
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+		var want *time.Time
+		switch got.Kind {
+		case CheckMoved:
+			want = &c.rec.LeftAt
+		case CheckUnseen:
+			for i := range st.Devices {
+				if st.Devices[i].ID == c.rec.DeviceID {
+					want = &st.Devices[i].LastSeen
+				}
+			}
+		}
+		if (want == nil) != (since == nil) || want != nil && !want.Equal(*since) {
+			t.Errorf("%s: since %v, want %v", c.name, since, want)
+		}
+	}
+}
+
+// The same with a device as the store really keeps it, long after it was added.
+func TestCheckAddedByHand(t *testing.T) {
+	ctx := context.Background()
+	s, err := store.Open(ctx, filepath.Join(t.TempDir(), "rackward.db"), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	id, err := s.AddManualDevice(ctx, store.ManualDevice{Name: "hvac-panel", Kind: model.KindOther, MgmtIP: "10.0.1.8"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ip := range []string{"10.0.1.8", "10.0.1.9"} { // its own address, and one it was never given
+		if _, err := s.AddIPRecord(ctx, store.IPRecordInput{IP: ip, Status: store.IPInUse, DeviceID: id}, "admin", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, err := s.LoadState(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs, err := s.IPRecords(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range Build(st, recs, nil, time.Now().AddDate(1, 0, 0)).Outside {
+		if x.Record == nil || x.Record.Seen || x.Record.Check != nil {
+			t.Errorf("%s: %+v, want a record with nothing seen and nothing to check", x.IP, x.Record)
+		}
+	}
+}
+
 func TestTrim(t *testing.T) {
 	full := store.IPRecord{ID: 77, Name: "hvac-01", Status: store.IPInUse, Description: "SECRET-description", Contact: "SECRET-contact",
 		DeviceID: "SECRET-id", DeviceName: "SECRET-device", Interface: "SECRET-if", MAC: "02:00:00:00:00:77", UpdatedAt: now.Add(time.Minute),
@@ -130,6 +298,9 @@ func TestTrim(t *testing.T) {
 	in, out := full, full
 	in.IP, out.IP = "10.0.1.9", "198.51.100.7"
 	r := Build(state(), []store.IPRecord{in, out}, nil, now)
+	if x, _ := row(t, r, in.IP); x.Record.Check == nil {
+		t.Error("no disagreement to leave out")
+	}
 	r.Trim()
 	for _, ip := range []string{in.IP, out.IP} {
 		x, _ := row(t, r, ip)
