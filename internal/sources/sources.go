@@ -220,6 +220,18 @@ var specs = []KindSpec{
 				Help: "Finds the devices behind the router: only its SNMP agent (System → SNMP Agent) gives the ARP table. Leave empty if the router is also added as an SNMP device."},
 			insecureField,
 		}},
+	{Kind: "genieacs", Label: "TR-069 router (GenieACS)",
+		Help: "A router with TR-069 management, read from the GenieACS server it reports to (setup guide §5h): model and firmware, ports, networks, the internet connection, DHCP, connected devices, port forwards, Wi-Fi and its settings. Rackward sends GET requests only. One source per router.",
+		Fields: []Field{
+			{Name: "url", Label: "GenieACS API address", Type: "text", Required: true, Placeholder: "http://10.0.0.5:7557",
+				Help: "GenieACS's API, port 7557 by default. Not its web page (3000), and not the address the router reports to (7547)."},
+			{Name: "device_id", Label: "Device ID (optional)", Type: "text", Placeholder: "00AABB-Router-SERIAL0001",
+				Help: "The router's ID on GenieACS's Devices page. Leave empty if GenieACS has only one device."},
+			{Name: "username", Label: "Username (optional)", Type: "text",
+				Help: "Only if a proxy in front of the API asks for a login: GenieACS's API has none of its own. These aren't the router's ACS username and password."},
+			{Name: "password", Label: "Password (optional)", Type: "password", Secret: true},
+			insecureField,
+		}},
 	{Kind: "pihole", Label: "Pi-hole",
 		Help: "A Pi-hole v6 server over its API (setup guide §5d): local DNS records, upstreams, blocking on/off, DHCP pool, leases and reservations. Its names name your devices; its DNS port is checked.",
 		Fields: []Field{
@@ -688,6 +700,7 @@ func (c *Catalog) configEntries() []struct {
 	add("fritzbox", cc.FritzBox)
 	add("velop", cc.Velop)
 	add("edgeos", cc.EdgeOS)
+	add("genieacs", cc.GenieACS)
 	add("portainer", cc.Portainer)
 	add("komodo", cc.Komodo)
 	add("arcane", cc.Arcane)

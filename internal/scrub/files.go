@@ -86,6 +86,7 @@ var wireTypes = map[string]func(file string) any{
 	router.KindFritzBox: router.FritzBoxWireType,
 	router.KindVelop:    router.VelopWireType,
 	router.KindEdgeOS:   router.EdgeOSWireType,
+	router.KindGenieACS: router.GenieACSWireType,
 	// Docker hosts and Portainer (M14): _host.txt (one per environment) and _missing.txt after the JSON files.
 	docker.Kind:          docker.WireType,
 	docker.KindPortainer: docker.WireType,
@@ -204,7 +205,7 @@ func (m *Map) Files(kind string, raw collector.Raw) (out collector.Raw, skipped 
 		}
 		out[m.Path(d.file)] = append([]byte(m.Text(string(b))), '\n')
 	}
-	if kind == router.KindOpenWrt || kind == router.KindOPNsense || kind == router.KindPfSense || kind == router.KindFritzBox || kind == router.KindVelop || kind == router.KindEdgeOS {
+	if kind == router.KindOpenWrt || kind == router.KindOPNsense || kind == router.KindPfSense || kind == router.KindFritzBox || kind == router.KindVelop || kind == router.KindEdgeOS || kind == router.KindGenieACS {
 		var rest []string
 		for _, f := range skipped {
 			switch f {

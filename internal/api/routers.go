@@ -15,7 +15,7 @@ import (
 )
 
 // Router kinds as people name them.
-var routerLabels = map[string]string{"unifi": "UniFi", "omada": "Omada", "openwrt": "OpenWrt", "opnsense": "OPNsense", "pfsense": "pfSense", "fritzbox": "FRITZ!Box", "velop": "Linksys Velop", "edgeos": "EdgeRouter", "demo": "Demo router"}
+var routerLabels = map[string]string{"unifi": "UniFi", "omada": "Omada", "openwrt": "OpenWrt", "opnsense": "OPNsense", "pfsense": "pfSense", "fritzbox": "FRITZ!Box", "velop": "Linksys Velop", "edgeos": "EdgeRouter", "genieacs": "TR-069 router", "demo": "Demo router"}
 
 // RouterDTO is one router's networks, gateways, leases, forwards and VPN
 // peers (M13, decision 0028), each tied to the device it reaches when known.

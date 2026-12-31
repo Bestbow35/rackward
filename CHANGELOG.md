@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Routers with TR-069 management, through GenieACS.** A new source reads such a router from the GenieACS server it reports to: model and firmware, ports, networks, DHCP, the internet
+  connection, connected devices, port forwards and Wi-Fi. Its settings are on the device page with passwords masked, and say which Wi-Fi settings can be changed over TR-069. Rackward only reads.
+  Not yet tried on a real router.
+
 ## v1.34.0 — 2026-12-30
 
 - **Zones can be collapsed:** click a zone's name to fold it. It then shows how many devices are in it and how many need a look, and every cable that leaves it stays as its own line. Point at a
