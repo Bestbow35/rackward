@@ -174,13 +174,14 @@ export function buildWires(opts: {
     });
   }
   if (!showFound) return out;
-  // Where a device's end of a link is in the racks: its own item, or (for an
-  // iLO / iDRAC) its server's management port.
+  // An iLO / iDRAC can still have an old mounting of its own. Prefer the
+  // server's management port, but let a cable saved on either item win.
   const place = (dev: string, iface: string, link: string): WireEnd | undefined => {
     const it = mounted.get(dev);
-    if (it) return { item: it.id, port: resolve(link, dev, iface) };
+    const port = it && resolve(link, dev, iface);
     const host = bmcItem?.get(dev);
-    return host !== undefined && items.has(host) ? { item: host, port: "bmc" } : undefined;
+    if (host !== undefined && items.has(host) && !(it && used.has(`${it.id}:${port}`))) return { item: host, port: "bmc" };
+    return it && port ? { item: it.id, port } : undefined;
   };
   for (const l of links) {
     if (routed.has(l.id)) continue;

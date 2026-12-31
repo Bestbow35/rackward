@@ -88,6 +88,9 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   (`AddRack`, `UpdateRack`, `DeleteRack`, `AddRackItem`, `UpdateRackItem`, `DeleteRackItem`); discovery never touches them.
   `kind` is the hardware type; any item may link one device. U1 is the bottom; `position` is an item's lowest unit.
   Overlaps, items past the top, a device linked twice and shrinking a rack below what is mounted are refused.
+  New links to guests or management controllers are refused. A mounted device must be unlinked from its rack
+  item before assigning it as a controller. Existing layouts remain editable and undoable, even if a guest or a
+  controller was already mounted.
   Items cascade with their rack or device. `rack_cable` (migrations `00014` + `00015`): cables from a drawn port to a
   port in any rack, or out of the rack (`exit`), one per port, with media/speed and the discovered `link_id` they
   carry (`AddRackCable`, `AddRackRoute` (one transaction), `UpdateRackCable` (also replugs an end), `DeleteRackCable`,

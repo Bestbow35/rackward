@@ -186,6 +186,13 @@ func TestBMCAPI(t *testing.T) {
 	if resp, body := do(t, nil, "PUT", u+"/api/bmcs/"+ilo, `{"host_device_id": "`+host+`"}`); resp.StatusCode != http.StatusOK {
 		t.Fatalf("set ilo: %d %s", resp.StatusCode, body)
 	}
+	// Both controllers belong on their hosts, including the rack-only server.
+	for _, id := range []string{idrac, ilo} {
+		item := `{"rack_id": ` + rack + `, "device_id":"` + id + `","kind":"computer","position":5,"height":1}`
+		if resp, body := do(t, nil, "POST", u+"/api/rack-items", item); resp.StatusCode != http.StatusConflict {
+			t.Errorf("mounted a controller: %d %s", resp.StatusCode, body)
+		}
+	}
 	_, body = do(t, nil, "GET", u+"/api/bmcs", "")
 	if got := decode[struct{ BMCs []store.BMC }](t, body).BMCs; len(got) != 2 {
 		t.Errorf("bmcs: %s", body)

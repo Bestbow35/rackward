@@ -447,25 +447,31 @@ func cleanItem(it *RackItem) error {
 	return cleanGear(it.Gear, it.Parts)
 }
 
-// checkDevice refuses an unknown device or one already mounted elsewhere.
+// A new link must point to physical hardware. Keep existing links editable
+// even if a device has since been identified as a guest or controller.
 func checkDevice(ctx context.Context, tx *sql.Tx, deviceID string, except int64) error {
 	if deviceID == "" {
 		return nil
 	}
 	var rack string
-	err := tx.QueryRowContext(ctx, `SELECT r.name FROM rack_item i JOIN rack r ON r.id = i.rack_id
-		WHERE i.device_id = ? AND i.id != ?`, deviceID, except).Scan(&rack)
-	if err == nil {
-		return fmt.Errorf("%w: that device is already mounted in %s", ErrConflict, rack)
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return err
-	}
-	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM device WHERE id = ?`, deviceID).Scan(&n); err != nil {
-		return err
-	}
-	if n == 0 {
+	var item int64
+	var guest, controller bool
+	err := tx.QueryRowContext(ctx, `SELECT coalesce(i.id, 0), coalesce(r.name, ''), d.guest_kind != '', b.device_id IS NOT NULL
+		FROM device d LEFT JOIN rack_item i ON i.device_id = d.id LEFT JOIN rack r ON r.id = i.rack_id
+		LEFT JOIN device_bmc b ON b.device_id = d.id WHERE d.id = ?`, deviceID).Scan(&item, &rack, &guest, &controller)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
 		return fmt.Errorf("%w: no such device", ErrInvalid)
+	case err != nil:
+		return err
+	case item != 0 && item == except:
+		return nil
+	case item != 0:
+		return fmt.Errorf("%w: that device is already mounted in %s", ErrConflict, rack)
+	case guest:
+		return fmt.Errorf("%w: mount the host instead of its guest", ErrConflict)
+	case controller:
+		return fmt.Errorf("%w: mount the server instead of its management controller", ErrConflict)
 	}
 	return nil
 }
