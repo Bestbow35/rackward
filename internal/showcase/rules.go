@@ -222,7 +222,7 @@ var rules = func() map[string]rule {
 	// addresses, domains, what the internet reaches
 	m["subnets.name"], m["vlans.name"], m["networks.name"], m["networks.parent"] = named("Network"), named("Network"), named("Network"), rPort
 	m["ipam:pools.start"], m["ipam:pools.end"], m["ipam:free.start"], m["ipam:free.end"] = rAddr, rAddr, rAddr, rAddr
-	m["ipam:subnets.sources"], m["ipam:subnets.also"] = rText, rText
+	m["ipam:subnets.sources"], m["ipam:subnets.also"], m["ipam:subnets.reported"] = rText, rText, named("Network")
 	m["ipam:record.name"], m["ipam:record.match"] = named("Item"), rKeep
 	m["ipam:record.description"], m["ipam:record.contact"], m["ipam:record.updated_by"] = rDrop, rDrop, rDrop
 	m["forwards.name"], m["forwards.source"] = named("Forward"), named("source")

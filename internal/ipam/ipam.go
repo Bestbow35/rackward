@@ -62,8 +62,12 @@ type Have struct {
 
 // Subnet is one IP network.
 type Subnet struct {
-	CIDR    string `json:"cidr"`
-	Name    string `json:"name,omitempty"`
+	CIDR string `json:"cidr"`
+	Name string `json:"name,omitempty"`
+	// Named: someone gave it Name here. Reported is then what its sources call it, if anything.
+	Named    bool   `json:"named,omitempty"`
+	Reported string `json:"reported,omitempty"`
+
 	Role    string `json:"role"` // lan | wan | vpn | other | "" (seen on interfaces only)
 	VLAN    int    `json:"vlan,omitempty"`
 	Gateway string `json:"gateway,omitempty"`
@@ -226,8 +230,9 @@ type leaseAt struct {
 	source string
 }
 
-// Build makes the report from what was found and what was written down.
-func Build(st *diff.State, records []store.IPRecord, now time.Time) *Report {
+// Build makes the report from what was found and what was written down: the
+// address records, and the names given to subnets by their CIDR.
+func Build(st *diff.State, records []store.IPRecord, names map[string]string, now time.Time) *Report {
 	b := newBuilder(st, now)
 	for i := range records {
 		if a, err := netip.ParseAddr(records[i].IP); err == nil {
@@ -235,6 +240,11 @@ func Build(st *diff.State, records []store.IPRecord, now time.Time) *Report {
 		}
 	}
 	b.subnets()
+	for _, s := range b.nets {
+		if name := names[s.CIDR]; name != "" {
+			s.Name, s.Named, s.Reported = name, true, s.Name
+		}
+	}
 	b.addresses()
 	b.vlans()
 	return b.r

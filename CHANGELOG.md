@@ -12,6 +12,8 @@ source carries; set it to the new number with the release's section.
 - **Gear library:** seven more Racknex rack mounts, for four or twelve Raspberry Pis.
 - **Gear library:** the Racknex rack mounts for FRITZ!Box routers.
 - **Racks:** a detailed drawing for the Synology DS1019+.
+- **IP addresses: name a subnet.** Give one that has no name a name, or change one that says little, like "dhcp": click the pencil next to it under *Subnets*. Empty the field to go back to the name its
+  source gives it. Nothing changes on your router. (Contributed by dsmitty166.)
 
 ## v1.37.0 — 2026-12-31
 

@@ -36,11 +36,11 @@ func row(t *testing.T, r *Report, ip string) (IP, *Subnet) {
 // Addresses nobody discovers: listed, never offered as free, and counted only
 // when they are in use.
 func TestRecordedAddresses(t *testing.T) {
-	plain := Build(state(), nil, now)
+	plain := Build(state(), nil, nil, now)
 	_, was := row(t, plain, "10.0.1.1")
 	r := Build(state(), []store.IPRecord{rec("10.0.1.2", store.IPInUse, "", ""), rec("10.0.1.3", store.IPPlanned, "", ""),
 		rec("10.0.1.110", store.IPInUse, "", ""), rec("198.51.100.7", store.IPPlanned, "", ""), rec("198.51.100.8", store.IPInUse, "", ""),
-		rec("10.0.1.170", store.IPPlanned, "", "")}, now)
+		rec("10.0.1.170", store.IPPlanned, "", "")}, nil, now)
 	for ip, use := range map[string]string{"10.0.1.2": UseStatic, "10.0.1.3": UsePlanned, "10.0.1.110": UsePool, "198.51.100.7": UsePlanned,
 		"198.51.100.8": UseStatic, "10.0.1.170": UsePlanned} {
 		if x, _ := row(t, r, ip); x.Use != use || x.Active || x.Record == nil || x.Record.Seen || x.Record.Match != "" {
@@ -85,7 +85,7 @@ func TestRecordMatch(t *testing.T) {
 		{"a reservation nobody uses", rec("10.0.1.160", store.IPPlanned, "nas", ""), false, ""},
 		{"a device that is gone", rec("10.0.1.120", store.IPInUse, "nas", ""), false, ""},
 	} {
-		x, _ := row(t, Build(state(), []store.IPRecord{c.rec}, now), c.rec.IP)
+		x, _ := row(t, Build(state(), []store.IPRecord{c.rec}, nil, now), c.rec.IP)
 		if x.Record == nil || x.Record.Seen != c.seen || x.Record.Match != c.match {
 			t.Errorf("%s: %+v, want seen %v, match %q", c.name, x.Record, c.seen, c.match)
 		}
@@ -94,22 +94,22 @@ func TestRecordMatch(t *testing.T) {
 		}
 	}
 	// A planned address that is in use counts once, as what the network says it is.
-	was, _ := row(t, Build(state(), nil, now), "10.0.1.7")
-	x, lan := row(t, Build(state(), []store.IPRecord{rec("10.0.1.7", store.IPPlanned, "", "")}, now), "10.0.1.7")
+	was, _ := row(t, Build(state(), nil, nil, now), "10.0.1.7")
+	x, lan := row(t, Build(state(), []store.IPRecord{rec("10.0.1.7", store.IPPlanned, "", "")}, nil, now), "10.0.1.7")
 	if x.Use != was.Use || !x.Active || lan.Used != 5 || lan.Planned != 0 {
 		t.Errorf("planned, seen now: %+v, used %d, planned %d", x, lan.Used, lan.Planned)
 	}
 	// A device that doesn't answer isn't seen.
 	st := state()
 	st.Devices[4].Status = model.StatusDown
-	if x, _ := row(t, Build(st, []store.IPRecord{rec("10.0.1.7", store.IPInUse, "nas", "")}, now), "10.0.1.7"); x.Record.Seen || x.Record.Match != "" {
+	if x, _ := row(t, Build(st, []store.IPRecord{rec("10.0.1.7", store.IPInUse, "nas", "")}, nil, now), "10.0.1.7"); x.Record.Seen || x.Record.Match != "" {
 		t.Errorf("a device that is down: %+v", x.Record)
 	}
 }
 
 func TestRecordedDevice(t *testing.T) {
 	r := Build(state(), []store.IPRecord{rec("10.0.1.7", store.IPInUse, "dock", ""), rec("10.0.1.8", store.IPInUse, "dev_deleted", ""),
-		rec("10.0.1.9", store.IPInUse, "", "")}, now)
+		rec("10.0.1.9", store.IPInUse, "", "")}, nil, now)
 	for ip, want := range map[string]struct {
 		name string
 		gone bool
@@ -129,7 +129,7 @@ func TestTrim(t *testing.T) {
 		UpdatedBy: "SECRET-user"}
 	in, out := full, full
 	in.IP, out.IP = "10.0.1.9", "198.51.100.7"
-	r := Build(state(), []store.IPRecord{in, out}, now)
+	r := Build(state(), []store.IPRecord{in, out}, nil, now)
 	r.Trim()
 	for _, ip := range []string{in.IP, out.IP} {
 		x, _ := row(t, r, ip)
@@ -139,5 +139,43 @@ func TestTrim(t *testing.T) {
 	}
 	if b, _ := json.Marshal(r); strings.Contains(string(b), "SECRET") || strings.Contains(string(b), full.MAC) {
 		t.Error("something else still has it")
+	}
+}
+
+// A name given by hand is used instead of the reported one, which stays known.
+func TestSubnetNames(t *testing.T) {
+	st, none := state(), "10.0.40.0/24" // known from a device's own address only: it has no name
+	st.Addresses = append(st.Addresses, model.Address{DeviceID: "nas", Interface: "eth1", IP: "10.0.40.5", PrefixLen: 24, Source: "truenas"})
+	plain := Build(st, nil, nil, now)
+	_, was := row(t, plain, "10.0.1.7")
+	if _, s := row(t, plain, "10.0.40.5"); was.Name != "lan" || was.Named || was.Reported != "" || s.CIDR != none || s.Name != "" {
+		t.Fatalf("without a name: %q %v %q, %q", was.Name, was.Named, was.Reported, s.Name)
+	}
+	r := Build(st, nil, map[string]string{was.CIDR: "Office", none: "Lab", "192.0.2.0/24": "gone"}, now)
+	if len(r.Subnets) != len(plain.Subnets) {
+		t.Errorf("%d subnets, were %d", len(r.Subnets), len(plain.Subnets))
+	}
+	for i, s := range r.Subnets {
+		old := plain.Subnets[i]
+		switch s.CIDR {
+		case was.CIDR:
+			if s.Name != "Office" || !s.Named || s.Reported != was.Name {
+				t.Errorf("renamed: %q %v %q", s.Name, s.Named, s.Reported)
+			}
+		case none:
+			if s.Name != "Lab" || !s.Named || s.Reported != "" {
+				t.Errorf("named: %q %v %q", s.Name, s.Named, s.Reported)
+			}
+		default:
+			if s.Name != old.Name || s.Named {
+				t.Errorf("%s: %q, was %q", s.CIDR, s.Name, old.Name)
+			}
+		}
+	}
+	// A VLAN keeps the name its router gives it.
+	for i, v := range r.VLANs {
+		if old := plain.VLANs[i]; old.Name != "" && v.Name != old.Name {
+			t.Errorf("VLAN %d: %q, was %q", v.ID, v.Name, old.Name)
+		}
 	}
 }

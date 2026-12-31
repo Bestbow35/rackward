@@ -2591,6 +2591,8 @@ export interface IPRange {
 export interface SubnetDTO {
   cidr: string;
   name?: string;
+  named?: boolean; // someone gave it this name (decision 0200); its sources' own is then in `reported`
+  reported?: string;
   role: "lan" | "wan" | "vpn" | "other" | "";
   vlan?: number;
   gateway?: string;
@@ -3773,6 +3775,7 @@ export const api = {
   addIPRecord: (x: IPRecordInput) => call<{ id: number }>("POST", "/api/ip-records", x),
   saveIPRecord: (id: number, x: IPRecordInput) => call<void>("PUT", `/api/ip-records/${id}`, x),
   removeIPRecord: (id: number) => call<void>("DELETE", `/api/ip-records/${id}`),
+  nameSubnet: (cidr: string, name: string) => call<void>("PUT", "/api/ip-subnets", { cidr, name }),
   exposure: () => call<ExposureReport>("GET", "/api/exposure"),
   acceptExposure: (key: string, accepted: boolean, note = "") => call<void>("PUT", "/api/exposure/accepted", { key, accepted, note }),
   acceptHealth: (h: Pick<HealthDTO, "device_id" | "kind" | "name">, accepted: boolean, note = "") =>

@@ -3,6 +3,7 @@
 // address outside the DHCP pool; IP conflicts and addresses outside every
 // subnet; the VLAN matrix (switch ports × VLANs) with each VLAN's devices; and
 // one list of every address with what is written down about it (decision 0199).
+// A subnet can be given a name of its own (decision 0200).
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type AssetsReport, type DeviceDTO, type IPAMReport, type IPRow, type SubnetDTO, type VLANPort } from "./api";
 import { errText } from "./autosave";
@@ -12,6 +13,7 @@ import { AddressDescription, AddressForm, AddressName, AddressUse, AllAddresses,
 import { hay, startAt, startNew, wordsOf, worthShowing, type FormStart } from "./ipRows";
 import { t, tn } from "./i18n";
 import { PageBar, PageHeader } from "./Shell";
+import { SubnetName } from "./SubnetName";
 import { href, type Route } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
@@ -19,11 +21,12 @@ import { AdminLink, useCanEdit } from "./role";
 
 const roleText: Record<string, string> = { lan: "LAN", wan: "WAN", vpn: "VPN", other: "other", "": "" };
 
-/** What someone who may change things can do with an address; nothing for a view-only user. */
+/** What someone who may change things can do with an address or a subnet; nothing for a view-only user. */
 interface Edit {
   about: (r: IPRow, s?: SubnetDTO) => void;
   add: (s: SubnetDTO) => void;
   inUse: (r: IPRow) => void;
+  name: (s: SubnetDTO, name: string) => Promise<void>;
 }
 
 function Usage({ s }: { s: SubnetDTO }) {
@@ -81,6 +84,7 @@ function SubnetDetail({ s, edit }: { s: SubnetDTO; edit?: Edit }) {
           </span>
         )}
         <span className="muted small">From: {s.sources.join(", ")}</span>
+        {s.named && s.reported && s.reported !== s.name && <span className="muted small">{t("Its source calls it “{name}”.", { name: s.reported })}</span>}
         {s.also && s.also.length > 0 && <span className="muted small">Also called: {s.also.join(", ")}</span>}
       </div>
       <div className="ip-detail-grid">
@@ -190,7 +194,7 @@ function Subnets({ rep, q, edit }: { rep: IPAMReport; q: string; edit?: Edit }) 
     const words = wordsOf(q);
     if (words.length === 0) return rep.subnets;
     return rep.subnets.filter((s) => {
-      const all = [`${s.cidr} ${s.name ?? ""} ${s.vlan ? `vlan ${s.vlan}` : ""}`.toLowerCase(), ...s.ips.map(hay)].join(" ");
+      const all = [`${s.cidr} ${s.name ?? ""} ${s.reported ?? ""} ${s.vlan ? `vlan ${s.vlan}` : ""}`.toLowerCase(), ...s.ips.map(hay)].join(" ");
       return words.every((w) => all.includes(w));
     });
   }, [rep, q]);
@@ -214,7 +218,7 @@ function Subnets({ rep, q, edit }: { rep: IPAMReport; q: string; edit?: Edit }) 
                   <span className="mono">{s.cidr}</span>
                   {s.ips.some((r) => r.conflict) && <span className="badge badge-bad">conflict</span>}
                   <div className="small">
-                    {s.name || <span className="muted">no name</span>}
+                    <SubnetName s={s} onSave={edit && ((name) => edit.name(s, name))} />
                     {s.role && <span className="muted"> · {roleText[s.role]}</span>}
                   </div>
                 </td>
@@ -375,16 +379,18 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
   const [form, setForm] = useState<{ start: FormStart; row?: IPRow } | null>(null);
   const [assets, setAssets] = useState<AssetsReport | null>(null);
   const [devices, setDevices] = useState<DeviceDTO[] | null>(null);
-  const load = useCallback(() => {
-    api
-      .ipam()
-      .then((r) => (setRep(r), setErr("")))
-      .catch((x) => {
-        if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not load the IP addresses.");
-      });
-  }, [onLoggedOut]);
-  useEffect(load, [load]);
+  const load = useCallback(
+    () =>
+      api
+        .ipam()
+        .then((r) => (setRep(r), setErr("")))
+        .catch((x) => {
+          if (x instanceof HttpError && x.status === 401) onLoggedOut();
+          else setErr(x instanceof HttpError ? x.message : "Could not load the IP addresses.");
+        }),
+    [onLoggedOut],
+  );
+  useEffect(() => void load(), [load]);
   const stream = useStream({ onEvents: load, onCycle: load, onError: () => undefined });
   const go = (tab?: Tab) => (window.location.hash = href({ page: "ipam", tab }));
 
@@ -407,6 +413,7 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
           const { id, input } = startAt(r);
           if (id) api.saveIPRecord(id, { ...input, status: "in_use" }).then(load, (x: unknown) => setErr(errText(x, t("Could not save."))));
         },
+        name: (s, name) => api.nameSubnet(s.cidr, name).then(load),
       }
     : undefined;
 

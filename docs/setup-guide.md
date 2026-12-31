@@ -3544,6 +3544,10 @@ ends, and the **next free address outside the pool** (for a static address), wit
 the ISP's: only the router's address is shown. Addresses no subnet explains are listed under *Outside every known
 subnet*.
 
+**Name a subnet** with *Add a name* or the pencil next to its name. It's used instead of the one your router or DHCP
+server gives it, which you still see when you open the subnet. Empty the field to go back to that one. Nothing changes on
+the router.
+
 **All addresses** is one list of every address, with its name, description, use, subnet, asset record and where
 Rackward knows it from. Search it, filter it (*Discovered*, *By hand*, *Planned*, one subnet), or take it along as a CSV
 file for a spreadsheet.

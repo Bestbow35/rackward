@@ -14,14 +14,16 @@ import (
 )
 
 // The IP addresses page (M16, decision 0031) and what people write down about
-// an address (decision 0199).
+// an address (decision 0199), and the names they give subnets (decision 0200).
 
-// IPRecordData is the slice of the store the address records need.
+// IPRecordData is the slice of the store the address records and subnet names need.
 type IPRecordData interface {
 	IPRecords(ctx context.Context) ([]store.IPRecord, error)
 	AddIPRecord(ctx context.Context, in store.IPRecordInput, by string, now time.Time) (int64, error)
 	UpdateIPRecord(ctx context.Context, id int64, in store.IPRecordInput, by string, now time.Time) error
 	DeleteIPRecord(ctx context.Context, id int64) error
+	SubnetNames(ctx context.Context) (map[string]string, error)
+	NameSubnet(ctx context.Context, cidr, name, by string, now time.Time) error
 }
 
 func (s *server) buildIPAM(ctx context.Context) (*ipam.Report, error) {
@@ -30,12 +32,16 @@ func (s *server) buildIPAM(ctx context.Context) (*ipam.Report, error) {
 		return nil, err
 	}
 	var records []store.IPRecord
+	var names map[string]string
 	if rd, ok := s.data.(IPRecordData); ok {
 		if records, err = rd.IPRecords(ctx); err != nil {
 			return nil, err
 		}
+		if names, err = rd.SubnetNames(ctx); err != nil {
+			return nil, err
+		}
 	}
-	return ipam.Build(st, records, time.Now()), nil
+	return ipam.Build(st, records, names, time.Now()), nil
 }
 
 // GET /api/ipam: subnets, addresses with their records, free ranges,
@@ -221,6 +227,29 @@ func (s *server) deleteIPRecord(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	if err := rd.DeleteIPRecord(ctx, id); err != nil {
 		s.manualError(w, "remove the record", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// PUT /api/ip-subnets: the name of a subnet; an empty one gives it its
+// sources' name back.
+func (s *server) nameSubnet(w http.ResponseWriter, r *http.Request) {
+	rd, ok := s.ipRecords(w)
+	if !ok {
+		return
+	}
+	var in struct {
+		CIDR string `json:"cidr"`
+		Name string `json:"name"`
+	}
+	if !decodeStrict(w, r, &in) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	if err := rd.NameSubnet(ctx, in.CIDR, in.Name, requestUser(r), time.Now()); err != nil {
+		s.manualError(w, "save the name", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

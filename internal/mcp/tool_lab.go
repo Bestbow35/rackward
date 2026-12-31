@@ -779,6 +779,7 @@ type ipamReport struct {
 	Subnets []struct {
 		CIDR     string   `json:"cidr"`
 		Name     string   `json:"name"`
+		Reported string   `json:"reported"` // what its sources call it, when someone gave it Name
 		Role     string   `json:"role"`
 		VLAN     int      `json:"vlan"`
 		Gateway  string   `json:"gateway"`
