@@ -6,15 +6,31 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.36.0 — 2026-12-31
 
-- **DIN rails,** for switches on a wall or in a control panel: *Racks → New rack → DIN rails*, with 1 to 12 rails. What you clip on a rail stands upright and to scale, side by side, with every port
-  in its place; drag it along the rail, to another rail, or to and from a rack. (An idea of dsmitty166, whose photos helped.)
+- **Rackward is on Discord:** a help forum, a place to show your setup, and a channel for trying new things on your own gear. [Join the server](https://discord.gg/JwuEU7hmTB).
+  The Telegram chat stays open too.
+- **DIN rails,** for switches on a wall or in a control panel: *Racks → New rack → DIN rails*, with 1 to 12 rails. What you clip on a rail stands upright and to scale, with every port
+  in its place. Drag it along the rail, to another rail, or to and from a rack. The upgrade clears the *Undo* steps kept in Racks once; the racks themselves don't change.
+  (Contributed by dsmitty166.)
 - **Industrial switches have their real fronts:** Allen-Bradley Stratix 2500 (1783-LMS8), 5200 (CMS6B, CMS10DN, CMS20DN), 5400 (HMS4SG8EG4CGN), 5700 (BMS20CGN) and 5800 (MMS10 and MMS10AR),
-  and the FortiSwitch Rugged 112F-POE. On a rail, on the switch's page and in the map's side panel they look like the real ones: every jack, terminal, cover and printed number where it is, with the lamp beside each port lit when it has a link. A Stratix 5800 can have an expansion module beside it: choose it under *What's in it* on the switch's page or in the rack.
-  The map draws the same front plainer, for following cables: large port numbers clear of the cables, `Gi1` and `Gi2` above the ports, and the management port marked. (The plainer map front is an idea of Eltarius.)
-- **FortiSwitch 124G and 124G-FPOE** have their real fronts too.
-- **Stratix switches are Rockwell Automation's,** no longer Cisco's, and their empty SFP cages stay in the list of ports. The internal port `Ap1/1` is no longer drawn as a socket.
+  and the FortiSwitch Rugged 112F-POE. On a rail, on the switch's page and in the map's side panel every jack, terminal and printed number is where it really is, and the lamp beside a port is lit
+  when it has a link. A Stratix 5800 can have an expansion module beside it: choose it under *What's in it* on the switch's page or in the rack. The map draws the same front plainer, with large
+  port numbers clear of the cables. (Contributed by dsmitty166; the plainer map front is an idea of Eltarius.)
+- **FortiSwitch 124G and 124G-FPOE** have their real fronts too. (Contributed by dsmitty166.)
+- **Stratix switches are Rockwell Automation's,** no longer Cisco's, and their empty SFP cages stay in the list of ports. Some older Cisco switches can show their empty cages now too.
+- **Racks have their real proportions:** a rack unit has its true height for its width, so gear no longer looks squashed. That makes a rack about half as tall again; *Compact view* beside the zoom
+  brings the lower one back, and your browser remembers it. (Contributed by Eltarius.)
+- **Only real hardware takes up rack space:** a server's iLO, iDRAC or IPMI and its virtual machines no longer can. Add the server itself, and its management controller belongs to it. What you
+  placed before stays where it is. A server in *Racks* shows its hypervisor and what runs on it. (Contributed by Eltarius.)
+- **A device put in a zone never lands on another card,** also when the zone is full, collapsed, or has clients or Wi-Fi devices in it that you hid. If the change can't be saved, the map no longer
+  says it moved, and *Undo* takes back the change before it. On a phone, *Undo* is within reach while the device's panel is open. (Found by Eltarius, contributed by dsmitty166.)
+- **No false IP conflict between Fortinet devices.** They leave the factory with 192.168.1.99, and a FortiSwitch keeps it beside the address it is given, so several of them were one big
+  conflict. The address is now left out while it isn't used. An open conflict goes away by itself after a few scans. (Contributed by dsmitty166.)
+- **MikroTik: the configuration history has only real changes.** Traffic counters, spanning tree state, pool usage and the address from your provider counted as configuration, so some routers
+  had a new version at every scan. They are left out now, and flow control, which was missing, is in. The first scan after upgrading shows one last change for it. (Contributed by pepo72.)
+- **Rackward in other languages:** the map, Services and Alerts have their French texts, and Services has its German ones. Nothing changes for you yet: the choice of language stays hidden until
+  the main pages are translated. How to help: [docs/translating.md](docs/translating.md). (Contributed by Eltarius and Hellraiser28.)
 
 ## v1.35.0 — 2026-12-30
 
