@@ -2,7 +2,7 @@
 // change, and what to save to get back to it. Kept while the page is open, also
 // when another page is looked at in between.
 
-import type { MapCard, MapZone, Point, WiFiGroup } from "./api";
+import type { MapCard, MapZone, Point, Topology, WiFiGroup } from "./api";
 
 /** Where everything stood: null means the card had no position of its own to restore. */
 export interface Snapshot {
@@ -29,10 +29,35 @@ export function remember(steps: Step[], step: Step) {
   if (steps.length > MOST) steps.shift();
 }
 
-/** Takes back what was remembered of a change that couldn't be saved. The steps before it stay. */
+/** Takes one step out. The others stay. */
 export function forget(steps: Step[], step: Step) {
   const at = steps.indexOf(step);
   if (at >= 0) steps.splice(at, 1);
+}
+
+/** Takes back what was remembered of a change that was refused. What came after it was remembered with the places it gave
+ * the cards (`moved`): undoing that mustn't put them there. */
+export function neverMade(steps: Step[], step: Step, moved: Map<string, Point>) {
+  for (const { before } of steps.slice(steps.indexOf(step) + 1)) for (const [id, p] of moved) {
+    const at = before.at.get(id);
+    if (at && samePoint(at, p)) before.at.set(id, step.before.at.get(id) ?? null);
+  }
+  forget(steps, step);
+}
+
+/** The map after a change of the layout was refused: `was` before it, `made` with it, `now` with what came after. Only what
+ * the change did itself goes back. The zones go back to `saved`, those the server is known to have: `was` can have some
+ * of another change that was refused too. */
+export function refuse(now: Topology, made: Topology, was: Topology, saved: MapZone[] | undefined): Topology {
+  const before = new Map(was.nodes.map((n) => [n.id, n]));
+  const mine = new Map(made.nodes.map((n) => [n.id, n]));
+  const nodes = now.nodes.map((n) => {
+    const b = before.get(n.id);
+    return b && b !== n && mine.get(n.id) === n ? b : n;
+  });
+  const absent = { ...now.zone_positions };
+  for (const [id, p] of Object.entries(was.zone_positions ?? {})) if (absent[id] === made.zone_positions?.[id]) absent[id] = p;
+  return { ...now, nodes, zone_positions: absent, zones: now.zones === made.zones ? saved : now.zones };
 }
 
 export interface Changes {

@@ -63,4 +63,15 @@ describe("assigning a device to a full rack from the map panel", () => {
     const p = spotInZone([zone("rack", { x: 2300, y: 1400, members: ["d190"] })], "rack", "ups", cards, size)!;
     for (const b of cards.values()) expect(overlaps({ ...size, ...p }, b)).toBe(false);
   });
+
+  it("puts a front that can grow where it has room for it, or as it is when there is none", () => {
+    const zones = [zone("rack", { x: 0, y: 0, w: 520, h: 300, members: ["nas", "pdu"] })];
+    const now = { x: 900, y: 68, w: 230, h: 139 }, full = { ...now, h: 246 }; // small, for want of room below it
+    const cards = new Map<string, Box>([["nas", card(18, 68)], ["pdu", card(272, 68)], ["switch", now], ["below", card(280, 400)]]);
+    const spot = (f?: Box) => spotInZone(zones, "rack", "switch", cards, now, undefined, true, f)!;
+    expect(spot()).toEqual({ x: 18, y: 208 }); // grown there, the frame would reach over the card below
+    expect(spot(full)).toEqual({ x: 526, y: 68 });
+    cards.set("wall", { x: 560, y: 0, w: 230, h: 900 });
+    expect(spot(full)).toEqual({ x: 18, y: 208 });
+  });
 });

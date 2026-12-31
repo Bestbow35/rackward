@@ -49,9 +49,10 @@ const widthAt = (face: Face, k: number) => Math.max(NODE_W, Math.ceil(face.size[
 /** The card it has with all the room it wants. */
 export const fullSize = (face: Face) => ({ w: widthAt(face, FULL), h: Math.ceil(HEAD_H + TOP + face.size[1] * FULL + FOOT) });
 
-/** How big each drawn front can be: down to the next card below it. One without the room for any keeps an ordinary card,
- *  and isn't in the answer. `cards` are all cards at their usual size, `want` how wide the fronts would like to be. */
-export function panelRooms(cards: Map<string, Box>, faces: Map<string, Face>, want: Map<string, number>): Map<string, { w: number; h: number }> {
+/** How big each drawn front can be: down to the next card below it, or to the frame of a zone it isn't in. One without the
+ *  room for any keeps an ordinary card, and isn't in the answer. `cards` are all cards at their usual size, `want` how wide
+ *  the fronts would like to be, `frames` the zones a card isn't in. */
+export function panelRooms(cards: Map<string, Box>, faces: Map<string, Face>, want: Map<string, number>, frames: (id: string) => Box[] = () => []): Map<string, { w: number; h: number }> {
   const out = new Map<string, { w: number; h: number }>();
   const reach = (id: string, b: Box) => {
     const w = Math.max(b.w, want.get(id) ?? 0, faces.has(id) ? fullSize(faces.get(id)!).w : 0);
@@ -67,6 +68,7 @@ export function panelRooms(cards: Map<string, Box>, faces: Map<string, Face>, wa
       const o = reach(other, b);
       if (o.l < r && l < o.r) h = Math.min(h, b.y - me.y - AIR);
     }
+    for (const b of frames(id)) if (b.y > me.y && b.x < r && l < b.x + b.w) h = Math.min(h, b.y - me.y - AIR);
     const k = (h - HEAD_H - TOP - FOOT) / face.size[1];
     if (k >= LEAST) out.set(id, { w: widthAt(face, k), h });
   }
