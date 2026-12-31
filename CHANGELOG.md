@@ -15,6 +15,8 @@ source carries; set it to the new number with the release's section.
   once more, and then says so instead of putting a card on top of one. *Undo* waits for a change that is still being saved, and can be tried again if it fails itself. (Found by Eltarius, contributed by dsmitty166 and Eltarius.)
 - **Find the devices that aren't in a zone:** *View → Devices not in a zone* points them out and fades the rest. Cards that only stand on top of a zone are marked "Not in Rack 01" and come first.
   Step through them with the arrows and set each one's zone in its panel. (Contributed by dsmitty166.)
+- **A new zone makes room for itself:** devices that stand in its frame without belonging to it move to the nearest free place outside, and one Undo takes it all back. Another zone in the way moves as a whole, and locked ones stay.
+  Wi-Fi devices that the map places itself keep clear of zones their access point isn't in. (Contributed by dsmitty166.)
 
 ## v1.36.0 — 2026-12-31
 

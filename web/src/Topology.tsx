@@ -85,7 +85,7 @@ import { HANDHELD, PHONE, STACKED, TOUCH, matches, useMedia } from "./usePhone";
 import { uiScale } from "./uiSize";
 import { useCanEdit } from "./role";
 
-import { avoidZones, otherFrames, zoneEdges, zoneNodeID, zoneUnder } from "./mapZones";
+import { avoidZones, otherFrames, zoneEdges, zoneFrames, zoneNodeID, zoneTree, zoneUnder } from "./mapZones";
 import { useMapZones, type HiddenWiFi } from "./useMapZones";
 import { ZoneNodeView, type ZoneNode } from "./ZoneNodeView";
 
@@ -156,7 +156,11 @@ function onAirPositions(
     t.nodes.filter((n) => !n.wifi_only).map((n) => [n.id, { ...(at(n.id) ?? { x: 0, y: 0 }), ...size(n.id) }]),
   );
   blocks.forEach((b, i) => boxes.set(`group:${i}`, b));
-  for (const [id, p] of placeOnAir(air, boxes, pinned)) pos.set(id, p);
+  // Clear of the zones their access point isn't in too: on one of those they would look as if they were.
+  const tree = zoneTree(t.zones ?? []);
+  const frames = [...zoneFrames(tree, boxes)];
+  const others = (id: string) => frames.filter(([z]) => !tree.contents.get(z)!.includes(id)).map(([, b]) => b);
+  for (const [id, p] of placeOnAir(air, boxes, pinned, others)) pos.set(id, p);
   return { pos, members };
 }
 
@@ -761,6 +765,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const here = new Set(base.map((n) => n.id));
     const fresh = placeNew(base, [...joins(t), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), placed, extra, span, (id) => sizeOf(id).w);
     avoidZones(fresh, t.zones, placed, roomOf);
+    // Folded clients whose place left with one of them (it joined a zone) keep it: saved as another's from now on.
+    for (const f of fs) if (placed.has(f.id) && !base.find((n) => n.id === f.id)!.position) fresh.set(f.id, placed.get(f.id)!);
     savePositions(fresh);
     // A pinned Wi-Fi device whose access point has changed since it was put there is let go: it is
     // placed under the new one. One pinned before the access point was recorded is recorded now.
@@ -1137,6 +1143,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       if (folds.length || current.zones?.length || moved.size) reload();
       return true;
     },
+    onCleared: (what) => say(what, true),
   });
   // Of the devices in no zone, the ones that look as if they are in one: their card stands on its frame.
   const onZone = useMemo(() => {

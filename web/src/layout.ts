@@ -371,12 +371,14 @@ const AIR_H = 46;
  * beside) each access point, clear of everything already on the map. These
  * positions aren't saved, so a device follows when it roams. `pinned` are the
  * ones that were dragged: they stay where they were put, their place in the
- * block is left empty, and the others keep clear of them.
+ * block is left empty, and the others keep clear of them. `avoid` says what
+ * else an access point's block keeps clear of: the zones it isn't in.
  */
 export function placeOnAir(
   devices: { id: string; ap: string; name: string }[],
   boxes: Map<string, Space>,
   pinned: Map<string, Point>,
+  avoid: (ap: string) => Space[] = () => [],
 ): Map<string, Point> {
   const out = new Map<string, Point>();
   // Whole pixels, as positions are saved: the same map places the same way after a reload.
@@ -384,7 +386,6 @@ export function placeOnAir(
   const aps = new Map([...boxes].map(([id, s]) => [id, whole(s)]));
   const taken: Space[] = [...aps.values()];
   const hit = (s: Space, t: Space) => s.x < t.x + t.w + 20 && t.x < s.x + s.w + 20 && s.y < t.y + t.h + 16 && t.y < s.y + s.h + 16;
-  const free = (s: Space) => !taken.some((t) => hit(s, t));
   const dragged: Space[] = [...pinned.values()].map((p) => ({ ...p, w: PILL_W, h: AIR_H - 12 }));
   const underDragged = (p: Point) => dragged.some((t) => p.x < t.x + t.w && t.x < p.x + PILL_W && p.y < t.y + t.h && t.y < p.y + AIR_H - 12);
   const byAP = new Map<string, typeof devices>();
@@ -397,7 +398,9 @@ export function placeOnAir(
     const cols = Math.max(1, Math.min(4, Math.ceil(list.length / 8)));
     const w = cols * AIR_W - (AIR_W - PILL_W);
     const h = Math.ceil(list.length / cols) * AIR_H;
-    const block = nearestFree(at, w, h, taken);
+    const zones = avoid(ap);
+    const free = (s: Space) => ![...taken, ...zones].some((t) => hit(s, t));
+    const block = nearestFree(at, w, h, [...taken, ...zones]);
     taken.push(block);
     const cell = (i: number) => ({ x: Math.round(block.x + (i % cols) * AIR_W), y: Math.round(block.y + Math.floor(i / cols) * AIR_H) });
     let spare = Math.ceil(list.length / cols) * cols; // the first cell below the block

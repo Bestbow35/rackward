@@ -447,6 +447,10 @@
   "Create your first rack": "Erstes Rack anlegen",
   "Create zone": "Zone erstellen",
   "Created {name}": "{name} erstellt",
+  "Created {zone} and moved {n} cards out of its way": {
+    "one": "{zone} erstellt und dafür {n} Karte verschoben",
+    "other": "{zone} erstellt und dafür {n} Karten verschoben"
+  },
   "Creating…": "Wird angelegt…",
   "Custom": "Eigene",
   "Custom search address (the words are added at the end)": "Eigene Suchadresse (die Suchwörter werden angehängt)",
@@ -926,6 +930,10 @@
   "Moved {name} out of {group}": "{name} aus {group} herausgenommen",
   "Moved {name} to {group}": "{name} nach {group} verschoben",
   "Moved {name} to {zone}": "{name} nach {zone} verschoben",
+  "Moved {n} cards out of the way of {zone}": {
+    "one": "{n} Karte verschoben, um Platz für {zone} zu machen",
+    "other": "{n} Karten verschoben, um Platz für {zone} zu machen"
+  },
   "Moved {n} devices": {
     "one": "{n} Gerät verschoben",
     "other": "{n} Geräte verschoben"
@@ -1009,10 +1017,10 @@
   "Not in a rack": "In keinem Rack",
   "Not in a rack — mount it": "In keinem Rack – jetzt einbauen",
   "Not in the list?": "Nicht in der Liste?",
+  "Not in {zone}": "Nicht in {zone}",
   "Not known": "Nicht bekannt",
   "Not linked (offline or not on the network)": "Nicht verknüpft (offline oder nicht im Netzwerk)",
   "Not linked to a device, so it isn't on the map and there is no live status.": "Nicht mit einem Gerät verknüpft, daher nicht auf der Karte und ohne Live-Status.",
-  "Not in {zone}": "Nicht in {zone}",
   "Not now": "Jetzt nicht",
   "Not on the layout:": "Nicht in der Anordnung:",
   "Not on the map yet": "Noch nicht auf der Karte",
@@ -1215,7 +1223,9 @@
   "Rackward can also read {app} as a media app.": "Rackward kann {app} auch als Medien-App lesen.",
   "Rackward can also read {app} as a source.": "Rackward kann {app} auch als Quelle lesen.",
   "Rackward couldn't check where the hidden Wi-Fi devices are, so {name} wasn't moved. Try again, or reload the page if it keeps failing.": "Rackward konnte nicht prüfen, wo die ausgeblendeten WLAN-Geräte stehen. {name} wurde deshalb nicht verschoben. Versuch es noch einmal, oder lade die Seite neu, wenn es weiter nicht klappt.",
+  "Rackward couldn't check where the hidden Wi-Fi devices are, so {zone} wasn't saved. Try again, or reload the page if it keeps failing.": "Rackward konnte nicht prüfen, wo die ausgeblendeten WLAN-Geräte stehen. {zone} wurde deshalb nicht gespeichert. Versuch es noch einmal, oder lade die Seite neu, wenn es weiter nicht klappt.",
   "Rackward couldn't find your gateway": "Rackward konnte dein Gateway nicht finden",
+  "Rackward couldn't save {zone}. Try again, or reload the page if it keeps failing.": "Rackward konnte {zone} nicht speichern. Versuch es noch einmal, oder lade die Seite neu, wenn es weiter nicht klappt.",
   "Rackward finds web apps on your running VMs and containers, and adds your sources' own pages.": "Rackward findet Web-Apps auf deinen laufenden VMs und Containern und fügt die Seiten deiner Quellen hinzu.",
   "Rackward has found your apps.": "Rackward hat deine Apps gefunden.",
   "Rackward hasn't read anything from your network yet. Connect your router, switches or Wi-Fi controller and it draws the map on the next scan, cables and all.": "Rackward hat noch nichts aus deinem Netzwerk gelesen. Verbinde deinen Router, deine Switches oder deinen WLAN-Controller, und beim nächsten Scan zeichnet es die Karte samt Kabeln.",

@@ -289,6 +289,11 @@
   "Create your admin account": "Créer le compte administrateur",
   "Create zone": "Créer une zone",
   "Created {name}": "Création de « {name} »",
+  "Created {zone} and moved {n} cards out of its way": {
+    "one": "{zone} créée, {n} carte déplacée pour lui faire place",
+    "many": "{zone} créée, {n} cartes déplacées pour lui faire place",
+    "other": "{zone} créée, {n} cartes déplacées pour lui faire place"
+  },
   "Creating…": "Création…",
   "Custom": "Personnalisé",
   "Custom search address (the words are added at the end)": "Adresse de recherche personnalisée (les mots recherchés sont ajoutés à la fin)",
@@ -573,6 +578,11 @@
   "Moved {name} out of {group}": "Le groupe « {name} » ne fait plus partie de « {group} »",
   "Moved {name} to {group}": "« {name} » se trouve maintenant dans « {group} »",
   "Moved {name} to {zone}": "{name} déplacé vers {zone}",
+  "Moved {n} cards out of the way of {zone}": {
+    "one": "{n} carte déplacée pour faire place à {zone}",
+    "many": "{n} cartes déplacées pour faire place à {zone}",
+    "other": "{n} cartes déplacées pour faire place à {zone}"
+  },
   "Name": "Nom",
   "Name of the {name} layout": "Nom de la disposition « {name} »",
   "Name, model, serial, addresses, rack, floor, switch port": "Nom, modèle, numéro de série, adresses, baie, étage et port du commutateur",
@@ -701,7 +711,9 @@
   "Rackward can also read {app} as a media app.": "Rackward peut aussi interroger {app} en tant qu’application multimédia.",
   "Rackward can also read {app} as a source.": "Rackward peut aussi interroger {app} en tant que source.",
   "Rackward couldn't check where the hidden Wi-Fi devices are, so {name} wasn't moved. Try again, or reload the page if it keeps failing.": "Rackward n’a pas pu vérifier où se trouvent les appareils Wi-Fi masqués. {name} n’a donc pas été déplacé. Réessayez, ou rechargez la page si le problème persiste.",
+  "Rackward couldn't check where the hidden Wi-Fi devices are, so {zone} wasn't saved. Try again, or reload the page if it keeps failing.": "Rackward n’a pas pu vérifier où se trouvent les appareils Wi-Fi masqués. {zone} n’a donc pas été enregistrée. Réessayez, ou rechargez la page si le problème persiste.",
   "Rackward couldn't find your gateway": "Rackward n’a pas trouvé votre passerelle",
+  "Rackward couldn't save {zone}. Try again, or reload the page if it keeps failing.": "Rackward n’a pas pu enregistrer {zone}. Réessayez, ou rechargez la page si le problème persiste.",
   "Rackward finds web apps on your running VMs and containers, and adds your sources' own pages.": "Rackward détecte les applications web de vos VM et conteneurs en cours d’exécution et ajoute les pages de vos sources.",
   "Rackward has found your apps.": "Rackward a détecté vos applications.",
   "Rackward isn't sure what your gateway at {address} is": "Rackward n’a pas pu identifier avec certitude la passerelle à l’adresse {address}",
