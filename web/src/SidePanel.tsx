@@ -212,7 +212,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     [t("Kind"), d.bmc_of ? t("Management controller ({kind})", { kind: ctlKind }) : d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : (kindLabel[d.kind] ?? d.kind)],
     [t("Management IP"), d.mgmt_ip, true],
     [t("Hostname"), d.hostname],
-    [d.guest_kind === "app" ? t("App") : role?.platform ? t("Hypervisor") : "OS", [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
+    [d.guest_kind === "app" ? t("App") : role?.platform ? t("Hypervisor") : t("OS"), [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
     [t("In use now"), usageLine(d.usage) || undefined],
     [t("Serial"), d.serial, true],
     ["MAC", d.macs?.[0], true],

@@ -354,12 +354,12 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
     ["Reported as", [d.vendor, d.model, d.model_code].filter(Boolean).join(" ") || undefined],
     ["Management IP", d.mgmt_ip],
     ["Hostname", d.hostname],
-    [d.guest_kind === "app" ? "App" : role?.platform ? t("Hypervisor") : "OS", [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
+    [d.guest_kind === "app" ? t("App") : role?.platform ? t("Hypervisor") : t("OS"), [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
     ["Image", d.image],
     ["Image digest", d.image_digest ? shortDigest(d.image_digest) : undefined],
     ["Serial", d.serial],
     ["MAC", d.macs?.[0]],
-    ["Runs on", d.guest_kind && !where ? undefined : d.parent_name],
+    [t("Runs on"), d.guest_kind && !where ? undefined : d.parent_name],
     ["Seen by", d.sources.join(", ")],
     ["First seen", new Date(d.first_seen).toLocaleString()],
     ["Last seen", timeAgo(d.last_seen)],
@@ -527,7 +527,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
               <section className="card">
                 <h3>
                   {role && role.guests.length === d.guests.length && <>{role.platform || t("Hypervisor")} · </>}
-                  {d.guests.some((g) => g.guest_kind === "app") ? "Guests and apps" : "Guests"} ({d.guests.filter((g) => g.present && g.status === "up").length}/{d.guests.length} running)
+                  {d.guests.some((g) => g.guest_kind === "app") ? t("Guests and apps") : t("Guests")} ({t("{n}/{all} running", { n: d.guests.filter((g) => g.present && g.status === "up").length, all: d.guests.length })})
                 </h3>
                 <table className={`tbl ${d.guests.some((x) => x.usage) ? "guest-tbl no-stack" : ""}`}>
                   {d.guests.some((x) => x.usage) && (
@@ -652,10 +652,10 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
             {!d.guest_kind && <DeviceAssetCard deviceId={d.id} />}
             <RoutesCard deviceId={d.id} />
             <section className="card">
-              <h3>Details</h3>
+              <h3>{t("Details")}</h3>
               <dl className="facts">
                 <div>
-                  <dt>{where ? "Rack" : d.bmc_of ? t("Server") : d.guest_kind ? t("Runs on") : "Rack"}</dt>
+                  <dt>{!where && d.bmc_of ? t("Server") : !where && d.guest_kind ? t("Runs on") : t("Rack")}</dt>
                   <dd>
                     <RackPlacement device={d} where={where} edits={edits} />
                   </dd>

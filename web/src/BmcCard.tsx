@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type BMCHost, type BMCRef, type RackItem, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, controllerKind, hostCandidates, hostName, maybeBmc, type HostChoice } from "./bmc";
 import { useGear } from "./gear";
+import { placementMessage } from "./RackPlacement";
 import { tr } from "./i18n";
 import { rich } from "./rich";
 import { href } from "./route";
@@ -62,7 +63,7 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
       setChoice("");
       onChanged(set);
     } catch (x) {
-      setErr(x instanceof Error ? x.message : String(x));
+      setErr(x instanceof Error ? placementMessage(x.message) : String(x));
     } finally {
       setBusy(false);
     }

@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setCatalogForTest } from "./i18n";
 import type { DeviceDetail } from "./api";
-import { RackPlacement } from "./RackPlacement";
+import { RackPlacement, placementMessage } from "./RackPlacement";
 import { Hypervisor } from "./RackInspector";
 
 const device = { id: "ctl", bmc_of: { device_id: "host", name: "Compute" } };
@@ -39,5 +40,19 @@ describe("a rack holds hardware", () => {
     expect(html).toContain("#/device/vm");
     expect(html).toContain("#/device/lxc");
     expect(html).not.toContain("#/device/app");
+  });
+});
+
+describe("rack placement messages", () => {
+  afterEach(() => setCatalogForTest({}));
+
+  it("translates known conflicts without hiding other errors", () => {
+    const guest = "mount the host instead of its guest";
+    const controller = "mount the server instead of its management controller";
+    const unlink = "unlink this device from its rack item before making it a management controller";
+    expect(placementMessage(guest)).toBe(guest);
+    setCatalogForTest({ [guest]: "Gast", [controller]: "Controller", [unlink]: "Lösen" });
+    expect([guest, controller, unlink].map(placementMessage)).toEqual(["Gast", "Controller", "Lösen"]);
+    expect(placementMessage("another error")).toBe("another error");
   });
 });

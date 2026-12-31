@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type TouchEvent } from "react";
 import { api, HttpError, type Asset, type BMC, type CableEnd, type Ports, type PowerMeter, type PowerReport, type Rack, type RackCable, type RackItem, type RackItemInput, type RackItemKind, type RackUndo, type TopoLink, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
+import { placementMessage } from "./RackPlacement";
 import { kindLabel, statusOf } from "./DeviceNodeView";
 import { DeviceIcon } from "./DevicePictureView";
 import { tc, tn, tr } from "./i18n";
@@ -193,7 +194,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const fail = useCallback(
     (e: unknown) => {
       if (e instanceof HttpError && e.status === 401) onLoggedOut();
-      else setErr(e instanceof Error ? e.message : String(e));
+      else setErr(e instanceof Error ? placementMessage(e.message) : String(e));
     },
     [onLoggedOut],
   );
@@ -1495,7 +1496,7 @@ function DeviceList({ nodes, lookOf, onDrag, onTouchDrag, onEnd, onMount }: {
                 <span className="rk-dev-text">
                   <span className="rk-dev-name">
                     <span className={`dot dot-${statusOf(n)}`} />
-                    {n.name || n.mgmt_ip || "unnamed"}
+                    {n.name || n.mgmt_ip || tr("unnamed")}
                   </span>
                   <span className="rk-dev-sub">{f.preset ? presetById.get(f.preset)!.name : n.model_name || n.model || n.mgmt_ip || kindLabel[n.kind]}</span>
                 </span>
@@ -2116,7 +2117,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
     try {
       await onSave(input, hasMgmtPort(p) && ctl !== (ctl0 ?? "") ? ctl : undefined);
     } catch (x) {
-      setErr(x instanceof Error ? x.message : String(x));
+      setErr(x instanceof Error ? placementMessage(x.message) : String(x));
     } finally {
       setBusy(false);
     }
@@ -2435,7 +2436,7 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           <span className="spacer" />
           {draft.id ? (
             <>
-              <SaveStatus state={saver.state} error={saver.error} />
+              <SaveStatus state={saver.state} error={placementMessage(saver.error)} />
               <button type="button" onClick={() => void saver.flush().then(() => onDuplicate({ ...input, id: draft.id! }))} title={tr("Another one like it, not linked to a device")}>
                 {tr("Duplicate")}
               </button>

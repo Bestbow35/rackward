@@ -18,5 +18,20 @@ export function RackPlacement({ device: d, where, edits }: {
     const label = host ? hostName(host) : d.parent_name || t("Server");
     return id ? <a href={href({ page: "device", id })}>{label}</a> : d.parent_name || "—";
   }
-  return edits ? <a href={href({ page: "racks", mount: d.id })}>Not in a rack — mount it</a> : <>Not in a rack</>;
+  return edits ? <a href={href({ page: "racks", mount: d.id })}>{t("Not in a rack — mount it")}</a> : <>{t("Not in a rack")}</>;
+}
+
+// Rack edits, autosave and the controller picker can all surface these 409s.
+// Keep any other message from the server intact.
+export function placementMessage(message: string): string {
+  switch (message) {
+    case "mount the host instead of its guest":
+      return t("mount the host instead of its guest");
+    case "mount the server instead of its management controller":
+      return t("mount the server instead of its management controller");
+    case "unlink this device from its rack item before making it a management controller":
+      return t("unlink this device from its rack item before making it a management controller");
+    default:
+      return message;
+  }
 }
