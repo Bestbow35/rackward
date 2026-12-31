@@ -60,6 +60,6 @@ The Alerts page also uses fixed notification choices from `internal/alert/topics
 help and prerequisites there under `alert topic::`. An early warning has a second, combined label in the incident history.
 Translate both. The choice IDs and the messages people receive stay the same.
 
-Home, *Get started*, the map, the racks, sign-in, Settings, Services and Alerts use the catalog. Other pages and server output such as raw
+Home, *Get started*, the map, the racks, sign-in, Settings, Services, Alerts and Sources use the catalog. Other pages and server output such as raw
 diagnostics, source guides and widget field names can still appear in English. A group Rackward names itself (*Media*,
 *Network*) keeps the name stored with your layout.
