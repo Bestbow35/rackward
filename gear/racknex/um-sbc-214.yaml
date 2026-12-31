@@ -1,0 +1,10 @@
+brand: Racknex
+model: UM-SBC-214
+name: Raspberry Pi rack mount, 12 slots
+category: boards
+kind: shelf
+u: 2
+mm: [483, 335, 88]
+mount: rack19
+source: https://racknex.com/raspberry-pi-rackmount-kit-12x-slot-19-inch-um-sbc-214/
+seen: page
