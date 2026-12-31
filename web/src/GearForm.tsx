@@ -11,12 +11,13 @@ import {
 } from "./gear";
 import { GearFace } from "./GearFace";
 import { kindNames } from "./hardware";
+import { tc, tr } from "./i18n";
 
 const empty: OwnGear = { brand: "", model: "", category: "network", kind: "switch", u: 1, mount: "rack19", front: { checked: true, groups: [{ type: "rj45", speed: "1G", count: 8 }] } };
-const mounts: [Gear["mount"], string][] = [["rack19", "19″ rack"], ["rack10", "10″ rack"], ["desk", "Stands on a shelf"], ["wall", "Hangs on a wall"]];
+const mounts: [Gear["mount"], string][] = [["rack19", tr("19″ rack")], ["rack10", tr("10″ rack")], ["desk", tr("Stands on a shelf")], ["wall", tr("Hangs on a wall")], ["din", tr("Clips on a DIN rail")]];
 const speeds = ["100M", "1G", "2.5G", "5G", "10G", "25G", "40G", "100G"];
 const speedName = (s: string) => (s === "100M" ? "100 Mb/s" : `${s.slice(0, -1)} Gb/s`);
-const poes: [string, string][] = [["", "No"], ["poe", "PoE"], ["poe+", "PoE+"], ["poe++", "PoE++"], ["poe+++", "PoE+++"], ["poe-in", "Powers this device"]];
+const poes: [string, string][] = [["", tr("No")], ["poe", "PoE"], ["poe+", "PoE+"], ["poe++", "PoE++"], ["poe+++", "PoE+++"], ["poe-in", tr("Powers this device")]];
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const num = (s: string) => (s === "" ? undefined : Math.max(0, Number(s)));
 
@@ -104,34 +105,34 @@ export function GearForm({ edit, from, onFrom, onSaved, onCancel }: {
     mm[i] = num(v) ?? 0;
     set({ mm });
   };
-  const sides: [string, GearSide | undefined][] = [["Front", drawn?.faces.front], ["Back", drawn?.faces.rear], ["Side", drawn?.faces.side]];
+  const sides: [string, GearSide | undefined][] = [[tr("Front"), drawn?.faces.front], [tc("side", "Back"), drawn?.faces.rear], [tr("Side"), drawn?.faces.side]];
   return (
     <form className="gear-form" onSubmit={save}>
-      <h3>{edit ? `Edit ${gearName(edit)}` : "Describe your own device"}</h3>
+      <h3>{edit ? tr("Edit {name}", { name: gearName(edit) }) : tr("Describe your own device")}</h3>
       {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setD(start), setSource(""))} />}
       {!edit && (
         <p className="small">
-          {source ? <>Started from {source}. </> : "Is it like a model in the library? "}
+          {source ? <>{tr("Started from {name}.", { name: source })} </> : `${tr("Is it like a model in the library?")} `}
           <button type="button" className="link-btn" onClick={onFrom}>
-            {source ? "Start from another model" : "Start from that model"}
+            {source ? tr("Start from another model") : tr("Start from that model")}
           </button>
         </p>
       )}
       <div className="ms-grid">
         <label>
-          Brand
+          {tr("Brand")}
           <input required maxLength={60} value={d.brand} onChange={(e) => set({ brand: e.target.value })} />
         </label>
         <label>
-          Model
+          {tr("Model")}
           <input required maxLength={60} value={d.model} onChange={(e) => set({ model: e.target.value })} />
         </label>
         <label>
-          Everyday name (optional)
+          {tr("Everyday name (optional)")}
           <input maxLength={80} value={d.name ?? ""} onChange={(e) => set({ name: e.target.value })} />
         </label>
         <label>
-          Kind
+          {tr("Kind")}
           <select value={d.kind} onChange={(e) => set({ kind: e.target.value as RackItemKind, category: categoryFor(e.target.value as RackItemKind) })}>
             {Object.entries(kindNames).map(([k, n]) => (
               <option key={k} value={k}>
@@ -141,25 +142,25 @@ export function GearForm({ edit, from, onFrom, onSaved, onCancel }: {
           </select>
         </label>
         <label>
-          Mounts in
+          {tr("Mounts in")}
           <select value={d.mount} onChange={(e) => set({ mount: e.target.value as Gear["mount"], u: d.u || 1 })}>
             {mounts.map(([m, n]) => (
               <option key={m} value={m}>
                 {n}
               </option>
             ))}
-            {d.mount === "board" && <option value="board">Bare board</option>}
+            {d.mount === "board" && <option value="board">{tr("Bare board")}</option>}
           </select>
         </label>
         {rack && (
           <label>
-            Rack units
+            {tr("Rack units")}
             <input type="number" required min={0.5} max={50} step={0.5} value={d.u || ""} onChange={(e) => set({ u: num(e.target.value) ?? 0 })} />
           </label>
         )}
         <fieldset className="ms-wide gear-mm">
-          <legend>Size in mm (optional)</legend>
-          {["Width", "Depth", "Height"].map((n, i) => (
+          <legend>{tr("Size in mm (optional)")}</legend>
+          {[tr("Width"), tr("Depth"), tr("Height")].map((n, i) => (
             <label key={n}>
               {n}
               <input type="number" min={0} step="any" value={d.mm?.[i] || ""} onChange={(e) => size(i, e.target.value)} />
@@ -167,12 +168,12 @@ export function GearForm({ edit, from, onFrom, onSaved, onCancel }: {
           ))}
         </fieldset>
       </div>
-      <Rows title="Front" gear={d} face={d.front} onChange={(front) => set({ front })} onSlot={dropSlot} />
-      {d.kind === "patch" ? <p className="muted small">The back of a patch panel comes by itself: every socket has one.</p> : <Rows title="Back" gear={d} face={d.rear} onChange={(rear) => set({ rear })} onSlot={dropSlot} />}
-      {d.side && <Rows title="Side" gear={d} face={d.side} onChange={(side) => set({ side })} onSlot={dropSlot} />}
+      <Rows title={tr("Front")} gear={d} face={d.front} onChange={(front) => set({ front })} onSlot={dropSlot} />
+      {d.kind === "patch" ? <p className="muted small">{tr("The back of a patch panel comes by itself: every socket has one.")}</p> : <Rows title={tc("side", "Back")} gear={d} face={d.rear} onChange={(rear) => set({ rear })} onSlot={dropSlot} />}
+      {d.side && <Rows title={tr("Side")} gear={d} face={d.side} onChange={(side) => set({ side })} onSlot={dropSlot} />}
 
-      <section ref={view} className="gear-back gear-preview" aria-label="Preview">
-        <h4>Preview</h4>
+      <section ref={view} className="gear-back gear-preview" aria-label={tr("Preview")}>
+        <h4>{tr("Preview")}</h4>
         {drawn &&
           sides.map(
             ([name, s]) =>
@@ -185,7 +186,7 @@ export function GearForm({ edit, from, onFrom, onSaved, onCancel }: {
                 </div>
               ),
           )}
-        {drawn && sides.every(([, s]) => !s) && <p className="muted small">No sockets yet.</p>}
+        {drawn && sides.every(([, s]) => !s) && <p className="muted small">{tr("No sockets yet.")}</p>}
         {wrong && (
           <p className="error small" role="status">
             {wrong}
@@ -199,13 +200,13 @@ export function GearForm({ edit, from, onFrom, onSaved, onCancel }: {
       )}
       <div className="gear-form-end">
         <button type="submit" className="primary" disabled={busy}>
-          {busy ? "Saving…" : "Save"}
+          {busy ? tr("Saving…") : tr("Save")}
         </button>
         <button type="button" onClick={onCancel}>
-          Cancel
+          {tr("Cancel")}
         </button>
       </div>
-      {edit && <p className="muted small">Cables keep their port numbers. If you change the order of the groups, check them.</p>}
+      {edit && <p className="muted small">{tr("Cables keep their port numbers. If you change the order of the groups, check them.")}</p>}
     </form>
   );
 }
@@ -233,27 +234,27 @@ function Rows({ title, gear, face, onChange, onSlot }: { title: string; gear: Ow
   return (
     <fieldset className="gear-rows">
       <legend>{title}</legend>
-      {list.length === 0 && <p className="muted small">No sockets on this side.</p>}
+      {list.length === 0 && <p className="muted small">{tr("No sockets on this side.")}</p>}
       <ol>
         {list.map((g, i) => (
           <li key={ids.current[i]}>
             <Row g={g} first={i === 0} gear={gear} onChange={(x) => put(list.map((o, j) => (j === i ? x : o)))} />
             <span className="gear-row-tools">
-              <button type="button" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`Move row ${i + 1} up`}>
-                Up
+              <button type="button" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={tr("Move row {n} up", { n: i + 1 })}>
+                {tc("direction", "Up")}
               </button>
-              <button type="button" disabled={i === list.length - 1} onClick={() => move(i, i + 1)} aria-label={`Move row ${i + 1} down`}>
-                Down
+              <button type="button" disabled={i === list.length - 1} onClick={() => move(i, i + 1)} aria-label={tr("Move row {n} down", { n: i + 1 })}>
+                {tc("direction", "Down")}
               </button>
-              <button type="button" onClick={() => remove(i)} aria-label={`Remove row ${i + 1}`}>
-                Remove
+              <button type="button" onClick={() => remove(i)} aria-label={tr("Remove row {n}", { n: i + 1 })}>
+                {tr("Remove")}
               </button>
             </span>
           </li>
         ))}
       </ol>
       <button type="button" onClick={() => put([...list, { type: "rj45", speed: "1G", count: 1 }])}>
-        Add ports
+        {tr("Add ports")}
       </button>
     </fieldset>
   );
@@ -263,13 +264,13 @@ function Row({ g, first, gear, onChange }: { g: OwnGroup; first: boolean; gear: 
   const set = (x: Partial<OwnGroup>) => onChange(changeGroup(g, x));
   const line = !first && (
     <label className="check">
-      <input type="checkbox" checked={!!g.break} onChange={(e) => set({ break: e.target.checked || undefined })} /> New line
+      <input type="checkbox" checked={!!g.break} onChange={(e) => set({ break: e.target.checked || undefined })} /> {tr("New line")}
     </label>
   );
   if (g.slot)
     return (
       <div className="gear-row">
-        <span>{gear.slots?.find((s) => s.id === g.slot)?.name ?? g.slot} (a slot for a part)</span>
+        <span>{tr("{name} (a slot for a part)", { name: gear.slots?.find((s) => s.id === g.slot)?.name ?? g.slot })}</span>
         {line}
       </div>
     );
@@ -278,11 +279,11 @@ function Row({ g, first, gear, onChange }: { g: OwnGroup; first: boolean; gear: 
   return (
     <div className="gear-row">
       <label>
-        How many
+        {tr("How many")}
         <input type="number" required min={1} max={256} value={g.count ?? ""} onChange={(e) => set({ count: num(e.target.value) })} />
       </label>
       <label className="wide">
-        Socket
+        {tr("Socket")}
         <select value={g.type} onChange={(e) => set({ type: e.target.value })}>
           {socketGroups.map((x) => (
             <optgroup key={x.label} label={x.label}>
@@ -297,9 +298,9 @@ function Row({ g, first, gear, onChange }: { g: OwnGroup; first: boolean; gear: 
       </label>
       {isNetworkType(g.type) && gear.kind !== "patch" && (
         <label>
-          Speed
+          {tr("Speed")}
           <select value={g.speed ?? ""} onChange={(e) => set({ speed: e.target.value || undefined })}>
-            <option value="">Not known</option>
+            <option value="">{tr("Not known")}</option>
             {speeds.map((s) => (
               <option key={s} value={s}>
                 {speedName(s)}
@@ -322,7 +323,7 @@ function Row({ g, first, gear, onChange }: { g: OwnGroup; first: boolean; gear: 
       )}
       {(!one || rows > 1) && (
         <label>
-          Rows
+          {tr("Rows")}
           <select value={rows} onChange={(e) => set({ rows: Number(e.target.value) })}>
             {[...new Set([1, 2, 3, 4, rows])].map((n) => (
               <option key={n}>{n}</option>
@@ -332,27 +333,28 @@ function Row({ g, first, gear, onChange }: { g: OwnGroup; first: boolean; gear: 
       )}
       {rows > 1 && (
         <label>
-          Order
+          {tr("Order")}
           <select value={g.order === "odd-top" ? "" : (g.order ?? "")} onChange={(e) => set({ order: e.target.value || undefined })}>
-            <option value="">1 above 2</option>
-            <option value="even-top">2 above 1</option>
-            <option value="sequential">Row by row</option>
+            <option value="">{tr("1 above 2")}</option>
+            <option value="even-top">{tr("2 above 1")}</option>
+            <option value="sequential">{tr("Row by row")}</option>
+            <option value="bottom-up">{tr("Row by row, from the bottom")}</option>
           </select>
         </label>
       )}
       <label>
-        First number
-        <input type="number" min={1} max={9999} placeholder="next" value={g.start || ""} onChange={(e) => set({ start: num(e.target.value) || undefined })} />
+        {tr("First number")}
+        <input type="number" min={1} max={9999} placeholder={tr("next")} value={g.start || ""} onChange={(e) => set({ start: num(e.target.value) || undefined })} />
       </label>
       {one && (
         <label>
-          Printed name
+          {tr("Printed name")}
           <input maxLength={40} value={g.labels?.[0] ?? g.label ?? ""} onChange={(e) => set({ label: e.target.value || undefined })} />
         </label>
       )}
       {one && g.type === "rj45" && gear.kind !== "patch" && (
-        <label className="check" title="For managing the device itself, such as iDRAC or iLO">
-          <input type="checkbox" checked={g.role === "mgmt"} onChange={(e) => set({ role: e.target.checked ? "mgmt" : undefined })} /> Management port
+        <label className="check" title={tr("For managing the device itself, such as iDRAC or iLO")}>
+          <input type="checkbox" checked={g.role === "mgmt"} onChange={(e) => set({ role: e.target.checked ? "mgmt" : undefined })} /> {tr("Management port")}
         </label>
       )}
       {line}

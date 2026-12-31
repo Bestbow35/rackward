@@ -419,3 +419,101 @@ func find(cs []RackCable, id int64) RackCable {
 	}
 	return RackCable{}
 }
+
+// The host is the hardware, whether the controller points to its device or
+// directly to an item. A guest is still a guest if its parent is missing.
+func TestRackHostOnly(t *testing.T) {
+	ctx := t.Context()
+	s := open(t)
+	for _, id := range []string{"host", "ctl", "other", "guest"} {
+		mustExec(t, s.DB(), `INSERT INTO device (id, kind, source, first_seen, last_seen) VALUES (?, 'server', 'test', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`, id)
+	}
+	r, err := s.AddRack(ctx, "R", 12, 19)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blank := RackItem{RackID: r, Kind: "server", Position: 1, Height: 1}
+	off, err := s.AddRackItem(ctx, blank)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range []BMC{{DeviceID: "ctl", HostDeviceID: "host"}, {DeviceID: "other", HostItemID: off}} {
+		if err := s.SetBMC(ctx, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	host := RackItem{RackID: r, Kind: "server", DeviceID: "host", Position: 2, Height: 1}
+	if _, err := s.AddRackItem(ctx, host); err != nil {
+		t.Fatal(err)
+	}
+	refused := func(id string) {
+		t.Helper()
+		it := RackItem{RackID: r, Kind: "computer", DeviceID: id, Position: 3, Height: 1}
+		if _, err := s.AddRackItem(ctx, it); !errors.Is(err, ErrConflict) {
+			t.Fatalf("mounted %s as separate hardware: %v", id, err)
+		}
+		if err := s.UpdateRackItem(ctx, off, it); !errors.Is(err, ErrConflict) {
+			t.Fatalf("linked %s to another item: %v", id, err)
+		}
+	}
+	refused("ctl")
+	refused("other")
+	for _, kind := range []string{"vm", "lxc", "container", "app"} {
+		mustExec(t, s.DB(), `UPDATE device SET guest_kind = ? WHERE id = 'guest'`, kind)
+		refused("guest")
+	}
+}
+
+func TestRackMountedController(t *testing.T) {
+	ctx := t.Context()
+	s := open(t)
+	cycle(t, s, dumbLab(), time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC))
+	st, err := s.LoadState(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]string{}
+	for _, d := range st.Devices {
+		ids[d.Name] = d.ID
+	}
+	b := BMC{DeviceID: ids["c3"], HostDeviceID: ids["c4"]}
+	r, err := s.AddRack(ctx, "R", 12, 19)
+	if err != nil {
+		t.Fatal(err)
+	}
+	it := RackItem{RackID: r, Kind: "computer", DeviceID: b.DeviceID, Position: 1, Height: 1}
+	id, err := s.AddRackItem(ctx, it)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetBMC(ctx, b); !errors.Is(err, ErrConflict) {
+		t.Fatalf("mounted device became a controller: %v", err)
+	}
+
+	// A layout saved before this check remains editable. Removing the extra
+	// item leaves the management relationship intact, even across Undo.
+	mustExec(t, s.DB(), `INSERT INTO device_bmc (device_id, host_device_id) VALUES (?, ?)`, b.DeviceID, b.HostDeviceID)
+	if err := s.SetBMC(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	it.Position = 2
+	if err := s.UpdateRackItem(ctx, id, it); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteRackItem(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	undo, err := s.LastRackUndo(ctx)
+	if err != nil || undo == nil {
+		t.Fatalf("missing undo: %v", err)
+	}
+	if _, err := s.UndoRack(ctx, undo.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.BMCs(ctx); err != nil || len(got) != 1 || got[0] != b {
+		t.Fatalf("controller changed: %+v %v", got, err)
+	}
+	if got, err := s.Racks(ctx); err != nil || len(got) != 1 || len(got[0].Items) != 1 || got[0].Items[0].Position != 2 || got[0].Items[0].DeviceID != b.DeviceID {
+		t.Fatalf("item changed: %+v %v", got, err)
+	}
+}

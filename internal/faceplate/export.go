@@ -42,6 +42,9 @@ func ExportYAML(l *Layout, vendor, from string) []byte {
 		if g.Break {
 			b.WriteString("    break: true\n")
 		}
+		if g.Below {
+			b.WriteString("    below: true\n")
+		}
 		if g.Gap > 0 {
 			fmt.Fprintf(&b, "    gap: %d\n", g.Gap)
 		}

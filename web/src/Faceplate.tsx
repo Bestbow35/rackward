@@ -35,7 +35,7 @@ const stateText: Record<PortState, string> = {
 
 export function describe(s: Slot, p: PortDTO | undefined): string {
   const state = !p && s.kind === "console" ? t("not a network port") : stateText[portState(p)];
-  const parts = [`${p?.display ?? s.title ?? s.name ?? "Port " + s.label}`, state];
+  const parts = [`${p?.display ?? s.title ?? s.name ?? t("Port {n}", { n: s.label })}`, state];
   if (p?.oper_up && p.speed_mbps) parts.push(formatSpeed(p.speed_mbps));
   if (p?.poe_watts) parts.push(`PoE ${p.poe_watts.toFixed(1)} W`);
   for (const l of p?.links ?? []) parts.push(`→ ${l.remote_name}${l.remote.interface ? " " + l.remote.label : ""}`);
@@ -51,6 +51,39 @@ export function panelLines<T extends { break?: boolean }>(blocks: T[]): { b: T; 
   });
   return out;
 }
+
+/** A line's blocks, those drawn under one another together (decision 0195). */
+export function stacks<T extends { b: { below?: boolean } }>(line: T[]): T[][] {
+  const out: T[][] = [];
+  for (const x of line) {
+    if (x.b.below && out.length) out[out.length - 1]!.push(x);
+    else out.push([x]);
+  }
+  return out;
+}
+
+/** The panel's lines for the small drawings, where blocks under one another are one block. */
+export function panelRows(blocks: Block[]): Block[][] {
+  return panelLines(blocks).map((line) =>
+    stacks(line).map((stack) => {
+      if (stack.length === 1) return stack[0]!.b;
+      const all = stack.map((x) => x.b);
+      let from = 0;
+      const ports = all.flatMap((b) => {
+        const at = from;
+        from += b.rows;
+        return b.ports.map((s) => ({ ...s, row: s.row + at }));
+      });
+      return { ...all[0]!, type: all.find((b) => cage(b.type))?.type ?? all[0]!.type, label: undefined, rows: from, cols: Math.max(...all.map((b) => b.cols)), ports };
+    }),
+  );
+}
+
+/** A tall panel, as on a DIN rail: its columns start at the top and every number is under its socket. */
+const isUpright = (line: { b: Block }[]) => line.some(({ b }) => b.below || b.rows >= 4);
+
+/** Whether a socket is drawn upside down, its number under it: every other row, but not in a tall column of sockets. */
+export const flipped = (b: Block, s: Slot) => b.rows > 1 && b.rows <= 4 && s.row % 2 === 1;
 
 /** Empty port widths before a block. */
 export function Spacer({ n }: { n?: number }) {
@@ -130,8 +163,9 @@ export function FaceplateView({ blocks, extra = [], ports, selected, onSelect, c
       >
         {front?.screen && <span className="fp-screen" aria-hidden="true" />}
         {panelLines(blocks).map((line, li) => (
-          <div key={li} className="fp-line">
-            {line.map(({ b, i: bi }) => {
+          <div key={li} className={`fp-line ${isUpright(line) ? "upright" : ""}`}>
+            {stacks(line).map((stack) => {
+              const drawn = stack.map(({ b, i: bi }) => {
               const colOf = (c: number) => c + 1 + (b.cluster_cols ? Math.floor(c / b.cluster_cols) : 0);
               return (
                 <div key={bi} className="fp-block-wrap">
@@ -154,22 +188,28 @@ export function FaceplateView({ blocks, extra = [], ports, selected, onSelect, c
                   </div>
                 </div>
               );
+              });
+              return stack.length > 1 ? <div key={stack[0]!.i} className="fp-stack">{drawn}</div> : drawn;
             })}
           </div>
         ))}
       </div>
-      {extra.length > 0 && (
-        <div className="fp-extra">
-          <span className="muted">{t("Not on the layout:")}</span>
-          {extra.map((name, i) => {
-            const p = ports?.get(name);
-            const s: Slot = { slot: -1 - i, number: 0, row: 0, col: i, label: p?.display ?? name, kind: p?.kind ?? "rj45", interface: name };
-            return (
-              <PortButton key={name} s={s} p={p} selected={name === selected} onSelect={onSelect} gridRow={1} gridColumn={i + 1} />
-            );
-          })}
-        </div>
-      )}
+      <ExtraPorts extra={extra} ports={ports} selected={selected} onSelect={onSelect} />
+    </div>
+  );
+}
+
+/** Ports the device has that aren't on its front. */
+export function ExtraPorts({ extra, ports, selected, onSelect }: { extra: string[]; ports?: Map<string, PortDTO>; selected?: string | null; onSelect?: (name: string) => void }) {
+  if (!extra.length) return null;
+  return (
+    <div className="fp-extra">
+      <span className="muted">{t("Not on the layout:")}</span>
+      {extra.map((name, i) => {
+        const p = ports?.get(name);
+        const s: Slot = { slot: -1 - i, number: 0, row: 0, col: i, label: p?.display ?? name, kind: p?.kind ?? "rj45", interface: name };
+        return <PortButton key={name} s={s} p={p} selected={name === selected} onSelect={onSelect} gridRow={1} gridColumn={i + 1} />;
+      })}
     </div>
   );
 }

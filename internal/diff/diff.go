@@ -849,6 +849,13 @@ func (d *differ) links(next *State) {
 			}
 			continue
 		}
+		// An address went to another port of the same aggregate, which no cable did (issue 93).
+		if p := d.sameTrunk(n.Link, seen, consumed); p != nil {
+			consumed[p.ID] = true
+			n.FirstSeen = p.FirstSeen
+			out = append(out, n)
+			continue
+		}
 		out = append(out, n)
 		// Moved: an up link that is gone this cycle shared one exact port with this one.
 		var moved *Link
@@ -876,6 +883,10 @@ func (d *differ) links(next *State) {
 		}
 	}
 
+	shared := map[string]string{} // port + device → evidence
+	for _, e := range d.res.SharedPorts {
+		shared[d.mapping[e.Port.DeviceID]+"|"+e.Port.Interface+"|"+d.mapping[e.DeviceID]] = e.Evidence
+	}
 	var manual []model.Link
 	for _, p := range d.prev.Links {
 		if p.Source == model.LinkManual {
@@ -885,6 +896,10 @@ func (d *differ) links(next *State) {
 	noPort := map[string]bool{}
 	for _, e := range d.res.NoSuchPorts {
 		noPort[d.mapping[e.DeviceID]+"|"+e.Interface] = true
+	}
+	onWiFi := map[string]bool{} // near end + device
+	for _, w := range d.res.WiFiBehind {
+		onWiFi[d.mapping[w.From.DeviceID]+"|"+w.From.Interface+"|"+d.mapping[w.DeviceID]] = true
 	}
 	now := out
 	for _, p := range d.prev.Links {
@@ -897,10 +912,30 @@ func (d *differ) links(next *State) {
 		if p.Source == model.LinkFDB && (noPort[p.A.DeviceID+"|"+p.A.Interface] || noPort[p.B.DeviceID+"|"+p.B.Interface]) {
 			continue // drawn to a port its device doesn't have: never was a cable, so not down (issue 7)
 		}
+		if p.Source == model.LinkFDB && (onWiFi[p.A.DeviceID+"|"+p.A.Interface+"|"+p.B.DeviceID] || onWiFi[p.B.DeviceID+"|"+p.B.Interface+"|"+p.A.DeviceID]) {
+			continue // drawn to a device on Wi-Fi: never was a cable either
+		}
 		if p.Source != model.LinkManual && slices.ContainsFunc(now, func(l Link) bool { return d.twice(p.Link, l.Link) }) {
 			continue // that cable is there, by its ports: it was there twice, so not down (issue 59)
 		}
 		n := p
+		ev := cmp.Or(shared[p.A.DeviceID+"|"+p.A.Interface+"|"+p.B.DeviceID], shared[p.B.DeviceID+"|"+p.B.Interface+"|"+p.A.DeviceID])
+		if p.Source != model.LinkFDB {
+			ev = ""
+		}
+		if ev != "" || d.quiet(p.Link, now) {
+			n.Status, n.Missing, n.LastSeen = LinkUp, 0, d.o.Now
+			if ev != "" { // on its port still, with devices that are cabled to it by hand
+				n.Evidence = []string{ev}
+			}
+			if p.Status == LinkDown && !d.isTransient(d.next[p.A.DeviceID]) && !d.isTransient(d.next[p.B.DeviceID]) {
+				d.emit(model.Event{Kind: model.EventLinkUp, DeviceID: p.A.DeviceID, LinkID: p.ID,
+					Summary: d.linkLabel(&p.Link) + " is back up", Before: map[string]any{"status": LinkDown},
+					After: map[string]any{"status": LinkUp}})
+			}
+			out = append(out, n)
+			continue
+		}
 		if p.Source != model.LinkManual && !d.o.Early && d.ok(p.Sources) {
 			n.Missing++
 			if n.Status == LinkUp && n.Missing >= d.o.GoneAfter {
@@ -1016,6 +1051,91 @@ func (d *differ) stillThere(p *Link, l model.Link) bool {
 		}
 	}
 	return false
+}
+
+// trunk is the bond an end is on now: the bond itself, or the one its port is in. "" without one.
+func (d *differ) trunk(e model.Endpoint) string {
+	if d.isBond(e) {
+		return e.Interface
+	}
+	return d.bonds[e.DeviceID+"|"+e.Interface]
+}
+
+// besideInBond: p is a cable in a port that is up and in a bond, and l one in the same
+// bond that leads to the same place. A switch can learn an address on any port of a bond,
+// so in its MAC table such cables stand for each other (issue 93).
+func (d *differ) besideInBond(p, l model.Link) bool {
+	for _, x := range [][2]model.Endpoint{{p.A, p.B}, {p.B, p.A}} {
+		t := d.trunk(x[0])
+		if t == "" || d.isBond(x[0]) || d.down[x[0].DeviceID+"|"+x[0].Interface] {
+			continue
+		}
+		for _, y := range [][2]model.Endpoint{{l.A, l.B}, {l.B, l.A}} {
+			if x[0].DeviceID != y[0].DeviceID || d.trunk(y[0]) != t || x[1].DeviceID != y[1].DeviceID {
+				continue
+			}
+			if x[1].Interface == "" || y[1].Interface == "" || x[1].Interface == y[1].Interface ||
+				d.trunk(x[1]) != "" && d.trunk(x[1]) == d.trunk(y[1]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// sameTrunk finds the stored cable that l, known only from a MAC table, stands for: one
+// in another port of the same bond, that no link of this cycle names.
+func (d *differ) sameTrunk(l model.Link, seen, consumed map[string]bool) *Link {
+	if l.Source != model.LinkFDB {
+		return nil
+	}
+	for i := range d.prev.Links {
+		p := &d.prev.Links[i]
+		if seen[p.ID] || consumed[p.ID] || p.Source != model.LinkFDB || p.Status != LinkUp || d.inResult(p.ID) {
+			continue
+		}
+		if d.besideInBond(p.Link, l) && !d.bondPortTaken(p.Link, d.foundLinks()) {
+			return p
+		}
+	}
+	return nil
+}
+
+// quiet: p, known only from a MAC table, isn't in it this cycle, but its port is up and
+// in the same bond as another cable to the same place. An address moved, not a cable.
+func (d *differ) quiet(p model.Link, now []Link) bool {
+	if p.Source != model.LinkFDB {
+		return false
+	}
+	links := make([]model.Link, 0, len(now))
+	for _, l := range now {
+		if l.Status == LinkUp && l.LastSeen.Equal(d.o.Now) {
+			links = append(links, l.Link)
+		}
+	}
+	return slices.ContainsFunc(links, func(l model.Link) bool { return d.besideInBond(p, l) }) && !d.bondPortTaken(p, links)
+}
+
+// bondPortTaken: one of links is in the port that p names in a bond.
+func (d *differ) bondPortTaken(p model.Link, links []model.Link) bool {
+	for _, e := range []model.Endpoint{p.A, p.B} {
+		if e.Interface != "" && !d.isBond(e) && slices.ContainsFunc(links, func(l model.Link) bool {
+			return l.A.DeviceID == e.DeviceID && l.A.Interface == e.Interface || l.B.DeviceID == e.DeviceID && l.B.Interface == e.Interface
+		}) {
+			return true
+		}
+	}
+	return false
+}
+
+// foundLinks are this cycle's links, by stable device ID.
+func (d *differ) foundLinks() []model.Link {
+	out := make([]model.Link, 0, len(d.res.Links))
+	for _, l := range d.res.Links {
+		l.A.DeviceID, l.B.DeviceID = d.mapping[l.A.DeviceID], d.mapping[l.B.DeviceID]
+		out = append(out, l)
+	}
+	return out
 }
 
 // isNoPort: the end is an interface its device has, but that has no socket.

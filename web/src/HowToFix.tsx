@@ -1,5 +1,6 @@
 // "How to fix this": the steps for a health item or an alert (decision 0097, first made for full disks in 0091).
 import type { HealthDTO } from "./api";
+import { tr } from "./i18n";
 import { CodeBlock } from "./CopyButton";
 import { healthFix, type FixStep } from "./fix";
 import { useCanEdit, viewerMayOpen } from "./role";
@@ -29,16 +30,16 @@ export function FixSteps({ steps }: { steps: FixStep[] }) {
 }
 
 /** Said under every list of commands. */
-export const ONLY_SHOWN = "Rackward only shows these steps, it never runs a command itself.";
+export const ONLY_SHOWN = tr("Rackward only shows these steps, it never runs a command itself.");
 
 export function HowToFix({ h }: { h: HealthDTO }) {
   const steps = healthFix(h);
   if (steps.length === 0) return null;
   return (
     <details className="how-fix">
-      <summary>{h.status === "unknown" ? "How to see it" : h.status === "ok" ? "How to make room" : "How to fix this"}</summary>
+      <summary>{h.status === "unknown" ? tr("How to see it") : h.status === "ok" ? tr("How to make room") : tr("How to fix this")}</summary>
       <FixSteps steps={steps} />
-      <p className="muted">{ONLY_SHOWN} A fresh reading follows within about 15 minutes.</p>
+      <p className="muted">{ONLY_SHOWN} {tr("A fresh reading follows within about 15 minutes.")}</p>
     </details>
   );
 }

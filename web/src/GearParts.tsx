@@ -1,6 +1,7 @@
 // The parts of a gear model (decision 0119): drive layout, network cards, power
 // supplies. What isn't changed isn't saved.
 import { baysOf, keepParts, partIn, useGear, type Gear, type Parts } from "./gear";
+import { t } from "./i18n";
 
 export function GearParts({ gear, parts = {}, onChange }: { gear: Gear; parts?: Parts; onChange: (p: Parts) => void }) {
   const { lib } = useGear();
@@ -9,10 +10,10 @@ export function GearParts({ gear, parts = {}, onChange }: { gear: Gear; parts?: 
   if (!slots.length && (gear.bays?.length ?? 0) < 2) return null;
   return (
     <fieldset className="gear-parts">
-      <legend>What's in it</legend>
+      <legend>{t("What's in it")}</legend>
       {(gear.bays?.length ?? 0) > 1 && (
         <label>
-          Drive bays
+          {t("Drive bays")}
           <select value={baysOf(gear, parts)?.id} onChange={(e) => set("bays", e.target.value)}>
             {gear.bays!.map((b) => (
               <option key={b.id} value={b.id}>
@@ -26,7 +27,7 @@ export function GearParts({ gear, parts = {}, onChange }: { gear: Gear; parts?: 
         <label key={s.id}>
           {s.name}
           <select value={partIn(gear, s.id, parts)} onChange={(e) => set(s.id, e.target.value)}>
-            <option value="">Empty</option>
+            <option value="">{t("Empty")}</option>
             {lib.parts
               .filter((p) => p.fits === s.type)
               .map((p) => (

@@ -56,6 +56,10 @@ always fine: other languages show the new English one until someone translates i
 
 In a file where `t` is already something else (a tile, a time, a tab), import `tr`: the same function under another name.
 
-Not translated yet: the pages other than Home, *Get started*, the map, the sign-in and Settings, and what the server says (warnings,
-the sources' guides, the widgets' field names, error messages). A group Rackward names itself (*Media*, *Network*) stays
-English too: its name is stored with your layout.
+The Alerts page also uses fixed notification choices from `internal/alert/topics.go`. The reader picks up their labels,
+help and prerequisites there under `alert topic::`. An early warning has a second, combined label in the incident history.
+Translate both. The choice IDs and the messages people receive stay the same.
+
+Home, *Get started*, the map, the racks, sign-in, Settings, Services and Alerts use the catalog. Other pages and server output such as raw
+diagnostics, source guides and widget field names can still appear in English. A group Rackward names itself (*Media*,
+*Network*) keeps the name stored with your layout.

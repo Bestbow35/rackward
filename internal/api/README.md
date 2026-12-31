@@ -21,6 +21,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   Response shapes are the DTOs in `inventory.go`. Change them together with `web/src/api.ts`.
   A link end's `label` is the port as people know it, and empty exactly when the port isn't known (a client
   seen in a MAC table, a cable added by hand without a port); it is never a placeholder like "?".
+  A member port's `bond` names its parent. When the end names the aggregate itself, `is_bond: true`
+  lets the map show the bond without suggesting a particular member port (decision 0185).
   Lists are sent as `[]`, never `null` (e.g. `GET /api/alerts` `targets` with no target set up).
 - Where a request comes from (`origin.go`, decision 0131): `clientAddr` (X-Forwarded-For only from a trusted proxy, read from
   the right) is what the log and the limits use; `hostGuard` refuses names a website could point here, where no login stands in
@@ -133,6 +135,7 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   Decision 0154: `POST /api/racks` takes `form: "box"` (a media box of `units` holes; fixed afterwards), and its items
   take `mount` (`""` flat | `upright`), `across` (`left` | `""` middle |
   `right`), `cols` (1–3 thirds of the width; 0 = two flat, one upright) and `edge`. A box item's `position` is its lowest hole, `height` the holes it covers.
+  Decision 0195: `form: "din"` is `units` DIN rails (1–12). The rails come as its items; clip something on one with `shelf_id`.
   Decision 0111: items also take `shelf_id`, `slot`, `side`, `depth`; `POST /api/rack-items/{id}/swap` (`{with}`);
   `GET /api/racks` adds `undo` (`{id, what, at}` or null) and `POST /api/racks/undo` (`{id}`, 409 when the racks changed since).
   Cables: `GET /api/racks` adds `cables`, `colors`, `media`; `POST /api/rack-cables` (`{a_item, a_port, b_item?, b_port?,

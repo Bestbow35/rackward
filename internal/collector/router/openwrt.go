@@ -378,11 +378,11 @@ func ParseOpenWrt(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	for _, s := range netCfg.sections() {
 		switch s.Type {
 		case "device":
-			if vid, err := strconv.Atoi(s.VID); err == nil && vid > 0 && s.Name != "" {
-				vlans[s.Name] = vlanDev{parent: s.IfName.first(), vid: vid}
+			if vid, err := strconv.Atoi(string(s.VID)); err == nil && vid > 0 && s.Name != "" {
+				vlans[string(s.Name)] = vlanDev{parent: s.IfName.first(), vid: vid}
 			}
 		case "bridge-vlan":
-			if vid, err := strconv.Atoi(s.VLAN); err == nil && vid > 0 && s.Device.first() != "" {
+			if vid, err := strconv.Atoi(string(s.VLAN)); err == nil && vid > 0 && s.Device.first() != "" {
 				vlans[s.Device.first()+"."+strconv.Itoa(vid)] = vlanDev{parent: s.Device.first(), vid: vid}
 			}
 		}
@@ -436,9 +436,9 @@ func ParseOpenWrt(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		if s.Type != "zone" {
 			continue
 		}
-		wan := s.Masq == "1" || strings.HasPrefix(strings.ToLower(s.Name), "wan")
+		wan := s.Masq == "1" || strings.HasPrefix(strings.ToLower(string(s.Name)), "wan")
 		for _, n := range s.Network.list() {
-			zoneOf[n] = s.Name
+			zoneOf[n] = string(s.Name)
 			if wan {
 				wanZone[n] = true
 			}
@@ -449,8 +449,11 @@ func ParseOpenWrt(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	for _, s := range dhcpCfg.sections() {
 		switch s.Type {
 		case "dhcp":
-			if s.Interface != "" && s.Ignore != "1" {
-				dhcpOf[s.Interface] = s
+			if s.Ignore == "1" {
+				continue
+			}
+			for _, n := range s.Interface.list() {
+				dhcpOf[n] = s
 			}
 		case "host":
 			for _, m := range s.MAC.list() {
@@ -505,7 +508,7 @@ func ParseOpenWrt(name string, raw collector.Raw) (*collector.Snapshot, error) {
 			}
 		}
 		if d, ok := dhcpOf[x.Interface]; ok && n.CIDR != "" && n.Role == model.RoleLAN {
-			n.DHCPStart, n.DHCPEnd = pool(n.CIDR, d.Start, d.Limit)
+			n.DHCPStart, n.DHCPEnd = pool(n.CIDR, string(d.Start), string(d.Limit))
 		}
 		in.Networks = append(in.Networks, n)
 		if p := ports[dev]; p != nil || dev != "" {
@@ -547,16 +550,16 @@ func ParseOpenWrt(name string, raw collector.Raw) (*collector.Snapshot, error) {
 
 	// Port forwards: firewall redirects with a DNAT target.
 	for _, s := range fwCfg.sections() {
-		if s.Type != "redirect" || (s.Target != "" && !strings.EqualFold(s.Target, "DNAT")) {
+		if s.Type != "redirect" || (s.Target != "" && !strings.EqualFold(string(s.Target), "DNAT")) {
 			continue
 		}
 		p := "tcp udp"
 		if l := s.Proto.list(); len(l) > 0 {
 			p = strings.Join(l, " ")
 		}
-		in.Forwards = append(in.Forwards, model.Forward{Name: s.Name, Interface: s.Src, Protocol: proto(p),
-			ExtPort: portOnly(s.SrcDPort), ExtIP: s.SrcDIP, FromNet: s.SrcIP, IntIP: s.DestIP,
-			IntPort: portOnly(s.DestPort), Enabled: s.Enabled != "0"})
+		in.Forwards = append(in.Forwards, model.Forward{Name: string(s.Name), Interface: string(s.Src), Protocol: proto(p),
+			ExtPort: portOnly(string(s.SrcDPort)), ExtIP: string(s.SrcDIP), FromNet: string(s.SrcIP), IntIP: s.DestIP.first(),
+			IntPort: portOnly(string(s.DestPort)), Enabled: s.Enabled != "0"})
 	}
 
 	// DHCP leases and the ARP table.
@@ -603,7 +606,7 @@ func ParseOpenWrt(name string, raw collector.Raw) (*collector.Snapshot, error) {
 	var cfgPeers []cfgPeer
 	for _, s := range netCfg.sections() {
 		if iface, ok := strings.CutPrefix(s.Type, "wireguard_"); ok && s.PublicKey != "" {
-			descr[iface+"|"+s.PublicKey] = s.Description
+			descr[iface+"|"+string(s.PublicKey)] = string(s.Description)
 			cfgPeers = append(cfgPeers, cfgPeer{iface, s})
 		}
 	}
@@ -629,8 +632,8 @@ func ParseOpenWrt(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		}
 	} else {
 		for _, p := range cfgPeers {
-			in.Peers = append(in.Peers, model.VPNPeer{Kind: "wireguard", Tunnel: p.iface, ID: p.s.PublicKey,
-				Name: p.s.Description, Addresses: p.s.AllowedIPs.list(), StateUnknown: true})
+			in.Peers = append(in.Peers, model.VPNPeer{Kind: "wireguard", Tunnel: p.iface, ID: string(p.s.PublicKey),
+				Name: string(p.s.Description), Addresses: p.s.AllowedIPs.list(), StateUnknown: true})
 		}
 	}
 	// VPN servers (M17): a WireGuard interface with a listen port accepts
@@ -639,7 +642,7 @@ func ParseOpenWrt(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		s := netCfg.Values[iface] // an interface section's name is its key
 		if s.Type == "interface" && s.Proto.first() == "wireguard" && s.ListenPort != "" && s.Disabled != "1" {
 			in.VPNServers = append(in.VPNServers, model.VPNServer{Kind: "wireguard", Name: iface, Interface: "wan",
-				Protocol: "udp", Port: s.ListenPort, Enabled: true})
+				Protocol: "udp", Port: string(s.ListenPort), Enabled: true})
 		}
 	}
 	upnp, err := owUPnPState(raw, at)

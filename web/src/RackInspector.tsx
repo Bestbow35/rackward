@@ -1,23 +1,66 @@
 // The panel beside the racks in View mode (decision 0111): the selected
 // hardware (health, power, cables, guests), or what needs a look when nothing
-// is selected. It only shows data the page already has.
-import { useState } from "react";
-import type { PowerMeter, PowerReport, Rack, RackItem, TopoNode } from "./api";
+// is selected. Only the selected server loads its guest list.
+import { useEffect, useState } from "react";
+import { api, guestWord, type DeviceDetail, type PowerMeter, type PowerReport, type Rack, type RackItem, type TopoNode } from "./api";
+import { hypervisorRole } from "./hostRoles";
 import { statusOf } from "./DeviceNodeView";
 import { speedText } from "./cables";
+import { t, tc, tr } from "./i18n";
 import { modelText, onShelf, sideOf, troubleOf, usedUnits } from "./rackView";
 import type { Preset } from "./hardware";
+import { isDin, rails, thingsOn } from "./boxView";
 import { Icon } from "./Icons";
 import { duration, watts } from "./PowerPage";
 import type { Wire, WireEnd } from "./RackCables";
 import { href } from "./route";
 import { useCanEdit } from "./role";
 
-const statusText = { up: "Up", down: "Down", unknown: "Status unknown", nodata: "No data", gone: "Not seen any more" };
-const upsText: Record<string, string> = { online: "On mains", on_battery: "On battery", bypass: "Bypass", off: "Output off" };
+const statusText = { up: tc("status", "Up"), down: tc("status", "Down"), unknown: tr("Status unknown"), nodata: tr("No data"), gone: tr("Not seen any more") };
+const upsText: Record<string, string> = { online: tr("On mains"), on_battery: tr("On battery"), bypass: tr("Bypass"), off: tr("Output off") };
 const FEW = 8;
 
-export function RackInspector({ item, rack, node, preset, wires, routeText, power, ups, mgmt, place, endText, onPick, onClose, onEdit, onMove, onDuplicate, onMap }: {
+export function Hypervisor({ device }: { device: DeviceDetail }) {
+  const role = hypervisorRole(device, device.guests);
+  const [all, setAll] = useState(false);
+  if (!role) return null;
+  return (
+    <section>
+      <h4>{t("Hypervisor")}</h4>
+      <a href={href({ page: "device", id: device.id })}>{[role.platform, device.name].filter(Boolean).join(" · ")}</a>
+      {role.guests.length > 0 && (
+        <ul className="rk-insp-rows">
+          {(all ? role.guests : role.guests.slice(0, FEW)).map((g) => (
+            <li key={g.id}>
+              <a href={href({ page: "device", id: g.id })}>
+                <span className={`dot dot-${g.status}`} /> {g.name}
+              </a>
+              <span className="muted">{guestWord[g.guest_kind ?? ""]}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {role.guests.length > FEW && (
+        <button className="linklike small" onClick={() => setAll(!all)}>
+          {all ? tr("Show fewer") : tr("Show all {n}", { n: role.guests.length })}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function ServerGuests({ id, scan }: { id: string; scan: number }) {
+  const [device, setDevice] = useState<DeviceDetail>();
+  useEffect(() => {
+    let current = true;
+    api.device(id).then((d) => current && setDevice(d), () => current && setDevice(undefined));
+    return () => { current = false; };
+  }, [id, scan]);
+  return device?.id === id ? <Hypervisor device={device} /> : null;
+}
+
+export function RackInspector({ scan, item, rack, node, preset, wires, routeText, power, ups, mgmt, place, endText, onPick, onClose, onEdit, onMove, onDuplicate, onMap }: {
+  scan: number;
   item: RackItem;
   rack: Rack;
   node?: TopoNode;
@@ -39,7 +82,8 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
 }) {
   const [all, setAll] = useState(false);
   const edits = useCanEdit();
-  const name = item.label || node?.name || item.model || preset.name;
+  const hardware = node?.kind === "server" && (item.model || node.model_name || node.model);
+  const name = item.label || hardware || node?.name || item.model || preset.name;
   const st = node ? statusOf(node) : undefined;
   const trouble = node ? troubleOf(node, ups) : "";
   const model = modelText(item, preset, node);
@@ -53,23 +97,22 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
   const is = (x: { device_id?: string; rack_item_id?: number }) => (!!node && x.device_id === node.id) || x.rack_item_id === item.id;
   const draw = power?.devices?.find(is);
   const feeds = [...(power?.ups ?? []), ...(power?.meters ?? [])].flatMap((m) =>
-    m.kind === "server" || m.kind === "ups" ? [] : (m.powers ?? []).filter(is).map((t) => ({ from: `${m.device_name}${t.outlet ? `, outlet ${t.outlet}` : ""}`, watts: t.watts })),
+    m.kind === "server" || m.kind === "ups" ? [] : (m.powers ?? []).filter(is).map((t) => ({ from: t.outlet ? tr("{name}, outlet {n}", { name: m.device_name, n: t.outlet }) : m.device_name, watts: t.watts })),
   );
   const behind = (draw?.ups ?? []).map((k) => power?.ups?.find((u) => `ups:${u.device_id}/${u.name}` === k)?.device_name).filter(Boolean);
   const out = ups?.draw_w ?? power?.meters?.find((m) => m.kind !== "server" && !!node && m.device_id === node.id)?.draw_w;
   const load = draw?.watts ?? out;
   return (
-    <aside className="card rk-insp sel" aria-label={`Details of ${name}`}>
+    <aside className="card rk-insp sel" aria-label={tr("Details of {name}", { name })}>
       <header>
         <div>
           <h3>{name}</h3>
           <p className="muted small">
-            {vendor}
-            {model}
+            {hardware && name === hardware ? node.name : vendor + model}
             {node?.mgmt_ip ? ` · ${node.mgmt_ip}` : ""}
           </p>
         </div>
-        <button className="icon-btn ghost" onClick={onClose} title="Close (Esc)" aria-label="Close">
+        <button className="icon-btn ghost" onClick={onClose} title={tr("Close (Esc)")} aria-label={tr("Close")}>
           <Icon name="close" size={16} />
         </button>
       </header>
@@ -79,20 +122,21 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
           {trouble && st === "up" && <span className="badge badge-warn">{trouble}</span>}
         </p>
       ) : (
-        <p className="muted small">Not linked to a device, so it isn't on the map and there is no live status.{edits && (onMap ? " Edit it to link one, or add it to the map." : " Edit it to link one.")}</p>
+        <p className="muted small">{tr("Not linked to a device, so it isn't on the map and there is no live status.")}
+          {edits && ` ${onMap ? tr("Edit it to link one, or add it to the map.") : tr("Edit it to link one.")}`}</p>
       )}
       <dl className="rk-insp-tiles">
         <div>
           <dd>{place}</dd>
           <dt>
             {rack.name}
-            {item.shelf_id ? ", on a shelf" : sideOf(item) === "rear" ? ", rear" : ""}
+            {item.shelf_id ? `, ${tr("on a shelf")}` : sideOf(item) === "rear" ? `, ${tr("rear")}` : ""}
           </dt>
         </div>
         {load !== undefined && (
           <div>
             <dd>{watts(load, draw?.watts !== undefined ? draw.estimated : ups?.estimated)}</dd>
-            <dt>{draw?.watts !== undefined ? "drawn now" : "delivered now"}</dt>
+            <dt>{draw?.watts !== undefined ? tr("drawn now") : tr("delivered now")}</dt>
           </div>
         )}
         {node?.guests && (
@@ -100,13 +144,13 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
             <dd>
               {node.guests.running} / {node.guests.total}
             </dd>
-            <dt>guests running</dt>
+            <dt>{tr("guests running")}</dt>
           </div>
         )}
       </dl>
       {on.length > 0 && (
         <section>
-          <h4>On it ({on.length})</h4>
+          <h4>{tr("On it ({n})", { n: on.length })}</h4>
           <ul className="rk-insp-rows">
             {on.map((it) => (
               <li key={it.id}>
@@ -120,7 +164,7 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
       )}
       {mine.length > 0 && (
         <section>
-          <h4>Cables ({mine.length})</h4>
+          <h4>{tr("Cables ({n})", { n: mine.length })}</h4>
           <ul className="rk-insp-rows">
             {(all ? mine : mine.slice(0, FEW)).map(({ w, port, there }) => {
               const to = there && endText(there);
@@ -136,7 +180,7 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
                       w.exit
                     )}
                     {to ? ` ${to.port}` : ""}
-                    {w.down ? " · down" : w.speed ? ` · ${speedText(w.speed)}` : ""}
+                    {w.down ? ` · ${tc("cable", "down")}` : w.speed ? ` · ${speedText(w.speed)}` : ""}
                   </span>
                 </li>
               );
@@ -144,20 +188,20 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
           </ul>
           {mine.length > FEW && (
             <button className="linklike small" onClick={() => setAll(!all)}>
-              {all ? "Show fewer" : `Show all ${mine.length}`}
+              {all ? tr("Show fewer") : tr("Show all {n}", { n: mine.length })}
             </button>
           )}
         </section>
       )}
       {(ups || feeds.length > 0 || behind.length > 0) && (
         <section>
-          <h4>Power</h4>
+          <h4>{tr("Power")}</h4>
           <ul className="rk-insp-rows">
             {ups && (
               <li>
-                <span>{upsText[ups.state ?? ""] ?? "UPS state unknown"}</span>
+                <span>{upsText[ups.state ?? ""] ?? tr("UPS state unknown")}</span>
                 <span className="muted">
-                  {[ups.charge_pct !== undefined && `battery ${Math.round(ups.charge_pct)}%`, ups.runtime_s !== undefined && `${duration(ups.runtime_s)} left`].filter(Boolean).join(" · ")}
+                  {[ups.charge_pct !== undefined && tr("battery {n}%", { n: Math.round(ups.charge_pct) }), ups.runtime_s !== undefined && tr("{time} left", { time: duration(ups.runtime_s) })].filter(Boolean).join(" · ")}
                 </span>
               </li>
             )}
@@ -169,7 +213,7 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
             ))}
             {behind.length > 0 && (
               <li>
-                <span>Behind UPS</span>
+                <span>{tr("Behind UPS")}</span>
                 <span className="muted">{behind.join(", ")}</span>
               </li>
             )}
@@ -178,36 +222,37 @@ export function RackInspector({ item, rack, node, preset, wires, routeText, powe
       )}
       {mgmt?.name && (
         <section>
-          <h4>Management</h4>
+          <h4>{tr("Management")}</h4>
           <ul className="rk-insp-rows">
             <li>
               <span>{mgmt.kind}</span>
               <span className="muted">
-                {mgmt.name} · {mgmt.on ? "up" : "not up"}
+                {mgmt.name} · {mgmt.on ? tc("status", "up") : tr("not up")}
               </span>
             </li>
           </ul>
         </section>
       )}
+      {node?.kind === "server" && <ServerGuests key={node.id} id={node.id} scan={scan} />}
       <div className="rk-insp-acts">
         {node && (
           <a className="button primary" href={href({ page: "device", id: node.id })}>
-            Open device
+            {tr("Open device")}
           </a>
         )}
         {edits && !node && !item.device_id && onMap && (
-          <button className="primary" onClick={onMap} title="Make it a device, so cables can go to it on the map">
-            Add to map…
+          <button className="primary" onClick={onMap} title={tr("Make it a device, so cables can go to it on the map")}>
+            {tr("Add to map…")}
           </button>
         )}
         {edits && (
           <>
-            <button onClick={onEdit}>Edit</button>
-            <button onClick={onMove} title="Switch to Arrange, where hardware can be dragged">
-              Move
+            <button onClick={onEdit}>{tr("Edit")}</button>
+            <button onClick={onMove} title={tr("Switch to Arrange, where hardware can be dragged")}>
+              {tr("Move")}
             </button>
-            <button onClick={onDuplicate} title="Another one like it, not linked to a device">
-              Duplicate
+            <button onClick={onDuplicate} title={tr("Another one like it, not linked to a device")}>
+              {tr("Duplicate")}
             </button>
           </>
         )}
@@ -234,8 +279,8 @@ export function RackOverview({ racks, byId, ups, power, nameOf, onPick }: {
   );
   const linked = racks.some((r) => r.items.some((it) => it.device_id));
   return (
-    <aside className="card rk-insp" aria-label="Racks at a glance">
-      <h3>At a glance</h3>
+    <aside className="card rk-insp" aria-label={tr("Racks at a glance")}>
+      <h3>{tr("At a glance")}</h3>
       <ul className="rk-insp-rows">
         {racks.map((r) => {
           const w = power?.racks?.find((x) => x.id === r.id)?.total;
@@ -243,7 +288,7 @@ export function RackOverview({ racks, byId, ups, power, nameOf, onPick }: {
             <li key={r.id}>
               <span>{r.name}</span>
               <span className="muted">
-                {r.units - usedUnits(r)} of {r.units} {r.form === "box" ? "holes" : "U"} free
+                {isDin(r) ? tr("{n} on {rails}", { n: thingsOn(r), rails: rails(r.units) }) : r.form === "box" ? tr("{n} of {total} holes free", { n: r.units - usedUnits(r), total: r.units }) : tr("{n} of {total} U free", { n: r.units - usedUnits(r), total: r.units })}
                 {w && w.meters > 0 ? ` · ${watts(w.watts, w.estimated)}` : ""}
               </span>
             </li>
@@ -252,9 +297,9 @@ export function RackOverview({ racks, byId, ups, power, nameOf, onPick }: {
       </ul>
       {linked && (
         <section>
-          <h4>Needs a look</h4>
+          <h4>{tr("Needs a look")}</h4>
           {trouble.length === 0 ? (
-            <p className="muted small">Nothing: no linked device is down or has a warning.</p>
+            <p className="muted small">{tr("Nothing: no linked device is down or has a warning.")}</p>
           ) : (
             <ul className="rk-insp-rows">
               {trouble.map(({ it, t, bad }) => (
@@ -269,7 +314,7 @@ export function RackOverview({ racks, byId, ups, power, nameOf, onPick }: {
           )}
         </section>
       )}
-      <p className="rk-hint">Point at a cable to see its whole route. Click any hardware to see its health, power and cables. Click a lit port to open it.</p>
+      <p className="rk-hint">{tr("Point at a cable to see its whole route. Click any hardware to see its health, power and cables. Click a lit port to open it.")}</p>
     </aside>
   );
 }

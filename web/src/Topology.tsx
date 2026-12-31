@@ -29,6 +29,8 @@ import { BundleEdgeView, LinkEdgeView, look, MgmtEdgeView, UsbEdgeView, WifiEdge
 import { buildEdges, foldEdge, midText, usbEdges, wifiEdges, type BundleEdge, type BundleEdgeData, type JoinEdge, type LinkEdge, type MapEdge } from "./edges";
 import { routeCables, type BundleRoute, type Route } from "./cableRoutes";
 import { frontOf, frontRooms, plugInto, HEAD_H, type Front } from "./front";
+import { faceOf, fullSize, panelFront, panelPlug, panelRooms, type Face } from "./panelFront";
+import { gearLibrary, loadGear, useGear, type GearLibrary } from "./gear";
 import { CoveredPorts, FrontDefs } from "./FrontView";
 import { folded, foldClients, type Fold } from "./fold";
 import { rich } from "./rich";
@@ -62,7 +64,7 @@ import {
 } from "./layout";
 import { GRID, snap, type Box, type Guide } from "./snap";
 import { findsHardware, impactView, onMap, pathToRouter, problemsOf, portTag, problemView, uplinks, vlanView, type Mark, type Problem, type View, type VLANView } from "./mapLens";
-import { history, remember, undoStep, type Snapshot, type Step } from "./mapUndo";
+import { forget, history, remember, undoStep, type Snapshot, type Step } from "./mapUndo";
 import { CableCard, FoldPanel, LensBar, ViewMenu, vlanName } from "./MapTools";
 import { summary } from "./ImpactCard";
 import { DeviceIcon } from "./DevicePictureView";
@@ -82,8 +84,8 @@ import { HANDHELD, PHONE, STACKED, TOUCH, matches, useMedia } from "./usePhone";
 import { uiScale } from "./uiSize";
 import { useCanEdit } from "./role";
 
-import { avoidZones } from "./mapZones";
-import { useMapZones } from "./useMapZones";
+import { avoidZones, zoneEdges, zoneNodeID } from "./mapZones";
+import { useMapZones, type HiddenWiFi } from "./useMapZones";
 import { ZoneNodeView, type ZoneNode } from "./ZoneNodeView";
 
 type MapNode = DeviceNode | ZoneNode;
@@ -118,6 +120,9 @@ const sides = {
 };
 
 const CELL = { w: 200, h: 35 };
+const PILL = { w: PILL_W, h: 38 };
+const isPill = ({ data: { device, fold } }: DeviceNode) =>
+  compactKinds.has(device.kind) || !!device.wifi_only || !!device.bmc_of || !!fold;
 /** How far a Wi-Fi group's frame stands off its cells. */
 const FRAME_PAD = 8;
 
@@ -266,17 +271,20 @@ function savedGrid(): Grid {
 function fitOptions(duration: number) {
   const k = uiScale();
   const px = (n: number) => `${Math.round(n * k)}px` as const;
-  if (matches(STACKED)) return { padding: { top: px(112), bottom: px(84), left: px(10), right: px(10) }, duration };
+  if (matches(STACKED)) {
+    const banner = document.querySelector<HTMLElement>(".zone-trace")?.offsetHeight ?? 0;
+    return { padding: { top: px(banner ? 126 + banner / k : 112), bottom: px(banner ? 120 : 84), left: px(10), right: px(10) }, duration };
+  }
   const over = document.querySelector<HTMLElement>(".map-top")?.offsetHeight ?? 46 * k;
   return { padding: { top: `${Math.round(over + 34 * k)}px` as const, bottom: px(64), left: px(40), right: px(40) }, duration };
 }
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 2.5;
-/** Shows the whole map. Not React Flow's own fit, which doesn't know that a front is wider than its place. */
-function fitMap(inst: ReactFlowInstance<MapNode, MapEdge>, duration: number): Promise<unknown> {
+/** Fit the whole map or a cable's two ends. A front can be wider than its place. */
+function fitMap(inst: ReactFlowInstance<MapNode, MapEdge>, duration: number, ends?: string[]): Promise<unknown> {
   const pane = document.querySelector<HTMLElement>(".react-flow");
-  const at = inst.getNodes().filter((n) => !n.hidden).map((n) => {
+  const at = inst.getNodes().filter((n) => !n.hidden && (!ends || ends.includes(n.id))).map((n) => {
     const m = inst.getInternalNode(n.id)?.measured;
     if (n.type === "zone") return { l: n.position.x, t: n.position.y, r: n.position.x + n.width!, b: n.position.y + n.height! };
     const x = n.position.x + (n.data.frontX ?? 0);
@@ -287,7 +295,7 @@ function fitMap(inst: ReactFlowInstance<MapNode, MapEdge>, duration: number): Pr
   const [top, right, bottom, left] = [p.top, p.right, p.bottom, p.left].map((x) => parseFloat(x)) as [number, number, number, number];
   const [l, t, r, b] = [Math.min(...at.map((n) => n.l)), Math.min(...at.map((n) => n.t)), Math.max(...at.map((n) => n.r)), Math.max(...at.map((n) => n.b))];
   const [w, h] = [Math.max(80, pane.clientWidth - left - right), Math.max(80, pane.clientHeight - top - bottom)];
-  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(w / (r - l), h / (b - t))));
+  const zoom = Math.min(ends ? 1.15 : MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(w / (r - l), h / (b - t))));
   return inst.setViewport({ x: left + (w - (r - l) * zoom) / 2 - l * zoom, y: top + (h - (b - t) * zoom) / 2 - t * zoom, zoom }, { duration });
 }
 
@@ -301,6 +309,7 @@ const frontKinds = new Set(["router", "switch", "unmanaged"]);
 async function readFaces(t: Topo, was: Map<string, Ports>, servers: boolean): Promise<Map<string, Ports>> {
   const ids = t.nodes.filter((n) => (frontKinds.has(n.kind) && canFront(n)) || (servers && n.kind === "server" && n.guests?.total && !n.bmc_of)).map((n) => n.id);
   const read = await Promise.all(ids.map((id) => api.ports(id).catch(() => undefined)));
+  if (read.some((p) => p?.faceplate?.drawn)) await loadGear().catch(() => undefined); // their fronts are in it
   return new Map(
     ids.flatMap((id, i) => {
       const old = was.get(id);
@@ -422,6 +431,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const [overview, setOverview] = useState(() => pref("rackward.overview", "off") === "on");
   const [opened, setOpened] = useState(false); // the first view is set
   const [folding, setFolding] = useState(() => pref("rackward.fold", "on") !== "off");
+  // Like the other View choices, folding is local, including for viewers.
+  const [collapsed, setCollapsed] = useState(() => new Set(pref("rackward.foldedZones", "").split(",").filter(Boolean)));
   const foldingRef = useRef(folding);
   const [folds, setFolds] = useState<Fold[]>([]);
   const foldsRef = useRef<Fold[]>([]);
@@ -458,10 +469,21 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const h = NODE_H + detailsHeight(lists, card) + added;
     return { w: card?.w ?? NODE_W, h: panel && card?.h ? Math.min(h, Math.max(card.h, 214)) : h };
   }, []);
-  const extra = useCallback((id: string) => sizeOf(id).h - NODE_H, [sizeOf]);
+  // A model's real front is much taller than a card (decision 0195): what is placed leaves room for it.
+  const drawnOf = (id: string) => {
+    const of = showFrontsRef.current ? facesRef.current.get(id) : undefined;
+    return of && frontKinds.has(of.kind) ? faceOf(of, gearLibrary()) : null;
+  };
+  const extra = useCallback((id: string) => {
+    const face = drawnOf(id);
+    return Math.max(sizeOf(id).h, face ? fullSize(face).h : 0) - NODE_H;
+  }, [sizeOf]);
+  const roomOf = useCallback((id: string) => ({ w: sizeOf(id).w, h: NODE_H + extra(id) }), [sizeOf, extra]);
   // A front, or a card that was made wider, is set out over several columns.
   const span = (id: string) => {
     const of = showFrontsRef.current ? facesRef.current.get(id) : undefined;
+    const face = drawnOf(id);
+    if (face) return spanOf(fullSize(face).w);
     return of && frontKinds.has(of.kind) && (frontOf(of)?.w ?? 0) > NODE_W + 20 ? 2 : spanOf(sizeOf(id).w);
   };
   const [query, setQuery] = useState("");
@@ -542,7 +564,6 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   // clicked or tapped (a phone has no pointer to rest on it).
   const [hovered, setHovered] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  const pointed = hovered ?? picked;
   // The device the pointer rests on: its cables light up, the rest steps back (decision 0130).
   const [near, setNear] = useState<string | null>(null);
   const nearTimer = useRef(0);
@@ -714,7 +735,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     }
     const here = new Set(base.map((n) => n.id));
     const fresh = placeNew(base, [...joins(t), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), placed, extra, span, (id) => sizeOf(id).w);
-    avoidZones(fresh, t.zones, placed, sizeOf);
+    avoidZones(fresh, t.zones, placed, roomOf);
     savePositions(fresh);
     // A pinned Wi-Fi device whose access point has changed since it was put there is let go: it is
     // placed under the new one. One pinned before the access point was recorded is recorded now.
@@ -751,7 +772,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       };
       setTimeout(() => open(0), 60);
     }
-  }, [handleAuthError, savePositions, setNodes, takeInventory, extra, sizeOf, edits]);
+  }, [handleAuthError, savePositions, setNodes, takeInventory, extra, sizeOf, roomOf, edits]);
 
   loadRef.current = load;
 
@@ -924,34 +945,44 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   }, [topo]);
   // Routers and switches as the hardware they are (decision 0120): each as wide as the room beside it allows. Worked out
   // again when a drag ends, not during it.
-  const lastFronts = useRef(new Map<string, { of: Ports; w: number; front: Front; x: number }>());
+  const { lib } = useGear(useMemo(() => [...faces.values()].some((p) => p.faceplate?.drawn), [faces]));
+  const lastFronts = useRef(new Map<string, { of: Ports; w: number; h?: number; lib: GearLibrary; front: Front; x: number }>());
   const fronts = useMemo(() => {
     if (dragging) return lastFronts.current;
     const next: typeof lastFronts.current = new Map();
     if (showFronts) {
       const want = new Map<string, number>();
       const cards = new Map<string, Box>();
+      const drawn = new Map<string, Face>();
       for (const n of nodes) {
         const d = n.data.device;
-        const pill = compactKinds.has(d.kind) || !!d.wifi_only || !!d.bmc_of || !!n.data.fold;
-        cards.set(n.id, { ...n.position, ...(pill ? { w: PILL_W, h: 38 } : sizeOf(n.id)) });
+        cards.set(n.id, { ...n.position, ...(isPill(n) ? PILL : sizeOf(n.id)) });
         const of = faces.get(n.id);
-        const w = of && frontKinds.has(d.kind) && canFront(d) && !onWiFi.has(n.id) ? frontOf(of)?.w : undefined;
-        if (w) want.set(n.id, w);
+        if (!of || !frontKinds.has(d.kind) || !canFront(d) || onWiFi.has(n.id)) continue;
+        const face = faceOf(of, lib);
+        const w = face ? undefined : frontOf(of)?.w;
+        if (face) drawn.set(n.id, face);
+        else if (w) want.set(n.id, w);
+      }
+      const rooms = panelRooms(cards, drawn, want);
+      for (const [id, r] of rooms) {
+        want.set(id, r.w);
+        cards.set(id, { ...cards.get(id)!, h: r.h });
       }
       for (const [id, r] of frontRooms(cards, want)) {
         const of = faces.get(id)!;
         const x = Math.round(r.x - cards.get(id)!.x);
         const w = Math.round(r.w);
         const was = lastFronts.current.get(id);
-        const same = was && was.of === of && was.w === w;
-        const front = same ? was.front : frontOf(of, w);
-        if (front) next.set(id, same && was.x === x ? was : { of, w, front, x });
+        const h = rooms.get(id)?.h;
+        const same = was && was.of === of && was.w === w && was.h === h && was.lib === lib;
+        const front = same ? was.front : h ? panelFront(drawn.get(id)!, w, h) : frontOf(of, w);
+        if (front) next.set(id, same && was.x === x ? was : { of, w, h, lib, front, x });
       }
     }
     lastFronts.current = next;
     return next;
-  }, [nodes, faces, showFronts, dragging, details, showDetails, onWiFi, topo, sizeOf]);
+  }, [nodes, faces, showFronts, dragging, details, showDetails, onWiFi, topo, sizeOf, lib]);
   const cardOf = useMemo(() => new Map((topo?.nodes ?? []).flatMap((n) => (n.card ? [[n.id, n.card] as const] : []))), [topo]);
   const deviceCards = useMemo(
     () =>
@@ -992,12 +1023,51 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   }, []);
   const keep = useCallback((label: string, before: Snapshot, key?: string, zoneEdit?: Step["zoneEdit"]) => {
     if (!edits) return; // nothing is saved, so there is nothing to undo
-    remember(history, { label, before, key, zoneEdit });
+    const step = { label, before, key, zoneEdit };
+    remember(history, step);
     setSteps(history.length);
+    return step;
   }, [edits]);
+  const problemAt = lens?.kind === "problems" ? Math.max(0, problems.findIndex((p) => p.key === lens.key)) : 0;
+  const issues = useMemo(() => {
+    const ids = new Set(problems.flatMap((p) => p.nodes));
+    const present = new Set(topo?.nodes.filter((n) => n.present).map((n) => n.id));
+    for (const z of topo?.zones ?? []) for (const id of z.members) if (!present.has(id)) ids.add(id);
+    return ids;
+  }, [problems, topo]);
+  // A card as it is drawn. One that hasn't been yet, such as in a zone that was collapsed when the page opened, as it will be.
+  const boxOf = useCallback((n: DeviceNode): Box => {
+    const { front, frontX = 0 } = n.data;
+    const due = isPill(n) ? { w: NODE_W, h: PILL.h } : front ? { w: front.w, h: HEAD_H + front.h } : sizeOf(n.id);
+    return { x: n.position.x + frontX, y: n.position.y, w: front?.w ?? n.measured?.width ?? due.w, h: n.measured?.height ?? due.h };
+  }, [sizeOf]);
+  // Where the Wi-Fi devices are that aren't shown now, set out as when they are: their pins move with an access point too.
+  const hiddenWiFiAt = useCallback(async (): Promise<HiddenWiFi> => {
+    const out = new Map<string, { ap: string; box: Box }>();
+    if (showWiFiRef.current || !topoRef.current?.wifi_more) return out;
+    const t = await api.topology(true);
+    const at = new Map(nodesRef.current.map((n) => [n.id, n.position]));
+    const apOf = new Map(t.wireless.map((w) => [w.device_id, w.ap_id]));
+    const pins = new Map(t.nodes.filter((n) => n.wifi_only && n.position && (!n.anchor || n.anchor === apOf.get(n.id))).map((n) => [n.id, n.position!]));
+    const { pos } = onAirPositions({ ...t, nodes: folded(t, foldsRef.current).nodes }, (id) => at.get(id), sizeOf, pins);
+    for (const n of t.nodes) {
+      const p = pins.get(n.id) ?? pos.get(n.id);
+      const ap = apOf.get(n.id);
+      if (n.wifi_only && p && ap && !at.has(n.id)) out.set(n.id, { ap, box: { ...p, w: NODE_W, h: PILL.h } });
+    }
+    return out;
+  }, [sizeOf]);
   const zones = useMapZones({
-    topo, cards: deviceCards,
+    boxOf, hiddenWiFi: hiddenWiFiAt,
+    topo, cards: deviceCards, stand, issues, collapsed, selected: open,
+    problem: lens?.kind === "problems" ? problems[problemAt]?.nodes : undefined,
+    onFold: (next) => {
+      setCollapsed(next);
+      setPref("rackward.foldedZones", [...next].join(","));
+    },
     clearSelection: () => {
+      if (lens?.kind === "problems") setLens(null);
+      if (openFold) closeFold();
       setLined(null);
       setSelected(null);
       setPicked(null);
@@ -1005,16 +1075,16 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       setGroup(NONE);
       setPicking(false);
     },
-    commit: (next, moved, label, followers) => {
+    commit: async (next, moved, label, followers) => {
       const current = topoRef.current;
-      if (!current) return;
+      if (!current) return false;
       const before = snapshot();
       for (const n of current.nodes) if (moved.has(n.id) && !n.position) before.at.set(n.id, null);
       const changed = [...moved].filter(([id, p]) => {
         const was = before.at.get(id);
         return !was || was.x !== p.x || was.y !== p.y;
       });
-      keep(label, before, undefined, { after: next, moved: changed.map(([id]) => id) });
+      const step = keep(label, before, undefined, { after: next, moved: changed.map(([id]) => id) });
       if (moved.size) setNodes((ns) => ns.map((n) => {
         const position = moved.get(n.id) ?? followers?.get(n.id);
         return position ? { ...n, position } : n;
@@ -1022,14 +1092,18 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       writes.current++;
       const saving = savePositions(moved, next);
       setTopo(topoRef.current);
-      void saving.then(() => {
+      try {
+        await saving;
         writes.current--;
-        // Re-evaluate client folds and Wi-Fi clients after a change of membership or an AP move.
-        if (folds.length || current.zones?.length || moved.size) reload();
-      }).catch((e) => {
+      } catch (e) {
         writes.current--;
-        void load().finally(() => handleAuthError(e));
-      });
+        if (step) (forget(history, step), setSteps(history.length));
+        await load().finally(() => handleAuthError(e));
+        return false;
+      }
+      // Re-evaluate client folds and Wi-Fi clients after a change of membership or an AP move.
+      if (folds.length || current.zones?.length || moved.size) reload();
+      return true;
     },
   });
   const shownNodes = zones.shown;
@@ -1044,6 +1118,15 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       if (inst && on.length > 0) void inst.fitView({ ...fitOptions(450), nodes: on.map((id) => ({ id })), maxZoom: zoom, minZoom: 0.2 });
     }, 60);
   };
+  useEffect(() => {
+    const ends = zones.inspection?.ends;
+    if (!ends) return;
+    // Let newly revealed cards and the trace banner take their space first.
+    const timer = window.setTimeout(() => {
+      if (rf.current) void fitMap(rf.current, 450, ends.map(standRef.current));
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [zones.inspection]);
   const flyTo = (id: string) => {
     flying.current = id;
     setLens(null);
@@ -1087,7 +1170,9 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       .then((t) => setHiddenWiFi(t.nodes.filter((n) => n.wifi_only)))
       .catch(() => undefined); // the search finds what is on the map
   };
-  // The panel takes its room from the map: keep the device that was opened in sight (decision 0112).
+  // The panel takes its room from the map: keep the device that was opened in sight (decision 0112), also when it is put
+  // in another zone.
+  const openZone = selected ? zones.tree.owner.get(selected)?.id : undefined;
   useEffect(() => {
     if (!selected || stacked) return;
     if (flying.current === selected) return void (flying.current = "");
@@ -1106,7 +1191,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       if (dx || dy) void inst.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 250 });
     }, 60);
     return () => window.clearTimeout(timer);
-  }, [selected, stacked]);
+  }, [selected, stacked, openZone]);
 
   // What goes down with a device, while the map shows it.
   const impactOf = lens?.kind === "impact" ? lens.id : "";
@@ -1138,7 +1223,6 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   }, [drawn, vlanVersion]);
 
   // Step through what has a problem (decision 0112).
-  const problemAt = lens?.kind === "problems" ? Math.max(0, problems.findIndex((p) => p.key === lens.key)) : 0;
   const goProblem = (p: Problem | undefined) => {
     if (!p) return;
     setSelected(null);
@@ -1189,8 +1273,9 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       e.source = stacks.owner.get(e.source) ?? e.source;
       e.target = stacks.owner.get(e.target) ?? e.target;
     }
-    return es;
-  }, [topo, view, folds, stacks]);
+    return zoneEdges(es, zones.tree.hidden, names, square, zones.inspection?.edge);
+  }, [topo, view, folds, stacks, zones.tree, square, zones.inspection]);
+  const pointed = hovered ?? picked ?? zones.inspection?.edge;
   // Where each cable is drawn depends on its neighbours, so route them together.
   const lastRoutes = useRef<{ key: unknown[]; boxes: Map<string, Box>; fronts: Map<string, Front | undefined>; routes: Map<string, Route>; took: number } | null>(null);
   const routes = useMemo(() => {
@@ -1199,6 +1284,10 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         ? { x: n.position.x + (n.data.frontX ?? 0), y: n.position.y, w: n.data.front.w, h: HEAD_H + n.data.front.h }
         : { ...n.position, w: n.measured?.width ?? NODE_W, h: n.measured?.height ?? NODE_H }]),
     );
+    for (const id of zones.tree.collapsed) {
+      const box = zones.bounds.get(id);
+      if (box) boxes.set(zoneNodeID(id), box);
+    }
     // Nothing has moved: a device was only pointed at or opened.
     const fronts = new Map(shownNodes.map((n) => [n.id, n.data.front]));
     const key = [edges, square, bundleCables, topo, plugs, view];
@@ -1212,7 +1301,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       if (panel && box) return serverPlug(panel, links, box.w, box.h);
       const h = hw.get(id);
       const names = links.flatMap((l) => [l.a, l.b].filter((x) => x.device_id === id && x.interface).map((x) => x.interface));
-      const [bottom, top] = h ? [plugInto(h.f, names, "bottom", h.text), plugInto(h.f, names, "top", h.text)] : [];
+      const into = h?.f.panel ? panelPlug : plugInto;
+      const [bottom, top] = h ? [into(h.f, names, "bottom", h.text), into(h.f, names, "top", h.text)] : [];
       return bottom && top ? { bottom, top } : undefined;
     };
     const compact = new Set(topo?.nodes.filter((n) => compactKinds.has(n.kind) || n.wifi_only).map((n) => n.id));
@@ -1222,7 +1312,10 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       const { offset, aLabel, bLabel } = e.data!;
       // A client's card already says the port it is plugged into. Following a VLAN, the label says more than that.
       const says = (id: string, on: string) => !(view && "tags" in view) && compact.has(id) && plugs.get(id)?.on === on && plugs.get(id)!.whole;
-      return [{ id: e.id, source: e.source, target: e.target, offset, aLabel, bLabel, aSaid: says(e.target, e.source), bSaid: says(e.source, e.target), aPlug: socket(e.source, e.data!.links), bPlug: socket(e.target, e.data!.links), midLabel: midText(e.data!, true), apart: !!(e.data!.down || e.data!.partial), backbone: hubs.has(e.source) && hubs.has(e.target) }];
+      // The boundary already summarises the devices. Keep each connection individually reachable.
+      const zone = !!e.data!.zoneEnds;
+      const backbone = zone || (hubs.has(e.source) && hubs.has(e.target));
+      return [{ id: e.id, source: e.source, target: e.target, offset, aLabel, bLabel, aSaid: says(e.target, e.source), bSaid: says(e.source, e.target), aPlug: socket(e.source, e.data!.links), bPlug: socket(e.target, e.data!.links), midLabel: midText(e.data!, true), apart: !!(e.data!.down || e.data!.partial), backbone, zone }];
     });
     if (dragging && last && last.took > SLOW && key.every((k, i) => k === last.key[i])) {
       // A very large map: while dragging, only the cables of what moves, the rest once it is dropped.
@@ -1233,7 +1326,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const all = routeCables(boxes, cables, square, bundleCables);
     lastRoutes.current = { key, boxes, fronts, routes: all, took: performance.now() - began };
     return all;
-  }, [edges, shownNodes, square, bundleCables, dragging, topo, plugs, view, stacks]);
+  }, [edges, shownNodes, square, bundleCables, dragging, topo, plugs, view, stacks, zones.tree, zones.bounds]);
   const covered = useMemo(
     () => edges.flatMap((e) => [[e.source, routes.get(e.id)?.pa?.num], [e.target, routes.get(e.id)?.pb?.num]] as const).flatMap(([id, n]) => (n ? [`${id} ${n.name}`] : [])).sort().join("\n"),
     [edges, routes],
@@ -1242,13 +1335,13 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const lastEdges = useRef(new Map<string, MapEdge>());
   // What is pointed at while nothing else is singled out: a device, a cable, or cables that run together.
   const peek = useMemo(() => {
-    if (dragging || lens || open || picked || picking || group.size > 1 || q !== "") return null;
+    if (dragging || lens || open || picked || picking || zones.inspection || group.size > 1 || q !== "") return null;
     const bundle = hovered ? [...routes.values()].find((r) => r.bundle?.id === hovered)?.bundle : undefined;
     const es = edges.filter((e) => (hovered ? e.id === hovered || !!bundle?.ids.includes(e.id) : e.source === near || e.target === near));
     if (es.length === 0) return null;
     const tip = !hovered && es.length === 1 && (routes.get(es[0]!.id)?.long ?? 0) > TIP_ROOM ? es[0]!.id : undefined;
     return { edges: new Set(es.map((e) => e.id)), nodes: new Set(es.flatMap((e) => [e.source, e.target])), many: !!bundle || es.length > 2, tip };
-  }, [dragging, lens, open, picked, picking, group, q, hovered, near, edges, routes]);
+  }, [dragging, lens, open, picked, picking, zones.inspection, group, q, hovered, near, edges, routes]);
   const routed = useMemo((): MapEdge[] => {
     const onPath = new Set(trace?.path.slice(1).flatMap((id, i) => [`${trace.path[i]}|${id}`, `${id}|${trace.path[i]}`]));
     // Past two, the labels of all its cables would cover each other: those that fit show, or the one pointed at.
@@ -1295,7 +1388,25 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     return all;
   }, [edges, routes, open, pointed, hovered, picked, view, trace, q, matchIds, peek, topo]);
   // Only what is pointed at is marked: the rest steps back in the style sheet, without being drawn again.
-  const drawnNodes = useMemo(() => (peek ? shownNodes.map((n) => (peek.nodes.has(n.id) ? { ...n, className: "peeked" } : n)) : shownNodes), [shownNodes, peek]);
+  const drawnNodes = useMemo(() => {
+    if (!peek && !zones.inspection) return shownNodes;
+    const targets = zones.inspection?.ends.map(stand);
+    return shownNodes.map((n) => {
+      if (targets?.includes(n.id)) return { ...n, className: "zone-target peeked" };
+      return peek?.nodes.has(n.id) ? { ...n, className: "peeked" } : n;
+    });
+  }, [shownNodes, peek, zones.inspection, stand]);
+  const zoneNodes = zones.render(edges);
+  const clickEdge = (e: MapEdge) => {
+    if (zones.follow(e)) return;
+    if (e.type === "link" && e.data?.fold) {
+      setSelected(null);
+      setOpenFold(e.data.fold);
+    } else if (e.type === "bundle") {
+      setPicked(null);
+      setSelected(e.source);
+    } else setPicked(e.id);
+  };
   // A controller just given a host on the map: put it under the host and save that.
   const placeNear = useCallback(
     (set: { ctl: string; host?: string }) => {
@@ -1627,12 +1738,21 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const drawn = folded(topo, folds);
     const base = drawn.nodes.filter((n) => !n.wifi_only);
     const here = new Set(base.map((n) => n.id));
-    const ps = treeLayout(base, [...joins(topo), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id)), extra, span);
+    const parents = topo.zones?.length ? new Map<string, string>() : undefined;
+    const links = [...joins(topo), ...drawn.joins].filter((j) => here.has(j.a.device_id) && here.has(j.b.device_id));
+    const ps = treeLayout(base, links, extra, span, parents);
     // A card that was made wider starts at its left edge, not in the middle of its columns.
     for (const [id, p] of ps) ps.set(id, { ...p, x: p.x - (sizeOf(id).w - NODE_W) / 2 });
-    // A manual zone owns these locations. Tidy up only moves unassigned cards.
-    for (const n of nodesRef.current) if (zones.tree.owner.has(n.id)) ps.set(n.id, n.position);
-    avoidZones(ps, topo.zones, ps, sizeOf, zones.wifi);
+    if (parents) {
+      // Keep assigned cards in place. Counting a client as a full card
+      // can make its zone reach into the next switch's column.
+      const pills = new Set<string>();
+      for (const n of nodesRef.current) {
+        if (zones.tree.owner.has(n.id)) ps.set(n.id, n.position);
+        if (isPill(n)) pills.add(n.id);
+      }
+      avoidZones(ps, topo.zones, ps, (id) => pills.has(id) ? PILL : roomOf(id), zones.wifi, parents);
+    }
     // The Wi-Fi groups keep their grids and go under their own access points (decision 0059).
     const groups = groupsUnder(topo, ps, sizeOf, zones.tree.owner);
     for (const c of groups) {
@@ -1696,11 +1816,12 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       if (group.size > 0) setGroup(NONE);
       else if (picking) setPicking(false);
       else if (picked) setPicked(null);
+      else if (zones.inspection && !selected) zones.restore();
       else if (!selected) setLens(null); // the panel closes first
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [group, picking, picked, selected]);
+  }, [group, picking, picked, selected, zones.inspection]);
 
   // Set the picked devices out in a grid. `from` is where they stood before Line up, so the settings can be
   // changed over and over without the devices drifting; the new places are kept a moment after the last change.
@@ -2053,6 +2174,14 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const onTakeOut = place === "group" ? () => takeOutOne(ap, selected) : undefined;
     return { wifiPlace: { apName, place, onBack, onTakeOut } satisfies WiFiPlace };
   }, [selected, topo, zones.tree]);
+  const zoneHere = selected ? zones.zoneOf(selected) : undefined;
+  const panelZone = zoneHere && {
+    ...zoneHere,
+    onNew: () => zones.create([selected!]),
+    onSet: (to?: string) => {
+      void zones.assign(selected!, to).then((done) => done && say(done, true));
+    },
+  };
   // A different set of devices, or a drag, ends the live adjusting.
   useEffect(() => {
     if (arranging) return;
@@ -2171,6 +2300,20 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     };
   }, [addOpen]);
 
+  const noticeBar = notice && (
+    <div className="map-notice floating" role="status">
+      {notice.text}
+      {notice.undo && steps > 0 && (
+        <button className="ghost" onClick={() => void undo()}>
+          {tr("Undo")}
+        </button>
+      )}
+      <button className="ghost icon-btn" onClick={() => setNotice(null)} aria-label={tr("Close")}>
+        <Icon name="close" size={14} />
+      </button>
+    </div>
+  );
+
   return (
     <div className={`app ${showPorts ? "" : "hide-ports"}`}>
       <PageBar stream={stream} />
@@ -2189,7 +2332,10 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
             const fold = id.replace(/^e:/, "");
             if (fold.startsWith("fold:") && !picking) return (setPicked(null), setSelected(null), setOpenFold(fold));
             if (e.target.classList.contains("react-flow__node") && !picking) (setPicked(null), setSelected(id));
-            if (e.target.classList.contains("react-flow__edge")) setPicked(id);
+            if (e.target.classList.contains("react-flow__edge")) {
+              const edge = routed.find((x) => x.id === id);
+              if (edge) clickEdge(edge);
+            }
           }}
         >
           <div className="map-top">
@@ -2413,7 +2559,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                 {vlanText}
               </LensBar>
             )}
-            {!lens && !card && <SuggestionsCard version={version} onChanged={reload} onSelect={setSelected} />}
+            {zones.banner(edges)}
+            {!zones.inspection && !lens && !card && <SuggestionsCard version={version} onChanged={reload} onSelect={setSelected} />}
           </div>
           {topo && topo.nodes.length === 0 && (
             <div className="map-empty card" role="status">
@@ -2436,7 +2583,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
           <CardEdit.Provider value={cardEditor}>
           <ReactFlow<MapNode, MapEdge>
             ariaLabelConfig={flowLabels}
-            nodes={zones.frames.length ? [...zones.frames, ...drawnNodes] : drawnNodes}
+            nodes={zoneNodes.length ? [...zoneNodes, ...drawnNodes] : drawnNodes}
             edges={routed}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
@@ -2462,9 +2609,10 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
             onSelectionDragStop={(e, ns) => onDragStop(e.nativeEvent, ns[0]!, ns)}
             onNodeMouseEnter={(_, n) => pointAt(n.id)}
             onNodeMouseLeave={() => pointAt(null)}
-            onEdgeMouseEnter={(_, e) => setHovered(e.id)}
+            onEdgeMouseEnter={(_, e) => !zones.inspection && setHovered(e.id)}
+            onEdgeMouseMove={zones.inspection ? (_, e) => setHovered(e.id) : undefined}
             onEdgeMouseLeave={() => setHovered(null)}
-            onEdgeClick={(_, e) => (e.type === "link" && e.data?.fold ? (setSelected(null), setOpenFold(e.data.fold)) : e.type === "bundle" ? (setPicked(null), setSelected(e.source)) : setPicked(e.id))}
+            onEdgeClick={(_, e) => clickEdge(e)}
             onInit={(inst) => {
               rf.current = inst;
             }}
@@ -2617,7 +2765,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
               </Panel>
             )}
             <ViewportPortal>
-              {frames.map((f) => {
+              {frames.filter((f) => !zones.tree.hidden.has(f.ap)).map((f) => {
                 // The frame of the Wi-Fi group being arranged is grabbed by its edges or its name (decision 0062);
                 // inside it, the map and its devices work as usual. nopan: the map doesn't pan instead.
                 const grab = f.ap === arranging;
@@ -2744,19 +2892,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
           )}
 
 
-          {notice && (
-            <div className="map-notice floating" role="status">
-              {notice.text}
-              {notice.undo && steps > 0 && (
-                <button className="ghost" onClick={() => void undo()}>
-                  {tr("Undo")}
-                </button>
-              )}
-              <button className="ghost icon-btn" onClick={() => setNotice(null)} aria-label={tr("Close")}>
-                <Icon name="close" size={14} />
-              </button>
-            </div>
-          )}
+          {!(stacked && selected) && noticeBar}
           <section className={`feed floating ${feedOpen ? "" : "closed"}`}>
             <button className="feed-head" onClick={toggleFeed} aria-expanded={feedOpen}>
               <span className={`feed-pulse ${events[0] && Date.now() - new Date(events[0].ts).getTime() < 10 * 60_000 ? "on" : ""}`} />
@@ -2781,6 +2917,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
           </section>
         </div>
 
+        {/* On a small screen the panel covers the map, and what was just done there can be undone here. */}
+        {stacked && selected && noticeBar}
         {!selected && foldShown && <FoldPanel {...foldShown} onOpen={setSelected} onAll={toggleFold} onClose={closeFold} />}
         {selected && (
           <SidePanel
@@ -2793,6 +2931,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
             onBmcSet={placeNear}
             onImpact={() => (stacked && setSelected(null), setLens({ kind: "impact", id: selected }))}
             {...panelGroup}
+            zone={panelZone}
           />
         )}
       </main>

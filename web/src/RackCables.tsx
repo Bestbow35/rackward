@@ -7,10 +7,11 @@
 // through the top, with a count per side.
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { api, type CableEnd, type Ports, type Rack, type RackCable, type RackItem, type TopoLink, type TopoNode } from "./api";
-import { cableHex, guessMedia, mediaNames, speedBands, speedChoices, speedColor, speedText, UNKNOWN_SPEED, type Media } from "./cables";
+import { cableHex, colorNames, guessMedia, mediaNames, mediaWords, speedBands, speedChoices, speedColor, speedText, UNKNOWN_SPEED, type Media } from "./cables";
 import { createPortal } from "react-dom";
 import { gearLibrary, gearOf, gearPortText } from "./gear";
 import { presetFor } from "./hardware";
+import { tc, tn, tr } from "./i18n";
 import { RunCard, type RunNames } from "./RackRoute";
 import { runOf } from "./rackView";
 import { spot, type Edge } from "./boxView";
@@ -35,6 +36,8 @@ export interface Wire {
   down: boolean; // a discovered link that is down
   idle: boolean; // plugged into a port with no link right now
   rear: boolean; // runs behind the rack (a patch panel's back)
+  /** What the cable is and where it runs; the title adds what a click does. */
+  about: string;
   title: string;
   cable?: RackCable;
   link?: TopoLink;
@@ -43,15 +46,15 @@ export interface Wire {
 export type ColorMode = "speed" | "color";
 
 const isRear = (port: string) => /^r\d+$/.test(port);
-export const sourceName: Record<string, string> = { lldp: "found by LLDP", lacp: "found by LACP", fdb: "found by MAC table", manual: "added by hand" };
+export const sourceName: Record<string, string> = { lldp: tr("found by LLDP"), lacp: tr("found by LACP"), fdb: tr("found by MAC table"), manual: tr("added by hand") };
 
 /** A port's name for people: "port 7", "SFP 2", "back of 12", or the interface name. */
 export function portName(port: string): string {
-  if (port === "nic") return "network port";
-  if (port === "bmc") return "management port (iLO / iDRAC)";
-  if (/^\d+$/.test(port)) return `port ${port}`;
-  if (/^r\d+$/.test(port)) return `back of port ${port.slice(1)}`;
-  if (/^p\d+$/.test(port)) return `port ${port.slice(1)}`;
+  if (port === "nic") return tr("network port");
+  if (port === "bmc") return tr("management port (iLO / iDRAC)");
+  if (/^\d+$/.test(port)) return tr("port {n}", { n: port });
+  if (/^r\d+$/.test(port)) return tr("back of port {n}", { n: port.slice(1) });
+  if (/^p\d+$/.test(port)) return tr("port {n}", { n: port.slice(1) });
   if (/^s\d+$/.test(port)) return `SFP ${port.slice(1)}`;
   return port;
 }
@@ -146,6 +149,13 @@ export function buildWires(opts: {
     const media = (c.media as Media) || guessMedia(pa?.kind ?? pb?.kind, a.port);
     const down = link?.status === "down";
     const idle = !link && ((!!pa && !pa.oper_up) || (!!pb && !pb.oper_up));
+    const about = [
+      c.label,
+      `${name(a)} → ${b ? name(b) : tr("leaves the rack: {where}", { where: c.exit ?? "" })}`,
+      `${speed ? speedText(speed) : tr("speed unknown")} ${mediaWords[media] ?? media}`,
+      down && tc("cable", "down"),
+      idle && tr("no link right now"),
+    ].filter(Boolean).join(" · ");
     out.push({
       key: `c${c.id}`,
       a,
@@ -157,21 +167,21 @@ export function buildWires(opts: {
       down,
       idle,
       rear: isRear(a.port) || (!!b && isRear(b.port)),
-      title: `${c.label ? `${c.label} · ` : ""}${name(a)} → ${b ? name(b) : `leaves the rack: ${c.exit}`} · ${speed ? speedText(speed) : "speed unknown"} ${media}${
-        down ? " · down" : ""
-      }${idle ? " · no link right now" : ""} · click to edit`,
+      about,
+      title: `${about} · ${tr("click to edit")}`,
       cable: c,
       link,
     });
   }
   if (!showFound) return out;
-  // Where a device's end of a link is in the racks: its own item, or (for an
-  // iLO / iDRAC) its server's management port.
+  // An iLO / iDRAC can still have an old mounting of its own. Prefer the
+  // server's management port, but let a cable saved on either item win.
   const place = (dev: string, iface: string, link: string): WireEnd | undefined => {
     const it = mounted.get(dev);
-    if (it) return { item: it.id, port: resolve(link, dev, iface) };
+    const port = it && resolve(link, dev, iface);
     const host = bmcItem?.get(dev);
-    return host !== undefined && items.has(host) ? { item: host, port: "bmc" } : undefined;
+    if (host !== undefined && items.has(host) && !(it && used.has(`${it.id}:${port}`))) return { item: host, port: "bmc" };
+    return it && port ? { item: it.id, port } : undefined;
   };
   for (const l of links) {
     if (routed.has(l.id)) continue;
@@ -181,9 +191,15 @@ export function buildWires(opts: {
     if (!a && b) [a, b, eb] = [b, undefined, l.a];
     if (!a) continue;
     if (used.has(`${a.item}:${a.port}`) || (b && used.has(`${b.item}:${b.port}`))) continue;
-    const other = byId.get(eb.device_id)?.name || byId.get(eb.device_id)?.mgmt_ip || "an unnamed device";
+    const other = byId.get(eb.device_id)?.name || byId.get(eb.device_id)?.mgmt_ip || tr("an unnamed device");
     const pa = livePort(a);
     const pb = b ? livePort(b) : undefined;
+    const about = [
+      `${name(a)} ↔ ${b ? name(b) : other}`,
+      l.speed_mbps ? speedText(l.speed_mbps) : tr("speed unknown"),
+      sourceName[l.source] ?? l.source,
+      l.status === "down" && tc("cable", "down"),
+    ].filter(Boolean).join(" · ");
     out.push({
       key: `l${l.id}`,
       a,
@@ -195,9 +211,8 @@ export function buildWires(opts: {
       down: l.status === "down",
       idle: false,
       rear: false,
-      title: `${name(a)} ↔ ${b ? name(b) : other} · ${l.speed_mbps ? speedText(l.speed_mbps) : "speed unknown"} · ${sourceName[l.source] ?? l.source}${
-        l.status === "down" ? " · down" : ""
-      } · click to route it`,
+      about,
+      title: `${about} · ${tr("click to route it")}`,
       link: l,
     });
   }
@@ -387,7 +402,7 @@ export function CableOverlay({ wires, all, panels, names, itemRack, mode, layout
       {drawn}
       {[...exits.values()].map((e, i) => (
         <g key={i} className="exit-badge">
-          <title>{`Leaves the rack:\n${e.names.join("\n")}${e.n > e.names.length ? `\n… and ${e.n - e.names.length} more` : ""}`}</title>
+            <title>{`${tr("Leaves the rack:")}\n${e.names.join("\n")}${e.n > e.names.length ? `\n${tr("… and {n} more", { n: e.n - e.names.length })}` : ""}`}</title>
           <rect x={e.x - 16} y={e.up ? e.y - 22 : e.y + 7} width={32} height={15} rx={7.5} />
           <text x={e.x} y={e.up ? e.y - 11.5 : e.y + 17.5} textAnchor="middle">
             {e.up ? "↑" : "↓"} {e.n}
@@ -398,7 +413,7 @@ export function CableOverlay({ wires, all, panels, names, itemRack, mode, layout
     {run &&
       createPortal(
         <div ref={box} className="rk-run" role="tooltip">
-          <RunCard run={run} names={names} panels={panels} more={tip.more} note={tip.note?.includes("·") ? tip.note : undefined} hint={interactive ? (tipWire.cable ? "Click the cable to edit it." : "Click the cable to fill in its route.") : undefined} />
+            <RunCard run={run} names={names} panels={panels} more={tip.more} note={tip.note?.includes("·") ? tip.note : undefined} hint={interactive ? (tipWire.cable ? tr("Click the cable to edit it.") : tr("Click the cable to fill in its route.")) : undefined} />
         </div>,
         document.body,
       )}
@@ -528,7 +543,7 @@ function useCableTip(svgRef: RefObject<SVGSVGElement | null>, wires: Wire[], on:
 
 export function CableLegend({ mode }: { mode: ColorMode }) {
   return (
-    <div className="rk-legend" aria-label="Cable legend">
+    <div className="rk-legend" aria-label={tr("Cable legend")}>
       {mode === "speed" ? (
         <>
           {speedBands.map((b) => (
@@ -539,32 +554,32 @@ export function CableLegend({ mode }: { mode: ColorMode }) {
           ))}
           <span className="lg-item">
             <i className="lg-line" style={{ background: UNKNOWN_SPEED }} />
-            unknown
+            {tr("unknown")}
           </span>
         </>
       ) : (
-        <span className="lg-item muted">Cables in their own color; discovered links grey</span>
+        <span className="lg-item muted">{tr("Cables in their own color; discovered links grey")}</span>
       )}
       <span className="lg-sep" />
       <span className="lg-item">
-        <i className="lg-line copper" /> copper
+        <i className="lg-line copper" /> {tr("copper")}
       </span>
       <span className="lg-item">
-        <i className="lg-line fiber" /> fiber
+        <i className="lg-line fiber" /> {tr("fiber")}
       </span>
       <span className="lg-item">
         <i className="lg-line dac" /> DAC
       </span>
       <span className="lg-item">
-        <i className="lg-line rear" /> behind the rack
+        <i className="lg-line rear" /> {tr("behind the rack")}
       </span>
       <span className="lg-item">
-        <i className="lg-line idle" /> no link
+        <i className="lg-line idle" /> {tr("no link")}
       </span>
       <span className="lg-item">
-        <i className="lg-line down" /> link down
+        <i className="lg-line down" /> {tr("link down")}
       </span>
-      <span className="lg-item">↑ leaves the rack</span>
+      <span className="lg-item">{tr("↑ leaves the rack")}</span>
     </div>
   );
 }
@@ -575,7 +590,7 @@ function DockPanel({ title, onClose, children }: { title: string; onClose: () =>
     <div className="dock-body">
       <header className="dock-head">
         <h3>{title}</h3>
-        <button className="icon-btn ghost" onClick={onClose} title="Close (Esc)" aria-label="Close">
+        <button className="icon-btn ghost" onClick={onClose} title={tr("Close (Esc)")} aria-label={tr("Close")}>
           <Icon name="close" size={16} />
         </button>
       </header>
@@ -611,9 +626,9 @@ function MediaSpeed({ media, setMedia, speed, setSpeed, autoNote }: {
   return (
     <>
       <label>
-        Type
+        {tr("Type")}
         <select value={media} onChange={(e) => setMedia(e.target.value as Media)}>
-          <option value="">Auto (from the ports)</option>
+          <option value="">{tr("Auto (from the ports)")}</option>
           {(Object.keys(mediaNames) as Exclude<Media, "">[]).map((m) => (
             <option key={m} value={m}>
               {mediaNames[m]}
@@ -622,11 +637,11 @@ function MediaSpeed({ media, setMedia, speed, setSpeed, autoNote }: {
         </select>
       </label>
       <label>
-        Speed
+        {tr("Speed")}
         <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
           {speedChoices.map((s) => (
             <option key={s} value={s}>
-              {s === 0 ? `Auto${autoNote ? ` (${autoNote})` : " (from the live link)"}` : speedText(s)}
+              {s === 0 ? autoNote ? tr("Auto ({why})", { why: autoNote }) : tr("Auto (from the live link)") : speedText(s)}
             </option>
           ))}
         </select>
@@ -638,10 +653,10 @@ function MediaSpeed({ media, setMedia, speed, setSpeed, autoNote }: {
 function Swatches({ colors, color, setColor }: { colors: string[]; color: string; setColor: (c: string) => void }) {
   return (
     <div className="wide field">
-      <span className="field-label">Cable color</span>
-      <span className="swatches big" role="group" aria-label="Cable color">
+      <span className="field-label">{tr("Cable color")}</span>
+      <span className="swatches big" role="group" aria-label={tr("Cable color")}>
         {colors.map((c) => (
-          <button type="button" key={c} className="sw" aria-pressed={color === c} title={c} style={{ background: cableHex[c] }} onClick={() => setColor(c)} />
+          <button type="button" key={c} className="sw" aria-pressed={color === c} title={colorNames[c] ?? c} style={{ background: cableHex[c] }} onClick={() => setColor(c)} />
         ))}
       </span>
     </div>
@@ -666,14 +681,14 @@ function EndPort({ label, choices, value, onChange, saved, text }: {
     <label className="wide">
       {label}
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {!known && <option value={value}>{text(value)} (not a jack)</option>}
+        {!known && <option value={value}>{tr("{port} (not a jack)", { port: text(value) })}</option>}
         {choices.map((c) => (
           <option key={c.name} value={c.name}>
             {c.label}
           </option>
         ))}
       </select>
-      {saved && saved !== value && <span className="muted small">Saved on {text(saved)}, which is a bond, not a jack: save to put it on {text(value)}.</span>}
+      {saved && saved !== value && <span className="muted small">{tr("Saved on {saved}, which is a bond, not a jack: save to put it on {port}.", { saved: text(saved), port: text(value) })}</span>}
     </label>
   );
 }
@@ -743,7 +758,7 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
     void run(async () => {
       await saver.flush();
       if (saver.state === "error") throw new Error(saver.error);
-      if (stored.current) onDone("Cable saved.");
+      if (stored.current) onDone(tr("Cable saved."));
       else onClose();
     });
   };
@@ -752,32 +767,33 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
       if (saver.state !== "error") onClose();
     });
   return (
-    <DockPanel title={wire.rear ? "Cable behind the rack" : c.b_item ? "Patch cable" : "Cable leaving the rack"} onClose={close}>
+    <DockPanel title={wire.rear ? tr("Cable behind the rack") : c.b_item ? tr("Patch cable") : tr("Cable leaving the rack")} onClose={close}>
       <form onSubmit={save}>
         <div className="cable-ends" style={{ ["--cc" as string]: cableHex[color] ?? color }}>
           <span className="end">{ends[0]}</span>
           <span className="via">
-            {wire.speed ? speedText(wire.speed) : "speed unknown"} · {mediaNames[(media || wire.media || "copper") as Exclude<Media, "">]}
+            {wire.speed ? speedText(wire.speed) : tr("speed unknown")} · {mediaNames[(media || wire.media || "copper") as Exclude<Media, "">]}
           </span>
           <span className="end">{ends[1]}</span>
         </div>
-        {wire.link && <p className="muted small">Carries the discovered link {wire.title.split(" · ")[0]}.</p>}
+        {wire.link && <p className="muted small">{tr("Carries the discovered link {link}.", { link: wire.title.split(" · ")[0]! })}</p>}
         <div className="form-grid">
-          {aChoices.length > 0 && <EndPort text={(x) => portText(c.a_item, x)} label="First end, port" choices={aChoices} value={aPort} onChange={setAPort} saved={c.a_port !== aPort && c.a_port === wire.a.port ? undefined : c.a_port} />}
+          {aChoices.length > 0 && <EndPort text={(x) => portText(c.a_item, x)} label={tr("First end, port")} choices={aChoices} value={aPort} onChange={setAPort} saved={c.a_port !== aPort && c.a_port === wire.a.port ? undefined : c.a_port} />}
           {suggest && bItem !== suggest.item && (
             <div className="wide replug-hint">
               <span>
-                {suggest.why} Plug this end into {itemName(racks.flatMap((r) => r.items).find((it) => it.id === suggest.item), byId)}, {portText(suggest.item, suggest.port)}?
+                {suggest.why}{" "}
+                {tr("Plug this end into {name}, {port}?", { name: itemName(racks.flatMap((r) => r.items).find((it) => it.id === suggest.item), byId), port: portText(suggest.item, suggest.port) })}
               </span>
               <button type="button" className="primary small" onClick={() => (setBItem(suggest.item), setBPort(suggest.port))}>
-                Plug it in there
+                {tr("Plug it in there")}
               </button>
             </div>
           )}
           <label className="wide">
-            Other end
+            {tr("Other end")}
             <select value={bItem} onChange={(e) => pickItem(Number(e.target.value))}>
-              <option value={0}>Leaves the rack</option>
+              <option value={0}>{tr("Leaves the rack")}</option>
               {racks.map((r) => (
                 <optgroup key={r.id} label={r.name}>
                   {[...r.items]
@@ -792,27 +808,27 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
             </select>
           </label>
           {bItem > 0 && bChoices.length > 0 && (
-            <EndPort text={(x) => portText(bItem, x)} label="Other end, port" choices={bChoices} value={bPort} onChange={setBPort} saved={bItem === c.b_item ? c.b_port : undefined} />
+            <EndPort text={(x) => portText(bItem, x)} label={tr("Other end, port")} choices={bChoices} value={bPort} onChange={setBPort} saved={bItem === c.b_item ? c.b_port : undefined} />
           )}
           {bItem > 0 && bChoices.length === 0 && (
             <label className="wide">
-              Other end, port
-              <input value={bPort} maxLength={64} required onChange={(e) => setBPort(e.target.value)} placeholder="port name" />
+              {tr("Other end, port")}
+              <input value={bPort} maxLength={64} required onChange={(e) => setBPort(e.target.value)} placeholder={tr("port name")} />
             </label>
           )}
           <Swatches colors={colors} color={color} setColor={setColor} />
           <MediaSpeed media={media} setMedia={setMedia} speed={speed} setSpeed={setSpeed} autoNote={wire.speed && !c.speed_mbps ? speedText(wire.speed) : undefined} />
           {!bItem && (
             <label className="wide">
-              Goes to
-              <input value={exit} maxLength={80} required placeholder="e.g. office wall jack 12, upstairs AP, rack 2" onChange={(e) => setExit(e.target.value)} />
+              {tr("Goes to")}
+              <input value={exit} maxLength={80} required placeholder={tr("e.g. office wall jack 12, upstairs AP, rack 2")} onChange={(e) => setExit(e.target.value)} />
             </label>
           )}
           <label className="wide">
             <span>
-              Label <span className="muted">(optional)</span>
+              {tr("Label")} <span className="muted">{tr("(optional)")}</span>
             </span>
-            <input value={label} maxLength={80} placeholder="e.g. uplink, camera 3" onChange={(e) => setLabel(e.target.value)} />
+            <input value={label} maxLength={80} placeholder={tr("e.g. uplink, camera 3")} onChange={(e) => setLabel(e.target.value)} />
           </label>
         </div>
         {err && (
@@ -828,31 +844,31 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
             onClick={() =>
               void run(async () => {
                 await api.unpatch(c.id);
-                onDone(wire.link?.source === "manual" ? "Cable removed from the rack. The connection stays on the map: remove it there." : "Cable removed.");
+                onDone(wire.link?.source === "manual" ? tr("Cable removed from the rack. The connection stays on the map: remove it there.") : tr("Cable removed."));
               })
             }
           >
-            <Icon name="trash" size={15} /> Remove cable
+            <Icon name="trash" size={15} /> {tr("Remove cable")}
           </button>
           {c.link_id && (
             <button
               type="button"
               disabled={busy}
-              title="Remove every cable of this route and show the discovered link again"
+              title={tr("Remove every cable of this route and show the discovered link again")}
               onClick={() =>
                 void run(async () => {
                   await api.unroute(c.link_id!);
-                  onDone("Back to the discovered link.");
+                  onDone(tr("Back to the discovered link."));
                 })
               }
             >
-              Back to discovered
+              {tr("Back to discovered")}
             </button>
           )}
           <span className="spacer" />
           <SaveStatus state={saver.state} error={saver.error} />
           <button type="submit" className="primary" disabled={busy}>
-            Done
+            {tc("button", "Done")}
           </button>
         </div>
       </form>
@@ -936,59 +952,58 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
             ]
           : [{ ...base, a_item: wire.a.item, a_port: wire.a.port, ...toB }];
       await api.route(route);
-      onDone("Route saved.");
+      onDone(tr("Route saved."));
     });
   };
 
   const from = `${itemName(items.get(wire.a.item), byId)} ${portText(wire.a.item, wire.a.port)}`;
   return (
-    <DockPanel title="Route this cable" onClose={onClose}>
+    <DockPanel title={tr("Route this cable")} onClose={onClose}>
       <form onSubmit={save}>
         <p className="muted small">
-          Discovered: {wire.title.split(" · click")[0]}. Say how it really runs; the rack then draws your route instead.
+          {tr("Discovered: {link}. Say how it really runs; the rack then draws your route instead.", { link: wire.about })}
         </p>
         <ol className="route">
           <li>
             <strong>{from}</strong>
           </li>
           <li>
-            <span className="field-label">Through a patch panel</span>
+            <span className="field-label">{tr("Through a patch panel")}</span>
             <span className="row" style={{ margin: 0 }}>
               <select value={panel} onChange={(e) => pickPanel(Number(e.target.value))}>
-                <option value={0}>No — straight to the other end</option>
+                <option value={0}>{tr("No — straight to the other end")}</option>
                 {panels.map(({ it, r }) => (
                   <option key={it.id} value={it.id}>
-                    {itemName(it, byId)} ({r.name}, {portsOf(it)} ports)
+                    {tr("{name} ({rack}, {n} ports)", { name: itemName(it, byId), rack: r.name, n: portsOf(it) })}
                   </option>
                 ))}
               </select>
               {panelItem && (
-                <select value={port} onChange={(e) => setPort(Number(e.target.value))} aria-label="Patch panel port">
-                  {free.length === 0 && <option value={0}>No free port</option>}
+                <select value={port} onChange={(e) => setPort(Number(e.target.value))} aria-label={tr("Patch panel port")}>
+                  {free.length === 0 && <option value={0}>{tr("No free port")}</option>}
                   {free.map((n) => (
                     <option key={n} value={n}>
-                      port {n}
-                      {behindPort(panelItem, n) ? ` (runs to ${behindPort(panelItem, n)})` : ""}
+                      {behindPort(panelItem, n) ? tr("port {n} (runs to {port})", { n, port: behindPort(panelItem, n) }) : tr("port {n}", { n })}
                     </option>
                   ))}
                 </select>
               )}
             </span>
-            {panelItem && <span className="muted small">A patch cord to its front; the back of the same port carries on.</span>}
+            {panelItem && <span className="muted small">{tr("A patch cord to its front; the back of the same port carries on.")}</span>}
           </li>
           {wired ? (
             <li>
-              <span className="field-label">From the back of the panel, it already goes to {wired}</span>
+              <span className="field-label">{tr("From the back of the panel, it already goes to {port}", { port: wired })}</span>
             </li>
           ) : (
           <li>
-            <span className="field-label">{panelItem ? "From the back of the panel, it goes" : "It goes"}</span>
+              <span className="field-label">{panelItem ? tr("From the back of the panel, it goes") : tr("It goes")}</span>
             {wire.b && (
               <label className="radio">
-                <input type="radio" checked={dest === "device"} onChange={() => setDest("device")} /> to {otherDevice}
-                {rackOf.get(wire.b.item)?.id !== rackOf.get(wire.a.item)?.id ? ` in ${rackOf.get(wire.b.item)?.name}` : ""}
+                  <input type="radio" checked={dest === "device"} onChange={() => setDest("device")} />{" "}
+                  {rackOf.get(wire.b.item)?.id !== rackOf.get(wire.a.item)?.id ? tr("to {name} in {rack}", { name: otherDevice, rack: rackOf.get(wire.b.item)?.name ?? "" }) : tr("to {name}", { name: otherDevice })}
                 {bChoices.length > 0 ? (
-                  <select value={bPort} onChange={(e) => (setBPort(e.target.value), setDest("device"))} aria-label="Port on the other end" style={{ marginLeft: 6 }}>
+                    <select value={bPort} onChange={(e) => (setBPort(e.target.value), setDest("device"))} aria-label={tr("Port on the other end")} style={{ marginLeft: 6 }}>
                     {!bChoices.some((c) => c.name === bPort) && <option value={bPort}>{portText(wire.b.item, bPort)}</option>}
                     {bChoices.map((c) => (
                       <option key={c.name} value={c.name}>
@@ -1002,16 +1017,16 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
               </label>
             )}
             <label className="radio">
-              <input type="radio" checked={dest === "leaves"} onChange={() => setDest("leaves")} /> out of the rack, to
+                <input type="radio" checked={dest === "leaves"} onChange={() => setDest("leaves")} /> {tr("out of the rack, to")}
             </label>
-            {dest === "leaves" && <input value={exit} maxLength={80} onChange={(e) => setExit(e.target.value)} placeholder="e.g. office wall jack 12" />}
+              {dest === "leaves" && <input value={exit} maxLength={80} onChange={(e) => setExit(e.target.value)} placeholder={tr("e.g. office wall jack 12")} />}
           </li>
           )}
         </ol>
         <div className="form-grid">
           <Swatches colors={colors} color={color} setColor={setColor} />
           <label>
-            Type
+            {tr("Type")}
             <select value={media} onChange={(e) => setMedia(e.target.value as Media)}>
               {(Object.keys(mediaNames) as Exclude<Media, "">[]).map((m) => (
                 <option key={m} value={m}>
@@ -1021,7 +1036,7 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
             </select>
           </label>
           <span className="muted small" style={{ alignSelf: "end" }}>
-            Speed comes from the link ({wire.speed ? speedText(wire.speed) : "unknown"}).
+            {tr("Speed comes from the link ({speed}).", { speed: wire.speed ? speedText(wire.speed) : tr("unknown") })}
           </span>
         </div>
         {err && (
@@ -1032,10 +1047,10 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
         <div className="form-actions">
           <span className="spacer" />
           <button type="button" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button type="submit" className="primary" disabled={busy || (!!panelItem && !port) || (!wired && dest === "leaves" && !exit.trim() && !otherDevice)}>
-            Save route
+            {tr("Save route")}
           </button>
         </div>
       </form>
@@ -1065,24 +1080,24 @@ export function ExitTo({ value, onChange, near, nodes, mounted }: {
     <span className="exit-to">
       {near ? (
         <label htmlFor="exit-dev">
-          To a device outside the racks
+          {tr("To a device outside the racks")}
           <DevicePick optional id="exit-dev" nodes={nodes} exclude={mounted} value={to} onChange={(device, name) => onChange(device ? { device, text: name.slice(0, 80) } : { text: "" })} />
         </label>
       ) : (
-        <span className="muted small">To choose a device here, the hardware this cable starts at must be on the map: click it in View, then Add to map.</span>
+        <span className="muted small">{tr("To choose a device here, the hardware this cable starts at must be on the map: click it in View, then Add to map.")}</span>
       )}
       {to ? (
         <label htmlFor="exit-port">
-          Its port
+          {tr("Its port")}
           <PortPick id="exit-port" deviceID={to} value={value.port ?? ""} onChange={(port) => onChange({ ...value, port })} />
         </label>
       ) : (
         <label htmlFor="exit-text">
-          {near ? "Or somewhere else" : "Where does it go?"}
-          <input id="exit-text" value={value.text} maxLength={80} placeholder="e.g. office wall jack 12, upstairs" onChange={(e) => onChange({ text: e.target.value })} />
+          {near ? tr("Or somewhere else") : tr("Where does it go?")}
+          <input id="exit-text" value={value.text} maxLength={80} placeholder={tr("e.g. office wall jack 12, upstairs")} onChange={(e) => onChange({ text: e.target.value })} />
         </label>
       )}
-      {to && <span className="muted small">This connection also goes on the map.</span>}
+      {to && <span className="muted small">{tr("This connection also goes on the map.")}</span>}
     </span>
   );
 }
@@ -1198,8 +1213,8 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
   for (const e of [...points, ...(toItem ? [end] : [])]) {
     if (!e.item || !e.port) continue;
     const k = `${e.item}:${e.port}`;
-    if (taken.has(k)) problems.push(`${name(e)} already has a cable`);
-    if (used.has(k)) problems.push(`${name(e)} is used twice`);
+    if (taken.has(k)) problems.push(tr("{port} already has a cable", { port: name(e) }));
+    if (used.has(k)) problems.push(tr("{port} is used twice", { port: name(e) }));
     used.add(k);
   }
   const ready = !!start.item && !!start.port && (toItem ? !!end.item && !!end.port : exit.trim() !== "") && problems.length === 0 && segs.length <= 8;
@@ -1212,13 +1227,13 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
       await api.route(
         segs.map((s) => ({ ...base, a_item: s.a.item, a_port: s.a.port, ...(s.b ? { b_item: s.b.item, b_port: s.b.port } : { exit: exit.trim() }) })),
       );
-      onDone(`${segs.length === 1 ? "Cable added" : `Route added: ${segs.length} cables`}${link ? ", and the connection is on the map" : ""}.`);
+      onDone(link ? tn(segs.length, "Cable added, and the connection is on the map.", "Route added: {n} cables, and the connection is on the map.") : tn(segs.length, "Cable added.", "Route added: {n} cables."));
     });
   };
 
   const itemSelect = (value: number, onChange: (id: number) => void, filter?: (it: RackItem) => boolean, aria?: string) => (
     <select value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={aria}>
-      {!value && <option value={0}>Choose…</option>}
+      {!value && <option value={0}>{tr("Choose…")}</option>}
       {racks.map((r) => (
         <optgroup key={r.id} label={r.name}>
           {[...r.items]
@@ -1236,93 +1251,91 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
   const portSelect = (item: number, value: string, onChange: (p: string) => void, aria: string) => {
     const ch = item ? portChoices(item) : [];
     if (item && ch.length === 0)
-      return <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="port name" aria-label={aria} maxLength={64} />;
+      return <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={tr("port name")} aria-label={aria} maxLength={64} />;
     return (
       <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={aria} disabled={!item}>
-        {!ch.some((c) => c.name === value) && <option value={value}>{value ? portText(item, value) : "Choose…"}</option>}
+        {!ch.some((c) => c.name === value) && <option value={value}>{value ? portText(item, value) : tr("Choose…")}</option>}
         {ch.map((c) => (
           <option key={c.name} value={c.name} disabled={taken.has(`${item}:${c.name}`)}>
             {c.label}
-            {taken.has(`${item}:${c.name}`) ? " — has a cable" : ""}
+            {taken.has(`${item}:${c.name}`) ? ` — ${tr("has a cable")}` : ""}
           </option>
         ))}
       </select>
     );
   };
   const pickBtn = (field: string, set: (item: number, port: string) => void) => (
-    <button type="button" className={`pick-btn ${picking === field ? "on" : ""}`} onClick={() => pick(field, set)} title="Click a port in the rack to fill this in">
-      {picking === field ? "Click a port…" : "Pick in rack"}
+    <button type="button" className={`pick-btn ${picking === field ? "on" : ""}`} onClick={() => pick(field, set)} title={tr("Click a port in the rack to fill this in")}>
+      {picking === field ? tr("Click a port…") : tr("Pick in rack")}
     </button>
   );
 
   return (
-    <DockPanel title="New cable route" onClose={onClose}>
+    <DockPanel title={tr("New cable route")} onClose={onClose}>
       <form onSubmit={save} className="route-build">
         <p className="muted small">
-          For cables that are plugged in but have no link yet, or that discovery can't see. Choose each end and the patch panels in between, or
-          use “Pick in rack” and click the port.
+          {tr("For cables that are plugged in but have no link yet, or that discovery can't see. Choose each end and the patch panels in between, or use “Pick in rack” and click the port.")}
         </p>
         <ol className="rb-steps">
           <li>
-            <span className="field-label">From</span>
+            <span className="field-label">{tr("From")}</span>
             <span className="rb-row">
-              {itemSelect(start.item, (id) => setStart({ item: id, port: firstPort(id) }), undefined, "Start item")}
-              {portSelect(start.item, start.port, (p) => setStart({ ...start, port: p }), "Start port")}
+              {itemSelect(start.item, (id) => setStart({ item: id, port: firstPort(id) }), undefined, tr("Start item"))}
+              {portSelect(start.item, start.port, (p) => setStart({ ...start, port: p }), tr("Start port"))}
             </span>
             {pickBtn("start", (item, port) => setStart({ item, port }))}
           </li>
           {hops.map((h, i) => (
             <li key={i} className="hop">
               <span className="field-label">
-                Through a patch panel
+                {tr("Through a patch panel")}
                 <button type="button" className="linklike small" onClick={() => setHops(hops.filter((_, j) => j !== i))}>
-                  remove
+                  {tr("remove")}
                 </button>
               </span>
               <span className="rb-row">
-                {itemSelect(h.panel, (id) => setHop(i, { panel: id }), (it) => it.kind === "patch", "Patch panel")}
-                <select value={h.port} onChange={(e) => setHop(i, { port: Number(e.target.value) })} aria-label="Patch panel port">
+                {itemSelect(h.panel, (id) => setHop(i, { panel: id }), (it) => it.kind === "patch", tr("Patch panel"))}
+                <select value={h.port} onChange={(e) => setHop(i, { port: Number(e.target.value) })} aria-label={tr("Patch panel port")}>
                   {Array.from({ length: portsOf(byItem.get(h.panel)?.it ?? ({ kind: "patch", ports: 24, height: 1 } as RackItem)) }, (_, k) => k + 1).map((n) => {
                     const busyHere = taken.has(`${h.panel}:${n}`) || taken.has(`${h.panel}:r${n}`);
                     return (
                       <option key={n} value={n} disabled={busyHere}>
-                        port {n}
-                        {busyHere ? " — has a cable" : ""}
+                        {busyHere ? tr("port {n} — has a cable", { n }) : tr("port {n}", { n })}
                       </option>
                     );
                   })}
                 </select>
               </span>
-              <span className="seg small-seg" role="group" aria-label="Which side it comes in">
+              <span className="seg small-seg" role="group" aria-label={tr("Which side it comes in")}>
                 <button type="button" aria-pressed={h.enter === "front"} onClick={() => setHop(i, { enter: "front" })}>
-                  In the front, out the back
+                  {tr("In the front, out the back")}
                 </button>
                 <button type="button" aria-pressed={h.enter === "back"} onClick={() => setHop(i, { enter: "back" })}>
-                  In the back, out the front
+                  {tr("In the back, out the front")}
                 </button>
               </span>
             </li>
           ))}
           <li className="add">
-            <button type="button" onClick={addHop} disabled={panels.length === 0 || hops.length >= 7} title={panels.length ? "" : "Add a patch panel to a rack first"}>
-              + Through a patch panel
+            <button type="button" onClick={addHop} disabled={panels.length === 0 || hops.length >= 7} title={panels.length ? "" : tr("Add a patch panel to a rack first")}>
+              {tr("+ Through a patch panel")}
             </button>
           </li>
           <li>
-            <span className="field-label">To</span>
-            <span className="seg small-seg" role="group" aria-label="Where it ends">
+            <span className="field-label">{tr("To")}</span>
+            <span className="seg small-seg" role="group" aria-label={tr("Where it ends")}>
               <button type="button" aria-pressed={toItem} onClick={() => setToItem(true)}>
-                A port in a rack
+                {tr("A port in a rack")}
               </button>
               <button type="button" aria-pressed={!toItem} onClick={() => setToItem(false)}>
-                Out of the rack
+                {tr("Out of the rack")}
               </button>
             </span>
             {toItem ? (
               <>
                 <span className="rb-row">
-                  {itemSelect(end.item, (id) => setEnd({ item: id, port: firstPort(id) }), undefined, "WireEnd item")}
-                  {portSelect(end.item, end.port, (p) => setEnd({ ...end, port: p }), "WireEnd port")}
+                  {itemSelect(end.item, (id) => setEnd({ item: id, port: firstPort(id) }), undefined, tr("End item"))}
+                  {portSelect(end.item, end.port, (p) => setEnd({ ...end, port: p }), tr("End port"))}
                 </span>
                 {pickBtn("end", (item, port) => setEnd({ item, port }))}
               </>
@@ -1334,23 +1347,23 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
 
         <div className="form-grid">
           <Swatches colors={colors} color={color} setColor={setColor} />
-          <MediaSpeed media={media} setMedia={setMedia} speed={speed} setSpeed={setSpeed} autoNote="from the ports when they link" />
+          <MediaSpeed media={media} setMedia={setMedia} speed={speed} setSpeed={setSpeed} autoNote={tr("from the ports when they link")} />
           <label className="wide">
             <span>
-              Label <span className="muted">(optional, on every cable of the route)</span>
+              {tr("Label")} <span className="muted">{tr("(optional, on every cable of the route)")}</span>
             </span>
-            <input value={label} maxLength={80} placeholder="e.g. truenas LAN 1" onChange={(e) => setLabel(e.target.value)} />
+            <input value={label} maxLength={80} placeholder={tr("e.g. truenas LAN 1")} onChange={(e) => setLabel(e.target.value)} />
           </label>
         </div>
 
         <div className="rb-preview" style={{ ["--cc" as string]: cableHex[color] }}>
           <span className="field-label">
-            {segs.length} cable{segs.length === 1 ? "" : "s"}
+            {tn(segs.length, "{n} cable", "{n} cables")}
           </span>
           <ol>
             {segs.map((s, i) => (
               <li key={i}>
-                {start.item ? name(s.a) : "…"} → {s.b ? (s.b.item && s.b.port ? name(s.b) : "…") : `out of the rack${exit.trim() ? `: ${exit.trim()}` : ""}`}
+                {start.item ? name(s.a) : "…"} → {s.b ? (s.b.item && s.b.port ? name(s.b) : "…") : exit.trim() ? tr("out of the rack: {where}", { where: exit.trim() }) : tr("out of the rack")}
               </li>
             ))}
           </ol>
@@ -1368,10 +1381,10 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
         <div className="form-actions">
           <span className="spacer" />
           <button type="button" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button type="submit" className="primary" disabled={busy || !ready}>
-            Save route
+            {tr("Save route")}
           </button>
         </div>
       </form>

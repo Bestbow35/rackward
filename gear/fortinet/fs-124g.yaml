@@ -1,0 +1,22 @@
+brand: Fortinet
+model: FS-124G
+name: FortiSwitch 124G
+category: network
+kind: switch
+match: [FortiSwitch-124G, FSW_124G]
+look: white
+u: 1
+mount: rack19
+front:
+  checked: true
+  groups:
+    - {type: console-rj45}
+    - {type: rj45, speed: 2.5G, count: 24, rows: 2, cluster: 4}
+    - {type: usb-a}
+    - {type: sfp+, speed: 10G, count: 6, rows: 2, start: 25}
+rear:
+  checked: true
+  groups:
+    - {type: c14}
+source: https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/1c64a2db-dd9e-11ef-8766-ca4255feedd9/FortiSwitch-124G-Series-QSG.pdf
+seen: manual

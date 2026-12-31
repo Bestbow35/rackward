@@ -31,6 +31,8 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 6b. [Synology](#6b-synology)
    - 6c. [UniFi NAS (UNAS)](#6c-unifi-nas-unas)
    - 6d. [QNAP](#6d-qnap)
+   - 6e. [HP P2000 / MSA](#6e-hp-p2000--msa)
+   - 6f. [IBM Storwize](#6f-ibm-storwize)
 7. [Linux servers — `lldpd`](#7-linux-servers--lldpd)
    - 7a. [Linux hosts (node_exporter)](#7a-linux-hosts-node_exporter)
    - 7b. [CUPS printers](#7b-cups-printers)
@@ -118,12 +120,13 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | LLDP-MIB, Q-BRIDGE (§9) | lldpd on Debian 13 through net-snmp, for LLDP-MIB | ✅ LLDP-MIB: a neighbour with its name and ports (2026-12-28). ⚠️ Q-BRIDGE: written from the MIB (synthetic fixture); no lab device serves it |
 | VMware ESXi over SNMP (§9b) | ESXi 6.7 U3 (mini PC, 4 VMs), ESXi 8.0 U3 (nested under VMware Workstation, 1 VM) | ✅ every step in §9b: v3 user by `esxcli`, VMs with MACs and port groups, hardware, datastores and OSDATA with sizes matching `esxcli storage filesystem list`, a SET ignored (8.0), firewall limited to one address (8.0) (2026-12-02). VMs on the map behind a switch port: not checked (no switch read in that network) |
 | Junos EX over SNMP (§9) | 2× EX2200-C-12P-2G, Junos 12.3R12, non-ELS (v2c), reported by a contributor | ⚠️ two switches shown as two devices, four cables as four links (two LAG members under `ae0`) with the name rule (2026-12-03). The ifStackTable path and the chassis-ID veto (decision 0058) are not yet checked on a live Junos switch |
-| FortiSwitch over FortiLink (§9) | FortiGate 120G (FortiOS 8.0.3), FortiSwitch 124G and 124G-FPOE (FortiSwitchOS 8.0.0), v3 with SHA256 + AES256, recorded by a contributor | ⚠️ the recordings replayed over the network (v2c): trunks with their ports, the FortiGate's cable on both exact ports, a two-cable aggregate as two cables. The contributor's FortiGate and six FortiSwitches read live (2026-12-29): every cable between them on both exact ports, the aggregate's two by their traffic after three minutes. No MAC table came from the FortiSwitches |
+| FortiSwitch over FortiLink (§9) | FortiGate 120G (FortiOS 8.0.3), FortiSwitch 124G and 124G-FPOE (FortiSwitchOS 8.0.0), v3 with SHA256 + AES256, recorded by a contributor | ⚠️ the recordings replayed over the network (v2c): trunks with their ports, the FortiGate's cable on both exact ports, a two-cable aggregate as two cables. The contributor's FortiGate and six FortiSwitches read live (2026-12-29): every cable between them on both exact ports, the aggregate's two by their traffic after three minutes. Their MAC tables read live too (2026-12-30): 50 scans of the six switches, 80 to 150 entries each |
 | Centec (§9) | V530-24T8X, CentecOS 6.0.1.r1 (v2c), recorded by a contributor | ✅ read live: model, serial, 32 ports with their kinds and state, its LLDP cable from the switch next to it, and an existing "other" device that became a switch with its name, place and cable (2026-12-30). ⚠️ The front panel isn't checked with a photo |
 | Cisco (§9c) | — | ⚠️ no Cisco device in the lab. Recordings of real ones (Catalyst 2960-X, 3560-X, 3850, 9300, CBS350, Nexus 3064, Catalyst 9800, CBW240AC) replayed over the network: model, ports, VLANs, port channels, the MAC table per VLAN, CDP neighbours, access points and clients (2026-12-28). SNMP v3 contexts through net-snmp 5.9.4. Access points without a controller: written from the MIBs (synthetic fixture) |
 | Devices and cables added by hand, suggestions (§9a) | dev lab | ✅ a suggested port accepted, a dumb switch added and cabled in the UI (2026-11-22) |
 | Unraid (§6a) | — | ⚠️ written from the Unraid API's GraphQL schema (synthetic fixtures); no Unraid server in the lab |
 | QNAP (§6d) | TS-864eU, QTS 5.2.11 | ⚠️ login works in the app; volumes, thick-only pools and a port trunk checked by replaying the NAS's answers; drives, temperatures, the firmware update and QuTS hero not compared (fixtures are synthetic) |
+| HP iLO 3 (§14g), HP P2000 / MSA (§6e), IBM Storwize (§6f) | — | ⚠️ written from HP's and IBM's manuals and the answers other open-source readers expect (synthetic fixtures), read from stand-ins over the network: an iLO with only TLS 1.0, a P2000 with either login, a Storwize with only old SSH algorithms. No real device yet |
 | Synology (§6b) | — | ⚠️ written from DSM 7 Web API answers recorded by py-synologydsm-api (synthetic fixtures); no Synology in the lab |
 | UniFi NAS (§6c, §13) | a UniFi NAS | ✅ checked on a real one (2026-12-26). Still unknown: the lowest role that can read shared drives |
 | OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
@@ -626,10 +629,11 @@ One source reads one site. For another site add a second source with its name; t
 > Verify it and update the table at the top.
 
 **Rackward reads:** identity, model + serial, interfaces, bonds, MAC table, LLDP neighbors,
-IP addresses, the ARP table (clients), LACP partners, bridge VLANs (M16: each port's PVID and tagged VLANs; SFP diagnostics come later).
+IP addresses, the ARP table (clients), Wi-Fi clients and CAPs (wifi package), LACP partners, bridge VLANs (M16: each port's PVID and tagged VLANs; SFP diagnostics come later).
 GET `/rest/system/identity`, `/system/resource`, `/system/routerboard`, `/interface`,
 `/interface/bonding`, `/interface/bridge/host`, `/interface/bridge`, `/interface/bridge/port`,
-`/interface/bridge/vlan`, `/ip/neighbor`, `/ip/address`, `/ip/arp`, plus one
+`/interface/bridge/vlan`, `/ip/neighbor`, `/ip/address`, `/ip/arp`, `/interface/wifi`, `/interface/wifi/registration-table`,
+`/interface/wifi/radio`, `/interface/wifi/capsman/remote-cap`, `/interface/wifi/configuration` (when the wifi package is there), plus one
 read-only command per 802.3ad bond: `POST /rest/interface/bonding/monitor-slaves`
 `{"bond":"<name>","once":""}` (LACP partner data). Rackward's HTTP client refuses every
 other non-GET request.
@@ -666,6 +670,8 @@ $C $R/ip/neighbor               # LLDP neighbors
 $C $R/interface/bonding         # bonds
 $C $R/interface/bridge/vlan     # bridge VLANs: tagged / untagged ports (M16)
 $C $R/interface/bridge/port     # each port's PVID (M16)
+$C $R/interface/wifi/registration-table   # Wi-Fi clients (wifi package)
+$C $R/interface/wifi/capsman/remote-cap   # CAPs (on a CAPsMAN)
 $C -X POST $R/interface/bonding/monitor-slaves \
    -H 'content-type: application/json' -d '{"bond":"<bond>","once":""}'            # LACP partners
 $C -X POST $R/interface/ethernet/monitor \
@@ -696,6 +702,11 @@ collectors:
 (Pi-hole, §13a), that source names them. RouterOS keeps an entry long after its device has left, so one it hasn't just confirmed counts only while the bridge's MAC table has the device too. What is on the
 internet's side is left out: the interfaces in the list `WAN` (`/interface list member`), or without that list the one the default route uses. If your provider's gateway shows up as a client, add that interface
 to the list.
+
+**Wi-Fi (decision 0198):** with the wifi package (RouterOS 7.13 and later), the registration table puts each Wi-Fi client on its access point, with its band
+and signal, also when it has no ARP entry yet. On a CAPsMAN each CAP is an access point, and a client goes to its CAP when the CAP is clear by MAC address, or
+by an identity no other CAP has. Give your CAPs their own identities: two CAPs named `MikroTik` that their MAC addresses don't tell apart leave their clients
+without an access point. The legacy `wireless` package and `/caps-man` aren't read.
 
 **VLANs (M16):** a bridge port's untagged VLAN is its `pvid` (none with `frame-types=admit-only-vlan-tagged`); its
 tagged VLANs are the `/interface/bridge/vlan` rows that list it in `current-tagged` (or `tagged`). A bond's VLANs show
@@ -1694,6 +1705,101 @@ collectors:
 
 **In the app:** Sources → **QNAP** → address, user and password, **Test**, **Save**.
 
+---
+
+## 6e. HP P2000 / MSA
+
+For the HP P2000 G3, and MSA arrays with the same XML API. Everything comes over the array's **management ports**, so it makes
+no difference whether your servers are attached by SAS, FC or iSCSI.
+
+**Rackward reads:** the array, its firmware and both management ports every cycle; every `schedule.health` also the
+controllers, enclosures, vdisks, disks, volumes, power supplies, fans, sensors and host ports. One session per cycle:
+a login, these commands only (`show system`, `network-parameters`, `versions`, `controllers`, `enclosures`, `vdisks`, `disks`,
+`volumes`, `power-supplies`, `fans`, `sensor-status`, `ports`), then a logout. The array makes changes over GET as well, so
+Rackward refuses every other address before it's sent.
+
+### Create read-only access
+In the array's web page: right-click the system → *Configuration → Users → Add New User*. User name `rackward`, level **Monitor**,
+only the **WBI** interface. Or in its command line (SSH or Telnet), which then asks for the password:
+```
+create user interfaces wbi level monitor rackward
+```
+Put the password in `RACKWARD_MSA_PASSWORD`.
+
+### Verify
+```sh
+MSA=https://10.0.0.41
+read -rsp 'Password: ' P; H=$(printf 'rackward_%s' "$P" | md5sum | cut -d' ' -f1); unset P
+curl -sk "$MSA/api/login/$H" | grep -E 'name="(response|return-code)"'      # → return-code 1 and a session key
+```
+Old firmware may need `--tlsv1.0 --ciphers DEFAULT@SECLEVEL=0`. Newer MSAs want `sha256sum` instead of `md5sum`; Rackward tries both.
+
+### Config
+```yaml
+collectors:
+  msa:
+    - name: san-01
+      url: "https://10.0.0.41"   # either controller's management port
+      username: rackward
+      password: ${RACKWARD_MSA_PASSWORD}
+      insecure: true             # the array's self-signed certificate
+```
+**In the app:** Sources → **HP P2000 / MSA disk array** → address, user and password, **Test**, **Save**.
+
+### Notes
+- **Health:** a vdisk that lost a disk is a warning while another may fail (RAID 6), and degraded when none may. A failed disk, a
+  controller that is down and a power supply without input are degraded. A *leftover* disk is a warning: it isn't used.
+- **Fill level:** a vdisk given out completely to volumes is normal, so it isn't shown as full. How full a volume is only the
+  server using it knows.
+- **Old encryption:** Rackward accepts TLS 1.0 and 1.1 from this source. Use a password you use nowhere else.
+
+---
+
+## 6f. IBM Storwize
+
+For the Storwize V3500, V3700, V5000 and V7000 with IBM's own software, over SSH.
+
+**Rackward reads:** the system and its network ports every cycle; every `schedule.health` also enclosures, canisters, power
+supplies, batteries, power and temperature, drives, arrays, pools and volumes. It only ever sends these commands: `lssystem`,
+`lsportip`, `lsenclosure`, `lsenclosurecanister`, `lsenclosurepsu`, `lsenclosurebattery`, `lsenclosurestats`, `lsdrive`,
+`lsarray`, `lsmdiskgrp`, `lsvdisk`.
+
+### Create read-only access
+In its web page: *Access → Users → Create User*, name `rackward`, user group **Monitor**, with a password. Or:
+```sh
+ssh superuser@10.0.0.51
+mkuser -name rackward -usergrp Monitor -password '<password>'
+```
+Put the password in `RACKWARD_STORWIZE_PASSWORD`.
+
+### Verify, and get the SSH key's fingerprint
+```sh
+ssh-keyscan 10.0.0.51 2>/dev/null | ssh-keygen -lf -      # → SHA256:… (one line per key)
+ssh rackward@10.0.0.51 lssystem                           # → id, name, code_level…
+```
+Rackward names the key it was shown when you test without one, and doesn't send the password before the fingerprint matches.
+
+### Config
+```yaml
+collectors:
+  storwize:
+    - name: san-02
+      enabled: true
+      target: "10.0.0.51"        # the management address, port 22
+      username: rackward
+      password: ${RACKWARD_STORWIZE_PASSWORD}
+      host_key: "SHA256:…"
+```
+**In the app:** Sources → **IBM Storwize** → address, user and password, **Test**, copy the fingerprint, **Test**, **Save**.
+
+### Notes
+- **Health:** a degraded or offline RAID array, an offline drive, canister or power supply is degraded; a rebuild, and a
+  battery near the end of its life, is a warning.
+- **Fill level:** a pool counts as filling up only when its volumes were promised more than there is.
+- **Linux or Proxmox on the controllers** instead of IBM's software: add it as a Linux host (§7a) or as Proxmox (§2).
+
+---
+
 ## 7. Linux servers — `lldpd`
 
 Hosts need **no agent and no SSH access** from Rackward. Running `lldpd` makes each server
@@ -2161,6 +2267,7 @@ never sends SET):
 | ENTITY-MIB | model, vendor, serial, software version |
 | IEEE8023-LAG-MIB | LAG members and LACP partner |
 | FORTISWITCH, ifXTable's byte counters (only from a FortiSwitch) | which ports are in which trunk, and which cable of a trunk is in which port |
+| BRIDGE-MIB's address and bridge port columns (only from a FortiSwitch) | whose MAC address each row of its MAC table is, and on which port |
 
 What a device doesn't serve is skipped, not an error. Prefer **v3** with authentication and
 privacy. Use v2c/v1 only when the device offers nothing else: the community travels in clear text,
@@ -2207,7 +2314,9 @@ rackward probe sw-edge-01
 - **FortiSwitches** managed by a FortiGate (FortiLink): add the FortiGate and each switch. The trunks FortiLink makes by itself show as bonds with their ports. Between two switches with
   more than one cable, the switches don't say which port goes to which, so a cable first shows as in "port25 or port26" on one side. Rackward then compares what each port sent and received
   from scan to scan, and names the port as soon as only one fits. That needs some traffic (10 MiB in an hour or two), and not the same on every cable. If it stays open, add one of
-  two cables by hand, and the other one is exact too.
+  two cables by hand, and the other one is exact too. The source can warn that the MAC table "changed during each of 4 reads": on a busy switch that happens now and then, and the scan then uses
+  the table of an earlier one.
+  The factory address of Fortinet devices, 192.168.1.99, isn't listed while the device doesn't use it, so it is no IP conflict.
 - **Centec** switches (CentecOS) show no MAC table over SNMP. Turn on LLDP on the switches and servers next to it, and read those too: their side is enough for the cable. Without it, a
   neighbouring switch's MAC table can still place the switch on the map, with its port unknown. Otherwise add the cable by hand.
 - One device read by two collectors (e.g. UniFi API + SNMP) is merged by serial/MAC as usual, but
@@ -2755,7 +2864,7 @@ root cause**: when a host goes away you get "pve-01 unreachable: its links to sw
 Port14 are down", not one message per service on it.
 
 **In the app (easiest):** the Alerts page walks you through it in two steps. (1) *Where should alerts go?*: pick
-ntfy, Discord, Telegram, email, Slack, Gotify, Pushover, a webhook or any shoutrrr URL, fill in its few fields
+ntfy, Discord, Telegram, email, Slack, Gotify, Pushover, WeCom （企业微信）, Feishu （飞书）, DingTalk （钉钉）, a webhook or any shoutrrr URL, fill in its few fields
 (each service's own steps are shown beside them; Rackward builds the URL), **Send a test message**, **Save**.
 (2) *What do you want to hear about?*: the useful notifications are switched on already; change what you like and turn
 them on. A target's settings are stored encrypted and never shown again.
@@ -2773,7 +2882,11 @@ Ready-made rules from before v1.17.0 that you didn't edit become switches by the
 below) are for what a switch can't do: only some devices or services, a cooldown or reminders of its own, urgent. Or use the config:
 
 **1. Pick where messages go.** Any [shoutrrr](https://shoutrrr.nickfedor.com) URL works: ntfy,
-Telegram, Discord, Slack, Gotify, Pushover, Matrix, email (SMTP), or a generic webhook. The URL
+Telegram, Discord, Slack, Gotify, Pushover, Matrix, email (SMTP), or a generic webhook. WeCom
+（企业微信）, Feishu （飞书） and DingTalk （钉钉） group robots work too, with Rackward's own URL
+forms: `wecom://<key>` (the `key=` of the robot's webhook URL), `feishu://<token>` and
+`dingtalk://<token>` (the last part / `access_token=` of theirs); add `?secret=<secret>` when the
+Feishu or DingTalk robot is set to verify signatures. The URL
 contains your token, so put it in an env var, not in the config file:
 ```sh
 # /etc/rackward/env  (or lab/secrets.env while testing; single-quote anything with $ or !)
@@ -2834,7 +2947,7 @@ A service both rules match is still sent once per target. The cooldown still app
 ```sh
 rackward alerts test ntfy -config config.yaml    # or: Alerts page → Send test
 ```
-A failure shows shoutrrr's error with the URL removed.
+A failure shows the service's error with the URL (and its token) removed.
 
 **What to expect.** A stopped service is detected in under 2 minutes (§11). Rackward then takes a
 fresh look before it sends anything: it runs a collection cycle and re-runs the checks on the same
@@ -3701,6 +3814,7 @@ rest.
 | UPS or PDU with a network card, as an **SNMP device** (§9) | UPS: on mains / on battery, charge, runtime, load, watts (if it measures them), mains volts, self-test, outlet groups. PDU: total watts, energy, each outlet's state and watts | SNMP on the card, a read-only community or v3 user |
 | **NUT** server (`nut`) | every UPS it watches (a UPS on USB to the NAS, the Proxmox host or a Pi), the same figures, and the machines set to shut down on it | upsd listening on the network (port 3493); no account |
 | **Smart plug** (`smartplug`): Shelly Gen1/Gen2+, Tasmota | what the thing plugged into it draws, its energy counter, the relay | its local HTTP API on; its password if it has one |
+| **HP iLO 3** (`ilo`): ProLiant G7 | the same, and its processors, memory and drives | an iLO account without privileges |
 | **Server controller** (`redfish`): iDRAC, iLO, XClarity, Supermicro, ASRock Rack… | what the server draws, its temperatures, fans and power supplies (Health page, with alerts), on / off | a Read Only (iDRAC) / Login-only (iLO) account |
 
 ### UPS or PDU over SNMP
@@ -3768,6 +3882,20 @@ a unique system serial to the one the OS reports. A controller may give the boar
 different value leaves the network match alone. IPMI over LAN isn't read: Redfish replaced it on every controller sold in
 the last decade (iDRAC 7+ with firmware 2.40+, iLO 4 2.30+, Supermicro X10+).
 
+### HP iLO 3 (ProLiant G7)
+An iLO 3 has no Redfish. Rackward reads its older XML interface instead.
+1. In the iLO: *Administration → User Administration → New*. Login name `rackward`, a long password, **no privilege ticked**.
+   Can't log in any more, or your browser refuses the page? Restart the server and press **F8** when it mentions iLO: users
+   can be added there.
+2. Update the iLO 3 to its newest firmware if you can: old versions leave out parts of the health data, and the oldest only
+   speak SSL 3.0, which Rackward doesn't.
+3. Add an **HP iLO 3 (ProLiant G7)** source → **Test** → Save.
+
+Rackward sends two fixed questions to `/ribcl`, both with `MODE="read"`: the server's name, power state, watts and hardware
+description every cycle, and `GET_EMBEDDED_HEALTH` every `schedule.health`. The same address can also power the server off, so any
+other request is refused before it's sent. Each read shows up in the iLO's event log. Rackward accepts TLS 1.0 and 1.1 from this
+source: that encryption is weak, so use a password you use nowhere else.
+
 ### The Power page
 - **What's on each UPS, PDU and plug** is typed in on the page (*Say what's plugged in*): tick devices or rack items,
   and the outlet if you know it. Nothing can discover a power cable. A PDU or plug on a UPS brings what it powers along.
@@ -3800,6 +3928,8 @@ collectors:
     - { name: nut-nas, enabled: true, target: "10.0.0.5" }
   smartplug:
     - { name: plug-desk, enabled: true, url: "http://10.0.0.40", type: auto }
+  ilo:
+    - { name: ilo-g7, enabled: true, url: "https://10.0.0.22", username: rackward, password: "${RACKWARD_ILO_PASSWORD}", insecure: true }
   redfish:
     - { name: idrac-nas, enabled: true, url: "https://10.0.0.21", username: rackward, password: "${RACKWARD_REDFISH_PASSWORD}", insecure: true }
 power:

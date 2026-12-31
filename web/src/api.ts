@@ -123,6 +123,7 @@ export interface End {
   interface: string;
   label: string;
   bond?: string;
+  is_bond?: boolean; // this interface is the aggregate, rather than a member
   speed_mbps?: number;
   ports?: string[]; // heard on a bond: the cable is in one of these
 }
@@ -320,8 +321,18 @@ export interface DeviceDetail extends DeviceDTO {
   can_add_port?: boolean; // discovery runs, so a port added by hand is looked at
   health: HealthDTO[];
   health_badge?: HealthBadge;
+  shares?: FolderDTO[]; // a NAS's shared folders or datasets (decision 0194)
+  volumes?: FolderDTO[]; // the volumes, arrays and pools those are on
   bmc?: BMCRef;
   bmc_of?: BMCHost;
+}
+
+export interface FolderDTO {
+  name: string;
+  in?: string; // the volume, array or pool it is on
+  source: string;
+  used?: number; // bytes; left out when the NAS doesn't say
+  free?: number;
 }
 
 // --- faceplates (M4; internal/faceplate, internal/api/ports.go) ---
@@ -330,7 +341,7 @@ export interface FaceplateGroup {
   type: string;
   count: number;
   rows?: number;
-  order?: "sequential" | "odd-top" | "even-top";
+  order?: "sequential" | "odd-top" | "even-top" | "bottom-up";
   start?: number;
   cluster?: number;
   label?: string;
@@ -338,6 +349,8 @@ export interface FaceplateGroup {
   break?: boolean;
   /** Empty port widths before the group. */
   gap?: number;
+  /** Under the group before it, not beside it (decision 0195). */
+  below?: boolean;
   /** Controller port indices in physical order, when they differ from the socket positions. */
   port_indices?: number[];
   /** Per position, in order: a port pinned there and/or a name for it. */
@@ -389,6 +402,8 @@ export interface Block {
   cluster_cols?: number;
   break?: boolean;
   gap?: number;
+  /** Under the block before it (decision 0195). */
+  below?: boolean;
   ports: Slot[];
 }
 
@@ -420,6 +435,8 @@ export interface Faceplate {
   override?: { device_id: string; model?: string; parts?: Record<string, string>; layout?: Layout; updated_at: string };
   /** Its model in the gear library. */
   gear?: string;
+  /** That model has a measured front, drawn as it really looks. */
+  drawn?: boolean;
 }
 
 export interface PortDTO extends InterfaceDTO {
@@ -517,7 +534,7 @@ export interface Rack {
   name: string;
   units: number;
   width: 19 | 10; // inches: standard or mini rack
-  form?: "box"; // a media box: units are the holes of its backboard
+  form?: "box" | "din"; // a media box: units are the holes of its backboard; DIN rails: units are the rails
   items: RackItem[];
 }
 
@@ -3554,7 +3571,7 @@ export interface ShareLink {
 }
 export interface ShowcaseReport {
   sharing: boolean;
-  racks: { id: number; name: string; units: number; form?: "box" }[];
+  racks: { id: number; name: string; units: number; form?: "box" | "din" }[];
   summary: string;
   shares: ShareLink[];
   base_url?: string;
@@ -3921,7 +3938,7 @@ export const api = {
   route: (cables: Omit<RackCable, "id">[]) => call<{ ids: number[] }>("POST", "/api/rack-routes", { cables }),
   unroute: (link: string) => call<{ removed: number }>("DELETE", `/api/rack-routes/${encodeURIComponent(link)}`),
   unpatch: (id: number) => call<void>("DELETE", `/api/rack-cables/${id}`),
-  addRack: (name: string, units: number, width: number, form?: "box") => call<{ id: number }>("POST", "/api/racks", { name, units, width, form: form ?? "" }),
+  addRack: (name: string, units: number, width: number, form?: "box" | "din") => call<{ id: number }>("POST", "/api/racks", { name, units, width, form: form ?? "" }),
   editRack: (id: number, name: string, units: number, width: number) =>
     call<{ id: number }>("PUT", `/api/racks/${id}`, { name, units, width }),
   removeRack: (id: number) => call<void>("DELETE", `/api/racks/${id}`),

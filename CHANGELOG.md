@@ -10,7 +10,76 @@ source carries; set it to the new number with the release's section.
 
 - **CUPS printers** are a new source. A USB printer is a device on the map, with a dashed "USB" line to the machine it is plugged into, and warns about low toner, a stopped queue or a printer that is offline.
   When that machine goes down, the printer is listed with it instead of alerting on its own. A network printer Rackward already knows and has no name for gets its name from CUPS.
-  Rackward asks only for the list of printers, never for print jobs. Tried on CUPS 2.4.10 in a container with made-up printers, not yet with a physical printer: please tell us how it goes with yours.
+  Rackward asks only for the list of printers, never for print jobs. Tried on a real CUPS server with one USB printer; low toner and offline only with made-up printers: please tell us how it goes with yours.
+
+## v1.36.0 — 2026-12-31
+
+- **Rackward is on Discord:** a help forum, a place to show your setup, and a channel for trying new things on your own gear. [Join the server](https://discord.gg/JwuEU7hmTB).
+  The Telegram chat stays open too.
+- **DIN rails,** for switches on a wall or in a control panel: *Racks → New rack → DIN rails*, with 1 to 12 rails. What you clip on a rail stands upright and to scale, with every port
+  in its place. Drag it along the rail, to another rail, or to and from a rack. The upgrade clears the *Undo* steps kept in Racks once; the racks themselves don't change.
+  (Contributed by dsmitty166.)
+- **Industrial switches have their real fronts:** Allen-Bradley Stratix 2500 (1783-LMS8), 5200 (CMS6B, CMS10DN, CMS20DN), 5400 (HMS4SG8EG4CGN), 5700 (BMS20CGN) and 5800 (MMS10 and MMS10AR),
+  and the FortiSwitch Rugged 112F-POE. On a rail, on the switch's page and in the map's side panel every jack, terminal and printed number is where it really is, and the lamp beside a port is lit
+  when it has a link. A Stratix 5800 can have an expansion module beside it: choose it under *What's in it* on the switch's page or in the rack. The map draws the same front plainer, with large
+  port numbers clear of the cables. (Contributed by dsmitty166; the plainer map front is an idea of Eltarius.)
+- **FortiSwitch 124G and 124G-FPOE** have their real fronts too. (Contributed by dsmitty166.)
+- **Stratix switches are Rockwell Automation's,** no longer Cisco's, and their empty SFP cages stay in the list of ports. Some older Cisco switches can show their empty cages now too.
+- **Racks have their real proportions:** a rack unit has its true height for its width, so gear no longer looks squashed. That makes a rack about half as tall again; *Compact view* beside the zoom
+  brings the lower one back, and your browser remembers it. (Contributed by Eltarius.)
+- **Only real hardware takes up rack space:** a server's iLO, iDRAC or IPMI and its virtual machines no longer can. Add the server itself, and its management controller belongs to it. What you
+  placed before stays where it is. A server in *Racks* shows its hypervisor and what runs on it. (Contributed by Eltarius.)
+- **A device put in a zone never lands on another card,** also when the zone is full, collapsed, or has clients or Wi-Fi devices in it that you hid. If the change can't be saved, the map no longer
+  says it moved, and *Undo* takes back the change before it. On a phone, *Undo* is within reach while the device's panel is open. (Found by Eltarius, contributed by dsmitty166.)
+- **No false IP conflict between Fortinet devices.** They leave the factory with 192.168.1.99, and a FortiSwitch keeps it beside the address it is given, so several of them were one big
+  conflict. The address is now left out while it isn't used. An open conflict goes away by itself after a few scans. (Contributed by dsmitty166.)
+- **MikroTik: the configuration history has only real changes.** Traffic counters, spanning tree state, pool usage and the address from your provider counted as configuration, so some routers
+  had a new version at every scan. They are left out now, and flow control, which was missing, is in. The first scan after upgrading shows one last change for it. (Contributed by pepo72.)
+- **Rackward in other languages:** the map, Services and Alerts have their French texts, and Services has its German ones. Nothing changes for you yet: the choice of language stays hidden until
+  the main pages are translated. How to help: [docs/translating.md](docs/translating.md). (Contributed by Eltarius and Hellraiser28.)
+
+## v1.35.0 — 2026-12-30
+
+- **Set a device's zone from the device itself:** click it on the map and its panel says which zone it is in, such as *Equipment room › Rack 01*. Pick another one, *No zone* or *New zone…* there.
+  If its card stands outside the zone, it moves to a free place in it, and one Undo takes back both. (Contributed by dsmitty166.)
+- **MikroTik: Wi-Fi clients on their access point.** With the wifi package (RouterOS 7.13 and later), the registration table puts each client on its access point with its
+  band and signal, also before it has an ARP entry. On a CAPsMAN every CAP is an access point; a client goes to its CAP by MAC address, or by an identity only one CAP
+  has, and otherwise stays without one instead of a guess. The read-only group needs nothing new. (Contributed by pepo72.)
+- **Three sources for older hardware:** HP iLO 3 (ProLiant G7 servers, which have no Redfish), HP P2000 / MSA disk arrays and IBM
+  Storwize. They show power supplies, fans, temperatures, controllers, every disk and RAID set, with alerts when a part fails; a G7
+  server and a Storwize also what they draw. All read-only, each with its steps under *Sources → Add*. Written from HP's and IBM's
+  manuals and not tried on real ones yet: tell us how yours does.
+- **FortiSwitches: the devices plugged into them get their cables.** Rackward now reads the MAC table of a FortiSwitch, which numbers its rows where other switches put the address, so every entry
+  was left out. While the table changes, Rackward reads it again, so that a device doesn't end up on its neighbour's port. If a table doesn't hold still, the one of an earlier scan is used, and the
+  source says so. (Contributed by dsmitty166.)
+- **No more cable to a device that is on Wi-Fi.** A switch has a Wi-Fi device in its MAC table on the port that leads to its access point. When nothing else was on that port, the map drew a cable
+  to it. Such a cable goes away by itself, without a "link down" alert. This needs a source that says who is on Wi-Fi, such as UniFi, Omada or MikroTik. (Contributed by dsmitty166.)
+- **No false "link down" for a device with another one behind it,** such as a door hub with its reader. When the switch had both on its port, the map lost the cable to the first one. If a cable
+  you added by hand joins the two, the cable to the switch now stays, and Rackward doesn't suggest an unmanaged switch there. (Contributed by dsmitty166.)
+- **Rackward in other languages:** the racks can be translated too, and German has them. Nothing changes for you yet: the
+  choice of language stays hidden until the main pages are translated. How to help:
+  [docs/translating.md](docs/translating.md). (Contributed by Hellraiser28.)
+
+## v1.34.0 — 2026-12-30
+
+- **Zones can be collapsed:** click a zone's name to fold it. It then shows how many devices are in it and how many need a look, and every cable that leaves it stays as its own line. Point at a
+  cable to see both ends, or click it to open just the zones it needs; *Previous view* brings you back. *Tidy up*
+  now also keeps a switch above the zones it serves. (Contributed by Eltarius.)
+- **A cable in a bond no longer shows as down when its switch moves an address to another port of the bond.** A switch can learn an address on any port of a bond, so a quiet port says nothing
+  about its cable. It stays up while its port is up and another cable of the bond is seen, and an address that changes port is no "link moved". (Reported by dsmitty166.)
+- **OpenWrt: port forwards and DHCP pools are read when an option is written as a list,** as iStoreOS does. One such option left out all of them. (Reported by nickdlkk.)
+- **Media: a request whose newest season is only announced is no longer "stuck".** Without an air date yet, it now says "up to date, more episodes to come", without an alert.
+  (Reported by magicdude4eva.)
+- **Racks: small network ports are readable,** instead of a blur of pins and lights. (Contributed by Ohems.)
+- **Two unmanaged switches in a row, added by hand,** no longer put every device behind the first one. A device you cabled by hand (to the second switch, or to a port on the first) stays where your
+  cable says, instead of also hanging off the first switch, which drew it twice and showed `1+1`. (Contributed by pepo72.)
+- **A NAS's shared folders** are listed on its device page by volume, with how full each volume is and what each folder takes. Health also
+  says how large a NAS volume is and how much is left. (Contributed by schmidi.)
+- **Alerts to WeCom, Feishu and DingTalk groups.** The Alerts page now offers the group robots of
+  WeCom （企业微信）, Feishu （飞书） and DingTalk （钉钉）: paste the robot's webhook address (and its
+  signing secret, if you turned signing on) and Rackward sends there, test message included. In
+  `config.yaml` they are `wecom://<key>`, `feishu://<token>[?secret=…]` and
+  `dingtalk://<token>[?secret=…]` targets. WeCom's was tried for real, the other two weren't yet. (Contributed by nickdlkk.)
 
 ## v1.33.0 — 2026-12-30
 

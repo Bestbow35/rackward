@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -448,14 +449,17 @@ func TestSeasonStillAiring(t *testing.T) {
 		plex     *PlexItem
 		want     string
 		itsStuck bool
+		toCome   bool
 	}{
-		{"all aired episodes are in", 4, 2, next, &PlexItem{Playable: true, Episodes: 2}, StageUnreleased, false},
-		{"the media server didn't say how many", 4, 2, next, nil, StageUnreleased, false},
-		{"one of them isn't in Plex", 4, 2, next, &PlexItem{Playable: true, Episodes: 1}, StageAdding, true},
-		{"Plex has nothing of it", 4, 2, next, &PlexItem{}, StageAdding, true},
-		{"Seerr sees none of it", 3, 2, next, nil, StageAdding, true},
-		{"no more episodes to come", 4, 2, time.Time{}, &PlexItem{Playable: true, Episodes: 2}, StageAdding, true},
-		{"one that aired is missing", 4, 1, next, &PlexItem{Playable: true, Episodes: 1}, StageSearching, false},
+		{"all aired episodes are in", 4, 2, next, &PlexItem{Playable: true, Episodes: 2}, StageUnreleased, false, false},
+		{"the media server didn't say how many", 4, 2, next, nil, StageUnreleased, false, false},
+		{"one of them isn't in Plex", 4, 2, next, &PlexItem{Playable: true, Episodes: 1}, StageAdding, true, false},
+		{"Plex has nothing of it", 4, 2, next, &PlexItem{}, StageAdding, true, false},
+		{"Seerr sees none of it", 3, 2, next, nil, StageAdding, true, false},
+		{"no more episodes to come", 4, 2, time.Time{}, &PlexItem{Playable: true, Episodes: 2}, StageAdding, true, false},
+		{"a season is announced without a date", 4, 2, time.Time{}, &PlexItem{Playable: true, Episodes: 2}, StageUnreleased, false, true},
+		{"announced, but one that aired isn't in Plex", 4, 2, time.Time{}, &PlexItem{Playable: true, Episodes: 1}, StageAdding, true, true},
+		{"one that aired is missing", 4, 1, next, &PlexItem{Playable: true, Episodes: 1}, StageSearching, false, false},
 	} {
 		s := parse(t, load(t))
 		plex, seerr, sonarr := appOfKind(t, s, "plex"), appOfKind(t, s, "seerr"), appOfKind(t, s, "sonarr")
@@ -468,7 +472,7 @@ func TestSeasonStillAiring(t *testing.T) {
 		}
 		r.Status, r.MediaState, r.RatingKey, r.ItemID = 2, x.media, "999999", 999999
 		s.Requests, s.Queue, s.FFFiles = []Request{r}, nil, nil
-		s.Items[sonarr][999999] = ArrItem{ID: 999999, Title: "Some Series", HasFile: x.files == 2, Available: true, Files: x.files, Wanted: 2, Next: x.next}
+		s.Items[sonarr][999999] = ArrItem{ID: 999999, Title: "Some Series", HasFile: x.files == 2, Available: true, Files: x.files, Wanted: 2, Next: x.next, ToCome: x.toCome}
 		if x.plex != nil {
 			x.plex.App, x.plex.Key, x.plex.Type = plex, "999999", "show"
 			s.PlexItems["999999"] = *x.plex
@@ -481,8 +485,37 @@ func TestSeasonStillAiring(t *testing.T) {
 		if got.Stage != x.want || got.Stuck != x.itsStuck {
 			t.Errorf("%s: %s, stuck %v (%s), want %s, stuck %v", x.what, got.Stage, got.Stuck, got.Detail, x.want, x.itsStuck)
 		}
-		if x.want == StageUnreleased && got.Detail != "up to date, next episode on 3 Jan" {
+		detail := "up to date, next episode on 3 Jan"
+		if x.next.IsZero() {
+			detail = "up to date, more episodes to come"
+		}
+		if x.want == StageUnreleased && got.Detail != detail {
 			t.Errorf("%s: %q", x.what, got.Detail)
+		}
+	}
+}
+
+// A requested season that is only announced has no air date, so Sonarr names no next episode (issue 95).
+func TestSeasonAnnounced(t *testing.T) {
+	const aired = `{"seasonNumber": 1, "monitored": true, "statistics": {"previousAiring": "2026-05-01T00:00:00Z", "episodeCount": 8, "totalEpisodeCount": 8}}`
+	for _, x := range []struct {
+		what, season string
+		toCome       bool
+	}{
+		{"announced", `{"seasonNumber": 2, "monitored": true, "statistics": {"episodeCount": 0, "totalEpisodeCount": 8}}`, true},
+		{"not watched", `{"seasonNumber": 2, "monitored": false, "statistics": {"episodeCount": 0, "totalEpisodeCount": 8}}`, false},
+		{"without episodes", `{"seasonNumber": 2, "monitored": true, "statistics": {"episodeCount": 0, "totalEpisodeCount": 0}}`, false},
+		{"it aired", `{"seasonNumber": 2, "monitored": true, "statistics": {"previousAiring": "2026-06-01T00:00:00Z", "episodeCount": 0, "totalEpisodeCount": 8}}`, false},
+		{"specials", `{"seasonNumber": 0, "monitored": true, "statistics": {"episodeCount": 0, "totalEpisodeCount": 3}}`, false},
+	} {
+		var v struct {
+			Seasons []arrSeason `json:"seasons"`
+		}
+		if err := json.Unmarshal([]byte(`{"seasons": [`+aired+`, `+x.season+`]}`), &v); err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.ContainsFunc(v.Seasons, arrSeason.toCome); got != x.toCome {
+			t.Errorf("%s: %v, want %v", x.what, got, x.toCome)
 		}
 	}
 }

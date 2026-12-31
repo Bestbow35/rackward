@@ -11,6 +11,9 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
   Loopbacks are skipped. `PortIndex` counts physical ports by ifIndex.
 - MAC table: Q-BRIDGE (fdbId → VLAN via dot1qVlanCurrentTable) or BRIDGE-MIB, status self/invalid dropped.
   Bridge port → ifIndex via dot1dBasePortIfIndex; a bridge port without one gets a virtual `BridgePort<n>`.
+  A FortiSwitch numbers the rows, so its columns only belong together while no entry comes or goes: they are read again until the
+  addresses are the same before and after (`steadyMACs`). If they never are, the last table that held still is used, or none, with a warning. Never part of one:
+  a port with some of its devices missing looks like a cable to the one that is left.
 - LLDP: the local port number is resolved through lldpLocPortTable (by name/alias, MAC), falling back to the
   same ifIndex. Chassis/port IDs: a MAC (subtype 4 / 3; six bytes or spelled out) is normalised; an IPv4 network address is printed;
   anything else is text. A management address is read from its index with or without the length before it.
@@ -28,6 +31,8 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
   - FortiSwitch (decision 0185, `fortinet.go`): its trunks are bonds, with their ports, from a text of Fortinet's own. A neighbour heard on a trunk is
     reported on the trunk: `correlate` works out the port, with the bytes that went through the trunks' ports (`Snapshot.Traffic`). Its `internal` is its own
     address, not a port.
+  - Fortinet, FortiGates too (`fortiAddresses`): the factory address 192.168.1.99/24 is left out when its interface is down or has another
+    address in another network. The others have it too, so it would be an IP conflict between all of them. Kept when the device is read at it.
   - Centec (decision 0193, `centec.go`): a switch by its family, not by the enterprise number; port kinds by model; addresses without an interface,
     because its IP-MIB numbers them differently; `NoMACTable` when it has nothing about bridging.
 - Logical interfaces (`stack.go`, any vendor): an LLDP local port, bridge port or LAG member that is a logical
@@ -86,7 +91,8 @@ Agents under 1.3.6.1.4.1.9 and .14179 (Airespace).
   IF-MIB has a radio (an access point of its own): `ciscoWiFiRoots`.
 - **One MAC table per VLAN** (`fetchVLANs`): community `<community>@<VLAN>` or v3 context `vlan-<VLAN>`, on the same connection, into the raw file `vlan-<VLAN>.txt`. The plain walk's is VLAN 1's.
   Skipped for agents with Q-BRIDGE rows, for controllers, and when the community has an `@` itself. `quietVLANs` remembers for 15 minutes which ones didn't answer.
-- **Ports** (`ciscoRows`): rows with ifOperStatus notPresent and those of an absent IOS XE module are dropped; port channels are bonds; the management port is last.
+- **Ports** (`ciscoRows`): rows with ifOperStatus notPresent and those of an absent IOS XE module are dropped (on a Stratix, `Gi1/1`, one stays while another port of its module is there: an empty cage); `Ap1/1` is virtual; port channels are bonds; the management port is last.
+- **Maker** (`ciscoMaker`): `1783-…` is Rockwell Automation, on the switch itself and as a CDP neighbour (decision 0195).
 - **CDP** (`cdp`): every row is a neighbour; Cisco access points, phones, switches and routers with an address or MAC are observed devices `cdp:<name>` too.
 - **Controller** (`controller`): access points `ap:<radio MAC>` with the MAC of their cable first, clients `client:<MAC>`.
 - **Scrubbing:** names, serials, MACs in values and table indices, addresses given as four bytes; a network's name in an index becomes "wifi".

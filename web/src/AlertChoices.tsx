@@ -1,8 +1,10 @@
 // "Choose notifications" on the Alerts page (decision 0122): everything Rackward
 // can notify about, by category, each with a switch that saves at once.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, HttpError, type AlertChoices as Choices, type AlertTopic, type TargetInfo } from "./api";
 import { apply, before, often, QUICK, quickOf, quickSet, search, topicsOf, type Choice, type Quick, type Switches } from "./choices";
+import { localizeChoices } from "./alertTopics";
+import { tc, tn, tr } from "./i18n";
 import { Icon, type IconName } from "./Icons";
 import { RemindMenu } from "./Remind";
 
@@ -59,19 +61,19 @@ function SendTo({ notify, mixed, quiet, targets, what, onChange }: { notify: str
   };
   return (
     <span className="ac-to" ref={box}>
-      <button type="button" className={quiet ? "ac-to-quiet" : "linklike small"} aria-expanded={open} aria-label={`Where to send: ${what}`} title="Where to send it" onClick={() => setOpen(!open)}>
+      <button type="button" className={quiet ? "ac-to-quiet" : "linklike small"} aria-expanded={open} aria-label={tr("Where to send: {what}", { what })} title={tr("Where to send it")} onClick={() => setOpen(!open)}>
         {quiet ? (
           <Icon name="share" size={14} />
         ) : (
           <>
-            → {mixed ? "different places" : all ? "everywhere" : notify.join(", ")} <Icon name="chevronDown" size={12} />
+            → {mixed ? tr("different places") : all ? tr("everywhere") : notify.join(", ")} <Icon name="chevronDown" size={12} />
           </>
         )}
       </button>
       {open && (
-        <span className="ac-to-menu" role="group" aria-label={`Send ${what} to`}>
+        <span className="ac-to-menu" role="group" aria-label={tr("Send {what} to", { what })}>
           <label>
-            <input type="checkbox" checked={all && !mixed} onChange={() => onChange([])} /> <span>Everywhere, also places added later</span>
+            <input type="checkbox" checked={all && !mixed} onChange={() => onChange([])} /> <span>{tr("Everywhere, also places added later")}</span>
           </label>
           {targets.map((t) => {
             const on = !mixed && (all || notify.includes(t.name));
@@ -113,11 +115,11 @@ function Row({ t, days, targets, point, set, children }: RowProps) {
         {/* The switch has the same name: a click on the text is for a mouse or a thumb. */}
         <div className="ac-text" onClick={() => flip(!t.on)}>
           <span className="ac-label">{t.label}</span>
-          {t.new && <span className="badge badge-new">new</span>}
-          {t.often && <span className="badge badge-warn">often</span>}
+          {t.new && <span className="badge badge-new">{tc("notification", "new")}</span>}
+          {t.often && <span className="badge badge-warn">{tr("often")}</span>}
           {t.help && <span className="ac-help">{t.help}</span>}
           {past && <span className="ac-past">{past}</span>}
-          {t.missing && <span className="ac-past">Can't happen yet: needs {t.missing}</span>}
+          {t.missing && <span className="ac-past">{tr("Can't happen yet: needs {source}", { source: t.missing })}</span>}
         </div>
         {/* Said only where it differs from "everywhere"; else a small button offers it. */}
         {t.on && t.reminds && <RemindMenu value={t.remind_s} what={t.label} onChange={(remind_s) => set({ [t.id]: { on: true, notify: t.notify, remind_s } })} />}
@@ -127,7 +129,9 @@ function Row({ t, days, targets, point, set, children }: RowProps) {
       {t.rules.length > 0 && (
         <div className="ac-meta">
           <span className="muted small">
-            {t.on ? "Also" : "Still"} sent by your {t.rules.length === 1 ? "rule" : "rules"} {t.rules.join(", ")}
+            {t.on
+              ? tn(t.rules.length, "Also sent by your rule {rules}", "Also sent by your rules {rules}", { rules: t.rules.join(", ") })
+              : tn(t.rules.length, "Still sent by your rule {rules}", "Still sent by your rules {rules}", { rules: t.rules.join(", ") })}
           </span>
         </div>
       )}
@@ -163,7 +167,9 @@ function Rows({ topics, point, ...p }: { topics: AlertTopic[]; point?: string } 
 /** "a UPS source" for all of them, or what each needs. */
 function needsText(ts: AlertTopic[]): string {
   const all = [...new Set(ts.map((t) => t.missing!))];
-  return all.length <= 2 ? all.join(" or ") : "other sources";
+  if (all.length === 1) return all[0]!;
+  if (all.length === 2) return tr("{first} or {second}", { first: all[0]!, second: all[1]! });
+  return tr("other sources");
 }
 
 function Group({ g, whole, searching, point, set, days, targets }: {
@@ -193,7 +199,7 @@ function Group({ g, whole, searching, point, set, days, targets }: {
         <div className="ac-title">
           <h3 id={`ac-${g.id}`}>{g.label}</h3>
           <span className="muted small">
-            {on.length === 0 ? "All off" : on.length === mine.length ? "All on" : `${on.length} of ${mine.length} on`}
+            {on.length === 0 ? tr("All off") : on.length === mine.length ? tr("All on") : tr("{n} of {total} on", { n: on.length, total: mine.length })}
           </span>
           {on.length > 1 && <SendTo notify={to} mixed={mixed} targets={targets} what={g.label} onChange={(notify) => set(Object.fromEntries(on.map((t) => [t.id, { on: true, notify, remind_s: t.remind_s }])))} />}
           {lasting.length > 1 && <RemindMenu value={often} what={g.label} onChange={(remind_s) => set(Object.fromEntries(lasting.map((t) => [t.id, { on: true, notify: t.notify, remind_s }])))} />}
@@ -201,7 +207,7 @@ function Group({ g, whole, searching, point, set, days, targets }: {
         <Switch
           on={on.length === mine.length}
           mixed={on.length > 0 && on.length < mine.length}
-          label={`Everything under ${g.label}`}
+          label={tr("Everything under {group}", { group: g.label })}
           onChange={(v) => set(every((t) => ({ on: v, notify: t.notify, remind_s: t.remind_s })))}
         />
       </header>
@@ -209,7 +215,9 @@ function Group({ g, whole, searching, point, set, days, targets }: {
       {later.length > 0 && (
         <details className="ac-later">
           <summary>
-            {later.length} {now.length > 0 ? "more" : later.length === 1 ? "notification" : "notifications"} that {later.length === 1 ? "needs" : "need"} {needsText(later)}
+            {now.length > 0
+              ? tn(later.length, "{n} more that needs {source}", "{n} more that need {source}", { source: needsText(later) })
+              : tn(later.length, "{n} notification that needs {source}", "{n} notifications that need {source}", { source: needsText(later) })}
           </summary>
           <Rows topics={later} point={point} set={set} days={days} targets={targets} />
         </details>
@@ -232,7 +240,8 @@ export function AlertChoices({ first, point, version, onSaved, onError }: {
   onSaved: () => void;
   onError: (e: unknown) => void;
 }) {
-  const [c, setC] = useState<Choices | null>(null);
+  const [choices, setChoices] = useState<Choices | null>(null);
+  const c = useMemo(() => choices && localizeChoices(choices), [choices]);
   const [q, setQ] = useState("");
   const [show, setShow] = useState<"all" | "on" | "off">("all");
   const [kept, setKept] = useState<Set<string>>(new Set()); // what "on" / "off" showed when it was picked
@@ -244,7 +253,7 @@ export function AlertChoices({ first, point, version, onSaved, onError }: {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const put = useCallback((x: Choices) => {
     now.current = x;
-    setC(x);
+    setChoices(x);
   }, []);
 
   const load = useCallback(() => {
@@ -276,7 +285,7 @@ export function AlertChoices({ first, point, version, onSaved, onError }: {
         waiting.current--;
         if (e instanceof HttpError && e.status === 401) return onError(e);
         setState("");
-        setErr(`Not saved: ${e instanceof Error ? e.message : String(e)}`);
+        setErr(tr("Not saved: {error}", { error: e instanceof Error ? e.message : String(e) }));
         load();
       });
   };
@@ -289,7 +298,7 @@ export function AlertChoices({ first, point, version, onSaved, onError }: {
     if (!first) void send(set);
   };
 
-  if (!c) return <p className="muted">Loading…</p>;
+  if (!c) return <p className="muted">{tr("Loading…")}</p>;
   const topics = topicsOf(c);
   const count = (v: boolean) => topics.filter((t) => !t.own && t.on === v).length;
   const quick = quickOf(c);
@@ -308,29 +317,33 @@ export function AlertChoices({ first, point, version, onSaved, onError }: {
       <section className="card ac-top">
         <div className="ac-sum">
           <strong>
-            {first ? "The useful ones are switched on for you" : count(true) === 0 ? "Every notification is off" : `${count(true)} of ${count(true) + count(false)} notifications are on`}
+            {first
+              ? tr("The useful ones are switched on for you")
+              : count(true) === 0
+                ? tr("Every notification is off")
+                : tr("{n} of {total} notifications are on", { n: count(true), total: count(true) + count(false) })}
           </strong>
           <span className="muted small" role="status">
             {first
-              ? "Change what you like, then press the button below. You can change it again at any time."
+              ? tr("Change what you like, then press the button below. You can change it again at any time.")
               : state === "saving"
-                ? "Saving…"
+                ? tr("Saving…")
                 : state === "saved"
-                  ? "Saved. It counts from now on."
-                  : "Every switch saves by itself."}
+                  ? tr("Saved. It counts from now on.")
+                  : tr("Every switch saves by itself.")}
             {undo && (
               <>
                 {" "}
-                {undo.n} changed.{" "}
+                {tn(undo.n, "{n} changed.", "{n} changed.")}{" "}
                 <button type="button" className="linklike" onClick={() => change(undo.set, false)}>
-                  Undo
+                  {tr("Undo")}
                 </button>
               </>
             )}
           </span>
           {err && <p className="error">{err}</p>}
         </div>
-        <div className="ac-quick" role="group" aria-label="Quick choice">
+        <div className="ac-quick" role="group" aria-label={tr("Quick choice")}>
           {QUICK.map((x) => (
             <button key={x.id} type="button" aria-pressed={quick === x.id} onClick={() => change(quickSet(c, x.id as Quick))}>
               <strong>{x.label}</strong>
@@ -339,27 +352,30 @@ export function AlertChoices({ first, point, version, onSaved, onError }: {
           ))}
         </div>
         <div className="ac-find">
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find: disk, backup, Wi-Fi, update…" aria-label="Find a notification" />
-          <div className="seg" role="group" aria-label="Show">
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Find: disk, backup, Wi-Fi, update…")} aria-label={tr("Find a notification")} />
+          <div className="seg" role="group" aria-label={tr("Show")}>
             <button type="button" aria-pressed={show === "all"} onClick={() => pick("all")}>
-              All
+              {tc("notifications", "All")}
             </button>
             <button type="button" aria-pressed={show === "on"} onClick={() => pick("on")}>
-              On {count(true)}
+              {tr("On {n}", { n: count(true) })}
             </button>
             <button type="button" aria-pressed={show === "off"} onClick={() => pick("off")}>
-              Off {count(false)}
+              {tr("Off {n}", { n: count(false) })}
             </button>
           </div>
         </div>
         {news.length > 0 && (
           <p className="small ac-news">
-            <span className="badge badge-new">new</span> Rackward can now also tell you about {news.length === 1 ? "one more thing" : `${news.length} more things`}. Off until you switch{" "}
-            {news.length === 1 ? "it" : "them"} on.
+            <span className="badge badge-new">{tc("notification", "new")}</span>{" "}
+            {tn(news.length,
+              "Rackward can now also tell you about one more thing. Off until you switch it on.",
+              "Rackward can now also tell you about {n} more things. Off until you switch them on.",
+            )}
           </p>
         )}
       </section>
-      {shown.length === 0 && <p className="muted">{q ? `Nothing about “${q}”.` : "Nothing here."}</p>}
+      {shown.length === 0 && <p className="muted">{q ? tr("Nothing about “{query}”.", { query: q }) : tr("Nothing here.")}</p>}
       <div className="ac-groups">
         {shown.map((g) => (
           <Group
@@ -382,11 +398,10 @@ export function AlertChoices({ first, point, version, onSaved, onError }: {
             disabled={state === "saving" || count(true) === 0}
             onClick={() => void send(Object.fromEntries(topics.filter((t) => !t.own || t.on).map((t) => [t.id, { on: t.on, notify: t.notify, remind_s: t.remind_s }])))}
           >
-            {state === "saving" ? "Saving…" : `Turn on these ${count(true)} notifications`}
+            {state === "saving" ? tr("Saving…") : tn(count(true), "Turn on this notification", "Turn on these {n} notifications")}
           </button>
         </div>
       )}
     </div>
   );
 }
-

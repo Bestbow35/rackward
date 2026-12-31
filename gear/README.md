@@ -12,6 +12,12 @@ once released.
    - `todo:` says what is still unknown. A model with a `todo` can't be added.
 3. **Write the gear file**. `checked: true` only for a side with a panel in the spec. Labels: a number is the printed number; `label` or
    `labels` for a printed name; `titles` for what a port is for.
+   For upright gear (`mount: din`): `below: true` puts a group under the one before it, `order: bottom-up` counts from the lowest row, and
+   `names: "Gi1/{n}"` is how the device names the ports when their numbers alone aren't unique. A part with `mm` stands beside its device.
+   A `panel` draws the front as it really looks (decision 0195), all in millimetres from the top left corner. Its fields are in
+   `internal/gear/panel.go`; copy one from `gear/rockwell-automation/`. `sockets`: frames with `of: [p1-p4]`, where (`at`, `size`), `cols`,
+   where the latches are (`turn`), and the middle of each number and lamp. `marks`: the terminals, covers, lamps and print around them.
+   Measure in a straight photo or the dimension drawing. Every socket of `front` has to be on it once.
 4. `go test ./internal/gear` compares the two and says what differs. If they differ, open the source again: don't copy one to the other.
 
 Left out for now, because their spec still has a `todo`: see `todo:` in `specs.yaml`. `grep -B6 'todo:' gear/specs.yaml` lists them.

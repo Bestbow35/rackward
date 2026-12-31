@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector/httpx"
 )
 
 // What CertificateCheck found.
@@ -62,13 +64,15 @@ func checkCertificate(ctx context.Context, address string, roots *x509.CertPool,
 	}
 	ctx, cancel := context.WithTimeout(ctx, certTimeout)
 	defer cancel()
-	d := tls.Dialer{Config: &tls.Config{
+	cfg := &tls.Config{
 		ServerName: host,
 		// The certificate is inspected here, not trusted: nothing is sent over
 		// this connection. It is verified below.
 		InsecureSkipVerify: true, //nolint:gosec // reading the certificate is the point
 		MinVersion:         tls.VersionTLS12,
-	}}
+	}
+	httpx.AllowOldTLS(cfg) // an old device's certificate can be read too; its source decides what it accepts
+	d := tls.Dialer{Config: cfg}
 	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
 	if err != nil {
 		return CertificateCheck{State: CertUnreachable, Message: "Couldn't check the certificate: " + err.Error()}

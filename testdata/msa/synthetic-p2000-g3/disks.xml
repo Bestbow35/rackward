@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RESPONSE VERSION="L100">
+<OBJECT basetype="drives" name="drives" oid="1" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">disk_1.1</PROPERTY>
+  <PROPERTY name="enclosure-id" type="string" size="16" draw="true" sort="nosort" display-name="enclosure-id">1</PROPERTY>
+  <PROPERTY name="slot" type="string" size="16" draw="true" sort="nosort" display-name="slot">1</PROPERTY>
+  <PROPERTY name="location" type="string" size="16" draw="true" sort="nosort" display-name="location">1.1</PROPERTY>
+  <PROPERTY name="serial-number" type="string" size="16" draw="true" sort="nosort" display-name="serial-number">SYNTHD01</PROPERTY>
+  <PROPERTY name="vendor" type="string" size="16" draw="true" sort="nosort" display-name="vendor">HP</PROPERTY>
+  <PROPERTY name="model" type="string" size="16" draw="true" sort="nosort" display-name="model">EG0300FBDBR</PROPERTY>
+  <PROPERTY name="blocks" type="string" size="16" draw="true" sort="nosort" display-name="blocks">586072368</PROPERTY>
+  <PROPERTY name="state" type="string" size="16" draw="true" sort="nosort" display-name="state">VDISK</PROPERTY>
+  <PROPERTY name="type" type="string" size="16" draw="true" sort="nosort" display-name="type">SAS</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">OK</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">0</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason"></PROPERTY>
+</OBJECT>
+<OBJECT basetype="drives" name="drives" oid="2" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">disk_1.2</PROPERTY>
+  <PROPERTY name="enclosure-id" type="string" size="16" draw="true" sort="nosort" display-name="enclosure-id">1</PROPERTY>
+  <PROPERTY name="slot" type="string" size="16" draw="true" sort="nosort" display-name="slot">2</PROPERTY>
+  <PROPERTY name="location" type="string" size="16" draw="true" sort="nosort" display-name="location">1.2</PROPERTY>
+  <PROPERTY name="serial-number" type="string" size="16" draw="true" sort="nosort" display-name="serial-number">SYNTHD02</PROPERTY>
+  <PROPERTY name="vendor" type="string" size="16" draw="true" sort="nosort" display-name="vendor">HP</PROPERTY>
+  <PROPERTY name="model" type="string" size="16" draw="true" sort="nosort" display-name="model">EG0300FBDBR</PROPERTY>
+  <PROPERTY name="blocks" type="string" size="16" draw="true" sort="nosort" display-name="blocks">586072368</PROPERTY>
+  <PROPERTY name="state" type="string" size="16" draw="true" sort="nosort" display-name="state">VDISK</PROPERTY>
+  <PROPERTY name="type" type="string" size="16" draw="true" sort="nosort" display-name="type">SAS</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">OK</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">0</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason"></PROPERTY>
+</OBJECT>
+<OBJECT basetype="drives" name="drives" oid="3" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">disk_1.3</PROPERTY>
+  <PROPERTY name="enclosure-id" type="string" size="16" draw="true" sort="nosort" display-name="enclosure-id">1</PROPERTY>
+  <PROPERTY name="slot" type="string" size="16" draw="true" sort="nosort" display-name="slot">3</PROPERTY>
+  <PROPERTY name="location" type="string" size="16" draw="true" sort="nosort" display-name="location">1.3</PROPERTY>
+  <PROPERTY name="serial-number" type="string" size="16" draw="true" sort="nosort" display-name="serial-number">SYNTHD03</PROPERTY>
+  <PROPERTY name="vendor" type="string" size="16" draw="true" sort="nosort" display-name="vendor">HP</PROPERTY>
+  <PROPERTY name="model" type="string" size="16" draw="true" sort="nosort" display-name="model">EG0300FBDBR</PROPERTY>
+  <PROPERTY name="blocks" type="string" size="16" draw="true" sort="nosort" display-name="blocks">586072368</PROPERTY>
+  <PROPERTY name="state" type="string" size="16" draw="true" sort="nosort" display-name="state">FAILED</PROPERTY>
+  <PROPERTY name="type" type="string" size="16" draw="true" sort="nosort" display-name="type">SAS</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">Fault</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">2</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason">The disk has failed.</PROPERTY>
+</OBJECT>
+<OBJECT basetype="drives" name="drives" oid="4" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">disk_1.4</PROPERTY>
+  <PROPERTY name="enclosure-id" type="string" size="16" draw="true" sort="nosort" display-name="enclosure-id">1</PROPERTY>
+  <PROPERTY name="slot" type="string" size="16" draw="true" sort="nosort" display-name="slot">4</PROPERTY>
+  <PROPERTY name="location" type="string" size="16" draw="true" sort="nosort" display-name="location">1.4</PROPERTY>
+  <PROPERTY name="serial-number" type="string" size="16" draw="true" sort="nosort" display-name="serial-number">SYNTHD04</PROPERTY>
+  <PROPERTY name="vendor" type="string" size="16" draw="true" sort="nosort" display-name="vendor">HP</PROPERTY>
+  <PROPERTY name="model" type="string" size="16" draw="true" sort="nosort" display-name="model">EG0300FBDBR</PROPERTY>
+  <PROPERTY name="blocks" type="string" size="16" draw="true" sort="nosort" display-name="blocks">586072368</PROPERTY>
+  <PROPERTY name="state" type="string" size="16" draw="true" sort="nosort" display-name="state">LEFTOVR</PROPERTY>
+  <PROPERTY name="type" type="string" size="16" draw="true" sort="nosort" display-name="type">SAS</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">Degraded</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">1</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason">The disk has metadata of another vdisk.</PROPERTY>
+</OBJECT>
+<OBJECT basetype="drives" name="drives" oid="5" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">disk_1.5</PROPERTY>
+  <PROPERTY name="enclosure-id" type="string" size="16" draw="true" sort="nosort" display-name="enclosure-id">1</PROPERTY>
+  <PROPERTY name="slot" type="string" size="16" draw="true" sort="nosort" display-name="slot">5</PROPERTY>
+  <PROPERTY name="location" type="string" size="16" draw="true" sort="nosort" display-name="location">1.5</PROPERTY>
+  <PROPERTY name="serial-number" type="string" size="16" draw="true" sort="nosort" display-name="serial-number">SYNTHD05</PROPERTY>
+  <PROPERTY name="vendor" type="string" size="16" draw="true" sort="nosort" display-name="vendor">HP</PROPERTY>
+  <PROPERTY name="model" type="string" size="16" draw="true" sort="nosort" display-name="model">EG0300FBDBR</PROPERTY>
+  <PROPERTY name="blocks" type="string" size="16" draw="true" sort="nosort" display-name="blocks">586072368</PROPERTY>
+  <PROPERTY name="state" type="string" size="16" draw="true" sort="nosort" display-name="state">GLOBAL SP</PROPERTY>
+  <PROPERTY name="type" type="string" size="16" draw="true" sort="nosort" display-name="type">SAS</PROPERTY>
+</OBJECT>
+<OBJECT basetype="drives" name="drives" oid="6" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">disk_1.6</PROPERTY>
+  <PROPERTY name="enclosure-id" type="string" size="16" draw="true" sort="nosort" display-name="enclosure-id">1</PROPERTY>
+  <PROPERTY name="slot" type="string" size="16" draw="true" sort="nosort" display-name="slot">6</PROPERTY>
+  <PROPERTY name="location" type="string" size="16" draw="true" sort="nosort" display-name="location">1.6</PROPERTY>
+  <PROPERTY name="serial-number" type="string" size="16" draw="true" sort="nosort" display-name="serial-number">SYNTHD06</PROPERTY>
+  <PROPERTY name="vendor" type="string" size="16" draw="true" sort="nosort" display-name="vendor">HP</PROPERTY>
+  <PROPERTY name="model" type="string" size="16" draw="true" sort="nosort" display-name="model">EG0300FBDBR</PROPERTY>
+  <PROPERTY name="blocks" type="string" size="16" draw="true" sort="nosort" display-name="blocks">586072368</PROPERTY>
+  <PROPERTY name="state" type="string" size="16" draw="true" sort="nosort" display-name="state">AVAIL</PROPERTY>
+  <PROPERTY name="type" type="string" size="16" draw="true" sort="nosort" display-name="type">SAS</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">OK</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">0</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason"></PROPERTY>
+  <PROPERTY name="temperature" type="string" size="16" draw="true" sort="nosort" display-name="temperature">31 C</PROPERTY>
+</OBJECT>
+<OBJECT basetype="status" name="status" oid="99">
+  <PROPERTY name="response-type">Success</PROPERTY>
+  <PROPERTY name="response">Command completed successfully.</PROPERTY>
+  <PROPERTY name="return-code">0</PROPERTY>
+</OBJECT>
+</RESPONSE>

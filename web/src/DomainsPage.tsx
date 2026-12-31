@@ -5,6 +5,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type RouteCert, type RouteDTO, type RouteStep } from "./api";
 import { Icon } from "./Icons";
+import { tn, tr } from "./i18n";
 import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
@@ -19,16 +20,16 @@ function stepHref(s: RouteStep): string | undefined {
 }
 
 const stepWord: Record<RouteStep["kind"], string> = {
-  domain: "Domain",
-  proxy: "Proxy",
-  tunnel: "Tunnel",
-  service: "Service",
-  backend: "Backend",
-  guest: "Runs on",
-  host: "Host",
-  device: "Device",
-  port: "Cabled to",
-  forward: "Port forward",
+  domain: tr("Domain"),
+  proxy: tr("Proxy"),
+  tunnel: tr("Tunnel"),
+  service: tr("Service"),
+  backend: tr("Backend"),
+  guest: tr("Runs on"),
+  host: tr("Host"),
+  device: tr("Device"),
+  port: tr("Cabled to"),
+  forward: tr("Port forward"),
   upnp: "UPnP",
   vpn: "VPN",
 };
@@ -81,11 +82,11 @@ export function CertBadge({ c }: { c?: RouteCert }) {
     c.days_left === undefined
       ? c.summary
       : c.days_left < 0
-        ? "expired"
+        ? tr("expired")
         : c.days_left < 2
-          ? `${Math.max(0, Math.round(c.days_left * 24))} h left`
-          : `${Math.floor(c.days_left)} days left`;
-  const title = [c.summary, c.issuer, c.trusted ? "publicly trusted" : "not publicly trusted", c.read_at ? `checked ${timeAgo(c.read_at)}` : ""]
+          ? tr("{n} h left", { n: Math.max(0, Math.round(c.days_left * 24)) })
+          : tn(Math.floor(c.days_left), "{n} day left", "{n} days left");
+  const title = [c.summary, c.issuer, c.trusted ? tr("publicly trusted") : tr("not publicly trusted"), c.read_at ? tr("checked {when}", { when: timeAgo(c.read_at) }) : ""]
     .filter(Boolean)
     .join("\n");
   return (
@@ -113,7 +114,7 @@ export function RoutesCard({ deviceId, serviceId }: { deviceId?: string; service
   const asProxy = deviceId && mine.every((r) => r.proxy_id === deviceId);
   return (
     <section className="card routes-card">
-      <h3>{asProxy ? "Names it serves" : "Reached through"}</h3>
+      <h3>{asProxy ? tr("Names it serves") : tr("Reached through")}</h3>
       <ul className="routes-list">
         {mine.map((r) => (
           <li key={r.source + r.host + (r.path ?? "") + r.backend}>
@@ -123,7 +124,7 @@ export function RoutesCard({ deviceId, serviceId }: { deviceId?: string; service
                 {r.path}
               </a>
               <CertBadge c={r.cert} />
-              {!r.enabled && <span className="badge">off</span>}
+              {!r.enabled && <span className="badge">{tr("off")}</span>}
             </div>
             <RouteChain chain={r.chain.slice(1)} compact />
           </li>

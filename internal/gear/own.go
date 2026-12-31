@@ -20,6 +20,7 @@ func (l *Library) ParseOwn(id string, data []byte) (*Gear, error) {
 		return nil, err
 	}
 	g.ID, g.Seen, g.Source, g.Rank = id, "", "", 0
+	g.Panel = nil // a drawing of the model it was copied from
 	for _, f := range []*Face{g.Front, g.Rear, g.Side} {
 		if f != nil {
 			f.Checked = true // the user is looking at it

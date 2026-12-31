@@ -1,5 +1,7 @@
 // Zones describe a layout. Membership is independent of discovered cabling.
 import type { MapZone, Point } from "./api";
+import { buildEdges, isBond, type JoinEdge, type LinkEdge, type MapEdge } from "./edges";
+import { t } from "./i18n";
 import type { Box } from "./snap";
 
 export const zoneNodeID = (id: string) => `zone:${id}`;
@@ -26,6 +28,19 @@ export function editZone(zones: MapZone[], next: MapZone): MapZone[] {
   return zones.some((z) => z.id === next.id) ? updated : [...updated, next];
 }
 
+/** Puts one device directly in a zone, or in none. */
+export function assignZone(zones: MapZone[], id: string, to?: string): MapZone[] {
+  return zones.map((z) => {
+    const members = z.members.filter((m) => m !== id);
+    if (z.id === to) return { ...z, members: [...members, id] };
+    return members.length === z.members.length ? z : { ...z, members };
+  });
+}
+
+/** "Equipment room › Rack 01" */
+export const zonePath = (zones: MapZone[], z: MapZone) =>
+  [z, ...ancestors(zones, z.id)].reverse().map((p) => p.name).join(" › ");
+
 /** Removing a frame promotes its contents one level. No card moves or disappears. */
 export function removeZone(zones: MapZone[], gone: MapZone): MapZone[] {
   return zones.filter((z) => z.id !== gone.id).map((z) => {
@@ -37,7 +52,7 @@ export function removeZone(zones: MapZone[], gone: MapZone): MapZone[] {
 
 /** Wi-Fi-only clients follow their current AP even if they used to be
  * wired. Derive their placement afresh without editing saved memberships. */
-export function zoneTree(zones: MapZone[], wifi?: ReadonlyMap<string, string>) {
+export function zoneTree(zones: MapZone[], wifi?: ReadonlyMap<string, string>, collapsed: ReadonlySet<string> = new Set()) {
   const owner = new Map<string, MapZone>();
   const direct = new Map<string, string[]>();
   const children = new Map<string, MapZone[]>();
@@ -60,20 +75,40 @@ export function zoneTree(zones: MapZone[], wifi?: ReadonlyMap<string, string>) {
 
   const roots = zones.filter((z) => !z.parent);
   const contents = new Map<string, string[]>();
-  const visit = (z: MapZone): string[] => {
-    const ids = [...direct.get(z.id)!, ...(children.get(z.id) ?? []).flatMap(visit)];
+  const hidden = new Map<string, string>(); // device → outermost closed frame on the map
+  const visit = (z: MapZone, cover?: string): string[] => {
+    const frame = cover ?? (collapsed.has(z.id) ? zoneNodeID(z.id) : undefined);
+    const members = direct.get(z.id)!;
+    if (frame) for (const id of members) hidden.set(id, frame);
+    const ids = [...members, ...(children.get(z.id) ?? []).flatMap((child) => visit(child, frame))];
     contents.set(z.id, ids);
     return ids;
   };
-  roots.forEach(visit);
-  return { roots, owner, direct, children, contents };
+  for (const root of roots) visit(root);
+
+  // Return just the frames on the requested paths. Their previous state
+  // stays intact so a trace can be dismissed without changing the map.
+  const byID = new Map(zones.map((z) => [z.id, z]));
+  const reveal = (ids: readonly string[]) => {
+    const open = new Set<string>();
+    for (const id of ids) {
+      let at = owner.get(id);
+      while (at) {
+        if (collapsed.has(at.id)) open.add(at.id);
+        at = at.parent ? byID.get(at.parent) : undefined;
+      }
+    }
+    return open;
+  };
+  return { roots, owner, direct, children, contents, collapsed, hidden, reveal };
 }
 
 export type ZoneTree = ReturnType<typeof zoneTree>;
 
-/** Move only new automatic positions clear of the zones, keeping their column order. */
+/** Keep automatic positions clear of the expanded zones, even when folded locally. */
 export function avoidZones(positions: Map<string, Point>, zones: MapZone[] | undefined,
-  at: Map<string, Point>, size: (id: string) => { w: number; h: number }, wifi?: ReadonlyMap<string, string>) {
+  at: Map<string, Point>, size: (id: string) => { w: number; h: number }, wifi?: ReadonlyMap<string, string>,
+  parents?: ReadonlyMap<string, string>) {
   if (!zones?.length || !positions.size) return;
   const tree = zoneTree(zones, wifi);
   const cards = new Map<string, Box>();
@@ -82,20 +117,40 @@ export function avoidZones(positions: Map<string, Point>, zones: MapZone[] | und
     if (p) cards.set(id, { ...p, ...size(id) });
   }
   const frames = zoneFrames(tree, cards);
-  const fixed = tree.roots.map((z) => frames.get(z.id)!);
-  const shifted: Box[] = [];
-  for (const [id, p] of [...positions].sort((a, b) => a[1].y - b[1].y)) {
-    if (tree.owner.has(id)) continue;
+  const taken = tree.roots.map((z) => frames.get(z.id)!);
+  const order = [...positions].filter(([id]) => !tree.owner.has(id)).sort((a, b) => a[1].y - b[1].y);
+  // Tidy up: leave a cable lane above the outer frame, even when the
+  // switch feeds devices in nested racks. Its uplink may need room too.
+  const cableGap = 40;
+  const ceiling = new Map<string, number>();
+  const keepParentAbove = (child: string, top: number) => {
+    const parent = parents?.get(child);
+    if (parent) ceiling.set(parent, Math.min(ceiling.get(parent) ?? Infinity, top));
+  };
+  const place = (id: string, p: Point, limit?: number) => {
     const b = { ...p, ...size(id) };
+    const up = limit !== undefined;
+    if (up) b.y = Math.min(b.y, limit - b.h - cableGap);
     const crosses = (o: Box) => b.x < o.x + o.w + 16 && o.x < b.x + b.w + 16;
     const hits = (o: Box) => crosses(o) && b.y < o.y + o.h + 16 && o.y < b.y + b.h + 16;
-    if (!fixed.some(hits) && !shifted.some(hits)) continue;
-    for (const o of [...fixed, ...shifted].filter(crosses).sort((a, b) => a.y - b.y)) {
-      if (hits(o)) b.y = o.y + o.h + 24;
+    if (taken.some(hits)) {
+      const obstacles = taken.filter(crosses).sort((a, b) => up ? b.y + b.h - (a.y + a.h) : a.y - b.y);
+      for (const o of obstacles) if (hits(o)) b.y = up ? o.y - b.h - 24 : o.y + o.h + 24;
     }
-    positions.set(id, { x: b.x, y: b.y });
-    shifted.push(b);
+    if (up) keepParentAbove(id, b.y);
+    if (up || b.y !== p.y) taken.push(b);
+    if (b.y !== p.y) positions.set(id, { x: b.x, y: b.y });
+  };
+  if (parents) {
+    for (const z of tree.roots) {
+      for (const id of tree.contents.get(z.id)!) keepParentAbove(id, frames.get(z.id)!.y);
+    }
+    // The automatic layout puts each child below its parent, so lifting
+    // a child first gives its parent the new limit before we reach it.
+    for (const [id, p] of [...order].reverse()) if (ceiling.has(id)) place(id, p, ceiling.get(id));
   }
+  // Other branches and newly discovered devices still fill downwards.
+  for (const [id, p] of order) if (!ceiling.has(id)) place(id, p);
 }
 
 /** Fit around contents on creation. Later a hand-sized frame can grow to
@@ -112,6 +167,11 @@ export function around(boxes: Box[], fallback: Box): Box {
 export function zoneFrames(tree: ZoneTree, cards: Map<string, Box>) {
   const frames = new Map<string, Box>();
   function visit(z: MapZone): Box {
+    if (tree.collapsed.has(z.id)) {
+      const box = { x: z.x, y: z.y, w: 260, h: 100 };
+      frames.set(z.id, box);
+      return box;
+    }
     const area = around([
       ...tree.direct.get(z.id)!.flatMap((id) => cards.get(id) ?? []),
       ...(tree.children.get(z.id) ?? []).map(visit),
@@ -123,6 +183,65 @@ export function zoneFrames(tree: ZoneTree, cards: Map<string, Box>) {
   }
   tree.roots.forEach(visit);
   return frames;
+}
+
+/** Between a card put in a zone and what is there already. Below a card there is a port label to read. */
+const BESIDE = 24, BELOW = 40;
+
+/** Where a card goes when its device is assigned to a zone: undefined when it already stands there. A frame
+ * nested in the zone is another place, so a card in one of those moves out of it. `cards` has every card at
+ * its full size, also those that aren't shown now. An access point brings the Wi-Fi cards around it. A device
+ * that had no card of its own (`shown` false: in a fold, or in its server's card) only keeps an earlier place that
+ * is still free. */
+export function spotInZone(zones: MapZone[], to: string, id: string, cards: ReadonlyMap<string, Box>,
+  size: { w: number; h: number }, wifi?: ReadonlyMap<string, string>, shown = true): Point | undefined {
+  const own = (k: string) => k === id || wifi?.get(k) === id;
+  const tree = zoneTree(assignZone(zones, id, to), wifi);
+  const others = new Map([...cards].filter(([k]) => !own(k)));
+  const frames = zoneFrames(tree, others);
+  const frame = frames.get(to);
+  if (!frame) return;
+  const nested = (tree.children.get(to) ?? []).map((z) => frames.get(z.id)!);
+  const hits = (a: Box, b: Box, dx = 0, dy = 0) =>
+    a.x < b.x + b.w + dx && b.x < a.x + a.w + dx && a.y < b.y + b.h + dy && b.y < a.y + a.h + dy;
+  const at = cards.get(id);
+  if (at && at.x >= frame.x && at.y >= frame.y && at.x + at.w <= frame.x + frame.w && at.y + at.h <= frame.y + frame.h
+    && !nested.some((b) => hits(at, b)) && (shown || ![...others.values()].some((b) => hits(at, b)))) return;
+
+  const block = at ? [...cards].filter(([k]) => own(k)).map(([, b]) => b) : [{ x: 0, y: 0, ...size }];
+  const x0 = Math.min(...block.map((b) => b.x)), y0 = Math.min(...block.map((b) => b.y));
+  const w = Math.max(...block.map((b) => b.x + b.w)) - x0, h = Math.max(...block.map((b) => b.y + b.h)) - y0;
+
+  const above = new Set([to, ...ancestors(zones, to).map((z) => z.id)]);
+  const inner = new Set((tree.children.get(to) ?? []).flatMap((z) => tree.contents.get(z.id)!));
+  const all = [...[...others].filter(([k]) => !inner.has(k)).map(([, b]) => b),
+    ...[...frames].filter(([k]) => !above.has(k)).map(([, b]) => b)];
+  const here = all.filter((b) => hits(b, frame)), outside = all.filter((b) => !hits(b, frame));
+  const left = frame.x + PAD, top = frame.y + HEADER;
+  // The best free place right of or below any of these. Growing least comes first, but better further than over something.
+  const beside = (boxes: Box[]) => {
+    const xs = new Set([left, ...boxes.map((b) => Math.max(left, b.x + b.w + BESIDE))]);
+    const ys = new Set([top, ...boxes.map((b) => Math.max(top, b.y + b.h + BELOW))]);
+    const places = [...ys].flatMap((y) => [...xs].map((x) => {
+      const grown = { ...frame, w: Math.max(frame.w, x + w + PAD - frame.x), h: Math.max(frame.h, y + h + PAD - frame.y) };
+      return { x, y, grown, area: grown.w * grown.h };
+    })).sort((a, b) => a.area - b.area || a.y - b.y || a.x - b.x);
+    const room = frame.w * frame.h;
+    let best: { x: number; y: number; over: number } | undefined;
+    let tries = 0;
+    for (const { x, y, grown, area } of places) {
+      const b = { x, y, w, h };
+      // In the frame as it is nothing outside is in the way, however near.
+      if ((area > room ? all : here).some((o) => hits(b, o, BESIDE, BELOW))) continue;
+      const over = outside.filter((o) => hits(grown, o)).length;
+      if (!best || over < best.over) best = { x, y, over };
+      if (!over || ++tries > 500) break;
+    }
+    return best;
+  };
+  const near = beside(here);
+  const p = near && !near.over ? near : beside(all)!; // past everything there is always room
+  return { x: Math.round(p.x + (at ? at.x - x0 : 0)), y: Math.round(p.y + (at ? at.y - y0 : 0)) };
 }
 
 export interface ZoneMotion {
@@ -159,4 +278,79 @@ export function moveZone(zones: MapZone[], motion: ZoneMotion, positions: Map<st
     return moving.has(z.id) ? { ...z, x: z.x + dx, y: z.y + dy } : z;
   });
   return { zones: next, moved };
+}
+
+/** The map draws each bond once. A member reported at either end counts
+ * as one cable. If only the aggregate is known, omit the cable total. */
+export function zoneConnections(edges: readonly MapEdge[]) {
+  const counts = new Map<string, { links: number; cables: number }>();
+  for (const e of edges) {
+    if (e.type !== "link" || !e.data?.zoneEnds) continue;
+    const known = e.data.links.every(({ a, b }) => {
+      if (isBond(a)) return !!b.interface && !isBond(b);
+      if (isBond(b)) return !!a.interface;
+      return true;
+    });
+    for (const id of [e.source, e.target]) {
+      if (!id.startsWith("zone:")) continue;
+      const count = counts.get(id) ?? { links: 0, cables: 0 };
+      count.cables = known && (!count.links || count.cables) ? count.cables + e.data.links.length : 0;
+      count.links++;
+      counts.set(id, count);
+    }
+  }
+  return counts;
+}
+
+/** Draw external cables at the visible frame without changing their real
+ * endpoints. A fold keeps its card, but each link to it can be followed. */
+export function zoneEdges(edges: JoinEdge[], hidden: ReadonlyMap<string, string>, names: ReadonlyMap<string, string>,
+  square = false, traced?: string): JoinEdge[] {
+  if (!hidden.size && !traced) return edges;
+  const lanes = new Map<string, LinkEdge[]>();
+  const result: JoinEdge[] = [];
+  const add = (edge: LinkEdge, source: string, target: string) => {
+    const data = edge.data!;
+    const link = data.links[0]!;
+    const ends: [string, string] = [names.get(link.a.device_id) ?? link.a.device_id, names.get(link.b.device_id) ?? link.b.device_id];
+    const ariaLabel = edge.ariaLabel ?? t("Cable between {a} and {b}", { a: ends[0], b: ends[1] });
+    const shown: LinkEdge = { ...edge, source, target, ariaLabel, data: { ...data, zoneEnds: ends } };
+    result.push(shown);
+    const key = JSON.stringify([source, target].sort());
+    const group = lanes.get(key) ?? [];
+    group.push(shown);
+    lanes.set(key, group);
+  };
+  for (const e of edges) {
+    const source = hidden.get(e.source) ?? e.source;
+    const target = hidden.get(e.target) ?? e.target;
+    const crosses = source !== e.source || target !== e.target;
+    if (crosses && source === target) continue;
+    if (e.type === "link" && e.data?.fold && (crosses || traced)) {
+      const cables = buildEdges(e.data.links);
+      if (crosses || cables.some((c) => c.id === traced)) {
+        // foldEdge puts the switch first. buildEdges orients by real ID.
+        const hub = e.data.links[0]!.a.device_id;
+        for (const cable of cables) {
+          const flip = cable.source !== hub;
+          add(cable, flip ? target : source, flip ? source : target);
+        }
+        continue;
+      }
+    }
+    if (!crosses) result.push(e);
+    else if (e.type === "link") add(e, source, target);
+    else result.push({ ...e, source, target });
+  }
+  for (const group of lanes.values()) {
+    // Straight cables offset along their normal, square ones in map coordinates.
+    // A square run beside a card aims 30px below its top, leaving 22px above.
+    const span = Math.min(square ? 72 : 80, (group.length - 1) * 20);
+    const gap = span / Math.max(1, group.length - 1);
+    const first = square ? -Math.min(20, span / 2) : -span / 2;
+    group.forEach((e, i) => {
+      e.data!.offset = (square || e.source < e.target ? 1 : -1) * (first + i * gap);
+    });
+  }
+  return result;
 }

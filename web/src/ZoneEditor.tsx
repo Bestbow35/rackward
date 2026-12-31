@@ -3,7 +3,7 @@ import type { MapZone, TopoNode } from "./api";
 import { t, tn } from "./i18n";
 import { Icon } from "./Icons";
 import { KindIcon } from "./KindIcon";
-import { ancestors, zoneTree } from "./mapZones";
+import { ancestors, zonePath, zoneTree } from "./mapZones";
 import "./zoneEditor.css";
 
 const colors = {
@@ -37,7 +37,7 @@ export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }:
   const title = removing ? t("Remove {zone}?", { zone: draft.name }) : original ? t("Edit zone") : t("Create zone");
   const parents = useMemo(() => zones.flatMap((z) => {
     const path = [z, ...ancestors(zones, z.id)];
-    return path.some((p) => p.id === draft.id) ? [] : [{ ...z, path: path.reverse().map((p) => p.name).join(" › ") }];
+    return path.some((p) => p.id === draft.id) ? [] : [{ ...z, path: zonePath(zones, z) }];
   }), [zones, draft.id]);
   const owner = useMemo(() => zoneTree(zones).owner, [zones]);
   const selected = new Set(zone.members.filter((id) => !owner.get(id)?.locked));
@@ -141,6 +141,7 @@ export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }:
             <details className="small zone-help">
               <summary>{t("How to arrange zones")}</summary>
               <ul>
+                <li>{t("Select the zone name on the map to collapse or expand it. Select a cable leaving a collapsed zone to see both ends. Choose Previous view to return.")}</li>
                 <li>{t("Drag the grip beside the name to move a zone and its contents. Drag the bottom-right corner to resize it.")}</li>
                 <li>{t("Lock a zone to keep it in place. Unlock it before editing it or moving its devices.")}</li>
                 <li>{t("Removing a zone moves its contents up one level. Choose Undo on the map to reverse the last change.")}</li>

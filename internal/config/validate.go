@@ -592,6 +592,34 @@ func (c *Config) validateCollectors(v *validator) {
 			v.required(p+".password", x.Password)
 		}
 	}
+	for i, x := range c.Collectors.ILO {
+		p := fmt.Sprintf("collectors.ilo[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".username", x.Username)
+			v.required(p+".password", x.Password)
+		}
+	}
+	for i, x := range c.Collectors.MSA {
+		p := fmt.Sprintf("collectors.msa[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".username", x.Username)
+			v.required(p+".password", x.Password)
+		}
+	}
+	for i, x := range c.Collectors.Storwize {
+		p := fmt.Sprintf("collectors.storwize[%d]", i)
+		checkName(p, x.Name)
+		if x.Enabled {
+			v.required(p+".target", x.Target)
+			v.required(p+".username", x.Username)
+			v.required(p+".password", x.Password)
+			if k := strings.TrimSpace(x.HostKey); k != "" && !strings.HasPrefix(k, "SHA256:") {
+				v.bad(p+".host_key", "must start with SHA256: (leave it empty and test: the message shows the system's)")
+			}
+		}
+	}
 	for i, x := range c.Collectors.SNMP {
 		p := fmt.Sprintf("collectors.snmp[%d]", i)
 		checkName(p, x.Name)

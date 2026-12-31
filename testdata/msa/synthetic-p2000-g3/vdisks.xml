@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RESPONSE VERSION="L100">
+<OBJECT basetype="virtual-disks" name="virtual-disks" oid="1" format="pairs">
+  <PROPERTY name="name" type="string" size="16" draw="true" sort="nosort" display-name="name">vd01</PROPERTY>
+  <PROPERTY name="size" type="string" size="16" draw="true" sort="nosort" display-name="size">899.9GB</PROPERTY>
+  <PROPERTY name="size-numeric" type="string" size="16" draw="true" sort="nosort" display-name="size-numeric">1757812500</PROPERTY>
+  <PROPERTY name="freespace" type="string" size="16" draw="true" sort="nosort" display-name="freespace">0B</PROPERTY>
+  <PROPERTY name="freespace-numeric" type="string" size="16" draw="true" sort="nosort" display-name="freespace-numeric">0</PROPERTY>
+  <PROPERTY name="raidtype" type="string" size="16" draw="true" sort="nosort" display-name="raidtype">RAID5</PROPERTY>
+  <PROPERTY name="status" type="string" size="16" draw="true" sort="nosort" display-name="status">FTOL</PROPERTY>
+  <PROPERTY name="diskcount" type="string" size="16" draw="true" sort="nosort" display-name="diskcount">4</PROPERTY>
+  <PROPERTY name="serial-number" type="string" size="16" draw="true" sort="nosort" display-name="serial-number">synth-vd01</PROPERTY>
+  <PROPERTY name="current-job" type="string" size="16" draw="true" sort="nosort" display-name="current-job"></PROPERTY>
+  <PROPERTY name="current-job-completion" type="string" size="16" draw="true" sort="nosort" display-name="current-job-completion"></PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">OK</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">0</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason"></PROPERTY>
+</OBJECT>
+<OBJECT basetype="virtual-disks" name="virtual-disks" oid="2" format="pairs">
+  <PROPERTY name="name" type="string" size="16" draw="true" sort="nosort" display-name="name">vd02</PROPERTY>
+  <PROPERTY name="size-numeric" type="string" size="16" draw="true" sort="nosort" display-name="size-numeric">1171875000</PROPERTY>
+  <PROPERTY name="freespace-numeric" type="string" size="16" draw="true" sort="nosort" display-name="freespace-numeric">390625000</PROPERTY>
+  <PROPERTY name="raidtype" type="string" size="16" draw="true" sort="nosort" display-name="raidtype">RAID1</PROPERTY>
+  <PROPERTY name="status" type="string" size="16" draw="true" sort="nosort" display-name="status">CRIT</PROPERTY>
+  <PROPERTY name="serial-number" type="string" size="16" draw="true" sort="nosort" display-name="serial-number">synth-vd02</PROPERTY>
+  <PROPERTY name="current-job" type="string" size="16" draw="true" sort="nosort" display-name="current-job">RCON</PROPERTY>
+  <PROPERTY name="current-job-completion" type="string" size="16" draw="true" sort="nosort" display-name="current-job-completion">45%</PROPERTY>
+  <PROPERTY name="health" type="string" size="16" draw="true" sort="nosort" display-name="health">Degraded</PROPERTY>
+  <PROPERTY name="health-numeric" type="string" size="16" draw="true" sort="nosort" display-name="health-numeric">1</PROPERTY>
+  <PROPERTY name="health-reason" type="string" size="16" draw="true" sort="nosort" display-name="health-reason">The virtual disk is not fault tolerant.</PROPERTY>
+</OBJECT>
+<OBJECT basetype="status" name="status" oid="99">
+  <PROPERTY name="response-type">Success</PROPERTY>
+  <PROPERTY name="response">Command completed successfully.</PROPERTY>
+  <PROPERTY name="return-code">0</PROPERTY>
+</OBJECT>
+</RESPONSE>

@@ -12,6 +12,8 @@ import type { Tone } from "./mapLens";
 import type { Fold } from "./fold";
 
 export interface LinkEdgeData extends Record<string, unknown> {
+  /** Actual endpoint names when one or both ends are hidden by a zone. */
+  zoneEnds?: [string, string];
   links: TopoLink[];
   source: LinkSource; // the weakest evidence among members sets the style
   down: boolean; // every member is down
@@ -90,10 +92,41 @@ export function usbEdges(attached: AttachedLink[]): UsbEdge[] {
 
 const strength: Record<LinkSource, number> = { manual: 4, lldp: 3, lacp: 2, fdb: 1 };
 
-function endKey(e: End, other: End): string {
-  if (e.bond) return `bond:${e.bond}`;
-  if (other.bond) return e.interface ? `bondpeer` : "";
-  return e.interface;
+/** A trunk itself, as distinct from one of its identified member ports. */
+export function isBond(e: End): boolean {
+  return !!e.is_bond || !!e.ports?.length;
+}
+const bondOf = (e: End) => isBond(e) ? e.interface : e.bond;
+
+/** Display the pairs the report actually identifies. LLDP can name a whole
+ * aggregate at one end (0185). Neither a LACP partner nor a MAC table
+ * establishes the wiring of a bond. List those members independently. */
+export function cablePorts(links: TopoLink[]) {
+  const pairs: TopoLink[] = [];
+  const unpaired: TopoLink[] = [];
+  const bonded = links.some((l) => bondOf(l.a) || bondOf(l.b) || l.source === "lacp");
+  for (const l of links) {
+    const known = (side: "a" | "b") => {
+      const end = l[side];
+      return end.interface && !isBond(end) && !links.some((other) => other !== l && other[side].interface === end.interface);
+    };
+    const direct = l.source === "lldp" || l.source === "manual";
+    if (bonded && (!direct || !known("a") || !known("b"))) unpaired.push(l);
+    else pairs.push(l);
+  }
+  const side = (key: "a" | "b") => {
+    const bond = links.map((l) => l[key]).find((e) => bondOf(e));
+    const members = new Map<string, { label: string; down: boolean }>();
+    for (const l of unpaired) {
+      const e = l[key];
+      // Candidates belong to the trunk as a whole. A failed cable says
+      // nothing about which of these ports is down.
+      if (e.ports?.length) members.set(e.interface, { label: e.ports.join(` ${t("or")} `), down: false });
+      else if (!isBond(e) && e.interface) members.set(e.interface, { label: portText(e), down: l.status === "down" });
+    }
+    return { bond: bond && (isBond(bond) ? bond.label || bond.interface : bond.bond), members: [...members.values()] };
+  };
+  return { pairs, unknown: unpaired.length > 0, a: side("a"), b: side("b") };
 }
 
 const FEW = 3; // more ports than this say less than the bond's name
@@ -134,11 +167,24 @@ export function foldEdge(f: Fold, links: TopoLink[]): LinkEdge {
 export function buildEdges(links: TopoLink[]): LinkEdge[] {
   // Orient every link the same way per device pair (lower id = source).
   const oriented = links.map((l) => (l.a.device_id <= l.b.device_id ? l : { ...l, a: l.b, b: l.a }));
+  // A member can be missing its peer while another reports the far bond.
+  // Reuse a unique group key only. Never fill in either end of the cable.
+  const peer = new Map<string, string | null>();
+  const side = (e: End, other: End) => `${e.device_id}|${other.device_id}|${bondOf(e)}`;
+  for (const { a, b } of oriented) {
+    if (!bondOf(a) || !bondOf(b)) continue;
+    for (const [here, far] of [[a, b], [b, a]] as const) {
+      const key = side(here, far);
+      const name = bondOf(far)!;
+      peer.set(key, peer.has(key) && peer.get(key) !== name ? null : name);
+    }
+  }
   const groups = new Map<string, TopoLink[]>();
   for (const l of oriented) {
-    const bonded = !!(l.a.bond || l.b.bond);
-    const key = bonded
-      ? `${l.a.device_id}|${l.b.device_id}|${endKey(l.a, l.b)}|${endKey(l.b, l.a)}`
+    const a = bondOf(l.a) || (bondOf(l.b) && peer.get(side(l.b, l.a)));
+    const b = bondOf(l.b) || (bondOf(l.a) && peer.get(side(l.a, l.b)));
+    const key = a || b
+      ? `${l.a.device_id}|${l.b.device_id}|bond:${a ?? ""}|bond:${b ?? ""}`
       : `${l.a.device_id}|${l.b.device_id}|link:${l.id}`;
     const g = groups.get(key);
     if (g) g.push(l);

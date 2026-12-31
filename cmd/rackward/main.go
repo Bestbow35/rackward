@@ -707,7 +707,7 @@ func countPowerSources(ctx context.Context, list func(context.Context) ([]collec
 	n := 0
 	for _, c := range cs {
 		switch c.Kind() {
-		case "nut", "smartplug", "redfish", "snmp":
+		case "nut", "smartplug", "redfish", "ilo", "storwize", "snmp":
 			n++
 		}
 	}

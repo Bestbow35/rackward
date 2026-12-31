@@ -69,6 +69,11 @@ export function inRack(a: End, b: End, bay: Box, lane: number): string {
     const sag = (10 + Math.min(26, Math.abs(dx) * 0.12)) * (a.edge ? -1 : 1); // above a box's top ports
     return `M${a.p.x},${a.p.y} C${a.p.x},${a.p.y + sag} ${b.p.x},${b.p.y + sag} ${b.p.x},${b.p.y}`;
   }
+  // Two things side by side on a DIN rail: down, along under both, and up.
+  if (a.edge === "bottom" && b.edge === "bottom" && a.box.t < b.box.b && b.box.t < a.box.b) {
+    const y = Math.max(a.box.b, b.box.b) + STUB + Math.abs(lane);
+    return ortho([a.p, { x: a.p.x, y }, { x: b.p.x, y }, b.p]);
+  }
   if (!a.edge && !b.edge && !a.rear && !b.rear && Math.abs(dy) < 75 && Math.abs(dx) < 150) {
     const s = Math.sign(dy) || 1;
     const k = Math.min(24, Math.abs(dy) / 2 + 8);

@@ -2,6 +2,7 @@
 // each with its height and how to draw its front. Looks are approximations
 // drawn from the item's type, port and bay counts; nothing is a photo.
 // A preset is only the UI's drawing hint: the server stores its slug.
+import { tr } from "./i18n";
 import type { RackItemKind } from "./api";
 
 export type Style =
@@ -21,7 +22,7 @@ export type Look =
   | { t: "kvm" }
   | { t: "console" } // folding LCD keyboard drawer
   | { t: "monitor" } // fixed rack-mount screen
-  | { t: "shelf"; holds?: "minipc" | "pi" | "desktop" }
+  | { t: "shelf"; holds?: "minipc" | "pi" | "desktop" | "din" }
   | { t: "pi" } // Raspberry Pi mount
   | { t: "brush" }
   | { t: "dring" }
@@ -34,14 +35,14 @@ export type Look =
 export type Category = "servers" | "storage" | "network" | "cabling" | "power" | "console" | "other" | "mini";
 
 export const categories: { id: Category; label: string }[] = [
-  { id: "servers", label: "Servers" },
-  { id: "storage", label: "Storage" },
-  { id: "network", label: "Network" },
-  { id: "cabling", label: "Patch & cabling" },
-  { id: "power", label: "Power" },
-  { id: "console", label: "KVM & console" },
-  { id: "other", label: "Shelves & other" },
-  { id: "mini", label: "Mini rack (10″)" },
+  { id: "servers", label: tr("Servers") },
+  { id: "storage", label: tr("Storage") },
+  { id: "network", label: tr("Network") },
+  { id: "cabling", label: tr("Patch & cabling") },
+  { id: "power", label: tr("Power") },
+  { id: "console", label: tr("KVM & console") },
+  { id: "other", label: tr("Shelves & other") },
+  { id: "mini", label: tr("Mini rack (10″)") },
 ];
 
 export interface Preset {
@@ -100,12 +101,12 @@ export const presets: Preset[] = [
   srv("sm-4u-24", "Supermicro", "4U, 24× 3.5″ (CSE-846)", 4, 24, "lff", "supermicro", /CSE-?846/i),
   srv("sm-4u-36", "Supermicro", "4U, 36× 3.5″ front (CSE-847)", 4, 24, "lff", "supermicro", /CSE-?847/i),
   { id: "sm-e300", vendor: "Supermicro", name: "SuperServer E300 (mini)", category: "servers", kind: "computer", height: 1, look: { t: "minipc" }, match: /E300/i },
-  srv("generic-server-1u", "", "Server, 1U (4× 3.5″)", 1, 4, "lff", "generic"),
-  srv("generic-server-2u", "", "Server, 2U (8× 3.5″)", 2, 8, "lff", "generic"),
-  srv("generic-server-2u-sff", "", "Server, 2U (24× 2.5″)", 2, 24, "sff", "generic"),
-  { id: "rackpc-4u", name: "Rackmount PC case, 4U (Rosewill, Sliger…)", category: "servers", kind: "server", height: 4, look: { t: "pc", style: "generic" } },
-  { id: "rackpc-3u", name: "Rackmount PC case, 3U", category: "servers", kind: "server", height: 3, look: { t: "pc", style: "generic" } },
-  { id: "rackpc-2u", name: "Rackmount PC case, 2U", category: "servers", kind: "server", height: 2, look: { t: "pc", style: "generic" } },
+  srv("generic-server-1u", "", tr("Server, 1U (4× 3.5″)"), 1, 4, "lff", "generic"),
+  srv("generic-server-2u", "", tr("Server, 2U (8× 3.5″)"), 2, 8, "lff", "generic"),
+  srv("generic-server-2u-sff", "", tr("Server, 2U (24× 2.5″)"), 2, 24, "sff", "generic"),
+  { id: "rackpc-4u", name: tr("Rackmount PC case, 4U (Rosewill, Sliger…)"), category: "servers", kind: "server", height: 4, look: { t: "pc", style: "generic" } },
+  { id: "rackpc-3u", name: tr("Rackmount PC case, 3U"), category: "servers", kind: "server", height: 3, look: { t: "pc", style: "generic" } },
+  { id: "rackpc-2u", name: tr("Rackmount PC case, 2U"), category: "servers", kind: "server", height: 2, look: { t: "pc", style: "generic" } },
 
   // --- storage ---
   { id: "syno-rs822", vendor: "Synology", name: "RackStation RS822+ (4 bays)", category: "storage", kind: "storage", height: 1, look: { t: "server", bays: 4, bay: "lff", style: "synology" }, match: /\bRS8\d\d/i },
@@ -117,9 +118,9 @@ export const presets: Preset[] = [
   { id: "dell-md1200", vendor: "Dell", name: "PowerVault MD1200 (12× 3.5″)", category: "storage", kind: "storage", height: 2, look: { t: "server", bays: 12, bay: "lff", style: "dell" }, match: /MD1200/i },
   { id: "dell-md1220", vendor: "Dell", name: "PowerVault MD1220 (24× 2.5″)", category: "storage", kind: "storage", height: 2, look: { t: "server", bays: 24, bay: "sff", style: "dell" }, match: /MD1220/i },
   { id: "unifi-unvr", vendor: "Ubiquiti", name: "UniFi NVR (4 bays)", category: "storage", kind: "storage", height: 1, look: { t: "server", bays: 4, bay: "lff", style: "unifi" }, match: /UNVR/i },
-  { id: "generic-nas-1u", name: "NAS / JBOD, 1U (4 bays)", category: "storage", kind: "storage", height: 1, look: { t: "server", bays: 4, bay: "lff", style: "generic" } },
-  { id: "generic-nas-2u", name: "NAS / JBOD, 2U (12 bays)", category: "storage", kind: "storage", height: 2, look: { t: "server", bays: 12, bay: "lff", style: "generic" } },
-  { id: "generic-nas-4u", name: "NAS / JBOD, 4U (24 bays)", category: "storage", kind: "storage", height: 4, look: { t: "server", bays: 24, bay: "lff", style: "generic" } },
+  { id: "generic-nas-1u", name: tr("NAS / JBOD, 1U (4 bays)"), category: "storage", kind: "storage", height: 1, look: { t: "server", bays: 4, bay: "lff", style: "generic" } },
+  { id: "generic-nas-2u", name: tr("NAS / JBOD, 2U (12 bays)"), category: "storage", kind: "storage", height: 2, look: { t: "server", bays: 12, bay: "lff", style: "generic" } },
+  { id: "generic-nas-4u", name: tr("NAS / JBOD, 4U (24 bays)"), category: "storage", kind: "storage", height: 4, look: { t: "server", bays: 24, bay: "lff", style: "generic" } },
 
   // --- network ---
   { id: "unifi-udm-pro", vendor: "Ubiquiti", name: "UniFi Dream Machine Pro / SE", category: "network", kind: "router", height: 1, ports: 8, look: { t: "switch", sfp: 2, style: "unifi", screen: true }, match: /\b(UDM|Dream Machine)(?!.*Max)/i },
@@ -148,24 +149,24 @@ export const presets: Preset[] = [
   sw("tplink-sg3452", "TP-Link", "Omada SG3452 (48 ports)", 48, 4, "tplink", /SG3452/i),
   sw("tplink-sx3008f", "TP-Link", "TL-SX3008F (8× SFP+)", 0, 8, "tplink", /SX3008/i),
   sw("fortinet-1u", "Fortinet", "FortiGate (1U)", 8, 4, "fortinet", /FortiGate/i, { kind: "router" }),
-  sw("generic-firewall", "", "Firewall appliance, 1U (pfSense, OPNsense)", 6, 2, "generic", /pfsense|opnsense|netgate/i, { kind: "router" }),
-  sw("generic-switch-8", "", "Switch, 8 ports", 8, 0, "generic", undefined, { editPorts: [4, 5, 8, 10, 16] }),
-  sw("generic-switch-16", "", "Switch, 16 ports", 16, 2, "generic", undefined, { editPorts: [8, 16, 24] }),
-  sw("generic-switch-24", "", "Switch, 24 ports", 24, 4, "generic", undefined, { editPorts: [16, 24, 28, 48] }),
-  sw("generic-switch-48", "", "Switch, 48 ports", 48, 4, "generic", undefined, { editPorts: [24, 48, 52] }),
-  sw("generic-sfp-switch", "", "Switch, SFP+ only", 0, 16, "generic"),
-  { id: "generic-router", name: "Router / gateway, 1U", category: "network", kind: "router", height: 1, ports: 8, look: { t: "switch", sfp: 2, style: "generic", screen: true } },
-  { id: "modem-shelf", name: "Modem / ONT on a shelf", category: "network", kind: "other", height: 1, look: { t: "shelf", holds: "minipc" } },
+  sw("generic-firewall", "", tr("Firewall appliance, 1U (pfSense, OPNsense)"), 6, 2, "generic", /pfsense|opnsense|netgate/i, { kind: "router" }),
+  sw("generic-switch-8", "", tr("Switch, 8 ports"), 8, 0, "generic", undefined, { editPorts: [4, 5, 8, 10, 16] }),
+  sw("generic-switch-16", "", tr("Switch, 16 ports"), 16, 2, "generic", undefined, { editPorts: [8, 16, 24] }),
+  sw("generic-switch-24", "", tr("Switch, 24 ports"), 24, 4, "generic", undefined, { editPorts: [16, 24, 28, 48] }),
+  sw("generic-switch-48", "", tr("Switch, 48 ports"), 48, 4, "generic", undefined, { editPorts: [24, 48, 52] }),
+  sw("generic-sfp-switch", "", tr("Switch, SFP+ only"), 0, 16, "generic"),
+  { id: "generic-router", name: tr("Router / gateway, 1U"), category: "network", kind: "router", height: 1, ports: 8, look: { t: "switch", sfp: 2, style: "generic", screen: true } },
+  { id: "modem-shelf", name: tr("Modem / ONT on a shelf"), category: "network", kind: "other", height: 1, look: { t: "shelf", holds: "minipc" } },
 
   // --- patch & cabling ---
-  { id: "patch-24", name: "Patch panel, 24 ports", category: "cabling", kind: "patch", height: 1, width: 0, ports: 24, editPorts: [12, 16, 24, 32, 48], look: { t: "patch" } },
-  { id: "patch-48-1u", name: "Patch panel, 48 ports (1U high density)", category: "cabling", kind: "patch", height: 1, ports: 48, editPorts: [24, 48], look: { t: "patch" } },
-  { id: "patch-48-2u", name: "Patch panel, 48 ports (2U)", category: "cabling", kind: "patch", height: 2, ports: 48, editPorts: [24, 48, 64, 72, 96], look: { t: "patch" } },
-  { id: "patch-keystone-24", name: "Keystone panel, 24 slots", category: "cabling", kind: "patch", height: 1, ports: 24, editPorts: [12, 16, 24, 48], look: { t: "patch" } },
-  { id: "patch-fiber-24", name: "Fiber patch panel (LC)", category: "cabling", kind: "patch", height: 1, ports: 24, editPorts: [12, 24, 48], look: { t: "patch", fiber: true } },
-  { id: "brush-1u", name: "Brush panel (cable pass-through)", category: "cabling", kind: "cable", height: 1, width: 0, look: { t: "brush" } },
-  { id: "dring-1u", name: "Cable manager, D-rings, 1U", category: "cabling", kind: "cable", height: 1, width: 0, look: { t: "dring" } },
-  { id: "dring-2u", name: "Cable manager, D-rings, 2U", category: "cabling", kind: "cable", height: 2, look: { t: "dring" } },
+  { id: "patch-24", name: tr("Patch panel, 24 ports"), category: "cabling", kind: "patch", height: 1, width: 0, ports: 24, editPorts: [12, 16, 24, 32, 48], look: { t: "patch" } },
+  { id: "patch-48-1u", name: tr("Patch panel, 48 ports (1U high density)"), category: "cabling", kind: "patch", height: 1, ports: 48, editPorts: [24, 48], look: { t: "patch" } },
+  { id: "patch-48-2u", name: tr("Patch panel, 48 ports (2U)"), category: "cabling", kind: "patch", height: 2, ports: 48, editPorts: [24, 48, 64, 72, 96], look: { t: "patch" } },
+  { id: "patch-keystone-24", name: tr("Keystone panel, 24 slots"), category: "cabling", kind: "patch", height: 1, ports: 24, editPorts: [12, 16, 24, 48], look: { t: "patch" } },
+  { id: "patch-fiber-24", name: tr("Fiber patch panel (LC)"), category: "cabling", kind: "patch", height: 1, ports: 24, editPorts: [12, 24, 48], look: { t: "patch", fiber: true } },
+  { id: "brush-1u", name: tr("Brush panel (cable pass-through)"), category: "cabling", kind: "cable", height: 1, width: 0, look: { t: "brush" } },
+  { id: "dring-1u", name: tr("Cable manager, D-rings, 1U"), category: "cabling", kind: "cable", height: 1, width: 0, look: { t: "dring" } },
+  { id: "dring-2u", name: tr("Cable manager, D-rings, 2U"), category: "cabling", kind: "cable", height: 2, look: { t: "dring" } },
 
   // --- power ---
   { id: "apc-smt1500rm2u", vendor: "APC", name: "Smart-UPS SMT1500RM2U", category: "power", kind: "ups", height: 2, look: { t: "ups", style: "apc" }, match: /SMT1500RM/i },
@@ -180,57 +181,60 @@ export const presets: Preset[] = [
   { id: "eaton-5px", vendor: "Eaton", name: "5PX 1500/2200, 2U", category: "power", kind: "ups", height: 2, look: { t: "ups", style: "eaton" }, match: /\b5PX\b/i },
   { id: "eaton-5px-ebm", vendor: "Eaton", name: "5PX EBM expansion battery, 2U", category: "power", kind: "battery", height: 2, look: { t: "battery", style: "eaton" } },
   { id: "tripplite-ups-2u", vendor: "Tripp Lite", name: "SmartPro UPS, 2U", category: "power", kind: "ups", height: 2, look: { t: "ups", style: "tripplite" }, match: /SMART\d{3,4}/i },
-  { id: "generic-ups-1u", name: "UPS, 1U", category: "power", kind: "ups", height: 1, look: { t: "ups", style: "generic" } },
-  { id: "generic-ups-2u", name: "UPS, 2U", category: "power", kind: "ups", height: 2, look: { t: "ups", style: "generic" } },
-  { id: "generic-ups-3u", name: "UPS, 3U", category: "power", kind: "ups", height: 3, look: { t: "ups", style: "generic" } },
-  { id: "generic-ebm-1u", name: "Expansion battery pack, 1U", category: "power", kind: "battery", height: 1, look: { t: "battery", style: "generic" } },
-  { id: "generic-ebm-2u", name: "Expansion battery pack, 2U", category: "power", kind: "battery", height: 2, look: { t: "battery", style: "generic" } },
-  { id: "generic-ebm-3u", name: "Expansion battery pack, 3U", category: "power", kind: "battery", height: 3, look: { t: "battery", style: "generic" } },
+  { id: "generic-ups-1u", name: tr("UPS, 1U"), category: "power", kind: "ups", height: 1, look: { t: "ups", style: "generic" } },
+  { id: "generic-ups-2u", name: tr("UPS, 2U"), category: "power", kind: "ups", height: 2, look: { t: "ups", style: "generic" } },
+  { id: "generic-ups-3u", name: tr("UPS, 3U"), category: "power", kind: "ups", height: 3, look: { t: "ups", style: "generic" } },
+  { id: "generic-ebm-1u", name: tr("Expansion battery pack, 1U"), category: "power", kind: "battery", height: 1, look: { t: "battery", style: "generic" } },
+  { id: "generic-ebm-2u", name: tr("Expansion battery pack, 2U"), category: "power", kind: "battery", height: 2, look: { t: "battery", style: "generic" } },
+  { id: "generic-ebm-3u", name: tr("Expansion battery pack, 3U"), category: "power", kind: "battery", height: 3, look: { t: "battery", style: "generic" } },
   { id: "apc-ap7900", vendor: "APC", name: "Switched PDU AP7900 (8 outlets)", category: "power", kind: "pdu", height: 1, ports: 8, editPorts: [8, 16], look: { t: "pdu", style: "apc" }, match: /AP79\d\d/i },
   { id: "cp-cps1215", vendor: "CyberPower", name: "Power strip CPS1215RMS (12 outlets)", category: "power", kind: "pdu", height: 1, ports: 12, look: { t: "pdu", style: "cyberpower" } },
-  { id: "generic-pdu", name: "PDU / power strip", category: "power", kind: "pdu", height: 1, width: 0, ports: 8, editPorts: [4, 6, 8, 10, 12, 16], look: { t: "pdu", style: "generic" } },
+  { id: "generic-pdu", name: tr("PDU / power strip"), category: "power", kind: "pdu", height: 1, width: 0, ports: 8, editPorts: [4, 6, 8, 10, 12, 16], look: { t: "pdu", style: "generic" } },
 
   // --- KVM & console ---
-  { id: "kvm-8", name: "KVM switch, 8 ports", category: "console", kind: "kvm", height: 1, ports: 8, editPorts: [2, 4, 8, 16, 32], look: { t: "kvm" } },
-  { id: "kvm-16", name: "KVM switch, 16 ports", category: "console", kind: "kvm", height: 1, ports: 16, editPorts: [8, 16, 32], look: { t: "kvm" } },
-  { id: "console-drawer", name: "LCD console drawer (rack monitor + keyboard), 1U", category: "console", kind: "console", height: 1, look: { t: "console" } },
-  { id: "console-drawer-kvm", name: "LCD console drawer with 8-port KVM, 1U", category: "console", kind: "console", height: 1, ports: 8, look: { t: "console" } },
-  { id: "rack-monitor", name: "Rack-mount monitor panel (17″–19″)", category: "console", kind: "console", height: 8, look: { t: "monitor" } },
-  { id: "keyboard-tray", name: "Keyboard tray, 1U", category: "console", kind: "shelf", height: 1, look: { t: "drawer" } },
+  { id: "kvm-8", name: tr("KVM switch, 8 ports"), category: "console", kind: "kvm", height: 1, ports: 8, editPorts: [2, 4, 8, 16, 32], look: { t: "kvm" } },
+  { id: "kvm-16", name: tr("KVM switch, 16 ports"), category: "console", kind: "kvm", height: 1, ports: 16, editPorts: [8, 16, 32], look: { t: "kvm" } },
+  { id: "console-drawer", name: tr("LCD console drawer (rack monitor + keyboard), 1U"), category: "console", kind: "console", height: 1, look: { t: "console" } },
+  { id: "console-drawer-kvm", name: tr("LCD console drawer with 8-port KVM, 1U"), category: "console", kind: "console", height: 1, ports: 8, look: { t: "console" } },
+  { id: "rack-monitor", name: tr("Rack-mount monitor panel (17″–19″)"), category: "console", kind: "console", height: 8, look: { t: "monitor" } },
+  { id: "keyboard-tray", name: tr("Keyboard tray, 1U"), category: "console", kind: "shelf", height: 1, look: { t: "drawer" } },
 
   // --- shelves & other ---
-  { id: "shelf-1u", name: "Shelf, 1U", category: "other", kind: "shelf", height: 1, width: 0, look: { t: "shelf" } },
-  { id: "shelf-2u", name: "Shelf, 2U (vented)", category: "other", kind: "shelf", height: 2, width: 0, look: { t: "shelf" } },
-  { id: "shelf-minipc", name: "Shelf with mini PCs (Tiny, NUC, Mac mini)", category: "other", kind: "computer", height: 2, width: 0, look: { t: "shelf", holds: "minipc" } },
-  { id: "shelf-desktop", name: "Shelf with a desktop / small NAS", category: "other", kind: "computer", height: 3, look: { t: "shelf", holds: "desktop" } },
-  { id: "pi-mount-1u", name: "Raspberry Pi mount, 1U", category: "other", kind: "computer", height: 1, width: 0, ports: 4, editPorts: [2, 3, 4, 6, 8, 10, 12], look: { t: "pi" } },
-  { id: "drawer-2u", name: "Rack drawer, 2U", category: "other", kind: "shelf", height: 2, look: { t: "drawer" } },
-  { id: "fan-1u", name: "Fan panel, 1U", category: "other", kind: "fan", height: 1, width: 0, look: { t: "fan", fans: 4 } },
-  { id: "blank-1u", name: "Blank panel, 1U", category: "other", kind: "blank", height: 1, width: 0, look: { t: "blank" } },
-  { id: "blank-2u", name: "Blank panel, 2U", category: "other", kind: "blank", height: 2, width: 0, look: { t: "blank" } },
-  { id: "vent-1u", name: "Vented blank, 1U", category: "other", kind: "blank", height: 1, width: 0, look: { t: "blank", vented: true } },
-  { id: "generic-1u", name: "Other device, 1U", category: "other", kind: "other", height: 1, width: 0, look: { t: "generic" } },
-  { id: "generic-2u", name: "Other device, 2U", category: "other", kind: "other", height: 2, width: 0, look: { t: "generic" } },
+  { id: "shelf-1u", name: tr("Shelf, 1U"), category: "other", kind: "shelf", height: 1, width: 0, look: { t: "shelf" } },
+  { id: "shelf-2u", name: tr("Shelf, 2U (vented)"), category: "other", kind: "shelf", height: 2, width: 0, look: { t: "shelf" } },
+  { id: "shelf-minipc", name: tr("Shelf with mini PCs (Tiny, NUC, Mac mini)"), category: "other", kind: "computer", height: 2, width: 0, look: { t: "shelf", holds: "minipc" } },
+  { id: "shelf-desktop", name: tr("Shelf with a desktop / small NAS"), category: "other", kind: "computer", height: 3, look: { t: "shelf", holds: "desktop" } },
+  { id: "pi-mount-1u", name: tr("Raspberry Pi mount, 1U"), category: "other", kind: "computer", height: 1, width: 0, ports: 4, editPorts: [2, 3, 4, 6, 8, 10, 12], look: { t: "pi" } },
+  { id: "drawer-2u", name: tr("Rack drawer, 2U"), category: "other", kind: "shelf", height: 2, look: { t: "drawer" } },
+  { id: "fan-1u", name: tr("Fan panel, 1U"), category: "other", kind: "fan", height: 1, width: 0, look: { t: "fan", fans: 4 } },
+  { id: "blank-1u", name: tr("Blank panel, 1U"), category: "other", kind: "blank", height: 1, width: 0, look: { t: "blank" } },
+  { id: "blank-2u", name: tr("Blank panel, 2U"), category: "other", kind: "blank", height: 2, width: 0, look: { t: "blank" } },
+  { id: "vent-1u", name: tr("Vented blank, 1U"), category: "other", kind: "blank", height: 1, width: 0, look: { t: "blank", vented: true } },
+  { id: "generic-1u", name: tr("Other device, 1U"), category: "other", kind: "other", height: 1, width: 0, look: { t: "generic" } },
+  { id: "generic-2u", name: tr("Other device, 2U"), category: "other", kind: "other", height: 2, width: 0, look: { t: "generic" } },
 
   // --- mini rack (10") ---
-  { id: "mini-patch-12", name: "10″ patch panel, 12 ports", category: "mini", kind: "patch", height: 1, width: 10, ports: 12, editPorts: [6, 8, 12], look: { t: "patch" } },
-  { id: "mini-shelf", name: "10″ shelf", category: "mini", kind: "shelf", height: 1, width: 10, look: { t: "shelf" } },
-  { id: "mini-shelf-minipc", name: "10″ shelf with a mini PC (Beelink, NUC, Tiny)", category: "mini", kind: "computer", height: 2, width: 10, look: { t: "shelf", holds: "minipc" } },
-  { id: "mini-minipc", name: "10″ mini PC mount, 1U", category: "mini", kind: "computer", height: 1, width: 10, look: { t: "minipc" } },
-  { id: "mini-pi-4", name: "10″ Raspberry Pi mount (4 Pis)", category: "mini", kind: "computer", height: 1, width: 10, ports: 4, editPorts: [1, 2, 3, 4], look: { t: "pi" } },
-  { id: "mini-switch-8", name: "10″ switch, 8 ports", category: "mini", kind: "switch", height: 1, width: 10, ports: 8, editPorts: [5, 8, 10], look: { t: "switch", sfp: 0, style: "generic" } },
-  { id: "mini-switch-8-sfp", name: "10″ switch, 8 ports + 2 SFP+", category: "mini", kind: "switch", height: 1, width: 10, ports: 8, look: { t: "switch", sfp: 2, style: "generic" } },
+  { id: "mini-patch-12", name: tr("10″ patch panel, 12 ports"), category: "mini", kind: "patch", height: 1, width: 10, ports: 12, editPorts: [6, 8, 12], look: { t: "patch" } },
+  { id: "mini-shelf", name: tr("10″ shelf"), category: "mini", kind: "shelf", height: 1, width: 10, look: { t: "shelf" } },
+  { id: "mini-shelf-minipc", name: tr("10″ shelf with a mini PC (Beelink, NUC, Tiny)"), category: "mini", kind: "computer", height: 2, width: 10, look: { t: "shelf", holds: "minipc" } },
+  { id: "mini-minipc", name: tr("10″ mini PC mount, 1U"), category: "mini", kind: "computer", height: 1, width: 10, look: { t: "minipc" } },
+  { id: "mini-pi-4", name: tr("10″ Raspberry Pi mount (4 Pis)"), category: "mini", kind: "computer", height: 1, width: 10, ports: 4, editPorts: [1, 2, 3, 4], look: { t: "pi" } },
+  { id: "mini-switch-8", name: tr("10″ switch, 8 ports"), category: "mini", kind: "switch", height: 1, width: 10, ports: 8, editPorts: [5, 8, 10], look: { t: "switch", sfp: 0, style: "generic" } },
+  { id: "mini-switch-8-sfp", name: tr("10″ switch, 8 ports + 2 SFP+"), category: "mini", kind: "switch", height: 1, width: 10, ports: 8, look: { t: "switch", sfp: 2, style: "generic" } },
   { id: "mini-crs305", vendor: "MikroTik", name: "CRS305-1G-4S+ (10″ mount)", category: "mini", kind: "switch", height: 1, width: 10, ports: 1, look: { t: "switch", sfp: 4, style: "mikrotik" }, match: /CRS305/i },
-  { id: "mini-router", name: "10″ router / firewall (mini PC)", category: "mini", kind: "router", height: 1, width: 10, ports: 4, look: { t: "switch", sfp: 0, style: "generic" } },
-  { id: "mini-pdu", name: "10″ PDU (4 outlets)", category: "mini", kind: "pdu", height: 1, width: 10, ports: 4, editPorts: [3, 4, 5, 6], look: { t: "pdu", style: "generic" } },
-  { id: "mini-ups", name: "10″ mini UPS / DC UPS", category: "mini", kind: "ups", height: 2, width: 10, look: { t: "ups", style: "generic" } },
-  { id: "mini-brush", name: "10″ brush panel", category: "mini", kind: "cable", height: 1, width: 10, look: { t: "brush" } },
-  { id: "mini-fan", name: "10″ fan panel", category: "mini", kind: "fan", height: 1, width: 10, look: { t: "fan", fans: 2 } },
-  { id: "mini-blank", name: "10″ blank panel", category: "mini", kind: "blank", height: 1, width: 10, look: { t: "blank" } },
-  { id: "mini-nas", name: "10″ NAS (4 bays on a shelf)", category: "mini", kind: "storage", height: 2, width: 10, look: { t: "server", bays: 4, bay: "lff", style: "generic" } },
+  { id: "mini-router", name: tr("10″ router / firewall (mini PC)"), category: "mini", kind: "router", height: 1, width: 10, ports: 4, look: { t: "switch", sfp: 0, style: "generic" } },
+  { id: "mini-pdu", name: tr("10″ PDU (4 outlets)"), category: "mini", kind: "pdu", height: 1, width: 10, ports: 4, editPorts: [3, 4, 5, 6], look: { t: "pdu", style: "generic" } },
+  { id: "mini-ups", name: tr("10″ mini UPS / DC UPS"), category: "mini", kind: "ups", height: 2, width: 10, look: { t: "ups", style: "generic" } },
+  { id: "mini-brush", name: tr("10″ brush panel"), category: "mini", kind: "cable", height: 1, width: 10, look: { t: "brush" } },
+  { id: "mini-fan", name: tr("10″ fan panel"), category: "mini", kind: "fan", height: 1, width: 10, look: { t: "fan", fans: 2 } },
+  { id: "mini-blank", name: tr("10″ blank panel"), category: "mini", kind: "blank", height: 1, width: 10, look: { t: "blank" } },
+  { id: "mini-nas", name: tr("10″ NAS (4 bays on a shelf)"), category: "mini", kind: "storage", height: 2, width: 10, look: { t: "server", bays: 4, bay: "lff", style: "generic" } },
 ];
 
-export const presetById = new Map(presets.map((p) => [p.id, p]));
+/** A rail of a wall with DIN rails (decision 0195): it comes with the wall, so it isn't among the choices. */
+export const dinRail: Preset = { id: "din-rail", name: "DIN rail", category: "other", kind: "shelf", height: 1, width: 0, look: { t: "shelf", holds: "din" } };
+
+export const presetById = new Map([...presets, dinRail].map((p) => [p.id, p]));
 
 /** Fits a rack of this width? */
 export function fitsWidth(p: Preset, width: number): boolean {
@@ -294,20 +298,20 @@ export function kindForDevice(k: string): RackItemKind {
 }
 
 export const kindNames: Record<RackItemKind, string> = {
-  server: "Server",
-  storage: "Storage / NAS",
-  switch: "Switch",
-  router: "Router / firewall",
-  patch: "Patch panel",
-  ups: "UPS",
-  battery: "UPS expansion battery",
-  pdu: "PDU / power strip",
-  kvm: "KVM switch",
-  console: "Console / monitor",
-  shelf: "Shelf",
-  cable: "Cable management",
-  blank: "Blank panel",
-  fan: "Fan panel",
-  computer: "Computer",
-  other: "Other",
+  server: tr("Server"),
+  storage: tr("Storage / NAS"),
+  switch: tr("Switch"),
+  router: tr("Router / firewall"),
+  patch: tr("Patch panel"),
+  ups: tr("UPS"),
+  battery: tr("UPS expansion battery"),
+  pdu: tr("PDU / power strip"),
+  kvm: tr("KVM switch"),
+  console: tr("Console / monitor"),
+  shelf: tr("Shelf"),
+  cable: tr("Cable management"),
+  blank: tr("Blank panel"),
+  fan: tr("Fan panel"),
+  computer: tr("Computer"),
+  other: tr("Other"),
 };

@@ -17,6 +17,8 @@ func TestEveryNASReportsStorage(t *testing.T) {
 		"synology":    {"synology/7.2"},
 		"qnap":        {"qnap/5.2"},
 		"unifi_drive": {"unifi_drive/synthetic-unas"},
+		"msa":         {"msa/synthetic-p2000-g3"},
+		"storwize":    {"storwize/synthetic-v5000"},
 	}
 	for _, k := range Kinds() {
 		if k.Category != "storage" {

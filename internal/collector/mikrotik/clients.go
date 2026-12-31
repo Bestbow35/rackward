@@ -41,9 +41,11 @@ type vlanIface struct {
 // parseClients adds the hosts in the ARP table as clients. Left out: what is on the internet's side, the router's own MACs, and entries
 // that don't say a host is there now. RouterOS 7 keeps an entry long after its host left, so one it hasn't just confirmed counts only
 // when the MAC table, which forgets after minutes, still has it.
-func parseClients(snap *collector.Snapshot, raw collector.Raw, ifs []Iface, bports []BridgePort, hosts []BridgeHost, addrs []Address, router bool) error {
+// wifi are the clients the registration table has (decision 0198): connected for certain, they count without an ARP entry.
+func parseClients(snap *collector.Snapshot, raw collector.Raw, ifs []Iface, bports []BridgePort, hosts []BridgeHost, addrs []Address, router bool,
+	wifi []collector.Seen) error {
 	arp, ok, err := decode[[]ARP](raw, "ip/arp.json", false)
-	if err != nil || !ok {
+	if err != nil || !ok && len(wifi) == 0 {
 		return err
 	}
 	leases, _, err := decode[[]lease](raw, "ip/dhcp-server/lease.json", false)
@@ -110,7 +112,7 @@ func parseClients(snap *collector.Snapshot, raw collector.Raw, ifs []Iface, bpor
 		}
 		seen = append(seen, collector.Seen{MAC: a.MAC, IP: a.Address})
 	}
-	snap.AddClients(own, names, seen)
+	snap.AddClients(own, names, append(seen, wifi...))
 	return nil
 }
 

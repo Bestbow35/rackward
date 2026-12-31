@@ -465,6 +465,7 @@ func seriesItem(v sonarrSeries, roots []string) ArrItem {
 	if v.NextAiring != nil {
 		it.Next = *v.NextAiring
 	}
+	it.ToCome = slices.ContainsFunc(v.Seasons, arrSeason.toCome)
 	return it
 }
 

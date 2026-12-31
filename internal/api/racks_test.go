@@ -152,6 +152,34 @@ func TestMediaBoxAPI(t *testing.T) {
 	}
 }
 
+// DIN rails through the API (decision 0195): made with their rails, a device clipped on one, and where it is said in words.
+func TestDINRailsAPI(t *testing.T) {
+	st, state := labStore(t)
+	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})
+	u := srv.URL
+	if resp, body := do(t, nil, "POST", u+"/api/racks", `{"name": "w", "units": 13, "form": "din"}`); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "1 to 12 rails") {
+		t.Errorf("13 rails: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := do(t, nil, "POST", u+"/api/racks", `{"name": "Plant wall", "units": 2, "form": "din"}`); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("add rails: %d %s", resp.StatusCode, body)
+	}
+	_, body := do(t, nil, "GET", u+"/api/racks", "")
+	got := decode[struct{ Racks []store.Rack }](t, body).Racks
+	if len(got) != 1 || got[0].Form != "din" || len(got[0].Items) != 2 {
+		t.Fatalf("racks: %s", body)
+	}
+	rail := strconv.FormatInt(got[0].Items[1].ID, 10)
+	if resp, body := do(t, nil, "POST", u+"/api/rack-items", `{"kind": "switch", "device_id": "`+state.Devices[0].ID+`", "shelf_id": `+rail+`, "height": 1}`); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("clip on: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := do(t, nil, "DELETE", u+"/api/rack-items/"+rail, ""); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "how many rails") {
+		t.Errorf("remove a rail: %d %s", resp.StatusCode, body)
+	}
+	if _, body = do(t, nil, "GET", u+"/api/devices.csv", ""); !strings.Contains(body, "Plant wall · rail 2") {
+		t.Errorf("export: %s", body)
+	}
+}
+
 // Management controllers over the API: an iDRAC whose server is a rack item
 // (off, not on the network), an iLO whose server is a device; both shown on the
 // map and the device page; a cable re-plugged from "leaves the rack" into the
@@ -185,6 +213,13 @@ func TestBMCAPI(t *testing.T) {
 	}
 	if resp, body := do(t, nil, "PUT", u+"/api/bmcs/"+ilo, `{"host_device_id": "`+host+`"}`); resp.StatusCode != http.StatusOK {
 		t.Fatalf("set ilo: %d %s", resp.StatusCode, body)
+	}
+	// Both controllers belong on their hosts, including the rack-only server.
+	for _, id := range []string{idrac, ilo} {
+		item := `{"rack_id": ` + rack + `, "device_id":"` + id + `","kind":"computer","position":5,"height":1}`
+		if resp, body := do(t, nil, "POST", u+"/api/rack-items", item); resp.StatusCode != http.StatusConflict {
+			t.Errorf("mounted a controller: %d %s", resp.StatusCode, body)
+		}
 	}
 	_, body = do(t, nil, "GET", u+"/api/bmcs", "")
 	if got := decode[struct{ BMCs []store.BMC }](t, body).BMCs; len(got) != 2 {

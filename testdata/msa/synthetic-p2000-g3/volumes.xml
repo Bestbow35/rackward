@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RESPONSE VERSION="L100">
+<OBJECT basetype="volumes" name="volumes" oid="1" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">V1</PROPERTY>
+  <PROPERTY name="virtual-disk-name" type="string" size="16" draw="true" sort="nosort" display-name="virtual-disk-name">vd01</PROPERTY>
+  <PROPERTY name="volume-name" type="string" size="16" draw="true" sort="nosort" display-name="volume-name">vm-store</PROPERTY>
+  <PROPERTY name="size-numeric" type="string" size="16" draw="true" sort="nosort" display-name="size-numeric">1757812500</PROPERTY>
+</OBJECT>
+<OBJECT basetype="volumes" name="volumes" oid="2" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">V2</PROPERTY>
+  <PROPERTY name="virtual-disk-name" type="string" size="16" draw="true" sort="nosort" display-name="virtual-disk-name">vd02</PROPERTY>
+  <PROPERTY name="volume-name" type="string" size="16" draw="true" sort="nosort" display-name="volume-name">backup</PROPERTY>
+  <PROPERTY name="size-numeric" type="string" size="16" draw="true" sort="nosort" display-name="size-numeric">781250000</PROPERTY>
+</OBJECT>
+<OBJECT basetype="status" name="status" oid="99">
+  <PROPERTY name="response-type">Success</PROPERTY>
+  <PROPERTY name="response">Command completed successfully.</PROPERTY>
+  <PROPERTY name="return-code">0</PROPERTY>
+</OBJECT>
+</RESPONSE>

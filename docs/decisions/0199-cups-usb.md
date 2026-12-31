@@ -1,11 +1,11 @@
-# 0194 — CUPS printers, and USB on the map
+# 0199 — CUPS printers, and USB on the map
 
 Status: accepted
 Date: 2026-12-30
 
 ## Context
 A CUPS server knows the printers plugged into it. They should be devices, joined on the map to the machine they are plugged into. A network printer
-Rackward already knows should get its name from CUPS. The design is in `docs/superpowers/specs/2026-12-30-cups-printers-design.md`.
+Rackward already knows should get its name from CUPS.
 
 ## Approaches
 | | What | Trade-off |

@@ -7,7 +7,7 @@ import { api, type CatalogEntry, type DeviceKind, type RackItemKind } from "./ap
 import { allChecked, fitsRack, gearCategories, gearName, gearPreset, gearUnits, isNetwork, keepGear, loadGear, searchGear, sockets, useGear, type Gear, type GearCategory, type GearPreset } from "./gear";
 import { GearForm } from "./GearForm";
 import { kindNames } from "./hardware";
-import { t, tn } from "./i18n";
+import { t, tn, tr } from "./i18n";
 import { Icon } from "./Icons";
 import { RackFace } from "./RackFace";
 
@@ -42,7 +42,8 @@ export function GearPicker(p: GearPickerProps) {
       <>
         {saved && (
           <p className="ok small" role="status">
-            Saved {gearName(saved)}.{p.only && !p.only(saved) ? " It isn't in this list, which shows only what fits here." : ""}
+            {tr("Saved {name}.", { name: gearName(saved) })}
+            {p.only && !p.only(saved) ? ` ${tr("It isn't in this list, which shows only what fits here.")}` : ""}
           </p>
         )}
         <GearList {...p} key={saved?.id} initial={saved ? gearName(saved) : p.initial} onOwn={(edit) => (setFrom(undefined), setForm({ edit }))} />
@@ -52,10 +53,10 @@ export function GearPicker(p: GearPickerProps) {
     <>
       {copying && (
         <div className="pick-step">
-          <h3>Start from which model?</h3>
+          <h3>{tr("Start from which model?")}</h3>
           <GearList plain autoFocus onPick={(g) => (setFrom(g), setCopying(false))} />
           <button type="button" onClick={() => setCopying(false)}>
-            Back
+            {tr("Back")}
           </button>
         </div>
       )}
@@ -78,7 +79,7 @@ function GearList({ onPick, only, rack, drag, more, initial = "", autoFocus, onO
   const [shown, setShown] = useState(PAGE);
   const [failed, setFailed] = useState("");
   const remove = async (g: Gear) => {
-    if (!window.confirm(`Remove ${gearName(g)} from your own gear?`)) return;
+    if (!window.confirm(tr("Remove {name} from your own gear?", { name: gearName(g) }))) return;
     setFailed("");
     try {
       await api.removeGear(g.id.slice(3));
@@ -99,11 +100,11 @@ function GearList({ onPick, only, rack, drag, more, initial = "", autoFocus, onO
     <div className="gear-picker">
       <div className="rk-search">
         <Icon name="search" size={15} />
-        <input type="search" placeholder="Search: UDM Pro, R730, RB5009…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search gear" autoFocus={autoFocus} />
+        <input type="search" placeholder={tr("Search: UDM Pro, R730, RB5009…")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Search gear")} autoFocus={autoFocus} />
       </div>
       <div className="chips">
         <button type="button" aria-pressed={category === ""} onClick={() => setCategory("")}>
-          All
+          {tr("All")}
         </button>
         {gearCategories
           .filter((c) => !only || all.some((g) => g.category === c.id))
@@ -113,37 +114,37 @@ function GearList({ onPick, only, rack, drag, more, initial = "", autoFocus, onO
             </button>
           ))}
         <button type="button" aria-expanded={filters} onClick={() => setFilters(!filters)}>
-          Filters{active ? ` (${active})` : ""}
+          {active ? tr("Filters ({n})", { n: active }) : tr("Filters")}
         </button>
       </div>
       {filters && (
         <div className="gear-filters">
           <label>
-            Brand
+            {tr("Brand")}
             <select value={brand} onChange={(e) => setBrand(e.target.value)}>
-              <option value="">Any</option>
+              <option value="">{tr("Any")}</option>
               {brands.map((b) => (
                 <option key={b}>{b}</option>
               ))}
             </select>
           </label>
           <label>
-            Network ports
+            {tr("Network ports")}
             <select value={minPorts} onChange={(e) => setMinPorts(Number(e.target.value))}>
-              <option value={0}>Any</option>
+              <option value={0}>{tr("Any")}</option>
               {[2, 5, 8, 16, 24, 48].map((n) => (
                 <option key={n} value={n}>
-                  {n} or more
+                  {tr("{n} or more", { n })}
                 </option>
               ))}
             </select>
           </label>
           <label className="check">
-            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> Checked layouts only
+            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> {tr("Checked layouts only")}
           </label>
         </div>
       )}
-      {error && !ready && <p className="error small">Couldn't load the exact models: {error}</p>}
+      {error && !ready && <p className="error small">{tr("Couldn't load the exact models: {error}", { error })}</p>}
       {failed && (
         <p className="error small" role="alert">
           {failed}
@@ -184,36 +185,36 @@ function GearList({ onPick, only, rack, drag, more, initial = "", autoFocus, onO
               <span className="rk-dev-name">{gearName(g)}</span>
               <span className="rk-dev-sub">
                 {gearLine(g, rack)}
-                {!allChecked(g) && <em title="The number and type of its ports are right. Where they sit wasn't checked on every side."> · layout not checked</em>}
+                {!allChecked(g) && <em title={tr("The number and type of its ports are right. Where they sit wasn't checked on every side.")}> {tr("· layout not checked")}</em>}
               </span>
               {g.own && onOwn && (
                 <span className="gear-own" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                  <button type="button" className="link-btn" onClick={() => onOwn(g)} aria-label={`Edit ${gearName(g)}`}>
-                    Edit
+                  <button type="button" className="link-btn" onClick={() => onOwn(g)} aria-label={tr("Edit {name}", { name: gearName(g) })}>
+                    {tr("Edit")}
                   </button>
-                  <button type="button" className="link-btn" onClick={() => void remove(g)} aria-label={`Remove ${gearName(g)}`}>
-                    Remove
+                  <button type="button" className="link-btn" onClick={() => void remove(g)} aria-label={tr("Remove {name}", { name: gearName(g) })}>
+                    {tr("Remove")}
                   </button>
                 </span>
               )}
             </span>
-            <span className="u">{g.mount.startsWith("rack") ? `${gearUnits(g)}U` : ""}</span>
+            <span className="u">{g.mount.startsWith("rack") ? tr("{n}U", { n: gearUnits(g) }) : ""}</span>
           </li>
         ))}
       </ul>
       {list.length > shown && (
         <button type="button" onClick={() => setShown(shown + PAGE)}>
-          Show more ({list.length - shown})
+          {tr("Show more ({n})", { n: list.length - shown })}
         </button>
       )}
       {more?.(q, category, list.length)}
-      {ready && matches.length === 0 && !more && <p className="muted small">No exact model matches.</p>}
+      {ready && matches.length === 0 && !more && <p className="muted small">{tr("No exact model matches.")}</p>}
       {!category && <FromNetBox q={q} rack={rack} known={new Set(all.flatMap((g) => (g.netbox ? [g.netbox] : [])))} onPick={onPick} />}
       {onOwn && (
         <p className="gear-own-new">
-          Not in the list?{" "}
+          {tr("Not in the list?")}{" "}
           <button type="button" onClick={() => onOwn()}>
-            Describe your own device
+            {tr("Describe your own device")}
           </button>
         </p>
       )}
@@ -227,7 +228,7 @@ export function PickStep({ onBack, ...p }: GearPickerProps & { onBack: () => voi
     <div className="pick-step">
       <GearPicker {...p} autoFocus />
       <button type="button" onClick={onBack}>
-        Back
+        {tr("Back")}
       </button>
     </div>
   );
@@ -249,7 +250,7 @@ export function gearLine(g: Gear, rack?: number): string {
   // NetBox assigns rack19 to every model with a height in U, regardless of width.
   const wide = !fitsRack(g, rack) && !g.id.startsWith("nb/");
   const width = g.mount === "rack10" ? "10″" : wide ? "19″" : "";
-  return [g.name ? g.model : "", g.category === "wifi" ? "Access point" : kindNames[g.kind], n ? `${n} port${n === 1 ? "" : "s"}` : "", width, g.own ? "yours" : ""].filter(Boolean).join(" · ");
+  return [g.name ? g.model : "", g.category === "wifi" ? tr("Access point") : kindNames[g.kind], n ? tn(n, "{n} port", "{n} ports") : "", width, g.own ? tr("yours") : ""].filter(Boolean).join(" · ");
 }
 
 export function GearThumb({ g, w = 92 }: { g: Gear; w?: number }) {
@@ -297,7 +298,7 @@ function FromNetBox({ q, rack, known, onPick }: { q: string; rack?: 10 | 19; kno
   if (!rest.length && !err) return null;
   return (
     <>
-      <h4 className="gear-more">More models, places of the ports not checked</h4>
+      <h4 className="gear-more">{tr("More models, places of the ports not checked")}</h4>
       {rack === 10 && rest.length > 0 && <p className="muted small">{t("NetBox results are not filtered by rack width.")}</p>}
       {err && <p className="error small">{err}</p>}
       <ul className="rk-list lib">
@@ -307,7 +308,8 @@ function FromNetBox({ q, rack, known, onPick }: { q: string; rack?: 10 | 19; kno
               {t.manufacturer} {t.model}
             </button>
             <span className="rk-dev-sub">
-              {t.ports} ports{t.u_height ? ` · ${t.u_height}U` : ""}
+              {tn(t.ports, "{n} port", "{n} ports")}
+              {t.u_height ? ` · ${tr("{n}U", { n: t.u_height })}` : ""}
             </span>
           </li>
         ))}

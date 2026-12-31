@@ -42,6 +42,11 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
   `SaveTarget`, `RemoveTarget`, `TestURL`). `TargetList` gives name, service and origin, never a URL.
 - `notify.go`: shoutrrr (`nicholas-fedor/shoutrrr`). Target URLs carry tokens: they never leave this
   package. Errors are passed through `Redact`, and the UI only gets `TargetList()` (name + service).
+- `native.go`: the group robots shoutrrr does not cover — WeCom (`wecom://<key>`), Feishu
+  (`feishu://<token>[?secret=…]`) and DingTalk (`dingtalk://<token>[?secret=…]`), sent natively as one
+  text message (title + body), with each service's HMAC signing when a secret is given. A non-zero
+  `errcode`/`code` reply is an error; errors never contain the key. `Send`/`ValidateURL` route these
+  schemes here, everything else to shoutrrr.
 - M21 (decision 0036): `ups_on_battery` and `ups_low_battery` are problem kinds (recoveries `ups_on_mains`,
   `ups_battery_ok`). Their subject is the UPS's health item, so the walk and recovery treat them like health; the
   finding's title says "on battery" / "battery low".

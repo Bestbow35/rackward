@@ -93,6 +93,7 @@ type End struct {
 	Interface string `json:"interface"` // "" = port unknown
 	Label     string `json:"label"`     // display name, e.g. "Port 25 (SFP+ 1)"
 	Bond      string `json:"bond,omitempty"`
+	IsBond    bool   `json:"is_bond,omitempty"` // the interface is the aggregate itself
 	SpeedMbps int    `json:"speed_mbps,omitempty"`
 	// Ports: LLDP heard this cable on a bond, so it is in one of these.
 	Ports []string `json:"ports,omitempty"`
@@ -234,6 +235,10 @@ type DeviceDetail struct {
 	HealthBadge *HealthBadge `json:"health_badge,omitempty"`
 	BMC         *BMCRef      `json:"bmc,omitempty"`
 	BMCOf       *BMCHost     `json:"bmc_of,omitempty"`
+	// Shares are a NAS's shared folders or datasets (decision 0194).
+	Shares []FolderDTO `json:"shares,omitempty"`
+	// Volumes are the volumes, arrays and pools those are on, with their sizes.
+	Volumes []FolderDTO `json:"volumes,omitempty"`
 	// Wireless is the access point this device is on, or, for an access
 	// point, every device on it.
 	Wireless []WirelessDTO `json:"wireless"`
@@ -409,6 +414,7 @@ func (ix *index) end(e model.Endpoint) End {
 	out := End{DeviceID: e.DeviceID, Interface: e.Interface, Bond: e.Bond, SpeedMbps: ix.speed(e), Label: e.Interface}
 	if x := ix.ifaces[e.DeviceID+"/"+e.Interface]; x != nil {
 		out.Label = x.Display()
+		out.IsBond = x.Kind == model.IfBond
 	}
 	// Empty when the port isn't known (a client seen in a MAC table, a cable
 	// added by hand without a port): the UI says so in words.
@@ -753,6 +759,7 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sortHealth(out.Health)
+	out.Shares, out.Volumes = s.shares(ctx, d.ID)
 	out.HealthBadge = healthBadges(ix.st)[d.ID]
 	out.ModelName = s.modelName(ctx, d)
 	bmcHosts, bmcCtls := s.bmcIndex(ctx, ix)
