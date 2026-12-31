@@ -62,6 +62,21 @@ type GearPlate struct {
 	ByOrder                  bool                  // a computer: which port is which can't be told from its names
 	Kinds                    []model.InterfaceKind // of its network ports, in the device's own order (port_index 1, 2, …)
 	Drawn                    bool                  // its front was measured (decision 0195)
+	Legacy                   *GearPlate            // optional earlier manual port order
+}
+
+// Match the complete stored sequence only. Never infer a legacy order
+// from collected interfaces, or a chassis missing its expansion ports.
+func (g *GearPlate) manualOrder(phys []model.Interface) *GearPlate {
+	if g.Legacy == nil || len(phys) != len(g.Legacy.Kinds) {
+		return g
+	}
+	for i, x := range phys {
+		if x.Source != model.SourceManual || x.PortIndex != i+1 || x.Kind != g.Legacy.Kinds[i] {
+			return g
+		}
+	}
+	return g.Legacy
 }
 
 // OverrideStore reads saved overrides (internal/store).
@@ -449,6 +464,7 @@ func (r *Resolver) Resolve(ctx context.Context, d Device, live []model.Interface
 	}
 
 	if gear != nil {
+		gear = gear.manualOrder(phys)
 		fp.Gear = gear.ID
 		fp.Drawn = gear.Drawn && (ov == nil || ov.Layout == nil)
 	}

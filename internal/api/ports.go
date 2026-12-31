@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -23,6 +24,7 @@ import (
 type FaceplateData interface {
 	FaceplateOverride(ctx context.Context, deviceID string) (*faceplate.Override, error)
 	SaveFaceplateOverride(ctx context.Context, o faceplate.Override) error
+	SaveManualModule(ctx context.Context, o faceplate.Override, kinds []model.InterfaceKind, sockets map[string]bool) error
 }
 
 // PortDTO is one interface with what is connected to it.
@@ -274,7 +276,21 @@ func (s *server) putDevice(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if err := fd.SaveFaceplateOverride(ctx, o); err != nil {
+	updated, err := s.saveDINModule(ctx, fd, d, o, len(ix.byDev[d.ID]))
+	if err != nil {
+		s.manualError(w, "save the module", err)
+		return
+	}
+	if updated {
+		// Resolve the reply against the ports just committed.
+		fresh, err := s.data.LoadState(ctx)
+		if err != nil {
+			s.manualError(w, "read the inventory", err)
+			return
+		}
+		ix = newIndex(fresh)
+		s.changed()
+	} else if err := fd.SaveFaceplateOverride(ctx, o); err != nil {
 		if errors.Is(err, store.ErrNoDevice) {
 			writeError(w, http.StatusNotFound, "no such device")
 			return
@@ -286,6 +302,30 @@ func (s *server) putDevice(w http.ResponseWriter, r *http.Request) {
 	s.log.Info("faceplate override saved", "device", d.ID, "model", o.Model, "layout", o.Layout != nil)
 	fp := s.fp.Resolve(ctx, fpDevice(d), liveInterfaces(ix, d.ID), false)
 	writeJSON(w, http.StatusOK, map[string]any{"faceplate": fp})
+}
+
+// Both the rack and the device page change modules through this endpoint.
+// Only a device added by hand gets its actual interfaces from the model.
+// A layout-only edit must leave any extra ports the user added alone.
+func (s *server) saveDINModule(ctx context.Context, fd FaceplateData, d *diff.Device, o faceplate.Override, count int) (bool, error) {
+	if d.Source != model.SourceManual || s.gear == nil || o.Model == "" {
+		return false, nil
+	}
+	g := s.gear.Get(o.Model)
+	if g == nil || g.Mount != "din" || len(g.Slots) == 0 {
+		return false, nil
+	}
+	p := s.gear.ByID(o.Model, o.Parts)
+	if p == nil || len(p.Kinds) == 0 {
+		return false, nil
+	}
+	// A 1.36 device with a module selected from its page may still
+	// have just the chassis ports. Re-saving that selection repairs it.
+	prev, err := fd.FaceplateOverride(ctx, d.ID)
+	if err != nil || (count >= len(p.Kinds) && prev != nil && prev.Model == o.Model && maps.Equal(prev.Parts, o.Parts)) {
+		return false, err
+	}
+	return true, fd.SaveManualModule(ctx, o, p.Kinds, s.moduleSockets(g, o.Parts))
 }
 
 func readBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, error) {

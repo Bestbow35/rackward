@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/gear"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/store"
 )
@@ -104,6 +105,14 @@ func (s *server) putNASPorts(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (s *server) moduleSockets(g *gear.Gear, parts map[string]string) map[string]bool {
+	sockets := map[string]bool{}
+	for _, port := range s.gear.Place(g, parts).All() {
+		sockets[port.Key] = true
+	}
+	return sockets
+}
+
 // manualGear fills in what the exact model says: its ports with their kinds,
 // and maker and model when the user typed none (decision 0119).
 func (s *server) manualGear(w http.ResponseWriter, in *store.ManualDevice) bool {
@@ -126,6 +135,9 @@ func (s *server) manualGear(w http.ResponseWriter, in *store.ManualDevice) bool 
 	in.Ports, in.Kinds = 0, nil
 	if p := s.gear.ByID(in.Gear, in.Parts); p != nil {
 		in.Ports, in.Kinds = len(p.Kinds), p.Kinds
+		if g.Mount == "din" && len(g.Slots) > 0 {
+			in.ModuleSockets = s.moduleSockets(g, in.Parts)
+		}
 	}
 	in.Gear = strings.TrimPrefix(in.Gear, "nb/") // a device's model is saved as the catalog's own slug, as before
 	return true

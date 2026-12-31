@@ -123,8 +123,19 @@ func (l *Library) plate(g *Gear, parts map[string]string) *faceplate.GearPlate {
 			}
 		}
 	}
-	p.Kinds = number(p.Layout, ports)
+	modularDIN := g.Mount == "din" && len(g.Slots) > 0
 	p.Layout.Sockets(keys)
+	p.Kinds = number(p.Layout, ports, modularDIN)
+	if modularDIN && fittedParts > 0 {
+		// 1.36 devices created with a module already fitted stored their
+		// interfaces copper first. Keep that map for those inventories.
+		legacy, layout := *p, *p.Layout
+		legacy.Layout = &layout
+		legacy.Kinds = number(&layout, ports, false)
+		if !slices.Equal(legacy.Kinds, p.Kinds) {
+			p.Legacy = &legacy
+		}
+	}
 	if len(p.Layout.Groups) == 0 || p.Layout.Validate() != nil {
 		return nil
 	}
@@ -179,7 +190,7 @@ func isNumber(s string) bool {
 // printed numbers when they are all different, else copper before cages; then
 // management ports; a shared port has none, so only its name can fill it. It
 // returns the ports' kinds in that order.
-func number(l *faceplate.Layout, ports []netPort) []model.InterfaceKind {
+func number(l *faceplate.Layout, ports []netPort, modularDIN bool) []model.InterfaceKind {
 	seen, distinct := map[string]bool{}, true
 	for _, p := range ports {
 		if p.Role != "mgmt" && !p.Shared {
@@ -198,6 +209,10 @@ func number(l *faceplate.Layout, ports []netPort) []model.InterfaceKind {
 		switch {
 		case p.Role == "mgmt":
 			return 2, 0, n
+		case modularDIN:
+			// Each module starts again at 1. Keep the chassis first even
+			// when fitting a module makes its printed numbers non-unique.
+			return 0, p.part, n
 		case distinct:
 			return 0, 0, n
 		case Sockets[p.Type].Class == "s":
