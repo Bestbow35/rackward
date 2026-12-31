@@ -9,6 +9,7 @@ import { diskSpace, isFullIn, runsFull } from "./fix";
 import { poolSpace } from "./poolSpace";
 import { AcceptedNote, AcceptHealth } from "./AcceptHealth";
 import { HowToFix } from "./HowToFix";
+import { t } from "./i18n";
 import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
@@ -113,7 +114,7 @@ export function UsedBar({ pct, status, reasons }: { pct?: number; status: Health
   if (pct === undefined) return null;
   if (!runsFull(reasons)) status = "ok";
   return (
-    <span className="hbar" role="img" aria-label={`${pct.toFixed(0)}% used`}>
+    <span className="hbar" role="img" aria-label={t("{n}% used", { n: pct.toFixed(0) })}>
       <span className={`hbar-fill hbar-${status}`} style={{ width: `${Math.min(100, Math.max(1, pct))}%` }} />
     </span>
   );

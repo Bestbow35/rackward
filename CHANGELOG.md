@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Rackward in other languages:** the services can be translated too, and German has them. Nothing changes for you
+  yet: the choice of language stays hidden until the main pages are translated. How to help:
+  [docs/translating.md](docs/translating.md).
+
 ## v1.35.0 — 2026-12-30
 
 - **Set a device's zone from the device itself:** click it on the map and its panel says which zone it is in, such as *Equipment room › Rack 01*. Pick another one, *No zone* or *New zone…* there.
