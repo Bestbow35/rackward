@@ -32,6 +32,7 @@ export interface FrontPort {
 }
 
 export interface Front {
+  artwork?: import("./faces/compact").CompactFace;
   w: number;
   h: number;
   rack: boolean; // with ears; else a desktop box

@@ -1,0 +1,17 @@
+.hardware-views { width: 100%; min-width: 0; margin: 8px 0 12px; }
+.hardware-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.hardware-tabs .seg { flex-wrap: wrap; }
+.hardware-tabs .seg button { padding: 4px 8px; font-size: 12px; }
+.hardware-preview { position: relative; max-width: 100%; margin: 0 auto; border-radius: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; --px: 1px; container-type: inline-size; }
+.hardware-preview .pt:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hardware-preview .pt:not([role="button"]) { cursor: default; }
+.hardware-face { position: relative; height: 100%; }
+.hardware-preview .hw-name { font-size: clamp(10px, 2cqw, 15px); }
+.hardware-preview .hw-sub { font-size: clamp(9px, 1.65cqw, 12px); }
+@container (min-width: 560px) {
+  .hardware-preview .hw-rear .hw-nics {
+    --ptw: 16px !important;
+    --pt: 13px !important;
+    --pnf: 8px !important;
+  }
+}

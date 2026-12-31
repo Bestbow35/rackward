@@ -3,7 +3,7 @@
 // rack view draws. A port that is up has a plug in its speed color. Clicking a
 // port shows what it is and what is plugged into it.
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Block, PortDTO, Ports, Slot, SuggestionDTO } from "./api";
+import type { Block, DeviceDetail, PortDTO, Ports, RackItem, Slot, SuggestionDTO } from "./api";
 import { cage, describe, drawsPoE, ExtraPorts, flipped, ledOffset, panelRows, portState } from "./Faceplate";
 import { t, tc, tn } from "./i18n";
 import { frontLook } from "./looks";
@@ -14,6 +14,7 @@ import { sourceName } from "./linkText";
 import { formatSpeed } from "./edges";
 import { speedColor } from "./cables";
 import { rich } from "./rich";
+import { DeviceHardware } from "./HardwareViews";
 import { href } from "./route";
 
 /** Ports with no place on a layout, in one row, labelled by name. */
@@ -59,7 +60,9 @@ function unseen(s: SuggestionDTO | undefined): string | undefined {
 
 const DRAWN_H = 330; // px, the most a drawn front takes
 
-export function PortPanel({ data, behind, onDevice }: {
+export function PortPanel({ data, device, mount, behind, onDevice }: {
+  device: DeviceDetail;
+  mount?: RackItem;
   data: Ports;
   behind?: Map<string, SuggestionDTO>; // by port: what probably is behind an unmanaged switch there
   onDevice: (id: string) => void;
@@ -78,7 +81,7 @@ export function PortPanel({ data, behind, onDevice }: {
     setWidth(el.clientWidth);
     return () => ro.disconnect();
   }, []);
-  if (blocks.length === 0) return null;
+  if (blocks.length === 0) return <DeviceHardware device={device} mount={mount} live={data} />;
 
   // The lines of the real panel (decision 0083), and one cell size for every port: as large as the widest line allows
   // (cages are a bit wider).
@@ -123,6 +126,7 @@ export function PortPanel({ data, behind, onDevice }: {
       ) : drawn && !ready && !error ? (
         <div className="pp-drawn" style={{ height: DRAWN_H }} />
       ) : (
+      <DeviceHardware device={device} mount={mount} live={data} selected={sel} onSelect={pick}>
       <div className={`pp-chassis ${front ? `fin fin-${front.finish} ${front.light ? "" : "dark"}` : ""}`} role="group" aria-label={t("Front panel, live")}>
         {lines.map((line, li) => (
           <div key={li} className="pp-line">
@@ -183,6 +187,7 @@ export function PortPanel({ data, behind, onDevice }: {
           </div>
         ))}
       </div>
+      </DeviceHardware>
       )}
       <div className="pp-sum">
         <span>

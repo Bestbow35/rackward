@@ -1,3 +1,4 @@
+import { smallDevice, compactFront } from "./faces/compact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
@@ -933,7 +934,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   }, [topo]);
   // Routers and switches as the hardware they are (decision 0120): each as wide as the room beside it allows. Worked out
   // again when a drag ends, not during it.
-  const { lib } = useGear(useMemo(() => [...faces.values()].some((p) => p.faceplate?.drawn), [faces]));
+  const { lib } = useGear(showFronts);
   const lastFronts = useRef(new Map<string, { of: Ports; w: number; h?: number; lib: GearLibrary; front: Front; x: number }>());
   const fronts = useMemo(() => {
     if (dragging) return lastFronts.current;
@@ -964,7 +965,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         const was = lastFronts.current.get(id);
         const h = rooms.get(id)?.h;
         const same = was && was.of === of && was.w === w && was.h === h && was.lib === lib;
-        const front = same ? was.front : h ? panelFront(drawn.get(id)!, w, h) : frontOf(of, w);
+        const front = same ? was.front : h ? panelFront(drawn.get(id)!, w, h) : compactFront(frontOf(of, w), of, lib);
         if (front) next.set(id, same && was.x === x ? was : { of, w, h, lib, front, x });
       }
     }
@@ -972,6 +973,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     return next;
   }, [nodes, faces, showFronts, dragging, details, showDetails, onWiFi, topo, sizeOf, lib]);
   const cardOf = useMemo(() => new Map((topo?.nodes ?? []).flatMap((n) => (n.card ? [[n.id, n.card] as const] : []))), [topo]);
+  const thumbnails = useMemo(() => new Map((showFronts ? topo?.nodes ?? [] : []).map(d => [d.id, smallDevice(d,lib)])), [showFronts,topo,lib]);
   const deviceCards = useMemo(
     () =>
       nodes.map((n) => {
@@ -995,12 +997,13 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         const locked = !!ap && ap !== arranging;
         const hw = fronts.get(n.id);
         const front = hw?.front;
-        if (server === n.data.server && front === n.data.front && hw?.x === n.data.frontX && port === n.data.port && more === n.data.details && card === n.data.card && mark === n.data.mark && problem === n.data.problem && wifi === n.data.wifi && f === n.data.flash && sel === !!n.selected && dim === !!n.data.dim && hidden === !!n.hidden && ls?.cables === n.data.cables && ls?.top === n.data.topSpeed && locked === (n.draggable === false)) return n;
+        const thumbnail = !server && !front ? thumbnails.get(n.id) : undefined;
+        if (thumbnail === n.data.thumbnail && server === n.data.server && front === n.data.front && hw?.x === n.data.frontX && port === n.data.port && more === n.data.details && card === n.data.card && mark === n.data.mark && problem === n.data.problem && wifi === n.data.wifi && f === n.data.flash && sel === !!n.selected && dim === !!n.data.dim && hidden === !!n.hidden && ls?.cables === n.data.cables && ls?.top === n.data.topSpeed && locked === (n.draggable === false)) return n;
         const d = n.data.device;
         const ariaLabel = [d.name || d.mgmt_ip, kindLabel[d.kind] ?? d.kind, statusText[statusOf(d)], ...(problem?.lines ?? [])].filter(Boolean).join(", ");
-        return { ...n, ariaLabel, selected: sel, hidden, draggable: locked ? false : undefined, data: { ...n.data, flash: f, dim, mark, problem, cables: ls?.cables ?? 0, topSpeed: ls?.top ?? 0, details: more, card, wifi, port, server, front, frontX: hw?.x } };
+        return { ...n, ariaLabel, selected: sel, hidden, draggable: locked ? false : undefined, data: { ...n.data, flash: f, dim, mark, problem, cables: ls?.cables ?? 0, topSpeed: ls?.top ?? 0, details: more, card, wifi, port, server, thumbnail, front, frontX: hw?.x } };
       }),
-    [nodes, flash, selected, group, linkStats, q, matchIds, showClients, showWiFi, showDetails, details, cardOf, onWiFi, arranging, view, problemOn, trace, open, plugs, fronts, stacks],
+    [nodes, flash, selected, group, linkStats, q, matchIds, showClients, showWiFi, showDetails, details, cardOf, onWiFi, arranging, view, problemOn, trace, open, plugs, fronts, stacks, thumbnails],
   );
   const snapshot = useCallback((): Snapshot => {
     const at = new Map(nodesRef.current.map((n) => [n.id, n.position]));

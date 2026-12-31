@@ -17,8 +17,9 @@ import {
   guestWord,
 } from "./api";
 import { ExtraPorts, FaceplateView, portState } from "./Faceplate";
-import { gearName, gearUnits, useGear, withParts, type Gear, type Parts } from "./gear";
-import { GearFace, sideRows } from "./GearFace";
+import { gearName, useGear, type Gear, type Parts } from "./gear";
+import { DeviceHardware, usePlacement } from "./HardwareViews";
+import { tr } from "./i18n";
 import { GearPanel } from "./GearPanel";
 import { GearParts } from "./GearParts";
 import { isDevice, PickStep } from "./GearPicker";
@@ -56,7 +57,6 @@ import { PageBar, PageHeader } from "./Shell";
 import { sourceName } from "./linkText";
 import { WirelessCard } from "./WirelessCard";
 import { useCanEdit } from "./role";
-import { spot } from "./boxView";
 
 const layoutSource: Record<string, string> = {
   override: "your saved layout",
@@ -231,7 +231,8 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   const [msg, setMsg] = useState("");
   const edits = useCanEdit();
   const { lib } = useGear();
-  const [where, setWhere] = useState<string | null>(null);
+  const placement = usePlacement(id);
+  const where = placement?.where ?? null;
   const selected = port ?? null;
   const fpRef = useRef<HTMLDivElement>(null);
 
@@ -256,26 +257,6 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
     setMode("");
     load();
   }, [load]);
-  // Where it's mounted, if anywhere (decision 0019).
-  useEffect(() => {
-    let live = true;
-    setWhere(null);
-    api
-      .racks()
-      .then((r) => {
-        if (!live) return;
-        for (const rack of r.racks) {
-          const it = rack.items.find((x) => x.device_id === id);
-          if (it) return setWhere(`${rack.name} · ${spot(rack, it.position, it.height, it)}`);
-        }
-        setWhere(null);
-      })
-      .catch(() => live && setWhere(null));
-    return () => {
-      live = false;
-    };
-  }, [id]);
-
   const pending = useRef<number | undefined>(undefined);
   const reload = useCallback(() => {
     window.clearTimeout(pending.current);
@@ -328,7 +309,10 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   const ov = fp?.override;
 
   const exact = fp?.gear ? lib.byId.get(fp.gear) : undefined;
-  const back = exact && withParts(exact, ov?.parts, lib).rear;
+  const togglePort = (name: string) => select(name === selected ? null : name);
+  const network = fp && fp.groups.length + fp.extra.length > 0;
+  const panel = network ? <FaceplateView blocks={fp.groups} look={fp.look} heightU={fp.height_u} extra={fp.extra} ports={byName} selected={selected} onSelect={togglePort} /> : null;
+  const hardware = <DeviceHardware device={d} mount={placement?.item} live={p} selected={selected} onSelect={togglePort}>{panel}</DeviceHardware>;
   // A device added by hand gets the model's ports; for the others the model only says where theirs are.
   const pickModel = async (g: Gear) => {
     if (d.source === "manual") {
@@ -398,10 +382,11 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
           {phys.length > 0 && <PortMapMenu device={id} />}
         </PageHeader>
 
-        {fp && fp.groups.length + fp.extra.length > 0 && (
+        {!network && hardware}
+        {fp && network && (
           <section className="card" ref={fpRef}>
             <div className="fp-head">
-              <h3>{isSwitch ? "Front panel" : "Network ports"}</h3>
+              <h3>{isSwitch ? tr("Front panel") : tr("Network ports")}</h3>
               <span className={`badge ${fp.approximate ? "badge-warn" : ""}`} title={fp.hint_file || fp.rule || ""}>
                 {fp.approximate ? "approximate · " : ""}
                 {layoutSource[fp.source] ?? fp.source}
@@ -471,9 +456,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                 <GearPanel gear={exact} lib={lib} parts={ov?.parts} live={p} itemId={0} w={Math.min(720, window.innerWidth - 64)} h={480} selected={selected ?? undefined} onPort={(_, n) => n && select(n === selected ? null : n)} keys />
                 <ExtraPorts extra={fp.extra ?? []} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />
               </div>
-            ) : (
-              <FaceplateView blocks={fp.groups} look={fp.look} heightU={fp.height_u} extra={fp.extra} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />
-            )}
+            ) : mode === "" ? hardware : panel}
             <div className="fp-legend small muted">
               <span><i className="sw st-linked" /> device known</span>
               <span><i className="sw st-up" /> up, nothing identified</span>
@@ -481,20 +464,8 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
               <span><i className="sw fast" /> 10G+</span>
               <span>ϟ PoE port</span>
             </div>
-            {exact && mode === "" && (
-              <>
-                {back && (
-                  <div className="gear-back">
-                    <h4>
-                      Back{!back.checked && <span className="muted small"> · places not checked</span>}
-                    </h4>
-                    <span className="hw t-switch s-generic">
-                      <GearFace gear={exact} side={back} lib={lib} parts={ov?.parts} live={p} itemId={0} w={Math.min(640, window.innerWidth - 80)} h={Math.max(1, gearUnits(exact), sideRows(back)) * 34} />
-                    </span>
-                  </div>
-                )}
-                {edits && <GearParts gear={exact} parts={ov?.parts} onChange={(parts) => void save({ model: exact.id, parts, layout: ov?.layout ?? null }, "Saved.").catch((e: Error) => setMsg(e.message))} />}
-              </>
+            {exact && edits && mode === "" && (
+              <GearParts gear={exact} parts={ov?.parts} onChange={(parts) => void save({ model: exact.id, parts, layout: ov?.layout ?? null }, "Saved.").catch((e: Error) => setMsg(e.message))} />
             )}
           </section>
         )}

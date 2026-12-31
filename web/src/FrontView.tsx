@@ -1,3 +1,4 @@
+import { Artwork } from "./faces/SocketArt";
 // The hardware front of a router or switch on the map (front.ts, decision
 // 0120), as one SVG: sharp at any zoom. The cables' last stretch into their
 // sockets is drawn by the cables (LinkEdgeView.tsx).
@@ -134,6 +135,8 @@ const PanelView = memo(function PanelView({ front: f }: { front: Front }) {
 });
 
 export function FrontView(p: { id: string; front: Front }) {
+  const { artwork, w, h } = p.front;
+  if (artwork) return <div className="node-front node-artwork" style={{width:w,height:h}}><Artwork {...artwork} compact /></div>;
   return p.front.panel ? <PanelView front={p.front} /> : <SimpleFront {...p} />;
 }
 

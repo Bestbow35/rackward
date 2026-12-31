@@ -1,0 +1,3 @@
+.gear-art { display: block; min-width: 0; max-width: 100%; }
+.gear-art .gear-hit:is([role=button]:hover,:focus-visible) { stroke: #77bdff; stroke-width: 2; vector-effect: non-scaling-stroke; outline: none; }
+.node-front.node-artwork { border-top: 0; background: transparent; box-shadow: none; }

@@ -1299,6 +1299,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                     rack={racks.find((r) => r.id === pickedItem.rack_id)!}
                     node={pickedNode}
                     scan={scan}
+                    live={pickedNode && live.get(pickedNode.id)}
                     preset={lookFor(pickedItem, pickedNode, pickedNode && live.get(pickedNode.id))}
                     wires={wires}
                     routeText={(w) => runText(runOf(wires, w, panels), runNames)}
@@ -1733,7 +1734,7 @@ function RackView({ r, byId, live, ups, mmOf, dinOf, compact, plugs, locked, vie
     const left = at.left + Math.round(at.width * SHELF_PLATE);
     const w = Math.floor((at.left + at.width - left - 8) / Math.max(1, on.length));
     return on.map((it, i) =>
-      box(it, { left: left + (face === "rear" ? on.length - 1 - i : i) * w, width: w - 3 }, <ShelfThing {...faceProps(it)} widthPx={w - 3} heightPx={it.height * U - 7} />, "on-shelf"),
+      box(it, { left: left + (face === "rear" ? on.length - 1 - i : i) * w, width: w - 3 }, <ShelfThing {...faceProps(it)} rear={face !== sideOf(sh)} widthPx={w - 3} heightPx={it.height * U - 7} />, "on-shelf"),
     );
   };
 

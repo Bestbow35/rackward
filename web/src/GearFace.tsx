@@ -1,6 +1,7 @@
 // Draws one side of a gear model (decision 0117): every socket where it is, in
 // lines of blocks, sized to the space. Shapes are our own CSS; no photos. The
 // front, the back and board edges all use this.
+import { detailButton } from "./detailButton";
 import type { CSSProperties } from "react";
 import type { PortDTO, Ports } from "./api";
 import { describe, portState } from "./Faceplate";
@@ -26,9 +27,12 @@ const blockWidth = (b: SocketBlock) => (b.ports.length === 0 ? 2.4 : b.cols * Ma
 /** Rows of sockets on a side, all its lines together. */
 export const sideRows = (side: GearSide) => Math.max(1, side.lines.reduce((n, l) => n + Math.max(1, ...l.map((b) => b.rows)), 0));
 
+/** Widest bank, in units of one copper socket. */
+export const sideWidth = (side: GearSide) => Math.max(1, ...side.lines.map((l) => l.reduce((n, b) => n + blockWidth(b) + (b.gap ?? 0) + 0.5, 0)));
+
 /** Port size in px so the widest line and all rows fit. */
 export function fitSide(side: GearSide, w: number, h: number): { ptw: number; pt: number; label: number } {
-  const wide = Math.max(1, ...side.lines.map((l) => l.reduce((n, b) => n + blockWidth(b) + (b.gap ?? 0) + 0.5, 0)));
+  const wide = sideWidth(side);
   const rows = sideRows(side);
   const frames = side.lines.filter((l) => l.some((b) => b.slot)).length * 6; // the border around a slot
   // Numbers as on the other fronts (sizeVars in RackFace.tsx), left out where three rows share one unit.
@@ -113,7 +117,8 @@ function Hole({ s, b, p, live, plugged, name }: { s: Socket; b: SocketBlock; p: 
       <i
         className={`pt ${cls} ${flip ? "flip" : ""} ${live ? `st-${portState(live)}` : ""} ${color ? "plugged" : ""} ${p.selected === key ? "sel" : ""} ${p.onPort ? "click" : ""}`}
         style={{ width: `calc(var(--ptw) * ${w})`, ...(color ? ({ "--cc": color } as CSSProperties) : {}) }}
-        data-pk={`${p.itemId}:${key}`}
+        data-pk={p.itemId ? `${p.itemId}:${key}` : undefined}
+        {...(!p.itemId && live && p.onPort ? detailButton(name, p.selected === key) : {})}
         title={socketTitle(s, name, live)}
         onClick={
           p.onPort &&
@@ -125,7 +130,7 @@ function Hole({ s, b, p, live, plugged, name }: { s: Socket; b: SocketBlock; p: 
       >
         {(cls === "rj" || cls === "sfp") && <b className="lk" />}
         {color && <u />}
-        {plugged.filter((k) => k !== key).map((k) => (
+        {!!p.itemId && plugged.filter((k) => k !== key).map((k) => (
           <s key={k} data-pk={`${p.itemId}:${k}`} />
         ))}
       </i>

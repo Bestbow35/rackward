@@ -274,7 +274,22 @@ export const partIn = (g: Gear, slot: string, parts?: Parts) => parts?.[slot] ??
 export function withParts(g: Gear, parts: Parts | undefined, lib: GearLibrary): GearFaces {
   if (!parts || !g.slots) return g.faces;
   const fit = (b: SocketBlock): SocketBlock => {
-    if (!b.slot || !(b.slot in parts)) return b;
+    if (!b.slot) return b;
+    // Some enclosures stack two independent modules in one physical block.
+    // Replace only the rows belonging to the selected slot.
+    const slots = [...new Set(b.ports.map(p => p.key.split(".")[0]!))];
+    if (slots.length > 1 && slots.every(id => g.slots?.some(s => s.id === id))) {
+      if (!slots.some(id => id in parts)) return b;
+      const ports = slots.flatMap(id => {
+        const original = b.ports.filter(p => p.key.startsWith(id + "."));
+        if (!(id in parts)) return original;
+        const row = Math.min(...original.map(p => p.row));
+        const block = lib.partById.get(partIn(g, id, parts))?.block;
+        return block?.ports.map(p => ({ ...p, key: id + "." + p.key, row: p.row + row })) ?? [];
+      });
+      return { ...b, ports };
+    }
+    if (!(b.slot in parts)) return b;
     const part = lib.partById.get(partIn(g, b.slot, parts))?.block;
     return part ? { ...part, slot: b.slot, gap: b.gap, ports: part.ports.map((p) => ({ ...p, key: `${b.slot}.${p.key}` })) } : { slot: b.slot, gap: b.gap, rows: 1, cols: 1, ports: [] };
   };
