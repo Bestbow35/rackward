@@ -162,6 +162,7 @@
   "Already on Home: Add the link only for a second card": "Schon auf der Startseite: Füge den Link nur für eine zweite Karte hinzu",
   "Already set in Rackward: tick what the import may replace": "In Rackward schon gesetzt: Hake an, was der Import ersetzen darf",
   "Also show clients and other devices ({n}), e.g. a networked UPS, PDU or iDRAC": "Auch Clients und andere Geräte zeigen ({n}), z. B. eine USV, PDU oder iDRAC im Netzwerk",
+  "Also those you plug in later. Only clients with a cable straight to a switch, and a zone you choose for a device always wins.": "Auch solche, die du später anschließt. Nur Clients mit einem Kabel direkt zu einem Switch. Eine Zone, die du für ein Gerät wählst, hat immer Vorrang.",
   "Amber": "Bernstein",
   "An IP with its port ({ip}), a name ({name}) or a full {https} address all work.": "Eine IP mit Port ({ip}), ein Name ({name}) oder eine volle Adresse mit {https}: Alles funktioniert.",
   "An address starts with http:// or https://": "Eine Adresse beginnt mit http:// oder https://",
@@ -474,6 +475,7 @@
   "Devices as Markdown": "Geräte als Markdown",
   "Devices not in a zone": "Geräte ohne Zone",
   "Devices outside zones were set out again.": "Geräte außerhalb von Zonen wurden neu angeordnet.",
+  "Devices plugged into this zone's switches belong to it too": "Geräte, die an Switches dieser Zone angeschlossen sind, gehören auch dazu",
   "Devices up, guests running, Wi-Fi clients, the fullest storage": "Erreichbare Geräte, laufende Gäste, WLAN-Clients, der vollste Speicher",
   "Devices, a row each (CSV)": "Geräte, je eine Zeile (CSV)",
   "Discard": "Verwerfen",
@@ -609,7 +611,11 @@
   "Folded (click the heading to open it)": "Eingeklappt (zum Öffnen auf die Überschrift klicken)",
   "Folded a list of {name}": "Liste von {name} eingeklappt",
   "Follow a VLAN": "Einem VLAN folgen",
+  "Follow its switch: {zone}": "Dem Switch folgen: {zone}",
   "Follows its access point": "Folgt seinem Access Point",
+  "Follows its switch": "Folgt seinem Switch",
+  "Follows its switch, but there's no room for it in {zone} yet.": "Folgt seinem Switch, aber in {zone} ist noch kein Platz dafür.",
+  "Make the zone larger, or clear some space beside it, and it moves in by itself.": "Mach die Zone größer oder schaffe daneben etwas Platz, dann kommt es von selbst dazu.",
   "For a rack, choose its room.": "Bei einem Rack wählst du seinen Raum.",
   "For cables that are plugged in but have no link yet, or that discovery can't see. Choose each end and the patch panels in between, or use “Pick in rack” and click the port.": "Für Kabel, die eingesteckt sind, aber noch keine Verbindung haben oder die die Erkennung nicht sehen kann. Wähle beide Enden und die Patchpanels dazwischen, oder nimm „Im Rack wählen“ und klick auf den Port.",
   "For dark backgrounds (optional)": "Für dunkle Hintergründe (optional)",
@@ -2211,6 +2217,8 @@
   "{name} details": "Details zu {name}",
   "{name} doesn't answer": "{name} antwortet nicht",
   "{name} doesn't answer: this is what it said last.": "{name} antwortet nicht: Das ist der letzte gemeldete Stand.",
+  "{name} follows its switch": "{name} folgt seinem Switch",
+  "{name} doesn't follow its switch any more": "{name} folgt seinem Switch nicht mehr",
   "{name} in Racks": "{name} unter „Racks“",
   "{name} is back to what Rackward found": "{name} ist wieder so, wie Rackward es gefunden hat",
   "{name} is connected, but it can't draw the map by itself. Add a router or a switch too.": "{name} ist verbunden, kann die Karte aber nicht allein zeichnen. Füge auch einen Router oder einen Switch hinzu.",
@@ -2318,6 +2326,14 @@
   "{n} devices aren't in a zone": {
     "one": "{n} Gerät ist in keiner Zone",
     "other": "{n} Geräte sind in keiner Zone"
+  },
+  "{n} devices followed their switch.": {
+    "one": "{n} Gerät ist seinem Switch gefolgt.",
+    "other": "{n} Geräte sind ihrem Switch gefolgt."
+  },
+  "{n} devices stay where they are, because there's no room for them in the zone without covering another card.": {
+    "one": "{n} Gerät bleibt, wo es ist: In der Zone ist kein Platz dafür, ohne eine andere Karte zu verdecken.",
+    "other": "{n} Geräte bleiben, wo sie sind: In der Zone ist kein Platz für sie, ohne eine andere Karte zu verdecken."
   },
   "{n} devices selected": {
     "one": "{n} Gerät ausgewählt",

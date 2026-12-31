@@ -9,6 +9,7 @@ source carries; set it to the new number with the release's section.
 ## Unreleased
 
 - **Put many devices in a zone at once:** in *View → Devices not in a zone*, **Add 8 to Rack 01** takes in every device that already stands on that zone. Anywhere on the map, select devices and choose **Add to zone**. One *Undo* takes it all back. (Contributed by dsmitty166.)
+- **Wired devices can follow their switch into a zone:** check *Devices plugged into this zone's switches belong to it too* in a zone's editor, and its clients are in the zone, also those you plug in later. A zone you choose for a device yourself always wins, also *No zone*. Off unless you turn it on. (Contributed by dsmitty166.)
 
 ## v1.37.0 — 2026-12-31
 

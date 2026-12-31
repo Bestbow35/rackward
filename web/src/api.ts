@@ -21,7 +21,7 @@ export interface MapCard {
 export interface TopoNode {
   id: string;
   wifi_only?: boolean; // on the map only because every Wi-Fi device was asked for
-  anchor?: string; // a pinned Wi-Fi device: the access point it was on when put there
+  anchor?: string; // a pinned Wi-Fi device: the access point it was on when put there. One that follows its switch: the zone it got this place in
   name: string;
   hardware?: string; // in the showcase, where names are made up: the model number the real one holds
   kind: DeviceKind;
@@ -168,6 +168,7 @@ export interface MapZone extends Point {
   w: number;
   h: number;
   locked: boolean;
+  follow?: boolean; // the clients plugged into its switches belong to it too, without being members (decision 0205)
   members: string[];
 }
 
@@ -182,7 +183,9 @@ export interface AttachedLink {
 
 export interface Topology {
   zones?: MapZone[];
-  zone_positions?: Record<string, Point>; // saved zone members currently off the map
+  zone_positions?: Record<string, Point & { anchor?: string }>; // of zone members now off the map, and of clients that followed their switch into the zone in anchor
+  no_zone?: string[]; // set to "No zone" by hand: they don't follow their switch
+  no_room?: Record<string, string>; // worked out by the map, never sent: those that stay out of the zone their switch is in, until it has room
   nodes: TopoNode[];
   links: TopoLink[];
   wireless: WirelessLink[];
@@ -3744,8 +3747,8 @@ export const api = {
     p.set("format", format);
     return `/api/logs/export?${p}`;
   },
-  saveLayout: (positions: { device_id: string; x: number; y: number; anchor?: string }[], clear: string[] = [], cards: ({ device_id: string } & MapCard)[] = [], zones?: MapZone[]) =>
-    call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions, clear, cards, zones }),
+  saveLayout: (positions: { device_id: string; x: number; y: number; anchor?: string }[], clear: string[] = [], cards: ({ device_id: string } & MapCard)[] = [], zones?: MapZone[], no_zone?: string[]) =>
+    call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions, clear, cards, zones, no_zone }),
   saveWiFiGroup: (ap: string, c: Omit<WiFiGroup, "ap_id" | "out">) =>
     call<{ saved: boolean }>("PUT", `/api/wifi-groups/${encodeURIComponent(ap)}`, c),
   deleteWiFiGroup: (ap: string) => call<{ deleted: boolean }>("DELETE", `/api/wifi-groups/${encodeURIComponent(ap)}`),

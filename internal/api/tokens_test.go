@@ -561,6 +561,7 @@ func (summaryData) EditLayout(context.Context, store.LayoutEdit) ([]string, erro
 	return nil, nil
 }
 func (summaryData) MapZones(context.Context) ([]store.MapZone, error)          { return nil, nil }
+func (summaryData) NoZone(context.Context) ([]string, error)                   { return nil, nil }
 func (summaryData) MapCards(context.Context) (map[string]store.MapCard, error) { return nil, nil }
 func (summaryData) WiFiGroups(context.Context) ([]store.WiFiGroup, error) {
 	return nil, nil

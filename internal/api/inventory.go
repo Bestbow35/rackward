@@ -23,6 +23,7 @@ type Data interface {
 	Layout(ctx context.Context) (map[string]store.Position, error)
 	EditLayout(ctx context.Context, edit store.LayoutEdit) ([]string, error)
 	MapZones(ctx context.Context) ([]store.MapZone, error)
+	NoZone(ctx context.Context) ([]string, error)
 	MapCards(ctx context.Context) (map[string]store.MapCard, error)
 	WiFiGroups(ctx context.Context) ([]store.WiFiGroup, error)
 	SaveWiFiGroup(ctx context.Context, g store.WiFiGroup, unpin []string) error
@@ -67,7 +68,8 @@ type Node struct {
 	Guests    *GuestCount  `json:"guests,omitempty"`
 	Health    *HealthBadge `json:"health,omitempty"` // disks, pools, storage, backups (M7)
 	Position  *Point       `json:"position"`         // null = not placed yet
-	// Anchor: the access point a pinned Wi-Fi device was on when it was put there.
+	// Anchor: the access point a pinned Wi-Fi device was on when it was put there, or
+	// the zone a client that follows its switch was given its place in.
 	Anchor string `json:"anchor,omitempty"`
 	// Card is how its card looks, when not as usual: its size, what is folded away (decision 0123).
 	Card  *store.MapCard `json:"card,omitempty"`
@@ -130,8 +132,18 @@ type Topology struct {
 	WiFiGroups []WiFiGroupDTO `json:"wifi_groups"`
 	// Zones include every direct member, even when ?wifi=1 is off.
 	Zones []store.MapZone `json:"zones,omitempty"`
-	// ZonePositions lets the map move absent members. Wi-Fi-only clients follow their AP.
-	ZonePositions map[string]Point `json:"zone_positions,omitempty"`
+	// ZonePositions lets the map move absent members, and absent clients that followed
+	// their switch into a zone. Wi-Fi-only clients follow their AP.
+	ZonePositions map[string]ZonePosition `json:"zone_positions,omitempty"`
+	// NoZone are the devices set to "No zone" by hand: they don't follow their switch.
+	NoZone []string `json:"no_zone,omitempty"`
+}
+
+// ZonePosition is the saved place of a device that isn't on the map now.
+type ZonePosition struct {
+	Point
+	// Anchor is the zone it followed its switch into ("" for a member).
+	Anchor string `json:"anchor,omitempty"`
 }
 
 // DeviceDTO is a device in lists and on the device page.
@@ -646,14 +658,32 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 	if err != nil {
 		return Topology{}, err
 	}
+	out.NoZone, err = s.data.NoZone(ctx)
+	if err != nil {
+		return Topology{}, err
+	}
+	away := func(id, anchor string) {
+		p, ok := layout[id]
+		if !ok || shown[id] || onAir[id] {
+			return
+		}
+		if out.ZonePositions == nil {
+			out.ZonePositions = map[string]ZonePosition{}
+		}
+		out.ZonePositions[id] = ZonePosition{Point: Point{X: p.X, Y: p.Y}, Anchor: anchor}
+	}
+	follow := map[string]bool{}
+	for _, z := range out.Zones {
+		follow[z.ID] = z.Follow
+	}
+	for id, p := range layout {
+		if follow[p.Anchor] {
+			away(id, p.Anchor)
+		}
+	}
 	for _, z := range out.Zones {
 		for _, id := range z.Members {
-			if p, ok := layout[id]; ok && !shown[id] && !onAir[id] {
-				if out.ZonePositions == nil {
-					out.ZonePositions = map[string]Point{}
-				}
-				out.ZonePositions[id] = Point{X: p.X, Y: p.Y}
-			}
+			away(id, "")
 		}
 	}
 	for i := range ix.st.Links {
@@ -865,7 +895,7 @@ const maxLayoutPositions = 5000
 func (s *server) saveLayout(w http.ResponseWriter, r *http.Request) {
 	var body store.LayoutEdit
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "body must be JSON with positions, clear, cards or zones")
+		writeError(w, http.StatusBadRequest, "body must be JSON with positions, clear, cards, zones or no_zone")
 		return
 	}
 	if len(body.Positions) > maxLayoutPositions || len(body.Clear) > maxLayoutPositions || len(body.Cards) > maxLayoutPositions {

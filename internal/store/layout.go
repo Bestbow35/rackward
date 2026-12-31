@@ -12,7 +12,8 @@ type Position struct {
 	DeviceID string  `json:"device_id"`
 	X        float64 `json:"x"`
 	Y        float64 `json:"y"`
-	// Anchor is the access point a Wi-Fi device was on when it was pinned here ("" = none).
+	// Anchor is the access point a Wi-Fi device was on when it was pinned here, or the zone
+	// a client that follows its switch was given this place in ("" = none).
 	Anchor string `json:"anchor,omitempty"`
 }
 
@@ -31,12 +32,14 @@ func (s *Store) Layout(ctx context.Context) (map[string]Position, error) {
 }
 
 // LayoutEdit is one map edit. A nil Zones leaves the tree alone, an empty
-// slice removes every zone. Pinned Wi-Fi clients follow an AP moved with a zone.
+// slice removes every zone. NoZone works the same way. Pinned Wi-Fi clients
+// follow an AP moved with a zone.
 type LayoutEdit struct {
 	Positions []Position `json:"positions"`
 	Clear     []string   `json:"clear"`
 	Cards     []MapCard  `json:"cards"`
 	Zones     []MapZone  `json:"zones"`
+	NoZone    []string   `json:"no_zone"`
 }
 
 // EditLayout keeps the frames and the devices moved with them in the same
@@ -58,7 +61,12 @@ func (s *Store) EditLayout(ctx context.Context, edit LayoutEdit) ([]string, erro
 			return err
 		}
 		if edit.Zones != nil {
-			return replaceZones(ctx, tx, edit.Zones)
+			if err := replaceZones(ctx, tx, edit.Zones); err != nil {
+				return err
+			}
+		}
+		if edit.NoZone != nil {
+			return replaceNoZone(ctx, tx, edit.NoZone)
 		}
 		return nil
 	})

@@ -82,6 +82,8 @@ cards selects only the devices without a zone. Each card follows the rules
 for one assigned from its panel, folded clients count as their devices, and
 all of it is one save and one **Undo**. Devices in a locked zone stay there.
 
+A zone can also take in the clients plugged into its switches (0205).
+
 Moving a card across a border leaves its membership alone. The assignment
 follows the device ID through port changes and temporary absences.
 Wi-Fi-only devices follow their current access point (0054). Roaming

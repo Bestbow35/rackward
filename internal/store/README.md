@@ -18,7 +18,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   always the latest discovered value. Kept for the update tracker (M19).
 - IDs: devices/links use stable TEXT IDs from `internal/diff`; interface = `<device>/<name>`.
 - `layout(device_id, x, y, anchor_id)`: map positions (M3); `anchor_id` (migration `00039`, decision 0054) is the access point a pinned
-  Wi-Fi device was on when it was put there. `ClearLayout` forgets positions (`PUT /api/layout` `clear`). Written only via `EditLayout` from the API,
+  Wi-Fi device was on when it was put there, or the zone a client that follows its switch got its place in (decision 0205). `ClearLayout` forgets positions (`PUT /api/layout` `clear`). Written only via `EditLayout` from the API,
   never by discovery. Unknown device IDs are skipped. Rows cascade when a device is deleted.
 - Map zones (migration `00089`). `map_zone` holds frames in canvas order with absolute coordinates, dimensions,
   parent, name, color and lock. `map_zone_member` assigns a device directly to one zone per view by ID.
@@ -26,7 +26,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   transaction as the positions and card changes. A device that goes missing or changes ports keeps its position and
   membership. Deleting the device removes both and leaves the zone in place. During a zone edit, moving an access point
   with a saved position moves its pinned Wi-Fi clients by the same amount, even when hidden. The relative Wi-Fi grid
-  stays untouched. Trees are limited to 512 zones and 5,000 members. Duplicate assignments, missing parents and cycles
+  stays untouched. `follow` (migration `00095`, decision 0205) lets the clients of a zone's switches belong to it without being
+  members, and `map_zone_none` has the devices set to no zone by hand, which don't (`NoZone`). Trees are limited to 512 zones and 5,000 members. Duplicate assignments, missing parents and cycles
   are refused.
 - `wifi_group(ap_id, by, count, gap_x, gap_y, dx, dy)` and `wifi_group_out(ap_id, device_id)` (migration
   `00042`, decision 0059): an access point's Wi-Fi group on the map, the grid its Wi-Fi devices are set out in and
