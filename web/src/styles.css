@@ -3168,6 +3168,12 @@ button.stat-btn.warn {
   padding: 5px 6px 5px 14px;
   font-size: 13.5px;
 }
+/* over the side panel, where that covers the map */
+.main > .map-notice {
+  bottom: 14px;
+  z-index: 11;
+  width: max-content;
+}
 /* the View menu */
 .map-view button[role^="menuitem"] {
   display: flex;

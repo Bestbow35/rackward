@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { MapCard, WiFiGroup } from "./api";
-import { back, remember, type Snapshot, type Step } from "./mapUndo";
+import { back, forget, remember, type Snapshot, type Step } from "./mapUndo";
 
 const group = (ap_id: string, x: Partial<WiFiGroup> = {}): WiFiGroup => ({ ap_id, by: "columns", count: 2, gap_x: 10, gap_y: 10, dx: 0, dy: 120, out: [], ...x });
 const snap = (at: Record<string, [number, number] | null>, groups: WiFiGroup[] = []): Snapshot => ({
@@ -49,4 +49,15 @@ describe("remember", () => {
     for (let i = 0; i < 50; i++) remember(steps, { label: `${i}`, before: snap({}) });
     expect(steps).toHaveLength(30);
   });
+});
+
+it("forgets a change that couldn't be saved, and keeps the one before it", () => {
+  const steps: Step[] = [];
+  const good: Step = { label: "good", before: snap({}) }, bad: Step = { label: "bad", before: snap({}) };
+  remember(steps, good);
+  remember(steps, bad);
+  forget(steps, bad);
+  expect(steps).toEqual([good]);
+  forget(steps, bad); // already undone meanwhile
+  expect(steps).toEqual([good]);
 });
