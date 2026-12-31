@@ -1,10 +1,11 @@
 // The real front of a switch on the map (decision 0195).
 import { describe, expect, it } from "vitest";
-import type { Ports } from "./api";
+import type { MapZone, Ports } from "./api";
 import { speedColor } from "./cables";
 import { HEAD_H, type Front } from "./front";
 import { makeLibrary, sockets, isNetwork, withParts, type Gear, type GearLibrary, type GearPart, type Parts, type Socket } from "./gear";
 import { NODE_H, NODE_W } from "./layout";
+import { otherFrames } from "./mapZones";
 import { faceOf, fullSize, panelFront, panelPlug, panelRooms } from "./panelFront";
 import type { Box } from "./snap";
 import { squareCables } from "./squareCables";
@@ -119,6 +120,20 @@ describe("the room for it", () => {
     const f = panelFront(face, tight.w, tight.h)!;
     expect(HEAD_H + f.h).toBeLessThanOrEqual(200 - 20);
     expect(f.panel!.k).toBeLessThan(1);
+  });
+  it("doesn't grow over the frame of a zone it isn't in", () => {
+    const zone = (id: string, y: number, members: string[], parent?: string): MapZone => ({ id, name: id, color: "blue", x: 0, y, w: 500, h: 300, locked: false, members, parent });
+    const cards = new Map([["a", card(20, 0)], ["b", card(260, 320)]]);
+    const front = (zones: MapZone[]) => panelRooms(cards, new Map([["a", face]]), new Map(), otherFrames(zones, cards)).get("a");
+    const full = fullSize(face);
+    expect(front([zone("rack", 180, ["b"])])!.h).toBeLessThanOrEqual(180 - 20);
+    expect(front([zone("rack", 180, ["b"]), zone("shelf", -68, ["a"])])!.h).toBeLessThanOrEqual(180 - 20); // from its own zone
+    expect(front([zone("room", -68, ["a"]), zone("rack", 180, ["b"], "room")])!.h).toBeLessThanOrEqual(180 - 20); // nor over one nested beside it
+    expect(front([zone("room", -68, []), zone("rack", -68, ["a", "b"], "room")])).toEqual(full); // the zones it is in don't count
+    expect(front([zone("rack", -30, ["b"])])).toEqual(full); // it stands on that one already
+    expect(front([zone("rack", 130, ["b"])])).toBeUndefined(); // an ordinary card
+    cards.set("b", card(260, 248)); // the frame reaches up to where its header needs it
+    expect(front([zone("rack", 400, ["b"])])!.h).toBeLessThanOrEqual(180 - 20);
   });
   it("fits between two rows of a map that was tidied up before", () => {
     expect(room({ a: card(0, 0), b: card(0, NODE_H + 80) }).has("a")).toBe(true);

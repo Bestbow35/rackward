@@ -185,6 +185,15 @@ export function zoneFrames(tree: ZoneTree, cards: Map<string, Box>) {
   return frames;
 }
 
+/** The frames of the zones a card isn't in, for each card. Worked out with the cards at their usual size, so what is
+ * sized by a frame never changes that frame. A collapsed zone counts as when it is open. */
+export function otherFrames(zones: MapZone[] | undefined, cards: Map<string, Box>, wifi?: ReadonlyMap<string, string>): (id: string) => Box[] {
+  if (!zones?.length) return () => [];
+  const tree = zoneTree(zones, wifi);
+  const frames = [...zoneFrames(tree, cards)];
+  return (id) => frames.filter(([z]) => !tree.contents.get(z)!.includes(id)).map(([, b]) => b);
+}
+
 /** Between a card put in a zone and what is there already. Below a card there is a port label to read. */
 const BESIDE = 24, BELOW = 40;
 

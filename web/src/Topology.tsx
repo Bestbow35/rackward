@@ -84,7 +84,7 @@ import { HANDHELD, PHONE, STACKED, TOUCH, matches, useMedia } from "./usePhone";
 import { uiScale } from "./uiSize";
 import { useCanEdit } from "./role";
 
-import { avoidZones, zoneEdges, zoneNodeID } from "./mapZones";
+import { avoidZones, otherFrames, zoneEdges, zoneNodeID } from "./mapZones";
 import { useMapZones, type HiddenWiFi } from "./useMapZones";
 import { ZoneNodeView, type ZoneNode } from "./ZoneNodeView";
 
@@ -952,7 +952,11 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         if (face) drawn.set(n.id, face);
         else if (w) want.set(n.id, w);
       }
-      const rooms = panelRooms(cards, drawn, want);
+      // Its own size never moves a frame, so it can't go back and forth. What is drawn in a server's card isn't in one.
+      const framed = new Map([...cards].filter(([id]) => !stacks.owner.has(id)));
+      const follows = new Set(topo?.nodes.filter((n) => n.wifi_only).map((n) => n.id));
+      const aps = new Map(topo?.wireless.filter((w) => follows.has(w.device_id)).map((w) => [w.device_id, w.ap_id]));
+      const rooms = panelRooms(cards, drawn, want, otherFrames(topo?.zones, framed, aps));
       for (const [id, r] of rooms) {
         want.set(id, r.w);
         cards.set(id, { ...cards.get(id)!, h: r.h });
@@ -970,7 +974,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     }
     lastFronts.current = next;
     return next;
-  }, [nodes, faces, showFronts, dragging, details, showDetails, onWiFi, topo, sizeOf, lib]);
+  }, [nodes, faces, showFronts, dragging, details, showDetails, onWiFi, topo, sizeOf, lib, stacks]);
   const cardOf = useMemo(() => new Map((topo?.nodes ?? []).flatMap((n) => (n.card ? [[n.id, n.card] as const] : []))), [topo]);
   const deviceCards = useMemo(
     () =>

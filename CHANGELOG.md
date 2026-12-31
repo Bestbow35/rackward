@@ -8,9 +8,9 @@ source carries; set it to the new number with the release's section.
 
 ## Unreleased
 
-- **Zones and Wi-Fi devices leave room for the tall real fronts:** a switch with its real front can no longer grow over a neighbouring device after you put it in a zone, when there is a place where
-  it fits. Wi-Fi devices no longer take the room of a front, which made it shrink. A device put in a collapsed zone no longer lands on a server whose lists were turned on while the zone was
-  collapsed. (Contributed by dsmitty166.)
+- **Zones and Wi-Fi devices leave room for the tall real fronts:** a switch with its real front can no longer grow over a neighbouring device after you put it in a zone, when there is a
+  place where it fits. A front above a zone it isn't in stays clear of that zone's frame. Wi-Fi devices no longer take the room of a front, which made it shrink. A device put in a collapsed
+  zone no longer lands on a server whose lists were turned on while the zone was collapsed. (Contributed by dsmitty166.)
 
 ## v1.36.0 — 2026-12-31
 
