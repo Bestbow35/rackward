@@ -31,8 +31,8 @@ import { PageBar, PageHeader } from "./Shell";
 import { BoxFace, RackBack, RackFace, SHELF_PLATE, ShelfThing } from "./RackFace";
 import { RackInspector, RackOverview } from "./RackInspector";
 import {
-  canShelve, canSwap, copyLabel, deviceFrom, findItems, freeStarts, fullDepth, handPort, interfaceAt, isShelf, knownLink, MAX_ON_SHELF, modelText, nudge, onShelf, originOf, placeAt, plugIntoLink, portOn, removeItemQuestion, removeRackQuestion,
-  runOf, sideOf, tintsFor, troubleOf, upsByDevice, usedUnits, wiresOf, type Face, type Tint, type Tinting,
+  canShelve, canSwap, copyLabel, deviceFrom, findItems, freeStarts, fullDepth, handPort, interfaceAt, isShelf, knownLink, MAX_ON_SHELF, modelText, nudge, onShelf, originOf, placeAt, plugIntoLink, portOn, rackSize, removeItemQuestion, removeRackQuestion,
+  runOf, sideOf, tintsFor, troubleOf, unitAt, unitPitch, upsByDevice, usedUnits, wiresOf, type Face, type Tint, type Tinting,
 } from "./rackView";
 import { runText, type RunNames } from "./RackRoute";
 import { useTouchDrag } from "./useTouchDrag";
@@ -51,11 +51,6 @@ import { uiScale } from "./uiSize";
 import { PHONE, TOUCH, matches, useMedia } from "./usePhone";
 import { useCanEdit } from "./role";
 
-// The racks are always laid out at one size: px per rack unit and a 19" rack's width.
-const U_PX = 30;
-const RACK_W = 560;
-const rackWidth = (inches: number) => Math.round(RACK_W * (inches === 10 ? 0.56 : 1));
-const RAILS = 72; // cabinet padding + both number rails
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
 const DOCK_W = 380; // the cabling panel on the right, px
@@ -168,6 +163,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const setPicked = useCallback((item: number) => navigate({ page: "racks", item }), []);
   const closePicked = useCallback(() => closeTo({ page: "racks" }), []);
   const [power, setPower] = useState<PowerReport | null>(null);
+  const [compact, setCompact] = useState(() => stored("rackward.rackcompact", "off") === "on");
   const [showCables, setShowCables] = useState(() => stored("rackward.rackcables", "on") === "on");
   const [showFound, setShowFound] = useState(() => stored("rackward.rackfound", "on") === "on");
   const [color, setColor] = useState("blue");
@@ -375,6 +371,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     setModeState(m);
     store(MODE_KEY, m);
   };
+  const toggleCompact = () => (setCompact(!compact), store("rackward.rackcompact", compact ? "off" : "on"));
   const toggleCables = (v: boolean) => (setShowCables(v), store("rackward.rackcables", v ? "on" : "off"));
   const toggleFound = (v: boolean) => (setShowFound(v), store("rackward.rackfound", v ? "on" : "off"));
   const setColorMode = (m: ColorMode) => (setColorModeState(m), store("rackward.rackcolor", m));
@@ -682,7 +679,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   /** What dropping d at a point of a rack's bay would do. */
   const aim = (d: Drag, x: number, y: number, bay: Element, r: Rack): Aim => {
     const box = bay.getBoundingClientRect();
-    const under = Math.max(1, Math.min(r.units, Math.floor((box.bottom - y) / (box.height / r.units)) + 1));
+    const under = unitAt(r.units, box, y);
     const self = d.what === "item" ? d.item.id : 0;
     const own = d.what === "item" && !d.item.shelf_id;
     const boxed = isBox(r);
@@ -865,8 +862,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       r={r}
       byId={byId}
       live={live}
-      U={isBox(r) ? HOLE_PX : U_PX}
-      W={isBox(r) ? BOX_W + RAILS : rackWidth(r.width)}
+      compact={compact}
       mmOf={mmOf}
       plugs={plugs}
       locked={cabling}
@@ -894,6 +890,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   ));
   const overlay = (
     <CableOverlay
+      // Re-measure from an empty SVG so the old height can't keep a compact rack's scroll area tall.
+      key={compact ? "compact" : "scaled"}
       wires={seen}
       all={wires}
       panels={panels}
@@ -1029,6 +1027,16 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                 {tr("Rear")}
               </button>
             </span>}
+            {rails.length > 0 && (
+              <button
+                aria-pressed={compact}
+                className={compact ? "primary" : undefined}
+                onClick={toggleCompact}
+                title={compact ? tr("Restore rack proportions") : tr("Show more rack units by reducing their height")}
+              >
+                <Icon name={compact ? "check" : "rack"} size={15} /> {tr("Compact view")}
+              </button>
+            )}
             {edits && <button className="small-btn" disabled={!undo} onClick={() => void undoLast()} title={undo ? tr("Undo: {what} (Ctrl+Z)", { what: undo.what }) : tr("Nothing to undo")}>
               <Icon name="undo" size={15} /> {tr("Undo")}
             </button>}
@@ -1345,6 +1353,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       )}
       {draft && racks && racks.length > 0 && (
         <ItemForm
+          compact={compact}
           draft={draft}
           ctl={draft.id ? itemBmc.get(draft.id) : undefined}
           racks={racks}
@@ -1579,13 +1588,12 @@ function Looks({ onDrag, onTouchDrag, onEnd, onPick, q, category, exact }: Looks
   );
 }
 
-function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face, tints, found, onTouchDrag, onStep, picked, pending, onPort, dragging, hover, onEdit, onItem, onFree, onDragStart, onDragEnd, onOver, onLeave, onDrop, mgmtFor }: {
+function RackView({ r, byId, live, ups, mmOf, compact, plugs, locked, viewing, face, tints, found, onTouchDrag, onStep, picked, pending, onPort, dragging, hover, onEdit, onItem, onFree, onDragStart, onDragEnd, onOver, onLeave, onDrop, mgmtFor }: {
   r: Rack;
   mgmtFor: (it: RackItem, p: Preset, node?: TopoNode) => { kind: string; on: boolean; name?: string };
   byId: Map<string, TopoNode>;
   live: Map<string, Ports>;
-  U: number; // px per unit, or per hole
-  W: number;
+  compact: boolean;
   mmOf: (it: { gear?: string; device_id?: string }) => number[] | undefined;
   plugs: Map<number, Map<string, string>>;
   ups: Map<string, PowerMeter>;
@@ -1614,7 +1622,7 @@ function RackView({ r, byId, live, ups, mmOf, U, W, plugs, locked, viewing, face
   const rows = Array.from({ length: r.units }, (_, i) => i); // top row first
   const boxed = isBox(r);
   const narrow = !boxed && r.width === 10;
-  const bayW = W - RAILS;
+  const { W, bayW, U } = rackSize(r, compact);
   const own = (it: RackItem) => sideOf(it) === face;
   const lookOf = (it: RackItem) => lookFor(it, it.device_id ? byId.get(it.device_id) : undefined, it.device_id ? live.get(it.device_id) : undefined);
   // Units with nothing in the way on this side.
@@ -1945,7 +1953,8 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
 const portLooks = new Set(["switch", "patch", "pdu", "kvm", "pi", "console"]);
 
 /** Hardware in a rack. A mounted item saves by itself (decision 0075); a new one is mounted with Mount. */
-function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDuplicate, onClose, onSave, onStore, onRemove }: {
+function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDuplicate, onClose, onSave, onStore, onRemove }: {
+  compact: boolean;
   ctl?: string; // its management controller now
   draft: Draft;
   racks: Rack[];
@@ -2118,6 +2127,8 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
     }
   };
 
+  const previewW = rack.width === 10 ? 250 : 500;
+  const previewH = Math.min(height, 6) * unitPitch(rack.width, previewW, compact) - 2;
   const preview: RackItem = { id: draft.id ?? 0, rack_id: rackId, kind, preset, device_id: deviceId || undefined, label, model, ports, position: 1, height, mount: upright, across: side, cols: input.cols, edge: input.edge };
   const drawn = boxDraw(preview, mm);
   const tall = Math.min(height, 20) * HOLE_PX - 2;
@@ -2135,15 +2146,15 @@ function ItemForm({ draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDup
           </div>
         ) : (
         <div className={`item-preview ${rack.width === 10 ? "mini" : ""}`} aria-hidden="true">
-          <span className="rk-item" style={{ height: Math.min(height, 6) * 30 - 2, width: rack.width === 10 ? 250 : 500 }}>
+          <span className="rk-item" style={{ height: previewH, width: previewW }}>
             <RackFace
               item={preview}
               preset={p}
               node={node}
               live={deviceId ? live.get(deviceId) : undefined}
               narrow={rack.width === 10}
-              widthPx={rack.width === 10 ? 250 : 500}
-              heightPx={Math.min(height, 6) * 30 - 2}
+              widthPx={previewW}
+              heightPx={previewH}
             />
           </span>
         </div>
