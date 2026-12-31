@@ -9,9 +9,10 @@ import { api, HttpError, type AssetsReport, type DeviceDTO, type IPAMReport, typ
 import { errText } from "./autosave";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
-import { AddressDescription, AddressForm, AddressName, AddressUse, AllAddresses, DeviceLink, Devices, useText } from "./IPRecords";
-import { hay, startAt, startNew, wordsOf, worthShowing, type FormStart } from "./ipRows";
+import { AddressDescription, AddressForm, AddressName, AddressUse, AllAddresses, DeviceLink, Devices, useText, WrittenFor } from "./IPRecords";
+import { allRows, hay, isToCheck, rowAt, startAt, startNew, wordsOf, worthShowing, type Filter, type FormStart } from "./ipRows";
 import { t, tn } from "./i18n";
+import { rich } from "./rich";
 import { PageBar, PageHeader } from "./Shell";
 import { SubnetName } from "./SubnetName";
 import { href, type Route } from "./route";
@@ -162,10 +163,10 @@ function IPLine({ r, edit, onAbout }: { r: IPRow; edit?: Edit; onAbout: () => vo
         {r.conflict && <span className="badge badge-bad">conflict</span>}
       </td>
       <td>
-        <AddressUse r={r} onInUse={edit?.inUse} />
+        <AddressUse r={r} />
       </td>
       <td>
-        <AddressName r={r} />
+        <AddressName r={r} onEdit={edit && onAbout} onInUse={edit?.inUse} />
       </td>
       <td>
         <AddressDescription r={r} onEdit={edit && onAbout} />
@@ -376,6 +377,7 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   const [cidr, setCidr] = useState(""); // the subnet the list of every address shows
+  const [filter, setFilter] = useState<Filter>("all"); // and which of them
   const [form, setForm] = useState<{ start: FormStart; row?: IPRow } | null>(null);
   const [assets, setAssets] = useState<AssetsReport | null>(null);
   const [devices, setDevices] = useState<DeviceDTO[] | null>(null);
@@ -419,6 +421,13 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
 
   const used = rep?.subnets.reduce((n, s) => n + s.used, 0) ?? 0;
   const planned = rep?.subnets.reduce((n, s) => n + (s.planned ?? 0), 0) ?? 0;
+  const toCheck = useMemo(() => (rep ? allRows(rep).filter(isToCheck).length : 0), [rep]);
+  const showToCheck = () => {
+    setQ("");
+    setCidr("");
+    setFilter("check");
+    go("all");
+  };
   return (
     <div className="page">
       <PageBar stream={stream} current="ipam" />
@@ -436,6 +445,14 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
                     <span className="bad">
                       {rep.conflicts.length} IP conflict{rep.conflicts.length === 1 ? "" : "s"}
                     </span>
+                  </>
+                )}
+                {toCheck > 0 && (
+                  <>
+                    {" · "}
+                    <button type="button" className="linklike warn-text" onClick={showToCheck} title={t("Addresses where what is written down and the network disagree")}>
+                      {tn(toCheck, "{n} to check", "{n} to check")}
+                    </button>
                   </>
                 )}
               </>
@@ -471,15 +488,19 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
           <section className="card ip-conflicts">
             <h3 className="bad">IP conflicts</h3>
             <ul>
-              {rep.conflicts.map((c) => (
-                <li key={c.ip}>
-                  <span className="mono">{c.ip}</span> is used by <Devices list={c.devices} />{" "}
-                  <span className="muted small">
-                    since {timeAgo(c.since)}
-                    {c.fading ? " · not seen in the last cycle" : ""}
-                  </span>
-                </li>
-              ))}
+              {rep.conflicts.map((c) => {
+                const row = rowAt(rep, c.ip);
+                return (
+                  <li key={c.ip}>
+                    <span className="mono">{c.ip}</span> is used by <Devices list={c.devices} />{" "}
+                    <span className="muted small">
+                      since {timeAgo(c.since)}
+                      {c.fading ? " · not seen in the last cycle" : ""}
+                    </span>
+                    {row?.record?.device_id && <span className="small"> · {rich("written down for {device}", { device: <WrittenFor r={row} /> })}</span>}
+                  </li>
+                );
+              })}
             </ul>
             <p className="muted small">Usually a static address inside the DHCP pool, or a device cloned from another. Give one of them another address.</p>
           </section>
@@ -505,7 +526,7 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
         )}
 
         {rep && tab === "all" && (
-          <AllAddresses rep={rep} q={q} cidr={cidr} onSubnet={setCidr} assets={assets} devices={devices} onEdit={edit?.about} onInUse={edit?.inUse} />
+          <AllAddresses rep={rep} q={q} filter={filter} onFilter={setFilter} cidr={cidr} onSubnet={setCidr} assets={assets} devices={devices} onEdit={edit?.about} onInUse={edit?.inUse} />
         )}
         {rep && !tab && <Subnets rep={rep} q={q} edit={edit} />}
         {rep && !tab && rep.outside.length > 0 && (
@@ -518,7 +539,7 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
                   <tr key={r.ip}>
                     <td className="mono">{r.ip}</td>
                     <td>
-                      <AddressName r={r} />
+                      <AddressName r={r} onEdit={edit?.about} onInUse={edit?.inUse} />
                     </td>
                     <td>
                       <AddressDescription r={r} onEdit={edit?.about} />

@@ -3569,20 +3569,34 @@ server gives it, which you still see when you open the subnet. Empty the field t
 the router.
 
 **All addresses** is one list of every address, with its name, description, use, subnet, asset record and where
-Rackward knows it from. Search it, filter it (*Discovered*, *By hand*, *Planned*, one subnet), or take it along as a CSV
-file for a spreadsheet.
+Rackward knows it from. Search it, filter it (*Discovered*, *By hand*, *Planned*, *Not written down*, *To check*, one subnet), or
+take it along as a CSV file for a spreadsheet.
 
 **Write an address down** (optional) when Rackward can't see it, or to say what it's for:
 - *Add address* starts with the next free address of a subnet. Give it a name or a description, and if you like who to
   ask, a device with its interface, or a MAC address. It saves by itself.
 - *Add a description* does the same for a discovered address.
 - *Planned* keeps an address for later: it isn't offered as free, and doesn't count as in use. When something shows up on
-  it, the list says "seen now" and you can mark it as in use.
+  it, the list says so and you can mark it as in use.
 - For an address that DHCP hands out, what you write stays with the address, not with the device that has it today.
 
 It's kept in Rackward only. Your router and DHCP server aren't changed, and a scan never changes what you wrote: if
 another device is on the address, the list shows both. View-only users can read it all; API tokens and AI assistants get
 only the name and whether it's in use or planned.
+
+**To check** lists the addresses where what you wrote down and the network disagree. The filter, and its count at the top
+of the page, are only there when there is something:
+- **Another device is there** than the one you wrote down, or one with another MAC address.
+- **Planned, but in use.** *Mark as in use* settles it.
+- **The device moved** to another address.
+- **The device isn't in the inventory any more**, such as a virtual machine that was deleted.
+- **The device hasn't been seen for 30 days.** One that is switched off shows up too, unless it's marked *Fine when it's off* on its
+  page (a switch, router or access point can't be). A device you added by hand never does: no source reads it, so Rackward can't tell.
+
+*Change the record* opens what you wrote, with the device or address that was found one click away. Nothing changes until
+you do, and a line goes away once the two agree. It says nothing about an address without a device or MAC address in its
+record (whoever is there is fine: a failover address, a panel Rackward can't see), or about DHCP giving an address to
+the next device. There are no alerts about it.
 
 **IP conflicts:** when two or more devices seen in the same cycle (and not reported down: a stopped VM's
 configured address isn't on the network) carry one address, Rackward raises **`ip_conflict`** at once, and

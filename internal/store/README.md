@@ -161,7 +161,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   back by `LoadState`. The IP addresses page itself is computed (`internal/ipam`), not stored.
 - Address records (`ip_records.go`, migration `00092`, decision 0199): `ip_record` (one per address: name, description, contact, status `in_use | planned`, and optionally
   a device without a foreign key, its name when saved, its interface, a MAC). Written **only** by the API (`AddIPRecord`, `UpdateIPRecord`, `DeleteIPRecord`), never by a
-  cycle and not part of `LoadState`. The status has no `CHECK`, so another one needs no table rebuild.
+  cycle and not part of `LoadState`. The status has no `CHECK`, so another one needs no table rebuild. `LeftAt` isn't stored: `IPRecords` reads from the events when the device left the address.
 - Subnet names (`ip_subnets.go`, migration `00094`, decision 0200): `ip_subnet` (the network, its name). `SubnetNames`, `NameSubnet` (an empty name removes it); written **only** by the API.
 - Exposure (M17, migration `00025`, decision 0032): `router.vpn_servers` (JSON) and `router.upnp` (JSON, NULL = not
   read); `exposure` (key, kind, source, label, since, last seen, missing cycles) and `exposure_source` (the sources

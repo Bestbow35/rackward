@@ -43,7 +43,7 @@ in its MAC table, uplink sfp16 ↔ core Port 25), pve-01 (ProLiant-class, 23 gue
   modules, a disk, patch cables) and a retired router. The demo's currency is "€". `TestAssetsAndLabels` checks M24's
   Done-when on the demo (totals, warranties soonest first, once-only events, a label's QR link opens the device page).
 - Address records (`ip_records.go`, decision 0199): `IPRecords`, seeded once on a fresh demo database by `SeedIPRecords`: a virtual IP, a planned NAS, two devices no source
-  reads (one with who to ask), and descriptions of five discovered addresses.
+  reads (one with who to ask), descriptions of discovered addresses, and two that don't agree with the network (decision 0206): another access point, and a planned device that is there.
 - Subnet names (`ip_records.go`, decision 0200): `SubnetNames`, seeded with the address records: the one its DHCP server calls "dhcp" is "Clients".
 - Widgets (M32–M33, `widgets.go`): `SeedWidgets` puts a widget on every recognised demo card whose app has answers in
   `widgets/*.json` (Pi-hole, NPM, Plex, Tautulli, Seerr, Prowlarr, qBittorrent, Radarr, Sonarr, OpenWrt, FileFlows), one per app

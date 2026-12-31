@@ -84,7 +84,7 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
   rack, picked from lists or by clicking ports in the rack.
 - IP addresses (`src/IPAMPage.tsx`; `src/IPRecords.tsx` and `src/ipRows.ts`, decision 0199): `ipRows.ts` has the plain logic with its tests (the list's rows, search
   and filters, which subnet an address is in, what the form starts with and says about an address), `IPRecords.tsx` the list, the form and how an address
-  is shown, also in the subnets.
+  is shown, also in the subnets. Where a record and the network disagree (decision 0206), `AddressCheck` says so under the name and `fixFor` is what the form offers.
 - `src/SubnetName.tsx` (decision 0200): a subnet's name with a field to change it in place: Enter or leaving it saves, Escape leaves it as it was, an empty one goes back to the reported name.
 - `src/MediaPage.tsx`: the media pipeline as a board: headline figures (in flight, stuck, apps answering, playing),
   each stage a numbered node on an animated pipe (moving while requests are in flight, red where a stage is

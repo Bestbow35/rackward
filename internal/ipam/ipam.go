@@ -38,6 +38,18 @@ const (
 	MatchDifferent = "different" // another one
 )
 
+// Why an address is worth a look: its record and the network disagree (decision 0206).
+const (
+	CheckDifferent = "different" // another device is there than the one that was written down
+	CheckPlanned   = "planned"   // written down for later, and in use
+	CheckMoved     = "moved"     // its device left it for another address
+	CheckDeleted   = "deleted"   // its device isn't in the inventory any more
+	CheckUnseen    = "unseen"    // its device hasn't been seen for UnseenAfter
+)
+
+// UnseenAfter is how long a recorded device can be away before its address is worth a look.
+const UnseenAfter = 30 * 24 * time.Hour
+
 // MaxFreeScan is the largest IPv4 subnet (in addresses) whose free ranges are
 // listed: a /16.
 const MaxFreeScan = 1 << 16
@@ -134,10 +146,18 @@ type Record struct {
 	DeviceGone  bool       `json:"device_gone,omitempty"` // the device isn't in the inventory any more
 	Interface   string     `json:"interface,omitempty"`
 	MAC         string     `json:"mac,omitempty"`
-	Seen        bool       `json:"seen,omitempty"`  // something is on the address now
+	Seen        bool       `json:"seen,omitempty"`  // something is on the address now; not one that was only added by hand
 	Match       string     `json:"match,omitempty"` // expected | different; "" = nothing seen, or nothing to compare
 	UpdatedAt   *time.Time `json:"updated_at,omitempty"`
 	UpdatedBy   string     `json:"updated_by,omitempty"`
+	Check       *Check     `json:"check,omitempty"` // it and the network disagree
+}
+
+// Check is where a record and the network disagree: one reason per address.
+type Check struct {
+	Kind  string     `json:"kind"`            // different | planned | moved | deleted | unseen
+	IP    string     `json:"ip,omitempty"`    // moved: where the device is now
+	Since *time.Time `json:"since,omitempty"` // moved: when it left; unseen: when it was last seen
 }
 
 // Trim leaves only each record's name and status: what programs may read.
@@ -579,6 +599,7 @@ func (b *builder) addresses() {
 		if s == nil {
 			if row.Active && len(holders[a]) > 0 || row.Record != nil {
 				row.Use = UseStatic
+				b.check(&row)
 				if planned {
 					row.Use = UsePlanned
 				}
@@ -587,6 +608,7 @@ func (b *builder) addresses() {
 			continue
 		}
 		row.Use = use(s, a, row.Lease)
+		b.check(&row)
 		switch {
 		case planned:
 			row.Use = UsePlanned
@@ -651,20 +673,22 @@ func (b *builder) record(rec *store.IPRecord, row *IP, macsOf map[string][]strin
 	// What is there now: a device that answers, or a lease that was handed out. A reservation alone says who may
 	// have the address, not that anyone does.
 	leased := row.Lease != nil && !row.Lease.Expired && !row.Lease.Static
+	// A device added by hand that no source reads was typed in, like the record: it has never been seen here.
 	var macs []string
-	devices, same := 0, false
+	devices, seen, same := 0, leased, false
 	for _, d := range row.Devices {
 		if d.FromLease && !leased || !d.FromLease && (!d.Present || d.Status == string(model.StatusDown)) {
 			continue
 		}
 		devices++
+		seen = seen || !b.byHand(d.ID)
 		same = same || d.ID == rec.DeviceID
 		macs = append(macs, macsOf[d.ID]...) // the recorded one can be any of the device's
 	}
 	if leased && model.MustMAC(row.Lease.MAC) != "" {
 		macs = append(macs, model.MustMAC(row.Lease.MAC))
 	}
-	r.Seen = devices > 0 || leased
+	r.Seen = seen
 	switch {
 	case same, rec.MAC != "" && slices.Contains(macs, rec.MAC):
 		r.Match = MatchExpected
@@ -672,6 +696,48 @@ func (b *builder) record(rec *store.IPRecord, row *IP, macsOf map[string][]strin
 		r.Match = MatchDifferent
 	}
 	return r
+}
+
+// byHand: a device someone added. Sources never touch it: one that finds the same machine adds a device of its own.
+func (b *builder) byHand(id string) bool {
+	d := b.devs[id]
+	return d != nil && d.Source == model.SourceManual
+}
+
+// check says whether an address' record and the network disagree: the first
+// reason that fits. What the record can't be wrong about says nothing: an
+// address nothing was ever seen on, a record about whoever is there, a device
+// that was only just switched off or that no source reads, DHCP giving an
+// address to the next one.
+func (b *builder) check(row *IP) {
+	r := row.Record
+	if r == nil || row.Conflict { // two devices share it: that is said on its own
+		return
+	}
+	d := b.devs[r.DeviceID]
+	handedOut := row.Use == UseDynamic || row.Use == UsePool
+	switch {
+	case r.Match == MatchDifferent && r.Seen && !handedOut:
+		r.Check = &Check{Kind: CheckDifferent}
+	case r.Status == store.IPPlanned:
+		if r.Seen {
+			r.Check = &Check{Kind: CheckPlanned}
+		}
+	case r.Seen || r.DeviceID == "":
+	case d == nil:
+		r.Check = &Check{Kind: CheckDeleted}
+	case b.byHand(d.ID): // nothing could have seen it, move or stay away
+	case d.Present:
+		// Its other addresses say nothing: many sources report one of several. Only the log can have seen it leave.
+		left := b.recs[netip.MustParseAddr(row.IP)].LeftAt
+		has := slices.ContainsFunc(row.Devices, func(x DeviceRef) bool { return x.ID == d.ID && !x.FromLease })
+		if !left.IsZero() && d.MgmtIP != "" && !has && !handedOut {
+			r.Check = &Check{Kind: CheckMoved, IP: d.MgmtIP, Since: &left}
+		}
+	case !b.st.FineOff[d.ID] && b.now.Sub(d.LastSeen) >= UnseenAfter:
+		seen := d.LastSeen
+		r.Check = &Check{Kind: CheckUnseen, Since: &seen}
+	}
 }
 
 // pickLease prefers a reservation, then a current lease, then any.

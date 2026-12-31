@@ -237,7 +237,7 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `PUT|DELETE /api/floor-items/{id}`, `PUT /api/floor-items/{id}/ports/{port}` (`store.JackWire` → the port's trace).
   `GET /api/devices/{id}/ports` adds each port's `jacks` (`floorplan.JacksAt`). Writes are in the audit log.
 - Address records (`ipam.go`, decision 0199): `GET /api/ipam` has each address' `record`; a request by a token or MCP (`byProgram`, marked in `tokens.go` and `mcp.go`)
-  gets `Report.Trim`'s: name and status. `GET /api/ipam.csv` is the page's list for a spreadsheet, for signed-in people only (view-only users too, not tokens), with formulas neutralised.
+  gets `Report.Trim`'s: name and status, not where it and the network disagree (`record.check`, decision 0206). `GET /api/ipam.csv` is the page's list for a spreadsheet, for signed-in people only (view-only users too, not tokens), with formulas neutralised.
   `POST /api/ip-records` (→ `{id}`), `PUT|DELETE /api/ip-records/{id}`; a second record for an address is 409. Writes are in the audit log, without the texts.
 - Subnet names (`ipam.go`, decision 0200): `PUT /api/ip-subnets` `{cidr, name}` (admin; an empty name goes back to the reported one). `GET /api/ipam` then has `named` and `reported` with the subnet, for programs too.
 - Assets and labels (M24, `assets.go`, `labels.go`, decision 0039): `GET /api/assets` (`assets.View` + currency + today:

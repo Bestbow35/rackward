@@ -47,6 +47,10 @@ type IPRecord struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	UpdatedBy   string    `json:"updated_by,omitempty"`
+	// LeftAt is when the change log last saw the device's main address change
+	// from this one to another, after the record was made (zero = never). Read
+	// with the record, not kept in it.
+	LeftAt time.Time `json:"-"`
 }
 
 // IPRecordInput is what the API writes.
@@ -113,7 +117,10 @@ func (in *IPRecordInput) check() error {
 // IPRecords lists every address record, oldest first.
 func (s *Store) IPRecords(ctx context.Context) ([]IPRecord, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, ip, name, description, contact, status, COALESCE(device_id, ''), device_name,
-		interface, mac, created_at, updated_at, updated_by FROM ip_record ORDER BY id`)
+		interface, mac, created_at, updated_at, updated_by,
+		COALESCE((SELECT max(e.ts) FROM event e WHERE e.device_id = r.device_id AND e.ts > r.created_at AND e.kind = 'ip_changed'
+			AND json_extract(e.before, '$.mgmt_ip') = r.ip), '')
+		FROM ip_record r ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("store: address records: %w", err)
 	}
@@ -121,12 +128,15 @@ func (s *Store) IPRecords(ctx context.Context) ([]IPRecord, error) {
 	out := []IPRecord{}
 	for rows.Next() {
 		var r IPRecord
-		var created, updated string
+		var created, updated, left string
 		if err := rows.Scan(&r.ID, &r.IP, &r.Name, &r.Description, &r.Contact, &r.Status, &r.DeviceID, &r.DeviceName,
-			&r.Interface, &r.MAC, &created, &updated, &r.UpdatedBy); err != nil {
+			&r.Interface, &r.MAC, &created, &updated, &r.UpdatedBy, &left); err != nil {
 			return nil, fmt.Errorf("store: address records: %w", err)
 		}
 		r.CreatedAt, r.UpdatedAt = parseTS(created), parseTS(updated)
+		if left != "" {
+			r.LeftAt = parseTS(left)
+		}
 		out = append(out, r)
 	}
 	return out, rows.Err()

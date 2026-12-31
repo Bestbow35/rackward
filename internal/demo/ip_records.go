@@ -17,7 +17,9 @@ type IPRecordSeed struct {
 }
 
 // IPRecords for the demo lab: addresses nothing discovers, one kept for
-// later, and descriptions of discovered ones.
+// later, descriptions of discovered ones, and two that don't agree with the
+// network (decision 0206): access points that changed places, and a planned
+// device that is there now.
 var IPRecords = []IPRecordSeed{
 	{IP: "10.10.0.15", Name: "proxy-vip", Description: "Shared address of the reverse proxies"},
 	{IP: "10.10.0.21", Name: "nas-02", Status: store.IPPlanned, Description: "Replaces nas-01 in spring"},
@@ -27,6 +29,9 @@ var IPRecords = []IPRecordSeed{
 	{IP: "10.10.0.2", Device: "sw-core-01", Description: "Core switch, all VLANs"},
 	{IP: "10.10.0.10", Device: "pve-01", Description: "Main Proxmox host"},
 	{IP: "10.10.0.20", Device: "nas-01", Description: "Media and backups"},
+	{IP: "10.10.20.31", Device: "Office printer", Description: "Reserved in DHCP, the drivers use this address"},
+	{IP: "10.10.0.8", Device: "ap-lounge-01", Description: "Access point in the living room"},
+	{IP: "10.10.30.25", Name: "Door hub", Device: "door-hub-01", Status: store.IPPlanned, Description: "Opens the front door"},
 	{IP: "10.10.1.11", Device: "dns-01", Description: "DNS for the whole house: change with care"},
 }
 

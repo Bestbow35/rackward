@@ -9,7 +9,7 @@ import { daysText } from "./AssetsPage";
 import { kindLabel } from "./DeviceNodeView";
 import { t, tn } from "./i18n";
 import { Icon } from "./Icons";
-import { allRows, handedOut, isByHand, isFound, isPlanned, keeps, missing, noteOn, parseIP, search, subnetAt, type AddressNote, type Filter, type FormStart } from "./ipRows";
+import { allRows, fixFor, handedOut, isByHand, isFound, isPlanned, isToCheck, keeps, missing, noteOn, parseIP, search, subnetAt, thereNow, type AddressNote, type Filter, type FormStart } from "./ipRows";
 import { rich } from "./rich";
 import { useCanEdit } from "./role";
 import { href } from "./route";
@@ -56,22 +56,68 @@ export function Devices({ list }: { list: IPDeviceRef[] }) {
   );
 }
 
-/** What an address is called: the name written down, else the device on it. Below it: that device, and what it was written down for when that is another one. */
-export function AddressName({ r, what }: { r: IPRow; what?: string }) {
+/** The device a record names, as a link while it is in the inventory. */
+export function WrittenFor({ r }: { r: IPRow }) {
   const x = r.record;
+  if (!x?.device_id) return null;
+  return x.device_gone ? <>{x.device_name}</> : <a href={href({ page: "device", id: x.device_id })}>{x.device_name}</a>;
+}
+
+const daysSince = (iso = "") => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
+
+/** Where what was written down and the network disagree, and the way to settle it (decision 0206). `below` = the device that is there is named just above. */
+function AddressCheck({ r, below, onEdit, onInUse }: { r: IPRow; below: boolean; onEdit?: (r: IPRow) => void; onInUse?: (r: IPRow) => void }) {
+  const x = r.record;
+  const c = x?.check;
+  if (!x || !c) return null;
+  const there = thereNow(r);
+  const now = there.length > 0 ? <Devices list={there} /> : r.lease?.hostname || r.lease?.mac || t("another device");
+  const device = <WrittenFor r={r} />;
+  const text = {
+    different: () => {
+      if (x.device_id) return below ? rich("Written down for {device}, not for this device.", { device }) : rich("Used by {now}. It's written down for {device}.", { now, device });
+      const mac = x.mac ?? "";
+      return below ? rich("Written down with another MAC address: {mac}.", { mac }) : rich("Used by {now}. It's written down with MAC {mac}.", { now, mac });
+    },
+    planned: () => (x.match === "expected" ? rich("{now} is here now, as planned.", { now }) : rich("Planned, but in use by {now}.", { now })),
+    moved: () => rich("{device} moved to {ip} ({when}).", { device, ip: <span className="mono">{c.ip}</span>, when: timeAgo(c.since ?? "") }),
+    deleted: () => rich("{device} isn't in the inventory any more. Is this address still in use?", { device }),
+    unseen: () => rich("{device} hasn't been seen for {n} days. Is this address still in use?", { device, n: daysSince(c.since) }),
+  }[c.kind];
+  const planned = c.kind === "planned";
+  const act = planned ? onInUse : onEdit;
+  return (
+    <div className="small ip-check">
+      {text()}
+      {act && (
+        <>
+          {" "}
+          <button type="button" className="linklike small" onClick={() => act(r)} aria-label={planned ? t("Mark {ip} as in use", { ip: r.ip }) : t("Edit what is written down about {ip}", { ip: r.ip })}>
+            {planned ? t("Mark as in use") : t("Change the record")}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** What an address is called: the name written down, else the device on it. Below it: that device, and where the record and the network disagree. */
+export function AddressName({ r, what, onEdit, onInUse }: { r: IPRow; what?: string; onEdit?: (r: IPRow) => void; onInUse?: (r: IPRow) => void }) {
+  const x = r.record;
+  const check = x?.check?.kind;
   const own = x?.name && !r.devices.some((d) => d.name === x.name) ? x.name : "";
-  const recorded = x?.device_id ? x.device_gone ? <>{x.device_name}</> : <a href={href({ page: "device", id: x.device_id })}>{x.device_name}</a> : null;
+  const recorded = x?.device_id ? <WrittenFor r={r} /> : null;
   const sub: ReactNode[] = [];
   let name: ReactNode;
   if (r.devices.length > 0) {
     name = own ? <strong>{own}</strong> : <Devices list={r.devices} />;
-    if (own) sub.push(<Devices list={r.devices} />);
-    else if (what) sub.push(what);
-    if (x?.match === "different") sub.push(recorded ? rich("written down for {device}", { device: recorded }) : t("written down with MAC {mac}", { mac: x.mac ?? "" }));
+    if (own && check !== "different" && check !== "planned") sub.push(<Devices list={r.devices} />);
+    else if (!own && what) sub.push(what);
+    if (x?.match === "different" && !check) sub.push(recorded ? rich("written down for {device}", { device: recorded }) : t("written down with MAC {mac}", { mac: x.mac ?? "" }));
   } else {
     name = own ? <strong>{own}</strong> : (recorded ?? <span className="muted">{r.lease?.hostname || r.lease?.mac || "—"}</span>);
-    if (own && recorded) sub.push(recorded);
-    if (x?.device_gone) sub.push(t("not in the inventory any more"));
+    if (own && recorded && !check) sub.push(recorded);
+    if (x?.device_gone && !check) sub.push(t("not in the inventory any more"));
     if (recorded && x?.interface) sub.push(x.interface);
     if ((own || recorded) && r.lease && !r.lease.expired) sub.push(t("DHCP: {name}", { name: r.lease.hostname || r.lease.mac || r.lease.source }));
   }
@@ -88,12 +134,13 @@ export function AddressName({ r, what }: { r: IPRow; what?: string }) {
           ))}
         </div>
       )}
+      <AddressCheck r={r} below={!own && r.devices.length > 0} onEdit={onEdit} onInUse={onInUse} />
     </>
   );
 }
 
-/** How an address is used, and whether something is on one that was only planned. */
-export function AddressUse({ r, onInUse }: { r: IPRow; onInUse?: (r: IPRow) => void }) {
+/** How an address is used, and whether it was only planned. */
+export function AddressUse({ r }: { r: IPRow }) {
   return (
     <span className="ip-uses">
       <span className={`ip-use ip-use-${r.use}`} title={useHelp[r.use]}>
@@ -102,19 +149,6 @@ export function AddressUse({ r, onInUse }: { r: IPRow; onInUse?: (r: IPRow) => v
       {isPlanned(r) && r.use !== "planned" && (
         <span className="ip-use ip-use-planned" title={t("Written down as planned")}>
           {useText.planned}
-        </span>
-      )}
-      {isPlanned(r) && r.record?.seen && (
-        <span className="small">
-          {t("seen now")}
-          {onInUse && (
-            <>
-              {" · "}
-              <button type="button" className="linklike small" onClick={() => onInUse(r)}>
-                {t("Mark as in use")}
-              </button>
-            </>
-          )}
         </span>
       )}
     </span>
@@ -185,19 +219,25 @@ const filters: [Filter, string][] = [
   ["found", t("Discovered")],
   ["hand", t("By hand")],
   ["planned", t("Planned")],
+  ["unwritten", t("Not written down")],
+  ["check", t("To check")],
 ];
 const nothing: Record<Filter, string> = {
   all: t("No address yet. They appear once a source is read, or when you add one."),
   found: t("No source has reported an address yet."),
   hand: t("Nothing is written down yet. Describe an address in the list, or add one that Rackward can't see: a virtual IP, a panel without an API, something you haven't bought yet."),
   planned: t("No address is planned. A planned one is never offered as free."),
+  unwritten: t("Something is written down about every address."),
+  check: t("Nothing to check: what is written down agrees with what Rackward sees."),
 };
 const PAGE = 300; // rows drawn at first: a large network has thousands
 
 /** One list of every address: what was found and what was typed in. */
-export function AllAddresses({ rep, q, cidr, onSubnet, assets, devices, onEdit, onInUse }: {
+export function AllAddresses({ rep, q, filter, onFilter, cidr, onSubnet, assets, devices, onEdit, onInUse }: {
   rep: IPAMReport;
   q: string;
+  filter: Filter;
+  onFilter: (f: Filter) => void;
   cidr: string; // "" = every subnet, "-" = in none
   onSubnet: (cidr: string) => void;
   assets: AssetsReport | null;
@@ -205,7 +245,6 @@ export function AllAddresses({ rep, q, cidr, onSubnet, assets, devices, onEdit, 
   onEdit?: (r: IPRow) => void;
   onInUse?: (r: IPRow) => void;
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
   const [whole, setWhole] = useState(false);
   const every = useMemo(() => allRows(rep), [rep]);
   const rows = useMemo(() => search(every, q, cidr), [every, q, cidr]);
@@ -223,8 +262,8 @@ export function AllAddresses({ rep, q, cidr, onSubnet, assets, devices, onEdit, 
     <section className="card ip-card">
       <div className="as-tools">
         <span className="seg ip-filter" role="group" aria-label={t("Show")}>
-          {filters.map(([k, label]) => (
-            <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>
+          {filters.map(([k, label]) => (k !== "check" || filter === k || every.some(isToCheck)) && (
+            <button key={k} aria-pressed={filter === k} onClick={() => onFilter(k)}>
               {label} <span className="num">{rows.filter(keeps[k]).length}</span>
             </button>
           ))}
@@ -242,6 +281,11 @@ export function AllAddresses({ rep, q, cidr, onSubnet, assets, devices, onEdit, 
           <Icon name="download" size={15} /> CSV
         </a>
       </div>
+      {filter === "check" && (
+        <p className="muted small">
+          {rich("A device that is switched off shows up here after 30 days, unless it's marked {fine} on its page.", { fine: <strong>{t("Fine when it's off")}</strong> })}
+        </p>
+      )}
       {shown.length === 0 ? (
         <p className="muted small as-none">{rows.length < every.length ? t("Nothing matches.") : nothing[filter]}</p>
       ) : (
@@ -267,13 +311,13 @@ export function AllAddresses({ rep, q, cidr, onSubnet, assets, devices, onEdit, 
                     {r.conflict && <span className="badge badge-bad">{t("conflict")}</span>}
                   </td>
                   <td>
-                    <AddressName r={r} what={what(r)} />
+                    <AddressName r={r} what={what(r)} onEdit={onEdit} onInUse={onInUse} />
                   </td>
                   <td>
                     <AddressDescription r={r} onEdit={onEdit} />
                   </td>
                   <td>
-                    <AddressUse r={r} onInUse={onInUse} />
+                    <AddressUse r={r} />
                   </td>
                   <td className="small" title={r.subnet?.cidr ?? t("In none of the subnets Rackward knows")}>
                     {r.subnet ? r.subnet.name || r.subnet.cidr : "—"}
@@ -453,6 +497,9 @@ export function AddressForm({ rep, start, row, devices, onOpen, onDone }: {
   };
   const device = devices?.find((d) => d.id === f.device_id);
   const lacks = missing({ ...f, ip });
+  const fix = fixFor(rep, row);
+  const other = fix && "device" in fix && fix.device.id !== f.device_id ? fix.device : undefined;
+  const moved = fix && "ip" in fix && fix.ip !== f.ip ? fix.ip : "";
   const title = start.found && !id ? t("Describe {ip}", { ip: f.ip }) : id ? t("Edit {name}", { name: f.name || f.ip }) : t("Add an address");
 
   return (
@@ -470,6 +517,29 @@ export function AddressForm({ rep, start, row, devices, onOpen, onDone }: {
           />
         )}
         <form className="form-grid" onSubmit={submit}>
+          {other && (
+            <p className="wide ip-fix small">
+              {rich("Used by {now} now.", { now: <DeviceLink d={other} /> })}{" "}
+              <button type="button" className="linklike" onClick={() => setF((x) => ({ ...x, device_id: other.id, interface: other.interface ?? "", mac: "" }))}>
+                {t("Write down {name} instead", { name: other.name })}
+              </button>
+            </p>
+          )}
+          {moved && (
+            <p className="wide ip-fix small">
+              {rich("{device} is at {ip} now.", { device: row?.record?.device_name ?? "", ip: <span className="mono">{moved}</span> })}{" "}
+              <button
+                type="button"
+                className="linklike"
+                onClick={() => {
+                  setIP(moved);
+                  set("ip", moved);
+                }}
+              >
+                {t("Change the address to that")}
+              </button>
+            </p>
+          )}
           {start.found ? (
             <p className="wide ip-about small">
               {row && row.devices.length > 0 && <Devices list={row.devices} />}
@@ -509,7 +579,7 @@ export function AddressForm({ rep, start, row, devices, onOpen, onDone }: {
                   spellCheck={false}
                 />
                 <span className="ip-note small" role="status">
-                  <Note note={note} onOpen={onOpen} />
+                  {!(other && note.kind === "used") && <Note note={note} onOpen={onOpen} />}
                 </span>
               </label>
             </>

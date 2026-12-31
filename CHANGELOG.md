@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **IP addresses: see where your notes and the network disagree.** *To check* lists addresses another device is on than the one you wrote down, planned ones that are in use, and ones whose device
+  moved, was deleted or hasn't been seen for 30 days (unless it's marked *Fine when it's off*). *Not written down* lists the addresses you have no note about. A scan still never changes what you wrote. (Contributed by dsmitty166.)
+
 ## v1.38.0 — 2027-01-01
 
 - **Self-signed certificates are remembered.** When you add a source whose device signs its own certificate, Rackward used to stop checking it. Now it shows the certificate's
