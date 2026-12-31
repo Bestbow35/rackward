@@ -4,6 +4,8 @@
 // Refetches on every live message.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, HttpError, type AlertDTO, type AlertList, type AlertRuleDTO, type IncidentDTO, type NotificationDTO } from "./api";
+import { incidentTitle, incidentCause, noticeText } from "./incidentText";
+import { topicLabel } from "./alertTopics";
 import { AlertChoices } from "./AlertChoices";
 import { KIND_TEXT, RuleForm, TargetPicker } from "./AlertSetup";
 import { fixes, type Known } from "./fix";
@@ -11,6 +13,8 @@ import { AcceptHealthAlert } from "./AcceptHealth";
 import { FineOffButton } from "./FineOff";
 import { GoneButton } from "./Gone";
 import { FixSteps, ONLY_SHOWN } from "./HowToFix";
+import { language, tc, tn, tr } from "./i18n";
+import { rich } from "./rich";
 import { Icon } from "./Icons";
 import { every } from "./howOften";
 import { AckButton, ackText } from "./Remind";
@@ -21,10 +25,11 @@ import { useStream } from "./useStream";
 import { useCanEdit } from "./role";
 
 function fmtDur(s: number): string {
-  if (s < 60) return `${Math.round(s)} s`;
-  if (s < 3600) return `${Math.round(s / 60)} min`;
-  if (s < 86400) return `${(s / 3600).toFixed(s < 36000 ? 1 : 0)} h`;
-  return `${(s / 86400).toFixed(1)} d`;
+  if (s < 60) return tr("{n} s", { n: Math.round(s) });
+  if (s < 3600) return tr("{n} min", { n: Math.round(s / 60) });
+  const digits = s < 36000 || s >= 86400 ? 1 : 0;
+  const n = (s / (s < 86400 ? 3600 : 86400)).toLocaleString(language, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return s < 86400 ? tr("{n} h", { n }) : tr("{n} d", { n });
 }
 
 function between(a: string, b?: string): string {
@@ -33,13 +38,13 @@ function between(a: string, b?: string): string {
 }
 
 function when(iso: string): string {
-  return new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return new Date(iso).toLocaleString(language === "en" ? undefined : language, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 const STATE_TEXT: Record<IncidentDTO["state"], string> = {
-  open: "down",
-  recovering: "recovering",
-  resolved: "resolved",
+  open: tc("status", "down"),
+  recovering: tr("recovering"),
+  resolved: tr("resolved"),
 };
 
 function stateDot(in_: IncidentDTO): string {
@@ -49,16 +54,16 @@ function stateDot(in_: IncidentDTO): string {
 }
 
 /** A warning isn't down: it needs a look until that is over. */
-const stateText = (i: IncidentDTO) => (i.notice ? "notice" : i.warning && i.state !== "resolved" ? "needs a look" : i.warning ? "fine again" : STATE_TEXT[i.state]);
+const stateText = (i: IncidentDTO) => (i.notice ? tr("notice") : i.warning && i.state !== "resolved" ? tr("needs a look") : i.warning ? tr("fine again") : STATE_TEXT[i.state]);
 
 const ALERT_TEXT: Record<AlertDTO["state"], string> = {
-  pending: "waiting for a fresh look",
-  root: "root cause",
-  suppressed: "suppressed (caused by the root)",
-  dropped: "cleared before it was sent",
+  pending: tr("waiting for a fresh look"),
+  root: tr("root cause"),
+  suppressed: tr("suppressed (caused by the root)"),
+  dropped: tr("cleared before it was sent"),
 };
 
-const dueSoon = (at: string) => (timeAgo(at) === "just now" ? "now" : when(at));
+const dueSoon = (at: string) => (timeAgo(at) === tr("just now") ? tr("now") : when(at));
 
 function sentText(in_: IncidentDTO): string {
   const sent = in_.notifications.filter((n) => n.state === "sent");
@@ -66,11 +71,11 @@ function sentText(in_: IncidentDTO): string {
   const trying = in_.notifications.filter((n) => n.state === "queued" && n.attempts);
   const failed = in_.notifications.filter((n) => n.state === "failed");
   const parts: string[] = [];
-  if (sent.length) parts.push(`${sent.length} sent`);
-  if (queued.length) parts.push(`${queued.length} queued`);
-  if (trying.length) parts.push(`${trying.length} not delivered yet`);
-  if (failed.length) parts.push(`${failed.length} failed`);
-  return parts.join(" · ") || "none";
+  if (sent.length) parts.push(tn(sent.length, "{n} sent", "{n} sent"));
+  if (queued.length) parts.push(tn(queued.length, "{n} queued", "{n} queued"));
+  if (trying.length) parts.push(tn(trying.length, "{n} not delivered yet", "{n} not delivered yet"));
+  if (failed.length) parts.push(tn(failed.length, "{n} failed", "{n} failed"));
+  return parts.join(" · ") || tc("messages", "none");
 }
 
 export function AlertsPage({ open, tab, topic, onLoggedOut }: { open?: number; tab?: "choose"; topic?: string; onLoggedOut: () => void }) {
@@ -109,23 +114,23 @@ export function AlertsPage({ open, tab, topic, onLoggedOut }: { open?: number; t
       <PageBar stream={stream} current="alerts" />
       <main className="page-body">
         <PageHeader
-          title="Alerts"
+          title={tr("Alerts")}
           sub={
             list && (
               <>
-                {list.open > 0 ? <span className="bad">{list.open} open</span> : list.warnings ? "nothing down" : "nothing open"}
-                {!!list.warnings && <> · {list.warnings === 1 ? "1 needs a look" : `${list.warnings} need a look`}</>}
+                {list.open > 0 ? <span className="bad">{tn(list.open, "{n} open", "{n} open")}</span> : list.warnings ? tr("nothing down") : tr("nothing open")}
+                {!!list.warnings && <> · {tn(list.warnings, "{n} needs a look", "{n} need a look")}</>}
                 {edits && <> · {sending(list)}</>}
               </>
             )
           }
         >
-          {edits && <span className="seg" role="group" aria-label="Show">
+          {edits && <span className="seg" role="group" aria-label={tr("Show")}>
             <button aria-pressed={!choose} onClick={() => navigate({ page: "alerts" })}>
-              What happened
+              {tr("What happened")}
             </button>
             <button aria-pressed={choose} onClick={() => navigate({ page: "alerts", tab: "choose" })}>
-              Choose notifications
+              {tr("Choose notifications")}
             </button>
           </span>}
         </PageHeader>
@@ -148,21 +153,21 @@ export function AlertsPage({ open, tab, topic, onLoggedOut }: { open?: number; t
           {list.map((i) => (
             <li key={i.id}>
               <button className="linklike" onClick={() => toggle(i.id)}>
-                <span className={`dot dot-${stateDot(i)}`} /> <strong>{i.title}</strong>
+                <span className={`dot dot-${stateDot(i)}`} /> <strong>{incidentTitle(i)}</strong>
               </button>
               <span className="muted">
                 {" "}
-                {i.state === "recovering" ? (i.warning ? "fine now, watching it for a while" : "root cause cleared, waiting for the rest") : `for ${between(i.opened_at)}`}
-                {i.suppressed > 0 && ` · ${i.suppressed} more alerts folded into it`}
+                {i.state === "recovering" ? (i.warning ? tr("fine now, watching it for a while") : tr("root cause cleared, waiting for the rest")) : tr("for {duration}", { duration: between(i.opened_at) })}
+                {i.suppressed > 0 && <> · {tn(i.suppressed, "{n} more alert folded into it", "{n} more alerts folded into it")}</>}
               </span>
               {fixable(i, known) && (
                 <button className="al-fix-btn" onClick={() => navigate({ page: "alerts", id: i.id })}>
-                  How to fix
+                  {tr("How to fix")}
                 </button>
               )}
               <AckButton i={i} onChanged={load} />
               {i.acked_at && <span className="muted small"> {ackText(i)}</span>}
-              {i.cause && <div className="small">{i.cause}</div>}
+              {i.cause && <div className="small">{incidentCause(i)}</div>}
             </li>
           ))}
         </ul>
@@ -173,22 +178,22 @@ export function AlertsPage({ open, tab, topic, onLoggedOut }: { open?: number; t
   function happened() {
     return (
       <>
-        {openList("Open", live.filter((i) => !i.warning))}
-        {openList("Needs a look", live.filter((i) => i.warning))}
+        {openList(tc("alerts", "Open"), live.filter((i) => !i.warning))}
+        {openList(tr("Needs a look"), live.filter((i) => i.warning))}
 
         <section className="card">
-          <h3>History</h3>
-          {list && incidents.length === 0 && <p className="muted">No alerts yet.</p>}
+          <h3>{tr("History")}</h3>
+          {list && incidents.length === 0 && <p className="muted">{tr("No alerts yet.")}</p>}
           {incidents.length > 0 && (
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>State</th>
-                  <th>Opened</th>
-                  <th>Root cause</th>
-                  <th className="num">Duration</th>
-                  <th className="num">Alerts</th>
-                  <th>Messages</th>
+                  <th>{tr("State")}</th>
+                  <th>{tr("Opened")}</th>
+                  <th>{tr("Root cause")}</th>
+                  <th className="num">{tr("Duration")}</th>
+                  <th className="num">{tr("Alerts")}</th>
+                  <th>{tr("Messages")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -214,16 +219,18 @@ function configured(l: AlertList): boolean {
 /** One line on what is sent now, leading to where it is changed. */
 function sending(l: AlertList) {
   const n = l.choices_on ?? 0;
-  const what = [n > 0 && `${n} notifications on`, l.rules.length > 0 && `${l.rules.length} own ${l.rules.length === 1 ? "rule" : "rules"}`].filter(Boolean).join(" and ");
+  const choices = n > 0 ? tn(n, "{n} notification on", "{n} notifications on") : "";
+  const rules = l.rules.length ? tn(l.rules.length, "{n} own rule", "{n} own rules") : "";
+  const what = choices && rules ? tr("{choices} and {rules}", { choices, rules }) : choices || rules;
   return (
     <a className="linklike" href={href({ page: "alerts", tab: "choose" })}>
       {!l.chosen && l.rules.length === 0
-        ? "notifications not set up yet"
+        ? tr("notifications not set up yet")
         : what === ""
-          ? "every notification is off"
+          ? tr("every notification is off")
           : l.targets.length === 0
-            ? `${what}, but no place to send them yet`
-            : `${what}, sent to ${l.targets.map((t) => t.name).join(", ")}`}
+            ? tr("{what}, but no place to send them yet", { what })
+            : tr("{what}, sent to {targets}", { what, targets: l.targets.map((t) => t.name).join(", ") })}
     </a>
   );
 }
@@ -238,21 +245,25 @@ function Choose({ list, topic, onChanged, onError }: { list: AlertList; topic?: 
       {!where && (
         <section className="card ac-nowhere">
           <div>
-            <h3>{adding ? "Where should messages go?" : "Rackward has no place to send messages yet"}</h3>
-            {!adding && <p className="muted small">Your phone, a chat, email… You can already choose below what it will tell you.</p>}
+            <h3>{adding ? tr("Where should messages go?") : tr("Rackward has no place to send messages yet")}</h3>
+            {!adding && <p className="muted small">{tr("Your phone, a chat, email… You can already choose below what it will tell you.")}</p>}
           </div>
           {adding ? (
             <TargetPicker taken={[]} onSaved={() => (setAdding(false), onChanged())} onCancel={() => setAdding(false)} />
           ) : (
             <button type="button" className="primary" onClick={() => setAdding(true)}>
-              Add a place
+              {tr("Add a place")}
             </button>
           )}
         </section>
       )}
       {!list.chosen && list.rules.length > 0 && (
         <p className="card small">
-          Your own {list.rules.length === 1 ? "rule sends" : "rules send"} messages now ({list.rules.map((r) => r.name).join(", ")}). What you turn on here is sent too, never twice.
+          {tn(list.rules.length,
+            "Your own rule sends messages now ({rules}). What you turn on here is sent too, never twice.",
+            "Your own rules send messages now ({rules}). What you turn on here is sent too, never twice.",
+            { rules: list.rules.map((r) => r.name).join(", ") },
+          )}
         </p>
       )}
       <AlertChoices key={list.chosen ? "on" : "first"} first={!list.chosen} point={topic} version={version} onSaved={onChanged} onError={onError} />
@@ -269,35 +280,35 @@ function HowItWorks({ list, open }: { list: AlertList; open: boolean }) {
   return (
     <details className="card al-how" open={open}>
       <summary>
-        <strong>How alerts work</strong>
+        <strong>{tr("How alerts work")}</strong>
       </summary>
       <ul className="small">
         <li>
-          <strong>One message per real problem.</strong> When a server goes down you get one message saying so, not one
-          per VM and app on it. Rackward works out the root cause from the map: app → its VM → the host → its cable →
-          the switch.
+          <strong>{tr("One message per real problem.")}</strong>{" "}
+          {tr("When a server goes down you get one message saying so, not one per VM and app on it. Rackward works out the root cause from the map: app → its VM → the host → its cable → the switch.")}
         </li>
         <li>
-          <strong>No false alarms from a blip.</strong> Before sending, it takes a fresh look (a new scan and re-checks)
-          and waits {fmtDur(list.group_wait_s)} so related problems join the same message. Expect a message 2–3 minutes
-          after something stops. If it's back by then, nothing is sent.
+          <strong>{tr("No false alarms from a blip.")}</strong>{" "}
+          {tr("Before sending, it takes a fresh look (a new scan and re-checks) and waits {wait} so related problems join the same message. Expect a message 2–3 minutes after something stops. If it's back by then, nothing is sent.", { wait: fmtDur(list.group_wait_s) })}
         </li>
         <li>
-          <strong>A message when it's fixed.</strong> Once everything it took down is back (or after{" "}
-          {fmtDur(list.recovery_wait_s)}), you get a recovery message.
+          <strong>{tr("A message when it's fixed.")}</strong>{" "}
+          {tr("Once everything it took down is back (or after {wait}), you get a recovery message.", { wait: fmtDur(list.recovery_wait_s) })}
         </li>
         <li>
-          <strong>No repeats, unless you ask.</strong> You hear again when a problem gets worse. The clock beside a switch
-          turns on reminders for as long as it lasts. <em>Acknowledge</em> on an alert stops them for that one: it stays on
-          this page and is still watched.
+          <strong>{tr("No repeats, unless you ask.")}</strong>{" "}
+          {rich("You hear again when a problem gets worse. The clock beside a switch turns on reminders for as long as it lasts. {acknowledge} on an alert stops them for that one: it stays on this page and is still watched.", {
+            acknowledge: <em>{tr("Acknowledge")}</em>,
+          })}
         </li>
         <li>
-          <strong>Early warnings</strong> are listed apart, under Needs a look: it still works. You hear when it has been
-          fine again for {fmtDur(list.recovery_wait_s)} and at two readings in a row.
+          {rich("{warnings} are listed apart, under Needs a look: it still works. You hear when it has been fine again for {wait} and at two readings in a row.", {
+            warnings: <strong>{tr("Early warnings")}</strong>, wait: fmtDur(list.recovery_wait_s),
+          })}
         </li>
         <li>
-          <strong>You choose.</strong> Choose notifications has a switch for everything Rackward can notice. Change it
-          whenever you like.
+          <strong>{tr("You choose.")}</strong>{" "}
+          {tr("Choose notifications has a switch for everything Rackward can notice. Change it whenever you like.")}
         </li>
       </ul>
     </details>
@@ -310,17 +321,17 @@ function SetupCard({ list, onChanged }: { list: AlertList; onChanged: () => void
   const chosen = !!list.chosen || list.rules.length > 0;
   return (
     <section className="card al-setup">
-      <h3>Set up alerts in two steps</h3>
+      <h3>{tr("Set up alerts in two steps")}</h3>
       <ol className="gs-steps plain">
         <li className={`gs-step ${hasTarget ? "gs-done" : "gs-current"}`}>
           <span className="gs-num" aria-hidden="true">
             {hasTarget ? <Icon name="check" size={16} /> : 1}
           </span>
           <div className="gs-body">
-            <h3>Where should alerts go?</h3>
+            <h3>{tr("Where should alerts go?")}</h3>
             {hasTarget ? (
               <p className="small">
-                Sending to {list.targets.map((t) => `${t.name} (${t.service})`).join(", ")}. You can add more places later.
+                {tr("Sending to {targets}. You can add more places later.", { targets: list.targets.map((t) => `${t.name} (${t.service})`).join(", ") })}
               </p>
             ) : (
               <TargetPicker taken={[]} onSaved={onChanged} />
@@ -332,15 +343,15 @@ function SetupCard({ list, onChanged }: { list: AlertList; onChanged: () => void
             {chosen ? <Icon name="check" size={16} /> : 2}
           </span>
           <div className="gs-body">
-            <h3>What do you want to hear about?</h3>
+            <h3>{tr("What do you want to hear about?")}</h3>
             <p className="small">
               {chosen
-                ? `${list.choices_on ?? 0} notifications are on. Change them whenever you like.`
-                : "Pick from everything Rackward can notice, by category. The useful ones are already ticked."}
+                ? tn(list.choices_on ?? 0, "{n} notification is on. Change it whenever you like.", "{n} notifications are on. Change them whenever you like.")
+                : tr("Pick from everything Rackward can notice, by category. The useful ones are already ticked.")}
             </p>
             <p>
               <a className={`button${hasTarget && !chosen ? " primary" : ""}`} href={href({ page: "alerts", tab: "choose" })}>
-                Choose notifications
+                {tr("Choose notifications")}
               </a>
             </p>
           </div>
@@ -359,7 +370,7 @@ function Rules({ list, onChanged }: { list: AlertList; onChanged: () => void }) 
   const [err, setErr] = useState("");
   const done = () => (setEdit(null), onChanged());
   const remove = async (r: AlertRuleDTO) => {
-    if (!window.confirm(`Remove the rule ${r.name}? Its kind of problem is no longer sent.`)) return;
+    if (!window.confirm(tr("Remove the rule {name}? Its kind of problem is no longer sent.", { name: r.name }))) return;
     try {
       await api.removeRule(r.name);
       onChanged();
@@ -369,8 +380,8 @@ function Rules({ list, onChanged }: { list: AlertList; onChanged: () => void }) 
   };
   return (
     <section className="card">
-      <h3>Rules for special cases</h3>
-      <p className="muted small">Only for some devices or services, or without the short wait. They add to the switches above.</p>
+      <h3>{tr("Rules for special cases")}</h3>
+      <p className="muted small">{tr("Only for some devices or services, or without the short wait. They add to the switches above.")}</p>
       {err && <p className="error">{err}</p>}
       <ul className="plain al-rules">
         {list.rules.map((r) => (
@@ -378,26 +389,26 @@ function Rules({ list, onChanged }: { list: AlertList; onChanged: () => void }) 
             <span>
               <strong>{r.name}</strong>
               {r.immediate && (
-                <span className="badge badge-warn" title="Sent as soon as it happens: no fresh look, no group wait">
-                  urgent
+                <span className="badge badge-warn" title={tr("Sent as soon as it happens: no fresh look, no group wait")}>
+                  {tr("urgent")}
                 </span>
               )}
               {r.from === "config" && <span className="badge">config.yaml</span>}
-              <div className="small">When {ruleWhat(r)}</div>
+              <div className="small">{tr("When {what}", { what: ruleWhat(r) })}</div>
               <div className="muted small">
-                {[...(r.device ?? []).map((d) => `device ${d}`), ...(r.service ?? []).map((x) => `service ${x}`)].join(", ") ||
-                  "everything"}
+                {[...(r.device ?? []).map((d) => tr("device {name}", { name: d })), ...(r.service ?? []).map((x) => tr("service {name}", { name: x }))].join(", ") ||
+                  tr("everything")}
                 {" → "}
                 {r.notify.join(", ")}
-                {" · cooldown "}
-                {r.cooldown_s ? fmtDur(r.cooldown_s) : "none"}
-                {r.remind_s ? ` · reminds ${every(r.remind_s)}` : ""}
+                {" · "}
+                {r.cooldown_s ? tr("cooldown {duration}", { duration: fmtDur(r.cooldown_s) }) : tr("cooldown none")}
+                {!!r.remind_s && <> · {tr("reminds {frequency}", { frequency: every(r.remind_s) })}</>}
               </div>
             </span>
             {r.from !== "config" && list.rules_editable && (
               <span className="ms-actions">
-                <button onClick={() => setEdit(r)}>Edit</button>
-                <button onClick={() => remove(r)}>Remove</button>
+                <button onClick={() => setEdit(r)}>{tr("Edit")}</button>
+                <button onClick={() => remove(r)}>{tr("Remove")}</button>
               </span>
             )}
           </li>
@@ -405,7 +416,7 @@ function Rules({ list, onChanged }: { list: AlertList; onChanged: () => void }) 
       </ul>
       {list.rules_editable && !edit && (
         <p className="svc-actions">
-          <button onClick={() => setEdit("new")}>Add a rule</button>
+          <button onClick={() => setEdit("new")}>{tr("Add a rule")}</button>
         </p>
       )}
       {edit && (
@@ -418,7 +429,7 @@ function Rules({ list, onChanged }: { list: AlertList; onChanged: () => void }) 
           onCancel={() => setEdit(null)}
         />
       )}
-      {!list.rules_editable && <p className="muted small">Rules are set in config.yaml on this server.</p>}
+      {!list.rules_editable && <p className="muted small">{tr("Rules are set in config.yaml on this server.")}</p>}
     </section>
   );
 }
@@ -428,7 +439,7 @@ function Targets({ list, onSent }: { list: AlertList; onSent: () => void }) {
   const [result, setResult] = useState<Record<string, string>>({});
   const [form, setForm] = useState<{ replace?: string } | null>(null);
   const remove = async (name: string) => {
-    if (!window.confirm(`Remove ${name}? Nothing is sent there any more.`)) return;
+    if (!window.confirm(tr("Remove {name}? Nothing is sent there any more.", { name }))) return;
     try {
       await api.removeTarget(name);
       onSent();
@@ -440,7 +451,7 @@ function Targets({ list, onSent }: { list: AlertList; onSent: () => void }) {
     setBusy(name);
     try {
       const r = await api.testTarget(name);
-      setResult((m) => ({ ...m, [name]: r.ok ? "sent" : r.error ?? "failed" }));
+      setResult((m) => ({ ...m, [name]: r.ok ? "sent" : r.error ?? tr("failed") }));
     } catch (e) {
       setResult((m) => ({ ...m, [name]: e instanceof Error ? e.message : String(e) }));
     } finally {
@@ -450,8 +461,8 @@ function Targets({ list, onSent }: { list: AlertList; onSent: () => void }) {
   };
   return (
     <section className="card">
-      <h3>Where messages go</h3>
-      {list.targets.length === 0 && <p className="muted small">None yet.</p>}
+      <h3>{tr("Where messages go")}</h3>
+      {list.targets.length === 0 && <p className="muted small">{tc("notification targets", "None yet.")}</p>}
       <ul className="plain">
         {list.targets.map((t) => (
           <li key={t.name} className="al-target">
@@ -459,22 +470,25 @@ function Targets({ list, onSent }: { list: AlertList; onSent: () => void }) {
               <strong>{t.name}</strong> <span className="badge">{t.service}</span>
               {t.from === "config" && <span className="badge">config.yaml</span>}
               <div className="muted small">
-                {[t.choices ? `${t.choices} notifications` : "", t.rules.length ? `rules: ${t.rules.join(", ")}` : ""].filter(Boolean).join(" · ") || "nothing is sent here yet"}
+                {[
+                  t.choices ? tn(t.choices, "{n} notification", "{n} notifications") : "",
+                  t.rules.length ? tn(t.rules.length, "rule: {rules}", "rules: {rules}", { rules: t.rules.join(", ") }) : "",
+                ].filter(Boolean).join(" · ") || tr("nothing is sent here yet")}
               </div>
               {result[t.name] && (
                 <div className={`small ${result[t.name] === "sent" ? "ok" : "bad"}`} role="status">
-                  {result[t.name] === "sent" ? "Test message sent." : result[t.name]}
+                  {result[t.name] === "sent" ? tr("Test message sent.") : result[t.name]}
                 </div>
               )}
             </span>
             <span className="ms-actions">
               <button onClick={() => test(t.name)} disabled={busy !== ""}>
-                {busy === t.name ? "Sending…" : "Send test"}
+                {busy === t.name ? tr("Sending…") : tr("Send test")}
               </button>
               {t.from === "ui" && (
                 <>
-                  <button onClick={() => setForm({ replace: t.name })}>Change</button>
-                  <button onClick={() => remove(t.name)}>Remove</button>
+                  <button onClick={() => setForm({ replace: t.name })}>{tr("Change")}</button>
+                  <button onClick={() => remove(t.name)}>{tr("Remove")}</button>
                 </>
               )}
             </span>
@@ -483,7 +497,7 @@ function Targets({ list, onSent }: { list: AlertList; onSent: () => void }) {
       </ul>
       {!form && (
         <p>
-          <button onClick={() => setForm({})}>Add a place</button>
+          <button onClick={() => setForm({})}>{tr("Add a place")}</button>
         </p>
       )}
       {form && (
@@ -496,11 +510,14 @@ function Targets({ list, onSent }: { list: AlertList; onSent: () => void }) {
       )}
       {list.tests.length > 0 && (
         <>
-          <h4>Recent tests</h4>
+          <h4>{tr("Recent tests")}</h4>
           <ul className="plain small">
             {list.tests.map((n) => (
               <li key={n.id}>
-                {n.target}: <span className={n.state === "sent" ? "ok" : "bad"}>{n.state === "sent" ? "sent" : n.error}</span>{" "}
+                {rich("{target}: {result}", {
+                  target: n.target,
+                  result: <span className={n.state === "sent" ? "ok" : "bad"}>{n.state === "sent" ? tr("sent") : n.error}</span>,
+                })}{" "}
                 <span className="muted">{timeAgo(n.sent_at ?? n.due_at)}</span>
               </li>
             ))}
@@ -552,7 +569,7 @@ function HowToFixAlert({ i, known }: { i: IncidentDTO; known: Known }) {
   const steps = list.some((f) => f.steps.length > 0);
   return (
     <section className="al-fix">
-      <h4>How to fix it</h4>
+      <h4>{tr("How to fix it")}</h4>
       {(all ? list : list.slice(0, FIXES)).map((f) => (
         <div className="al-fix-one" key={f.key}>
           {(list.length > 1 || f.more.length > 0) && (
@@ -561,7 +578,7 @@ function HowToFixAlert({ i, known }: { i: IncidentDTO; known: Known }) {
               {f.more.length > 0 && (
                 <span className="muted" title={f.more.join("\n")}>
                   {" "}
-                  and {f.more.length} more like it
+                  {tn(f.more.length, "and {n} more like it", "and {n} more like it")}
                 </span>
               )}
             </p>
@@ -576,7 +593,7 @@ function HowToFixAlert({ i, known }: { i: IncidentDTO; known: Known }) {
       ))}
       {list.length > FIXES && (
         <button className="linklike small" onClick={() => setAll(!all)}>
-          {all ? "show fewer" : `show all ${list.length}`}
+          {all ? tr("show fewer") : tr("show all {n}", { n: list.length })}
         </button>
       )}
       {steps && <p className="muted small">{ONLY_SHOWN}</p>}
@@ -596,24 +613,24 @@ function IncidentRow({ i, known, open, onToggle, onChanged }: { i: IncidentDTO; 
       <tr ref={row} className={`clickable ${open ? "row-sel" : ""} ${i.state === "open" && !i.warning ? "row-down" : ""}`} onClick={onToggle}>
         <td>
           <span className={`dot dot-${stateDot(i)}`} /> {stateText(i)}
-          {i.acked_at && i.state !== "resolved" && <div className="muted small">acknowledged</div>}
+          {i.acked_at && i.state !== "resolved" && <div className="muted small">{tr("acknowledged")}</div>}
         </td>
         <td className="small">
           {when(i.opened_at)}
           <div className="muted">{timeAgo(i.opened_at)}</div>
         </td>
         <td>
-          {i.title}
+          {incidentTitle(i)}
           {!open && fixable(i, known) && (
             // The row opens it; the button says what is in there.
-            <button className="al-fix-btn">How to fix</button>
+            <button className="al-fix-btn">{tr("How to fix")}</button>
           )}
-          {i.cause && <div className="muted small">{i.cause}</div>}
+          {i.cause && <div className="muted small">{incidentCause(i)}</div>}
         </td>
         <td className="num">{i.notice ? "—" : between(i.opened_at, i.cleared_at ?? i.resolved_at)}</td>
         <td className="num">
           {i.alerts.length}
-          {i.suppressed > 0 && <div className="muted small">{i.suppressed} suppressed</div>}
+          {i.suppressed > 0 && <div className="muted small">{tn(i.suppressed, "{n} suppressed", "{n} suppressed")}</div>}
         </td>
         <td className="small">{sentText(i)}</td>
       </tr>
@@ -632,7 +649,7 @@ function IncidentPanel({ id, known, onError }: { id: number; known: Known; onErr
   const [i, setI] = useState<IncidentDTO | null>(null);
   const load = useCallback(() => void api.incident(id).then(setI).catch(onError), [id, onError]);
   useEffect(load, [load]);
-  return i ? <IncidentDetail i={i} known={known} onChanged={load} /> : <p className="muted">Loading…</p>;
+  return i ? <IncidentDetail i={i} known={known} onChanged={load} /> : <p className="muted">{tr("Loading…")}</p>;
 }
 
 function subjectLink(a: AlertDTO): string | undefined {
@@ -663,71 +680,71 @@ function IncidentDetail({ i, known, onChanged }: { i: IncidentDTO; known: Known;
         <div>
           <dl className="facts">
             <div>
-              <dt>Opened</dt>
+              <dt>{tr("Opened")}</dt>
               <dd>{when(i.opened_at)}</dd>
             </div>
             {i.cleared_at && (
               <div>
-                <dt>Root cause cleared</dt>
+                <dt>{tr("Root cause cleared")}</dt>
                 <dd>{when(i.cleared_at)}</dd>
               </div>
             )}
             {i.resolved_at && !i.notice && (
               <div>
-                <dt>Resolved</dt>
+                <dt>{tr("Resolved")}</dt>
                 <dd>{when(i.resolved_at)}</dd>
               </div>
             )}
             {i.acked_at && (
               <div>
-                <dt>Acknowledged</dt>
+                <dt>{tr("Acknowledged")}</dt>
                 <dd>
-                  {when(i.acked_at)}
-                  {i.acked_by && ` by ${i.acked_by}`}
+                  {i.acked_by ? tr("{when} by {name}", { when: when(i.acked_at), name: i.acked_by }) : when(i.acked_at)}
                 </dd>
               </div>
             )}
             {i.device_id && (
               <div>
-                <dt>Device</dt>
+                <dt>{tr("Device")}</dt>
                 <dd>
                   <a className="linklike" href={href({ page: "device", id: i.device_id })}>
-                    open device page
+                    {tr("open device page")}
                   </a>
                 </dd>
               </div>
             )}
           </dl>
           {i.note && <p className="small">{i.note}</p>}
-          <h4>Alerts ({i.alerts.length})</h4>
+          <h4>{tr("Alerts ({n})", { n: i.alerts.length })}</h4>
           <ul className="plain small">
             {alerts.map((a) => {
               const to = subjectLink(a);
+              const summary = noticeText(a.subject, a.summary);
               return (
                 <li key={a.id}>
                   <span className={`dot dot-${a.recovered_at ? "up" : a.state === "dropped" ? "gone" : i.warning ? "warn" : "down"}`} />{" "}
                   {to ? (
                     <a className="linklike" href={to}>
-                      {a.summary}
+                      {summary}
                     </a>
                   ) : (
-                    a.summary
+                    summary
                   )}
                   <span className="muted">
                     {" "}
                     {!(i.warning && a.state === "root") && `· ${ALERT_TEXT[a.state]}`}
-                    {!a.topic && ` · rule ${a.rule}`}
-                    {a.recovered_at && ` · back ${timeAgo(a.recovered_at)}`}
+                    {!a.topic && <> · {tr("rule {name}", { name: a.rule })}</>}
+                    {a.recovered_at && <> · {tr("back {when}", { when: timeAgo(a.recovered_at) })}</>}
                   </span>
                   {a.topic && !toldFor.has(a.id) && (
                     <span className="muted">
                       {" "}
-                      · sent because “{a.topic_label}” is on
+                      · {tr("sent because “{topic}” is on", { topic: a.topic_label ? topicLabel(a.topic_label) : a.topic })}
                       {edits && (
                         <>
                           {" · "}
                           <a className="linklike" href={href({ page: "alerts", tab: "choose", topic: a.topic })}>
-                            change
+                            {tr("change")}
                           </a>
                         </>
                       )}
@@ -739,13 +756,13 @@ function IncidentDetail({ i, known, onChanged }: { i: IncidentDTO; known: Known;
           </ul>
           {i.alerts.length > SHOWN && (
             <button className="linklike small" onClick={() => setAll(!all)}>
-              {all ? "show fewer" : `show all ${i.alerts.length}`}
+              {all ? tr("show fewer") : tr("show all {n}", { n: i.alerts.length })}
             </button>
           )}
         </div>
         <div>
-          <h4>Messages</h4>
-          {i.notifications.length === 0 && <p className="muted small">None.</p>}
+          <h4>{tr("Messages")}</h4>
+          {i.notifications.length === 0 && <p className="muted small">{tr("None.")}</p>}
           <ul className="plain small">
             {sent.map((n) => (
               <Message key={n.id} n={n} />
@@ -753,7 +770,7 @@ function IncidentDetail({ i, known, onChanged }: { i: IncidentDTO; known: Known;
           </ul>
           {i.notifications.length > SHOWN && (
             <button className="linklike small" onClick={() => setAllSent(!allSent)}>
-              {allSent ? "show fewer" : `show all ${i.notifications.length}`}
+              {allSent ? tr("show fewer") : tr("show all {n}", { n: i.notifications.length })}
             </button>
           )}
         </div>
@@ -762,22 +779,43 @@ function IncidentDetail({ i, known, onChanged }: { i: IncidentDTO; known: Known;
   );
 }
 
+const MESSAGE_KIND: Record<NotificationDTO["kind"] | NonNullable<NotificationDTO["again"]>, string> = {
+  problem: tr("problem"),
+  recovery: tr("recovery"),
+  test: tr("test"),
+  reminder: tr("reminder"),
+  worse: tr("got worse"),
+};
+
+function cancellationReason(reason: string): string {
+  switch (reason) {
+    case "cooldown": return tr("cooldown");
+    case "no longer needed": return tr("no longer needed");
+    case "cleared before it was sent": return tr("cleared before it was sent");
+    default: return reason;
+  }
+}
+
 function Message({ n }: { n: NotificationDTO }) {
   const what =
     n.state === "sent"
-      ? `sent ${n.sent_at ? when(n.sent_at) : ""}`
+      ? n.sent_at ? tr("sent {when}", { when: when(n.sent_at) }) : tr("sent")
       : n.state === "queued" && n.attempts
-        ? `not delivered yet after ${n.attempts} ${n.attempts === 1 ? "try" : "tries"}, next try ${dueSoon(n.due_at)}`
-      : n.state === "queued"
-        ? `queued, due ${dueSoon(n.due_at)}`
-        : n.state === "failed"
-          ? `failed after ${n.attempts} attempts`
-          : "not sent";
+        ? tn(n.attempts,
+            "not delivered yet after {n} try, next try {when}",
+            "not delivered yet after {n} tries, next try {when}",
+            { when: dueSoon(n.due_at) },
+          )
+        : n.state === "queued"
+          ? tr("queued, due {when}", { when: dueSoon(n.due_at) })
+          : n.state === "failed"
+            ? tn(n.attempts, "failed after {n} attempt", "failed after {n} attempts")
+            : tr("not sent");
   return (
     <li className="al-msg">
       <div>
-        <strong>{n.again === "worse" ? "got worse" : (n.again ?? n.kind)}</strong> → {n.target} <span className={n.state === "failed" || (n.state === "queued" && n.attempts) ? "bad" : "muted"}>· {what}</span>
-        {n.error && <span className="muted"> ({n.error})</span>}
+        <strong>{MESSAGE_KIND[n.again ?? n.kind] ?? n.again ?? n.kind}</strong> → {n.target} <span className={n.state === "failed" || (n.state === "queued" && n.attempts) ? "bad" : "muted"}>· {what}</span>
+        {n.error && <span className="muted"> ({n.state === "cancelled" ? cancellationReason(n.error) : n.error})</span>}
       </div>
       {n.title && (
         <pre className="al-body">

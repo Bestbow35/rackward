@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type HealthBadge, type HealthDTO, type HealthStatus } from "./api";
 import { diskSpace, isFullIn, runsFull } from "./fix";
+import { tr } from "./i18n";
 import { poolSpace } from "./poolSpace";
 import { AcceptedNote, AcceptHealth } from "./AcceptHealth";
 import { HowToFix } from "./HowToFix";
@@ -113,7 +114,7 @@ export function UsedBar({ pct, status, reasons }: { pct?: number; status: Health
   if (pct === undefined) return null;
   if (!runsFull(reasons)) status = "ok";
   return (
-    <span className="hbar" role="img" aria-label={`${pct.toFixed(0)}% used`}>
+    <span className="hbar" role="img" aria-label={tr("{value}% used", { value: pct.toFixed(0) })}>
       <span className={`hbar-fill hbar-${status}`} style={{ width: `${Math.min(100, Math.max(1, pct))}%` }} />
     </span>
   );
