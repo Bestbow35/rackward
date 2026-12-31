@@ -6,6 +6,20 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **IP addresses: one list of every address, and your own notes on them.** *All addresses* shows what was discovered and what you wrote down, with a name, a description and who to ask. A planned address is never offered as free, and Rackward tells you when a different device is on one. A scan never changes what you wrote. (Contributed by dsmitty166.)
+- **USB printers on the map, through CUPS.** A new source shows each USB printer with the machine it is plugged into, and warns about low toner, a stopped queue or a printer that is offline. (Contributed by zjean.)
+- **Routers with TR-069 management, through GenieACS.** A new source reads model, firmware, networks, the internet connection, connected devices and Wi-Fi. It only reads. Tried on one real router. (Contributed by marcelo-jrkiko.)
+- **Hardware you can recognise:** detailed drawings for 178 models in racks, the side panel and the device page, and smaller ones on the map. A cable ends on the same socket in every view. (Contributed by Eltarius.)
+- **Racks: you can see where one thing ends and the next begins.** Everything mounted has a clear edge and ears with screws. (Contributed by dvanvolk.)
+- **Map zones:** devices put in a zone leave room for tall real fronts. A change that can't be saved leaves nothing behind, and *Undo* waits its turn. (Contributed by dsmitty166 and Eltarius.)
+- **Find the devices that aren't in a zone:** *View → Devices not in a zone* points them out, and you can step through them and set each one's zone. (Contributed by dsmitty166.)
+- **A new zone makes room for itself:** whatever stands in its frame without belonging to it moves outside, and one *Undo* takes it all back. (Contributed by dsmitty166.)
+- **Stratix switches keep their cables in place** when you fit an expansion module. (Contributed by Eltarius.)
+- **No "possible unmanaged switch" on an access point's radio.** (Contributed by pepo72.)
+- **Gear library:** Synology DS1019+, Eaton Ellipse PRO 850 IEC and Racknex UM-SBC-202. (Contributed by magicdude4eva.)
+
 ## v1.36.0 — 2026-12-31
 
 - **Rackward is on Discord:** a help forum, a place to show your setup, and a channel for trying new things on your own gear. [Join the server](https://discord.gg/JwuEU7hmTB).
