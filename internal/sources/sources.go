@@ -485,7 +485,7 @@ var specs = []KindSpec{
 			{Name: "namespaces", Label: "Namespaces (optional)", Type: "text", Placeholder: "default,monitoring,apps",
 				Help: "Only these, separated by commas. Leave empty for all."},
 			{Name: "prometheus", Label: "Prometheus with Istio's numbers (optional)", Type: "text", Placeholder: "http://10.0.0.10:9090",
-				Help: "Only if the cluster has Istio: the Cluster page then shows how many requests go between apps. No login is sent."},
+				Help: "Only if the cluster has Istio: the Cluster page then shows how many requests go between apps. No login is sent. The remembered certificate below is only the cluster's: use http:// here, or an https:// address whose certificate this host trusts."},
 			insecureField,
 			certField,
 		}},

@@ -2277,7 +2277,7 @@ name leads to which app and what each app uses (decision 0139). Nodes merge with
          token: "${RACKWARD_K3S_TOKEN}"
          insecure: true                     # the cluster signs its own certificate; better ca_file with its CA, or cert_sha256 (§1)
          # namespaces: "apps,monitoring"    # only these
-         # prometheus: "http://10.0.0.10:9090"  # only with Istio: requests between apps
+         # prometheus: "http://10.0.0.10:9090"  # only with Istio: requests between apps. cert_sha256 doesn't cover it: with https:// its certificate must be a trusted one
    ```
 
 **Read-only:** GET requests only. Of the apps' environment variables, only names of services in the cluster (`db.apps.svc`) are kept; anything else in them, passwords too, is dropped as the

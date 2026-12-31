@@ -2,8 +2,8 @@ package sources
 
 // What certificate does a source's address present, and is it to be verified or
 // remembered (decisions 0049, 0204)? The add form asks, so people don't have to
-// know. Only the TLS
-// handshake is made: nothing is sent, and nothing read but the certificate.
+// know. Only the TLS handshake is made: nothing is sent, and nothing read but
+// the certificate.
 
 import (
 	"context"
@@ -43,12 +43,11 @@ type CertificateCheck struct {
 const certTimeout = 8 * time.Second
 
 // CheckCertificate reads the certificate a source of that kind would get at an
-// https address and verifies it
-// the way a collector would (this host's trusted authorities, the address's
-// name). A certificate this host has no way to trust is to be remembered, so
-// that only that one is accepted from then on (decision 0204). A trusted one
-// with the wrong name or past its date can be fixed, so that stays the
-// person's choice.
+// https address and verifies it the way a collector would (this host's trusted
+// authorities, the address's name). A certificate this host has no way to trust
+// is to be remembered, so that only that one is accepted from then on (decision
+// 0204). A trusted one with the wrong name or past its date can be fixed, so
+// that stays the person's choice.
 func CheckCertificate(ctx context.Context, kind, address string) CertificateCheck {
 	// A FRITZ!Box is read on another port than its web page's.
 	if u, err := url.Parse(strings.TrimSpace(address)); err == nil && kind == router.KindFritzBox && u.Host != "" {
