@@ -14,7 +14,6 @@ proving it works *and* that it really is read-only, and adding it to the config.
 0. [In the app: Get started](#0-in-the-app-get-started)
 1. [Before you start](#1-before-you-start)
 2. [Proxmox VE](#2-proxmox-ve)
-   - 2a. [CUPS printers](#2a-cups-printers)
 3. [UniFi Network](#3-unifi-network)
    - 3a. [TP-Link Omada](#3a-tp-link-omada)
 4. [MikroTik — RouterOS](#4-mikrotik--routeros)
@@ -34,6 +33,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 6d. [QNAP](#6d-qnap)
 7. [Linux servers — `lldpd`](#7-linux-servers--lldpd)
    - 7a. [Linux hosts (node_exporter)](#7a-linux-hosts-node_exporter)
+   - 7b. [CUPS printers](#7b-cups-printers)
 8. [Docker hosts (optional)](#8-docker-hosts-optional)
    - 8a. [Portainer](#8a-portainer)
    - 8b. [Kubernetes / K3s](#8b-kubernetes--k3s)
@@ -69,10 +69,10 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | UniFi Network | UniFi OS console (UDM-SE), Network app | ✅ every step in §3, incl. networks, port VLANs, reservations and forwards (M16, View Only account, 2026-11-25) |
 | TP-Link Omada (§3a) | Software controller 6.4.0, new and without devices | ⚠️ the credential, sign-in, site, networks and port profiles read without a refusal, and a *Viewer* is refused changes (2026-12-28); switches, access points, gateway, cabling, clients and Wi-Fi: written from TP-Link's API description, synthetic fixtures only |
 | MikroTik SwitchOS | SwOS 2.18 on CRS317-1G-16S+ | ✅ every step in §5 (incl. `lacp.b`, `sfp.b`, 2026-11-21; `fwd.b` + an empty `vlan.b`, 2026-11-25) |
-| CUPS printers (§2a) | CUPS 2.4.10 in a Debian container, made-up printers; and a real CUPS server with one USB printer | ⚠️ the steps in §2a, a refused address, a refused server name, a login, a USB printer, a network printer that only gives a name, a stopped queue (2026-12-30). On the real server: the USB printer with its serial, location and machine; switched off without a job, CUPS kept calling it idle (2026-12-31). Not seen on a real printer: a warning (offline, low toner) |
 | TrueNAS | TrueNAS 25.10.3, 25.10.8 | ✅ every step in §6, incl. the M7 collector (2026-11-22); 25.10.8 read over API v25.10.5 (older versions fail there), 2026-11-27 |
 | Health (disks, SMART, pools, storage, backups) | PVE 9.2 (10 disks, 2 pools, 8 storages, vzdump), TrueNAS 25.10.3 (4 pools, 26 disks) | ✅ §14: all visible; a disk taken offline → pool degraded → 1 message, 1 on recovery (2026-11-22) |
 | `lldpd` | Proxmox VE 9.2 (Debian 13) | ✅ every step in §7 |
+| CUPS printers (§7b) | CUPS 2.4.10 in a Debian container, made-up printers; and a real CUPS server with one USB printer | ⚠️ the steps in §7b, a refused address, a refused server name, a login, a USB printer, a network printer that only gives a name, a stopped queue (2026-12-30). On the real server: the USB printer with its serial, location and machine; switched off without a job, CUPS kept calling it idle (2026-12-31). Not seen on a real printer: a warning (offline, low toner) |
 | Service checks (guest IPs, probing, checks) | PVE 9.2 guests (15 LXC, 9 VM) | ✅ every step in §11 and the §2 guest-IP calls (2026-11-21) |
 | Proxies, tunnels, certificates (§11b) | Nginx Proxy Manager 2.17.1, Cloudflare Tunnel API | ✅ routes, chains to the switch port, certificates by handshake; a 90-day certificate with 2 days left → 1 alert, renewed → 1 recovery (2026-11-23) |
 | Traefik (§11b) | Traefik 3.6.25 (a contributor's) | ✅ 57 routers: 47 listed, the other 10 rightly left out (internal services, a second router for the same address, a `HostRegexp` without a name) (2026-12-27) |
@@ -446,78 +446,6 @@ logs from inside guests are in §14a; `lldpd` on each Proxmox host (§7) puts th
 - **NIC MACs:** the network API has no MAC field. Rackward reads each NIC's MAC from its
   systemd `enx<mac>` altname, which PVE 9.2 lists under `altnames`. A NIC without one has
   no known MAC, and Rackward then identifies the host by its IP addresses instead.
-
----
-
-## 2a. CUPS printers
-
-> Tried on CUPS 2.4.10 in a container with made-up printers, and on a real server with one USB printer. That printer never gave a warning, so offline
-> and low toner are only tried with made-up printers.
-
-**Rackward reads** from a CUPS print server, every cycle and with one request (the list of printers): each queue's name, description, location,
-model, state and warnings, toner and ink levels, and how the printer is connected. It never reads print jobs.
-
-A **USB printer** is a device on the map, with a dashed "USB" line to the machine it is plugged into. A **network printer** Rackward knows and has no
-name for gets its name from CUPS. Classes, PDF printers and printers of other servers are left out.
-
-### Access
-CUPS has no list-only access by address: an address that may list printers may usually print too. Rackward itself refuses to send anything but the
-question for the list.
-
-The Rackward host must reach TCP 631 on the CUPS server. On that server:
-
-1. Keep a copy of its settings (`-n` keeps the first copy if you do this again):
-   ```sh
-   sudo cp -n /etc/cups/cupsd.conf /etc/cups/cupsd.conf.before-rackward
-   ```
-2. Let CUPS listen on the network. In `/etc/cups/cupsd.conf`, change the line `Listen localhost:631` into `Port 631`, or keep it and add
-   `Listen <cups-address>:631`.
-3. In the `<Location />` part of the same file, add this line for Rackward's address only. Don't remove the `Allow` lines already there: other
-   computers that print on this server need them.
-   ```
-   Allow from <rackward-address>
-   ```
-4. Check the file and restart CUPS:
-   ```sh
-   sudo cupsd -t && sudo systemctl restart cups
-   ```
-
-**Undo:** put the copy back and restart CUPS:
-```sh
-sudo cp /etc/cups/cupsd.conf.before-rackward /etc/cups/cupsd.conf
-sudo systemctl restart cups
-```
-
-### Verify
-From the Rackward host; it lists the printers (`lpstat` is in the package `cups-client`):
-```sh
-lpstat -h <cups-address>:631 -v
-```
-
-### Config
-**In the app:** Sources → **CUPS printers** → address `http://<cups-address>:631` (not `localhost`), **Test**, **Save**. **Or** in `config.yaml`:
-```yaml
-collectors:
-  cups:
-    - name: print-01
-      enabled: true
-      url: "http://10.0.0.11:631"
-      # username: …                        # only if CUPS asks for them
-      # password: ${RACKWARD_CUPS_PASSWORD}
-```
-
-### Notes
-- **CUPS in a container:** publish port 631, and use the address of the Docker host.
-- **Rackward in Docker on the CUPS machine itself:** CUPS sees a Docker address, not the LAN address, so that is the one to allow. To see it, add the
-  line `AccessLogLevel all` to `cupsd.conf`, restart CUPS and press **Test**: the last line of `/var/log/cups/access_log` starts with the address. Take
-  the line out again after that. In Rackward, always use the machine's LAN address, not `172.17.0.1` or `host.docker.internal`.
-- **HTTP 400:** CUPS doesn't know itself by this address. Add a `ServerAlias` line with it to `cupsd.conf` and restart CUPS.
-- **HTTP 426:** CUPS wants encryption. Start the address with `https://`. With a login on `http://`, the password goes over the network unencrypted.
-- **Status "unknown" is normal:** CUPS doesn't notice that an idle printer is off. When it does say that a printer is offline, you get a printer warning.
-- **No USB line?** The machine must be known from another source, with this address.
-- **Moved a printer to another CUPS server?** Delete its queue on the old one, or Rackward can't tell which machine it is on.
-- Two printers of one model without a serial number show as one.
-- A printer on both USB and Wi-Fi can show twice.
 
 ---
 
@@ -1863,6 +1791,80 @@ collectors:
 - **Processor** use is measured over two seconds at each scan. Rackward keeps the last figure only, no graphs.
 - Proxmox (nodes and guests), MikroTik and UniFi devices show processor, memory and running time from their own sources;
   TrueNAS shows its cores, memory size and running time.
+
+---
+
+## 7b. CUPS printers
+
+> Tried on CUPS 2.4.10 in a container with made-up printers, and on a real server with one USB printer. That printer never gave a warning, so offline
+> and low toner are only tried with made-up printers.
+
+**Rackward reads** from a CUPS print server, every cycle and with one request (the list of printers): each queue's name, description, location,
+model, state and warnings, toner and ink levels, and how the printer is connected. It never reads print jobs.
+
+A **USB printer** is a device on the map, with a dashed "USB" line to the machine it is plugged into. A **network printer** Rackward knows and has no
+name for gets its name from CUPS. Classes, PDF printers and printers of other servers are left out.
+
+### Access
+CUPS has no list-only access by address: an address that may list printers may usually print too. Rackward itself refuses to send anything but the
+question for the list.
+
+The Rackward host must reach TCP 631 on the CUPS server. On that server:
+
+1. Keep a copy of its settings (`-n` keeps the first copy if you do this again):
+   ```sh
+   sudo cp -n /etc/cups/cupsd.conf /etc/cups/cupsd.conf.before-rackward
+   ```
+2. Let CUPS listen on the network. In `/etc/cups/cupsd.conf`, change the line `Listen localhost:631` into `Port 631`, or keep it and add
+   `Listen <cups-address>:631`.
+3. In the `<Location />` part of the same file, add this line for Rackward's address only. Don't remove the `Allow` lines already there: other
+   computers that print on this server need them.
+   ```
+   Allow from <rackward-address>
+   ```
+4. Check the file and restart CUPS:
+   ```sh
+   sudo cupsd -t && sudo systemctl restart cups
+   ```
+
+**Undo:** put the copy back and restart CUPS:
+```sh
+sudo cp /etc/cups/cupsd.conf.before-rackward /etc/cups/cupsd.conf
+sudo systemctl restart cups
+```
+
+### Verify
+From the Rackward host; it lists the printers (`lpstat` is in the package `cups-client`):
+```sh
+lpstat -h <cups-address>:631 -v
+```
+
+### Config
+**In the app:** Sources → **CUPS printers** → address `http://<cups-address>:631` (not `localhost`), **Test**, **Save**. **Or** in `config.yaml`:
+```yaml
+collectors:
+  cups:
+    - name: print-01
+      enabled: true
+      url: "http://10.0.0.11:631"
+      # username: …                        # only if CUPS asks for them
+      # password: ${RACKWARD_CUPS_PASSWORD}
+```
+
+### Notes
+- **CUPS in a container:** publish port 631, and use the address of the Docker host.
+- **Rackward in Docker on the CUPS machine itself:** CUPS sees a Docker address, not the LAN address, so that is the one to allow. To see it, add the
+  line `AccessLogLevel all` to `cupsd.conf`, restart CUPS and press **Test**: the last line of `/var/log/cups/access_log` starts with the address. Take
+  the line out again after that. In Rackward, always use the machine's LAN address, not `172.17.0.1` or `host.docker.internal`.
+- **HTTP 400:** CUPS doesn't know itself by this address. Add a `ServerAlias` line with it to `cupsd.conf` and restart CUPS.
+- **HTTP 426:** CUPS wants encryption. Start the address with `https://`. With a login on `http://`, the password goes over the network unencrypted.
+- **Status "unknown" is normal:** CUPS doesn't notice that an idle printer is off. When it does say that a printer is offline, you get a printer warning.
+- **Behind a reverse proxy:** a path works too, but write the port: `https://proxy.example:443/cups` (without one it is 631). If the proxy runs on another machine, a USB printer is drawn on the
+  proxy's machine, so use the CUPS machine's own address when you can.
+- **No USB line?** The machine must be known from another source, with this address.
+- **Moved a printer to another CUPS server?** Delete its queue on the old one, or Rackward can't tell which machine it is on.
+- Two printers of one model without a serial number show as one.
+- A printer on both USB and Wi-Fi can show twice.
 
 ---
 

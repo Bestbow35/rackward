@@ -130,7 +130,7 @@ var guides = map[string]kindInfo{
 				"Two printers of one model without a serial number show as one.",
 				"A printer on both USB and Wi-Fi can show twice.",
 			},
-			Doc: "§2a CUPS printers",
+			Doc: "§7b CUPS printers",
 		}},
 	"nut": {Category: "power",
 		Short: "Every UPS it watches: battery, runtime, load",

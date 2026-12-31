@@ -126,7 +126,7 @@ collectors:
       password: ${RACKWARD_EASYSMART_PASSWORD}
 
   # CUPS print server: its USB printers show on the map with their machine. Rackward asks
-  # only for the list of printers. The address is that machine's, not localhost (setup guide §2a).
+  # only for the list of printers. The address is that machine's, not localhost (setup guide §7b).
   cups:
     - name: print-01
       enabled: false

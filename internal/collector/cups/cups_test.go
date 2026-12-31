@@ -276,13 +276,13 @@ func TestImplicitClass(t *testing.T) {
 
 func TestFetch(t *testing.T) {
 	int4 := func(n byte) string { return string([]byte{0, 0, 0, n}) }
-	for _, user := range []string{"", "rackward"} {
+	for user, path := range map[string]string{"": "", "rackward": "/print"} {
 		var requests int
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requests++
 			body, _ := io.ReadAll(r.Body)
 			u, p, auth := r.BasicAuth()
-			if r.Method != "POST" || r.URL.Path != "/" || r.Header.Get("Content-Type") != "application/ipp" || !bytes.Equal(body, getPrinters) {
+			if r.Method != "POST" || r.URL.Path != path+"/" || r.Header.Get("Content-Type") != "application/ipp" || !bytes.Equal(body, getPrinters) {
 				t.Errorf("request = %s %s %q %q", r.Method, r.URL, r.Header.Get("Content-Type"), body)
 			}
 			if auth != (user != "") || (auth && (u != user || p != "secret")) {
@@ -303,7 +303,7 @@ func TestFetch(t *testing.T) {
 				ippQueue("class", "", attr(0x23, "printer-type", int4(1))),
 			))
 		}))
-		c := collectorFor(t, srv.URL+"/printers/ignored", user)
+		c := collectorFor(t, srv.URL+path, user)
 		c.resolve = literalOnly
 		raw, err := c.Fetch(context.Background())
 		srv.Close()

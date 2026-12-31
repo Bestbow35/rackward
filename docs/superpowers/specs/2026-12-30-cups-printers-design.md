@@ -124,7 +124,7 @@ Also: the decoder on cut-off and hostile input, the guard refusing a print job, 
 The documentation is silent on these. A real answer decides them before the fixtures are final:
 - whether the serial is always in a `usb://` address (seen on one real printer, behind a wrapper: `usb://Make/Model?serial=…`; the collector reads it);
 - whether CUPS accepts a request addressed by IP without a `ServerAlias`: yes, in a container and on a real server;
-- which reasons it reports when a USB printer is off (one real queue, behind a wrapper: idle, no reasons. A job sent then ended as completed within seconds, also without reasons; whether the wrapper had switched the printer on isn't known. `offline` not seen on a real printer);
+- which reasons it reports when a USB printer is off (one real queue, behind a wrapper: idle, no reasons. A job sent then ended as completed within seconds, also without reasons; the page came out, so something had switched the printer on, probably the wrapper. `offline` not seen on a real printer);
 - whether `ipp-usb` queues are recognised by `(USB)` or a loopback address.
 
 ## Left to the builder

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
@@ -42,7 +43,7 @@ func init() {
 // Collector reads one CUPS server.
 type Collector struct {
 	name, username, password string
-	base                     *url.URL // scheme and host only
+	base                     *url.URL // scheme, host and path only
 	hc                       *http.Client
 	resolve                  func(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
@@ -51,16 +52,18 @@ type Collector struct {
 func New(c config.CUPS, log *slog.Logger) (*Collector, error) {
 	u, err := url.Parse(c.URL)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return nil, fmt.Errorf("url must be http(s)://host[:port], got %q", c.URL)
+		return nil, fmt.Errorf("url must be http(s)://host[:port][/path], got %q", c.URL)
 	}
+	// CUPS answers on any path, so this one only matters to a proxy in front.
+	path := strings.TrimRight(u.Path, "/") + "/"
 	// IPP is always a POST: allow this one request, byte for byte.
 	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
-		AllowBody: []string{"POST / " + string(getPrinters)}})
+		AllowBody: []string{"POST " + path + " " + string(getPrinters)}})
 	if err != nil {
 		return nil, err
 	}
 	return &Collector{name: c.Name, username: c.Username, password: c.Password,
-		base: &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/"}, hc: hc, resolve: net.DefaultResolver.LookupNetIP}, nil
+		base: &url.URL{Scheme: u.Scheme, Host: u.Host, Path: path}, hc: hc, resolve: net.DefaultResolver.LookupNetIP}, nil
 }
 
 // Name implements collector.Collector.

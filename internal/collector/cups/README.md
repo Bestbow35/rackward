@@ -15,4 +15,5 @@ Quirks:
 - `ipp-usb` printers on a loopback address are told apart by their local port only, so two that swap ports swap places.
 - Where a printer is (`location`) is in its health item's details: the first queue by name that has one.
 - Health is read at every scan: it comes with the same answer.
-- A path in the address is ignored.
+- A path in the address is kept, for a proxy in front; CUPS itself answers on any path. Behind a proxy on another machine, a USB
+  printer is drawn on that machine: the server's address is looked up from the name.
