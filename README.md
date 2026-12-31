@@ -5,6 +5,7 @@
 
 > Keeps watch over your rack, and charts every port in it.
 
+[![Join the Rackward server on Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865f2?logo=discord&logoColor=white)](https://discord.gg/JwuEU7hmTB)
 [![Join the Rackward chat on Telegram](https://img.shields.io/badge/Telegram-join%20the%20chat-26a5e4?logo=telegram&logoColor=white)](https://t.me/+BjS_6yiBFb45Yjhh)
 &nbsp;Questions, problems and ideas are welcome.
 
@@ -329,8 +330,11 @@ stdio), `version`, `licenses`.
 
 ## Join the chat
 
-[**Rackward on Telegram**](https://t.me/+BjS_6yiBFb45Yjhh) is where to ask questions, report a problem, and say what
-you'd like Rackward to do next.
+Ask questions, report a problem, and say what you'd like Rackward to do next, wherever you prefer:
+
+- [**Rackward on Discord**](https://discord.gg/JwuEU7hmTB): a help forum, a place to show your setup, and a channel for trying new
+  things on your own gear.
+- [**Rackward on Telegram**](https://t.me/+BjS_6yiBFb45Yjhh): one group chat.
 
 When you write, it helps to say:
 
