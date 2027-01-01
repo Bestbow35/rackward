@@ -501,7 +501,9 @@ export type RackItemKind =
 
 export interface RackItem {
   id: number;
-  rack_id: number;
+  rack_id: number; // 0: it is in a room
+  room_id?: number; // the room it is in, instead of a rack (decision 0210)
+  spot?: string; // where in the room: "TV stand"
   kind: RackItemKind; // the hardware type
   device_id?: string; // linked inventory device: live status and ports
   label?: string;
@@ -539,6 +541,15 @@ export interface Rack {
   units: number;
   width: 19 | 10; // inches: standard or mini rack
   form?: "box" | "din"; // a media box: units are the holes of its backboard; DIN rails: units are the rails
+  room_id?: number; // the room it stands in
+  items: RackItem[];
+}
+
+/** A room, or a place outside (decision 0210). Its items are only those not in a rack. */
+export interface HomeRoom {
+  id: number;
+  name: string;
+  group?: string; // "Upstairs"
   items: RackItem[];
 }
 
@@ -551,6 +562,7 @@ export interface RackCable {
   a_port: string;
   b_item?: number; // none: the cable leaves the rack, to exit
   b_port?: string;
+  b_room?: number; // it ends at this room, no gear chosen; exit is the room's name
   exit?: string;
   color: string;
   label?: string;
@@ -3987,7 +3999,7 @@ export const api = {
     call<void>("PUT", `/api/floor-items/${id}`, { floor_id, kind, device_id, rack_id, rack_item_id, label, icon, ports, x, y }),
   unplace: (id: number) => call<void>("DELETE", `/api/floor-items/${id}`),
   wireJack: (id: number, port: number, w: JackWire) => call<Trace>("PUT", `/api/floor-items/${id}/ports/${port}`, w),
-  racks: () => call<{ racks: Rack[]; cables: RackCable[]; undo: RackUndo | null; kinds: RackItemKind[]; colors: string[]; max_units: number }>("GET", "/api/racks"),
+  racks: () => call<{ racks: Rack[]; rooms: HomeRoom[]; cables: RackCable[]; undo: RackUndo | null; kinds: RackItemKind[]; colors: string[]; max_units: number }>("GET", "/api/racks"),
   patch: (c: Omit<RackCable, "id">) => call<{ id: number }>("POST", "/api/rack-cables", c),
   bmcs: () => call<{ bmcs: BMC[] }>("GET", "/api/bmcs").then((r) => r.bmcs ?? []),
   setBmc: (device: string, host: { host_device_id: string } | { host_item_id: number }) =>
@@ -3995,15 +4007,18 @@ export const api = {
   clearBmc: (device: string) => call<void>("DELETE", `/api/bmcs/${encodeURIComponent(device)}`),
   editPatch: (
     id: number,
-    l: { color: string; label: string; media: string; speed_mbps: number; exit: string; a_port?: string; b_port?: string; b_item?: number; leaves?: boolean },
+    l: { color: string; label: string; media: string; speed_mbps: number; exit: string; a_port?: string; b_port?: string; b_item?: number; b_room?: number; leaves?: boolean },
   ) =>
     call<{ id: number }>("PUT", `/api/rack-cables/${id}`, l),
   route: (cables: Omit<RackCable, "id">[]) => call<{ ids: number[] }>("POST", "/api/rack-routes", { cables }),
   unroute: (link: string) => call<{ removed: number }>("DELETE", `/api/rack-routes/${encodeURIComponent(link)}`),
   unpatch: (id: number) => call<void>("DELETE", `/api/rack-cables/${id}`),
-  addRack: (name: string, units: number, width: number, form?: "box" | "din") => call<{ id: number }>("POST", "/api/racks", { name, units, width, form: form ?? "" }),
-  editRack: (id: number, name: string, units: number, width: number) =>
-    call<{ id: number }>("PUT", `/api/racks/${id}`, { name, units, width }),
+  addRack: (name: string, units: number, width: number, form?: "box" | "din", room_id = 0) => call<{ id: number }>("POST", "/api/racks", { name, units, width, form: form ?? "", room_id }),
+  editRack: (id: number, name: string, units: number, width: number, room_id: number) =>
+    call<{ id: number }>("PUT", `/api/racks/${id}`, { name, units, width, room_id }),
+  addRoom: (name: string, group: string) => call<{ id: number }>("POST", "/api/rooms", { name, group }),
+  editRoom: (id: number, name: string, group: string) => call<{ id: number }>("PUT", `/api/rooms/${id}`, { name, group }),
+  removeRoom: (id: number) => call<void>("DELETE", `/api/rooms/${id}`),
   removeRack: (id: number) => call<void>("DELETE", `/api/racks/${id}`),
   mount: (it: RackItemInput) => call<{ id: number }>("POST", "/api/rack-items", it),
   editItem: (id: number, it: RackItemInput) => call<{ id: number }>("PUT", `/api/rack-items/${id}`, it),

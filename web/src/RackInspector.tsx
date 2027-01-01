@@ -2,7 +2,7 @@
 // hardware (health, power, cables, guests), or what needs a look when nothing
 // is selected. Only the selected server loads its guest list.
 import { useEffect, useState } from "react";
-import { api, guestWord, type DeviceDetail, type Ports, type PowerMeter, type PowerReport, type Rack, type RackItem, type TopoNode } from "./api";
+import { api, guestWord, type DeviceDetail, type HomeRoom, type Ports, type PowerMeter, type PowerReport, type Rack, type RackItem, type TopoNode } from "./api";
 import { hypervisorRole } from "./hostRoles";
 import { statusOf } from "./DeviceNodeView";
 import { speedText } from "./cables";
@@ -63,7 +63,7 @@ function ServerGuests({ id, scan }: { id: string; scan: number }) {
 export function RackInspector({ scan, item, rack, node, preset, wires, routeText, power, ups, mgmt, place, endText, onPick, onClose, onEdit, onMove, onDuplicate, onMap, live }: {
   scan: number;
   item: RackItem;
-  rack: Rack;
+  rack: Pick<Rack, "name" | "items">; // or the room it is in
   node?: TopoNode;
   live?: Ports;
   preset: Preset;
@@ -72,7 +72,7 @@ export function RackInspector({ scan, item, rack, node, preset, wires, routeText
   power: PowerReport | null;
   ups?: PowerMeter;
   mgmt?: { kind: string; on: boolean; name?: string }; // its iLO / iDRAC, when one is set
-  place: string; // "U4–U5"
+  place: string; // "U4–U5", "TV stand"
   endText: (e: WireEnd) => { name: string; port: string };
   onPick: (item: number) => void;
   onClose: () => void;
@@ -131,9 +131,9 @@ export function RackInspector({ scan, item, rack, node, preset, wires, routeText
         onSelect={node ? (port) => navigate({ page: "device", id: node.id, port }) : undefined} />
       <dl className="rk-insp-tiles">
         <div>
-          <dd>{place}</dd>
+          <dd>{place || rack.name}</dd>
           <dt>
-            {rack.name}
+            {place ? rack.name : tr("room")}
             {item.shelf_id ? `, ${tr("on a shelf")}` : sideOf(item) === "rear" ? `, ${tr("rear")}` : ""}
           </dt>
         </div>
@@ -266,22 +266,23 @@ export function RackInspector({ scan, item, rack, node, preset, wires, routeText
 }
 
 /** With nothing selected: each rack's space and power, and what needs a look. */
-export function RackOverview({ racks, byId, ups, power, nameOf, onPick }: {
+export function RackOverview({ racks, rooms, byId, ups, power, nameOf, onPick }: {
   racks: Rack[];
+  rooms: HomeRoom[];
   byId: Map<string, TopoNode>;
   ups: Map<string, PowerMeter>;
   power: PowerReport | null;
   nameOf: (it: RackItem) => string;
   onPick: (item: number) => void;
 }) {
-  const trouble = racks.flatMap((r) =>
+  const trouble = [...racks, ...rooms].flatMap((r) =>
     r.items.flatMap((it) => {
       const n = it.device_id ? byId.get(it.device_id) : undefined;
       const t = n ? troubleOf(n, ups.get(n.id)) : "";
       return n && t ? [{ it, t, bad: !n.present || n.status === "down" }] : [];
     }),
   );
-  const linked = racks.some((r) => r.items.some((it) => it.device_id));
+  const linked = [...racks, ...rooms].some((r) => r.items.some((it) => it.device_id));
   return (
     <aside className="card rk-insp" aria-label={tr("Racks at a glance")}>
       <h3>{tr("At a glance")}</h3>

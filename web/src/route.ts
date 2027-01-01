@@ -1,4 +1,4 @@
-// Tiny hash router: #/ (the start page), #/start, #/account, #/access, #/settings, #/sources[/<kind>], #/map[?device=], #/home, #/device/<id>, #/racks[?item= | ?device= | ?rack= | ?mount=<device>], #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id> | /choose[/<topic>]], #/health[/space], #/ipam[/all | /vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
+// Tiny hash router: #/ (the start page), #/start, #/account, #/access, #/settings, #/sources[/<kind>], #/map[?device=], #/home, #/device/<id>, #/racks[?item= | ?device= | ?rack= | ?room= | ?mount=<device>], #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id> | /choose[/<topic>]], #/health[/space], #/ipam[/all | /vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
 // #/logs[?filters]. No dependency needed.
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -10,7 +10,7 @@ export type Route =
   | { page: "device"; id: string; port?: string }
   | { page: "models" }
   | { page: "cluster" }
-  | { page: "racks"; item?: number; device?: string; rack?: number; mount?: string } // one thing selected, a rack to show, or a device to mount
+  | { page: "racks"; item?: number; device?: string; rack?: number; room?: number; mount?: string } // one thing or room selected, a rack to show, or a device to mount
   | { page: "floors"; id?: number; item?: number } // M23: a floor, an item on it
   | { page: "services"; id?: number }
   | { page: "alerts"; id?: number; tab?: "choose"; topic?: string } // choose: what to be told about, topic = one to point at (decision 0122)
@@ -83,7 +83,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "models") return { page: "models" };
   if (parts[0] === "racks") {
     const q = new URLSearchParams(query ?? "");
-    return { page: "racks", item: Number(q.get("item")) || undefined, device: q.get("device") || undefined, rack: Number(q.get("rack")) || undefined, mount: q.get("mount") || undefined };
+    return { page: "racks", item: Number(q.get("item")) || undefined, device: q.get("device") || undefined, rack: Number(q.get("rack")) || undefined, room: Number(q.get("room")) || undefined, mount: q.get("mount") || undefined };
   }
   if (parts[0] === "floors") {
     const id = Number(parts[1]) || undefined;
@@ -141,6 +141,7 @@ export function href(r: Route): string {
       if (r.item) return `#/racks?item=${r.item}`;
       if (r.device) return `#/racks?device=${encodeURIComponent(r.device)}`;
       if (r.rack) return `#/racks?rack=${r.rack}`;
+      if (r.room) return `#/racks?room=${r.room}`;
       return r.mount ? `#/racks?mount=${encodeURIComponent(r.mount)}` : "#/racks";
     case "floors":
       return r.id ? `#/floors/${r.id}${r.item ? "/" + r.item : ""}` : "#/floors";

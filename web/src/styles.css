@@ -8071,6 +8071,197 @@ h3 .health-sum {
     overflow: visible;
   }
 }
+/* Rooms beside the racks (decision 0210): the racks take the width they need, the rooms the rest. */
+.rk-layout {
+  position: relative;
+}
+@media (min-width: 1181px) {
+  .rk-layout.has-rooms {
+    grid-template-columns: minmax(0, min(100% - 414px, var(--racks))) minmax(370px, 1fr);
+    column-gap: 44px; /* the cables to the rooms come down here */
+  }
+  .rk-layout.has-rooms .rk-side {
+    z-index: 5; /* they pass behind the tiles */
+  }
+  .rk-layout.has-rooms .rk-side .rk-insp.sel,
+  .rk-layout.has-rooms .rk-side .rk-pal,
+  .rk-layout.has-rooms .rk-rest {
+    max-width: 620px;
+  }
+}
+.rk-layout.only-rooms {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rk-layout.only-rooms .rk-side {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+.rk-rest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.rk-rest > .card {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+.rooms-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  margin-bottom: 6px;
+}
+.rooms-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.rooms-group + .rooms-group {
+  margin-top: 14px;
+}
+.rooms-group h3 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.rooms-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 2px; /* the ring of the one picked */
+  list-style: none;
+}
+.room-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  scroll-margin: 80px 0;
+}
+.room-tile:hover {
+  background: var(--hover);
+}
+.room-tile.linked {
+  border-color: var(--accent);
+}
+.room-tile.picked,
+.room-tile.found,
+.room-tile.drop-ok {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.room-tile.drop-ok {
+  background: var(--accent-soft);
+}
+.room-tile.missed {
+  opacity: 0.45;
+}
+.room-name {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 650;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* The whole tile is its button; what is in it lies above that in Cabling. */
+.room-name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.room-name:focus-visible {
+  outline: none;
+}
+.room-name:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.room-gear {
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+button.room-gear {
+  position: relative;
+  z-index: 1;
+  min-height: 24px;
+  padding: 2px 7px;
+  text-align: left;
+  white-space: normal;
+}
+.room-card {
+  position: static;
+  margin-top: 10px;
+}
+.room-card header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.room-card h3 {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.room-card h4 {
+  margin: 14px 0 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.room-card > .small-btn {
+  margin-top: 10px;
+}
+.room-card [draggable="true"] {
+  cursor: grab;
+}
+.room-run {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.room-run summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.room-offer {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.room-wires {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  z-index: 4;
+  pointer-events: none;
+}
+.rk-canvas .rooms {
+  position: relative;
+  z-index: 5;
+  width: 420px;
+  flex: none;
+}
 /* View mode: what the selected hardware is doing (RackInspector.tsx). */
 .rk-insp {
   position: sticky;
@@ -8159,6 +8350,12 @@ h3 .health-sum {
   }
   .rk-item.viewing {
     scroll-margin: 80px 0 calc(50vh + 24px); /* the page's bar above, the details below */
+  }
+  .rk-layout.has-sel .rk-side {
+    display: contents; /* so the details can stick to the bottom of the whole page */
+  }
+  .rk-layout.has-sel .rooms {
+    margin-top: 14px;
   }
   .rk-insp.sel {
     top: auto;

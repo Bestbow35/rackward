@@ -16,7 +16,7 @@
 // A media box (decision 0154) is a rack of numbered holes, hole 1 lowest, with
 // one face; its gear lies flat or stands upright, at the left, middle or right.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type TouchEvent } from "react";
-import { api, HttpError, type Asset, type BMC, type CableEnd, type Ports, type PowerMeter, type PowerReport, type Rack, type RackCable, type RackItem, type RackItemInput, type RackItemKind, type RackUndo, type TopoLink, type TopoNode } from "./api";
+import { api, HttpError, type Asset, type BMC, type CableEnd, type HomeRoom, type Ports, type PowerMeter, type PowerReport, type Rack, type RackCable, type RackItem, type RackItemInput, type RackItemKind, type RackUndo, type TopoLink, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
 import { placementMessage } from "./RackPlacement";
 import { awaitingFace, useRackPorts } from "./rackFaces";
@@ -37,6 +37,10 @@ import {
   runOf, sideOf, tintsFor, troubleOf, unitAt, unitPitch, upsByDevice, usedUnits, wiresOf, type Face, type Tint, type Tinting,
 } from "./rackView";
 import { runText, type RunNames } from "./RackRoute";
+import { RoomDetails } from "./RoomDetails";
+import { RoomGearPorts } from "./RoomGearPorts";
+import { RoomCables, roomCount, RoomForm, RoomTiles, type RoomWire } from "./RoomTiles";
+import { allGear, findInRooms, holderOf, holders, intoRoom, placeIn, placeOf, removeRoomQuestion, roomGroups, roomLabel, roomsOfWires, runsOfRoom, textCables, wiresOfRoom } from "./rooms";
 import { useTouchDrag } from "./useTouchDrag";
 import { exactOf, gearChoices, gearDepth, gearLibrary, gearName, gearOf, gearPortText, gearPreset, gearUnits, isGear, isNetwork, sizeOf, sockets, useGear, wantGear, type Gear, type GearCategory, type Parts } from "./gear";
 import { GearParts } from "./GearParts";
@@ -56,6 +60,8 @@ import { useCanEdit } from "./role";
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
 const DOCK_W = 380; // the cabling panel on the right, px
+const WIDE = "(min-width: 1181px)"; // two columns, as in styles.css: the rooms are beside the racks
+const maxHeight = 60; // units, for gear in a room
 
 function stored(key: string, fallback: string): string {
   try {
@@ -133,6 +139,10 @@ const tintNames: Record<Tinting, string> = { status: tr("Status"), power: tr("Po
 
 export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { page: "racks" }>; onLoggedOut: () => void }) {
   const [racks, setRacks] = useState<Rack[] | null>(null);
+  const [rooms, setRooms] = useState<HomeRoom[]>([]);
+  const [roomForm, setRoomForm] = useState<HomeRoom | "new" | null>(null);
+  const [overRoom, setOverRoom] = useState(0); // something is dragged over this room
+  const [gearPorts, setGearPorts] = useState(0); // Cabling: the gear in a room whose ports are listed
   const [maxUnits, setMaxUnits] = useState(60);
   const [nodes, setNodes] = useState<TopoNode[]>([]);
   const [heights, setHeights] = useState<Map<string, number>>(new Map());
@@ -198,7 +208,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const loadRacks = useCallback(
     () =>
       Promise.all([api.racks(), api.bmcs().catch(() => [] as BMC[])])
-        .then(([r, b]) => (setRacks(r.racks), setCables(r.cables ?? []), setUndo(r.undo ?? null), r.colors?.length && setColors(r.colors), setMaxUnits(r.max_units || 60), setBmcs(b), setErr("")))
+        .then(([r, b]) => (setRacks(r.racks), setRooms(r.rooms ?? []), setCables(r.cables ?? []), setUndo(r.undo ?? null), r.colors?.length && setColors(r.colors), setMaxUnits(r.max_units || 60), setBmcs(b), setErr("")))
         .catch(fail),
     [fail],
   );
@@ -221,7 +231,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
 
   const { lib, ready: gearReady, error: gearError } = useGear();
   const [netBoxRead, setNetBoxRead] = useState("");
-  const fromNetBox = (racks ?? []).flatMap((r) => r.items.map((it) => it.gear ?? "")).filter((id) => id.startsWith("nb/")).join(" ");
+  const gearList = useMemo(() => allGear(racks ?? [], rooms), [racks, rooms]); // in racks and in rooms
+  const fromNetBox = gearList.map((it) => it.gear ?? "").filter((id) => id.startsWith("nb/")).join(" ");
   useEffect(() => {
     if (!fromNetBox) return;
     let active = true;
@@ -247,10 +258,10 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const [scan, setScan] = useState(0);
   const linked = useMemo(
     () =>
-      [...new Set((racks ?? []).flatMap((r) => r.items.map((it) => it.device_id ?? "")).filter((id) => id && (byId.get(id)?.ports ?? 0) > 0))]
+      [...new Set(gearList.map((it) => it.device_id ?? "").filter((id) => id && (byId.get(id)?.ports ?? 0) > 0))]
         .sort()
         .join(","),
-    [racks, byId],
+    [gearList, byId],
   );
   const { live, results } = useRackPorts(linked, scan);
   // Keep the rack in place, but don't draw the wrong sockets while a model is being identified.
@@ -279,17 +290,17 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   });
 
   const mounted = useMemo(() => {
-    const m = new Map<string, { rack: Rack; item: RackItem }>();
-    for (const r of racks ?? []) for (const it of r.items) if (it.device_id) m.set(it.device_id, { rack: r, item: it });
+    const m = new Map<string, { item: RackItem }>();
+    for (const it of gearList) if (it.device_id) m.set(it.device_id, { item: it });
     return m;
-  }, [racks]);
+  }, [gearList]);
 
   const mountedIds = useMemo(() => new Set(mounted.keys()), [mounted]);
 
   // Management controllers: controller device → the item it manages, and back.
   const { bmcItem, itemBmc } = useMemo(() => {
     const byDev = new Map<string, number>();
-    for (const r of racks ?? []) for (const it of r.items) if (it.device_id) byDev.set(it.device_id, it.id);
+    for (const it of gearList) if (it.device_id) byDev.set(it.device_id, it.id);
     const bmcItem = new Map<string, number>();
     const itemBmc = new Map<number, string>();
     for (const b of bmcs) {
@@ -299,7 +310,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       itemBmc.set(item, b.device_id);
     }
     return { bmcItem, itemBmc };
-  }, [racks, bmcs]);
+  }, [gearList, bmcs]);
   /** What an item's management port is called, and whether its controller is up. */
   const mgmtFor = (it: RackItem, p: Preset, node?: TopoNode) => {
     const ctl = itemBmc.get(it.id);
@@ -312,6 +323,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   };
 
   const picked = target.item ?? (target.device ? mounted.get(target.device)?.item.id : undefined) ?? 0;
+  const room = rooms.find((r) => r.id === target.room); // its details are open
+  const placed = (racks?.length ?? 0) + rooms.length; // racks and rooms, something to show
 
   const phone = useMedia(PHONE);
   const fitRacks = useFitWidth(phone);
@@ -369,6 +382,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     setWireEdit(null);
     setExitText(null);
     setBuilding(null);
+    setGearPorts(0);
     onPick(null);
   }, [mode, onPick]);
   // "Add hardware": to the list it is dragged from, in place of the details.
@@ -405,44 +419,51 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
         else if (exitText !== null) setExitText(null);
         else if (pending) setPending(null);
         else if (wireEdit) setWireEdit(null);
+        else if (gearPorts) setGearPorts(0);
         return;
       }
-      if (typing || draft || rackForm) return;
+      if (typing || draft || rackForm || roomForm) return;
       if (e.key === "+" || e.key === "=") zoomBy(1.25);
       else if (e.key === "-") zoomBy(1 / 1.25);
       else if (e.key === "0") fitView("all");
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [cabling, pending, wireEdit, exitText, draft, rackForm, zoomBy, fitView, building, onPick]);
+  }, [cabling, pending, wireEdit, exitText, draft, rackForm, roomForm, gearPorts, zoomBy, fitView, building, onPick]);
 
-  // In View, Esc closes the details.
+  // In View, Esc closes the details; a room's in Arrange too.
+  const open = (mode === "view" && !!picked) || (!cabling && !!room);
   useEffect(() => {
-    if (mode !== "view" || !picked) return;
-    const k = (e: KeyboardEvent) => e.key === "Escape" && !draft && !rackForm && closePicked();
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === "Escape" && !draft && !rackForm && !roomForm && closePicked();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [mode, picked, draft, rackForm, closePicked]);
+  }, [open, draft, rackForm, roomForm, closePicked]);
 
   // Everything to draw, across racks: cables typed in, then discovered links nobody routed.
   const wires = useMemo(
-    () => buildWires({ racks: racks ?? [], cables, links, byId, live, showFound, bmcItem }),
-    [racks, cables, links, byId, live, showFound, bmcItem, lib],
+    () => buildWires({ racks: racks ?? [], rooms, cables, links, byId, live, showFound, bmcItem }),
+    [racks, rooms, cables, links, byId, live, showFound, bmcItem, lib],
   );
   const itemRack = useMemo(() => {
     const m = new Map<number, number>();
     for (const r of racks ?? []) for (const it of r.items) m.set(it.id, r.id);
     return m;
   }, [racks]);
-  const allItems = useMemo(() => new Map((racks ?? []).flatMap((r) => r.items.map((it) => [it.id, it] as const))), [racks]);
+  const allItems = useMemo(() => new Map(gearList.map((it) => [it.id, it] as const)), [gearList]);
+  const where = useMemo(() => holderOf(holders(racks ?? [], rooms)), [racks, rooms]);
   const pickedItem = mode === "view" ? allItems.get(picked) : undefined;
   const panels = useMemo(() => new Set([...allItems.values()].filter((it) => it.kind === "patch").map((it) => it.id)), [allItems]);
   const pickedId = pickedItem?.id;
-  const lit = useMemo(() => (cabling ? undefined : pickedId ? wiresOf(wires, pickedId, panels) : undefined), [cabling, pickedId, wires, panels]);
+  const lit = useMemo(() => (cabling ? undefined : pickedId ? wiresOf(wires, pickedId, panels) : room ? wiresOfRoom(wires, room, panels) : undefined), [cabling, pickedId, room, wires, panels]);
   // Keep what is selected in sight: clear of the details on a small screen, or in another rack when followed there.
   useEffect(() => {
     if (pickedId) document.querySelector(`.rk-racks [data-item="${pickedId}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
   }, [pickedId]);
+  const roomId = cabling ? undefined : room?.id;
+  useEffect(() => {
+    if (roomId) document.querySelector(`[data-room="${roomId}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [roomId]);
   /** A port for people: its live name with the faceplate position's ("Port7 (1gb 1)", decision 0083). */
   const portText = (item: number, key: string) => {
     const it = allItems.get(item);
@@ -455,8 +476,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     port: portText,
     where: (item) => {
       const it = allItems.get(item);
-      const rack = racks?.find((r) => r.id === it?.rack_id);
-      return it && rack ? `${rack.name} · ${spot(rack, it.position, it.height, it)}` : "";
+      const at = where.get(item);
+      return it && at ? placeOf(at, it) : "";
     },
     device: (item) => allItems.get(item)?.device_id,
     byId,
@@ -476,6 +497,19 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     return wires.filter((w) => on(w.a) || (!!w.b && on(w.b)));
   }, [face, wires, allItems, boxes, byId, live, lib]);
 
+  // Cables to a room are drawn only from what is picked (in Cabling, for the cable being edited), and only with the
+  // rooms beside the racks. The others show as leaving their rack.
+  const beside = useMedia(WIDE);
+  const wiresPicked = cabling ? (wireEdit ? wires.filter((w) => w.key === wireEdit.key) : []) : wires.filter((w) => lit?.has(w.key));
+  const roomWires: RoomWire[] = !drawCables || !(beside || cabling) ? [] : wiresPicked.filter((w) => seen.includes(w)).flatMap((w) => {
+    const [a, b] = [itemRack.get(w.a.item), w.b && itemRack.get(w.b.item)];
+    if ((a === undefined) === (b === undefined)) return [];
+    const far = a === undefined ? w.a : w.b;
+    const to = w.room ?? (far && where.get(far.item)?.room?.id);
+    return to ? [{ key: w.key, from: a === undefined ? w.b! : w.a, rack: (a ?? b)!, room: to, color: wireColor(w, colorMode), media: w.media }] : [];
+  });
+  const linkedRooms = roomsOfWires(wiresPicked, where);
+
   // Plugs drawn in the front ports of every cable that is drawn.
   const plugs = useMemo(() => {
     const m = new Map<number, Map<string, string>>();
@@ -494,7 +528,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
 
   const wireAt = (item: number, port: string) =>
     wires.find((w) => (w.a.item === item && w.a.port === port) || (w.b?.item === item && w.b.port === port));
-  const onPort = (r: Rack, it: RackItem, key0: string, iface?: string) => {
+  const onPort = (rack: number, it: RackItem, key0: string, iface?: string) => {
     if (!cabling) {
       if (iface && it.device_id) navigate({ page: "device", id: it.device_id, port: iface });
       return;
@@ -509,7 +543,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       if (existing) return (setWireEdit(existing), setDockOpen(true));
       setWireEdit(null);
       setDockOpen(true);
-      return setPending({ rack: r.id, item: it.id, key });
+      return setPending({ rack, item: it.id, key });
     }
     if (pending.item === it.id && pending.key === key) return setPending(null);
     if (existing?.cable) return setErr(tr("{port} already has a cable. Press Esc, then click it to change or remove that cable.", { port: `${itemName(it, byId)} ${portText(it.id, key)}` }));
@@ -533,6 +567,14 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     }
     const dev = allItems.get(o.item)?.device_id;
     return dev ? { device_id: dev, interface: interfaceAt(o.port, live.get(dev)) || undefined } : undefined;
+  };
+  /** In Cabling, a room takes the cable in hand: what it ends at there can be said later. */
+  const endInRoom = (r: HomeRoom) => {
+    if (!pending) return say(tr("Click the port the cable starts at first, then this room."));
+    const from = pending;
+    setPending(null);
+    setExitText(null);
+    void act(() => api.patch({ a_item: from.item, a_port: from.key, b_room: r.id, color }), tr("Cable added. It ends in {room}.", { room: r.name }));
   };
   /** The link a cable to a device outside the racks carries: the one already known, else one added by hand, which puts
    * it on the map (decision 0172). The rack cable itself still feeds nothing. */
@@ -666,14 +708,14 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   }, [undo, fail, loadRacks, loadNodes]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z" || draft || rackForm) return;
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z" || draft || rackForm || roomForm) return;
       if ((e.target as HTMLElement).closest?.("input, select, textarea")) return;
       e.preventDefault();
       void undoLast();
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [undoLast, draft, rackForm]);
+  }, [undoLast, draft, rackForm, roomForm]);
   const formDone = async (msg: string) => {
     setWireEdit(null);
     await loadRacks();
@@ -691,6 +733,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     drag.current = null;
     setDragging(0);
     setHover(null);
+    setOverRoom(0);
   };
   const shelfLook = (it: RackItem) => isShelf(it, lookFor(it, it.device_id ? byId.get(it.device_id) : undefined).look);
   /** A thing's size in mm (width, depth, height), when its exact model is known. */
@@ -704,7 +747,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     const box = bay.getBoundingClientRect();
     const under = unitAt(r.units, box, y);
     const self = d.what === "item" ? d.item.id : 0;
-    const own = d.what === "item" && !d.item.shelf_id;
+    const own = d.what === "item" && !d.item.shelf_id && !d.item.room_id;
     const boxed = isBox(r);
     const din = isDin(r);
     const from = d.what === "item" ? racks?.find((x) => x.id === d.item.rack_id) : undefined;
@@ -747,8 +790,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       return void act(() => api.swapItems(d.item.id, other.id), tr("Swapped with {name}.", { name: itemName(other, byId) }));
     }
     const at = fitTo(r, t.shelf
-      ? { ...d.item, rack_id: r.id, position: t.position, shelf_id: t.shelf.id, slot: t.slot, mount: "" as const, across: "" as const, cols: 0, edge: "" as const }
-      : { ...placeAt({ ...d.item, rack_id: r.id, position: t.position }, { rack_id: r.id, position: t.position, height: t.height, side: d.what === "item" && !d.item.shelf_id ? sideOf(d.item) : face }),
+      ? { ...d.item, room_id: 0, spot: "", rack_id: r.id, position: t.position, shelf_id: t.shelf.id, slot: t.slot, mount: "" as const, across: "" as const, cols: 0, edge: "" as const }
+      : { ...placeAt({ ...d.item, room_id: 0, spot: "", rack_id: r.id, position: t.position }, { rack_id: r.id, position: t.position, height: t.height, side: d.what === "item" && !d.item.shelf_id && !d.item.room_id ? sideOf(d.item) : face }),
           mount: t.mount ?? "", across: t.across ?? "", cols: t.cols ?? 0, edge: (t.mount ?? "") === (d.item.mount ?? "") ? (d.item.edge ?? "") : ("" as const) });
     const name = t.shelf ? itemName(t.shelf, byId) : where;
     if (d.what === "item") {
@@ -756,6 +799,14 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       const { id, ...rest } = at as RackItem;
       void act(() => api.editItem(id, rest), t.shelf ? tr("Put on {name}.", { name }) : tr("Moved to {place}.", { place: name }));
     } else void act(() => api.mount(at), t.shelf ? tr("Put on {name}.", { name }) : tr("Mounted in {place}.", { place: name }));
+  };
+  /** Dropped on a room. What stands on a shelf has to come off first: the server says so. */
+  const dropIn = (d: Drag, to: HomeRoom) => {
+    const name = roomLabel(to, rooms);
+    if (d.what === "new") return void act(() => api.mount(intoRoom(d.item, to.id)), tr("Put in {room}.", { room: name }));
+    if (d.item.room_id === to.id) return;
+    const { id, ...rest } = d.item;
+    void act(() => api.editItem(id, intoRoom(rest, to.id)), tr("Put in {room}.", { room: name }));
   };
   const show = (t: Aim | null) =>
     setHover((h) => (h && t && h.rack === t.rack && h.position === t.position && h.ok === t.ok && h.height === t.height && h.shelf?.id === t.shelf?.id && h.slot === t.slot && h.swap?.id === t.swap?.id && h.across === t.across ? h : t));
@@ -778,15 +829,22 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     const r = bay && racks?.find((k) => k.id === Number(bay.closest<HTMLElement>("[data-rack]")?.dataset.rack));
     return bay && r ? { bay, r } : null;
   };
+  const roomAt = (x: number, y: number) => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-room]");
+    return el ? rooms.find((r) => r.id === Number(el.dataset.room)) : undefined;
+  };
   const touchDrag = useTouchDrag<Drag>({
     onLift: (d) => d.what === "item" && setDragging(d.item.id),
     onMove: (d, x, y) => {
       const at = bayAt(x, y);
       show(at && aim(d, x, y, at.bay, at.r));
+      setOverRoom(roomAt(x, y)?.id ?? 0);
     },
     onDrop: (d, x, y) => {
       const at = bayAt(x, y);
-      if (at) drop(d, aim(d, x, y, at.bay, at.r), at.r);
+      if (at) return drop(d, aim(d, x, y, at.bay, at.r), at.r);
+      const to = roomAt(x, y);
+      if (to) dropIn(d, to);
     },
     onEnd: endDrag,
   });
@@ -805,6 +863,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     // Only a model somebody typed or the device reports is stored: a drawing's name is in this user's language.
     const reported = node?.model_name || node?.model || "";
     const copy = { ...rest, preset: it.preset || (it.shelf_id && !reported ? "" : lookFor(it, node).id), model: it.model || reported, label: copyLabel(it.label || node?.name || "", new Set([...allItems.values()].map((x) => itemName(x, byId)))) };
+    if (it.room_id) return void act(() => api.mount(copy), tr("Duplicated in the same room."));
     if (it.shelf_id) return void act(() => api.mount({ ...copy, slot: (it.slot ?? 0) + 1 }), isDin(racks?.find((r) => r.id === it.rack_id) ?? {}) ? tr("Duplicated on the same rail.") : tr("Duplicated on the same shelf."));
     const boxed = boxes.has(it.rack_id); // holes and U differ: a copy stays in its own kind
     for (const r of (racks ?? []).filter((x) => isBox(x) === boxed && !isDin(x)).sort((a, b) => Number(b.id === it.rack_id) - Number(a.id === it.rack_id))) {
@@ -821,12 +880,12 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
 
   // A device page's "mount it": the form, with the device chosen.
   useEffect(() => {
-    if (!target.mount || !racks?.length || !nodes.length) return;
+    if (!target.mount || !racks || !placed || !nodes.length) return;
     const n = byId.get(target.mount);
     const at = mounted.get(target.mount)?.item.id ?? bmcItem.get(target.mount);
     navigate(at ? { page: "racks", item: at } : { page: "racks" }, true);
     if (n && !at && !n.bmc_of) setDraft({ init: newFromDevice(n) });
-  }, [target.mount, racks, nodes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [target.mount, racks, rooms, nodes]); // eslint-disable-line react-hooks/exhaustive-deps
   // A link to one rack: bring it into view.
   const haveRacks = !!racks?.length;
   useEffect(() => {
@@ -840,17 +899,19 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
 
   // --- find and color ---
   const nodeFor = (it: RackItem) => (it.device_id ? byId.get(it.device_id) : undefined);
-  const hits = cabling
-    ? []
-    : findItems(q, racks ?? [], (it) => {
-        const n = nodeFor(it);
-        return [itemName(it, byId), modelText(it, lookFor(it, n), n), n?.vendor, n?.name, n?.mgmt_ip, kindNames[it.kind], n && itemBmc.get(it.id) ? byId.get(itemBmc.get(it.id)!)?.mgmt_ip : ""].filter(Boolean).join(" ");
-      });
+  const wordsOf = (it: RackItem) => {
+    const n = nodeFor(it);
+    return [itemName(it, byId), modelText(it, lookFor(it, n), n), n?.vendor, n?.name, n?.mgmt_ip, kindNames[it.kind], n && itemBmc.get(it.id) ? byId.get(itemBmc.get(it.id)!)?.mgmt_ip : ""].filter(Boolean).join(" ");
+  };
+  // A room itself is its id below zero.
+  const hits = cabling ? [] : [...findItems(q, racks ?? [], wordsOf), ...findInRooms(q, rooms, wordsOf)];
   const goHit = () => {
     if (!hits.length) return;
-    const next = hits[(hits.indexOf(picked) + 1) % hits.length]!;
+    const next = hits[(hits.indexOf(room ? -room.id : picked) + 1) % hits.length]!;
     const it = allItems.get(next);
-    if (it && face !== sideOf(it) && !fullDepth(it)) setFace(sideOf(it));
+    const inRoom = next < 0 ? -next : it?.room_id;
+    if (inRoom && (next < 0 || mode !== "view")) return navigate({ page: "racks", room: inRoom });
+    if (it && !inRoom && face !== sideOf(it) && !fullDepth(it)) setFace(sideOf(it));
     if (mode === "view") setPicked(next);
     else document.querySelector(`.rk-racks [data-item="${next}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
@@ -868,6 +929,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     rails.length ? `${tn(rails.length, "{n} rack", "{n} racks")} · ${tr("{used} of {total} U used", { used: usedU, total: totalUnits })}` : "",
     cases.length ? `${tn(cases.length, "{n} media box", "{n} media boxes")} · ${tr("{used} of {total} holes used", { used: cases.reduce((n, r) => n + usedUnits(r), 0), total: cases.reduce((n, r) => n + r.units, 0) })}` : "",
     walls.length ? tr("{rails} with {n} on them", { rails: railCount(walls.reduce((n, r) => n + r.units, 0)), n: walls.reduce((n, r) => n + thingsOn(r), 0) }) : "",
+    roomCount(rooms),
   ].filter(Boolean).join(" · ");
   // Anything that moves a port on screen: the racks, each item's place and look (which can change
   // when its device's model arrives), and the live ports drawn on it.
@@ -882,7 +944,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           })
           .join(",")}`,
     )
-    .join(";")}`;
+    .join(";")}/${rooms.map((r) => `${r.id}${r.name}${r.group ?? ""}${r.items.length}`).join(",")}/${room?.id ?? ""}/${picked}`;
   const typed = wires.filter((w) => w.cable).length;
   const found = wires.length - typed;
 
@@ -892,6 +954,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       waiting={waiting}
       mgmtFor={mgmtFor}
       r={r}
+      room={rooms.find((x) => x.id === r.room_id)}
       byId={byId}
       live={live}
       compact={compact}
@@ -908,7 +971,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       picked={pickedItem?.id}
       ups={ups}
       pending={pending?.rack === r.id ? pending : null}
-      onPort={(it, key, iface) => onPort(r, it, key, iface)}
+      onPort={(it, key, iface) => onPort(r.id, it, key, iface)}
       dragging={dragging}
       hover={hover?.rack === r.id ? hover : null}
       onEdit={() => setRackForm(r)}
@@ -926,6 +989,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       // Re-measure from an empty SVG so the old height can't keep a compact rack's scroll area tall.
       key={compact ? "compact" : "scaled"}
       wires={waiting.size ? seen.filter((w) => !waiting.has(w.a.item) && (!w.b || !waiting.has(w.b.item))) : seen}
+      elsewhere={new Set(roomWires.map((w) => w.key))}
       all={wires}
       panels={panels}
       names={runNames}
@@ -993,7 +1057,66 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       </p>
     </aside>
   );
+  const roomTiles = rooms.length > 0 && (
+    <RoomTiles
+      rooms={rooms}
+      racks={racks ?? []}
+      byId={byId}
+      nameOf={(it) => itemName(it, byId)}
+      picked={cabling ? undefined : room?.id}
+      linked={linkedRooms}
+      found={q.trim() && !cabling ? hits : undefined}
+      over={overRoom}
+      cabling={cabling}
+      onRoom={(r) => (cabling ? endInRoom(r) : r.id === room?.id ? closePicked() : navigate({ page: "racks", room: r.id }))}
+      onGear={(it) => (setWireEdit(null), setGearPorts(it.id), setDockOpen(true))}
+      onAdd={edits && !cabling ? () => setRoomForm("new") : undefined}
+      onOver={edits && !cabling ? (e, r) => {
+        if (!drag.current) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        setOverRoom(r.id);
+      } : undefined}
+      onLeave={() => setOverRoom(0)}
+      onDrop={edits && !cabling ? (e, r) => {
+        e.preventDefault();
+        const d = drag.current;
+        endDrag();
+        if (d) dropIn(d, r);
+      } : undefined}
+      details={room && !cabling && (
+        <RoomDetails
+          key={room.id}
+          room={room}
+          racks={(racks ?? []).filter((r) => r.room_id === room.id)}
+          byId={byId}
+          nameOf={(it) => itemName(it, byId)}
+          runs={runsOfRoom(wires, room, panels)}
+          names={runNames}
+          panels={panels}
+          text={textCables(room, rooms, cables)}
+          onGear={(it) => (mode === "view" ? setPicked(it.id) : setDraft({ id: it.id, init: it }))}
+          onAdd={edits ? () => setDraft({ init: { room_id: room.id } }) : undefined}
+          onEdit={edits ? () => setRoomForm(room) : undefined}
+          onLink={edits ? () => void act(async () => {
+            for (const c of textCables(room, rooms, cables)) await api.editPatch(c.id, { color: c.color, label: c.label ?? "", media: c.media ?? "", speed_mbps: c.speed_mbps ?? 0, exit: c.exit ?? "", b_room: room.id });
+          }, tr("Linked to {room}.", { room: room.name })) : undefined}
+          onClose={closePicked}
+          {...(mode === "arrange" && {
+            onDrag: (e: DragEvent, it: RackItem) => startDrag(e, { what: "item", item: it, offset: 0 }),
+            onTouchDrag: (e: TouchEvent, it: RackItem) => touchDrag(e, { what: "item", item: it, offset: 0 }, itemName(it, byId)),
+            onDragEnd: endDrag,
+          })}
+        />
+      )}
+    />
+  );
+  // The racks take the width they need; the rooms get the rest (styles.css, .rk-layout.has-rooms).
+  const racksWide = (racks ?? []).reduce((n, r) => n + rackSize(r, compact, isDin(r) ? dinWidth(r, dinOf) : 0).W + 24, 8) * uiScale();
   const pickedNode = pickedItem?.device_id ? byId.get(pickedItem.device_id) : undefined;
+  /** With rooms, the column beside the racks holds them too: under the details of what is picked, above the lists. */
+  const besideRooms = (rest: ReactNode) =>
+    !rooms.length ? rest : <div className="rk-side">{pickedItem ? <>{rest}{roomTiles}</> : <>{roomTiles}{rest}</>}</div>;
   const pendingName = pending ? `${itemName(allItems.get(pending.item), byId)}, ${portText(pending.item, pending.key)}` : "";
 
   return (
@@ -1003,7 +1126,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
         <PageHeader
           title={tr("Racks")}
           sub={
-            racks && racks.length > 0
+            racks && placed > 0
               ? `${counts} · ${tr("{n} linked to a device", { n: mounted.size })} · ${tn(typed, "{n} cable", "{n} cables")}`
               : edits ? tr("Draw your racks and mount your hardware in them.") : ""
           }
@@ -1011,9 +1134,14 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           <PortMapMenu />
           {edits && !cabling && (
             <>
-              <button onClick={callPalette} disabled={!racks?.length} title={tr("Show the list to drag hardware from")}>
+              <button onClick={callPalette} disabled={!placed} title={tr("Show the list to drag hardware from")}>
                 <Icon name="plus" size={16} /> {tr("Add hardware")}
               </button>
+              {!rooms.length && (
+                <button onClick={() => setRoomForm("new")} title={tr("For gear that isn't in a rack, and for where cables go")}>
+                  <Icon name="home" size={16} /> {tr("Add a room")}
+                </button>
+              )}
               <button className="primary" onClick={() => setRackForm("new")}>
                 <Icon name="rack" size={16} /> {tr("New rack")}
               </button>
@@ -1039,7 +1167,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           </div>
         )}
 
-        {racks && racks.length > 0 && (
+        {racks && placed > 0 && (
           <div className="rk-toolbar">
             {edits && <span className="seg rk-mode" role="group" aria-label={tr("Mode")}>
               <button aria-pressed={mode === "view"} onClick={() => setMode("view")} title={tr("Look: click hardware for its health, power and cables")}>
@@ -1122,13 +1250,17 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
             )}
           </div>
         )}
-        {racks && racks.length === 0 ? (
+        {racks && placed === 0 ? (
           <section className="card empty">
             <Icon name="rack" size={44} />
             <h3>{tr("No racks yet")}</h3>
-            {edits && <><p>{tr("Create a rack (a full 19″ rack or a 10″ mini rack) or a media box, say how big it is, then drag your hardware into it.")}</p>
+            {edits && <><p>{tr("A room holds what isn't in a rack: the TV, a speaker, the switch in the office. You can start with either.")}</p>
+            <p>{tr("Create a rack (a full 19″ rack or a 10″ mini rack) or a media box, say how big it is, then drag your hardware into it.")}</p>
             <button className="primary" onClick={() => setRackForm("new")}>
                 <Icon name="plus" size={16} /> {tr("Create your first rack")}
+            </button>{" "}
+            <button onClick={() => setRoomForm("new")}>
+                <Icon name="home" size={16} /> {tr("Add a room")}
             </button></>}
           </section>
         ) : (
@@ -1149,7 +1281,9 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
             >
               <div className="rk-canvas" ref={pz.canvas}>
                 {overlay}
+                {roomWires.length > 0 && <RoomCables wires={roomWires} layoutKey={layoutKey} />}
                 {rackViews}
+                {roomTiles}
               </div>
               {dockOpen ? (
                 <aside className="rk-dock" data-nopan aria-label={tr("Cabling panel")}>
@@ -1157,6 +1291,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                     <RouteBuilder
                       start={building.start}
                       racks={racks}
+                      rooms={rooms}
                       cables={cables}
                       byId={byId}
                       colors={colors}
@@ -1180,12 +1315,13 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                       key={wireEdit.key}
                       wire={wireEdit}
                       racks={racks}
+                      rooms={rooms}
                       byId={byId}
                       suggest={routeSuggestion(wireEdit)}
                       colors={colors}
                       ends={[
                         `${itemName(allItems.get(wireEdit.a.item), byId)}, ${portText(wireEdit.a.item, wireEdit.a.port)}`,
-                        wireEdit.b ? `${itemName(allItems.get(wireEdit.b.item), byId)}, ${portText(wireEdit.b.item, wireEdit.b.port)}` : tr("leaves the rack: {where}", { where: wireEdit.exit ?? "" }),
+                        wireEdit.b ? `${itemName(allItems.get(wireEdit.b.item), byId)}, ${portText(wireEdit.b.item, wireEdit.b.port)}` : wireEdit.room ? (wireEdit.exit ?? "") : tr("leaves the rack: {where}", { where: wireEdit.exit ?? "" }),
                       ]}
                       portChoices={portChoices}
                       portText={portText}
@@ -1199,6 +1335,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                       wire={wireEdit}
                       via={wireEdit.via}
                       racks={racks}
+                      rooms={rooms}
                       cables={cables}
                       byId={byId}
                       colors={colors}
@@ -1206,6 +1343,16 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                       portText={portText}
                       onClose={() => setWireEdit(null)}
                       onDone={formDone}
+                    />
+                  ) : gearPorts && allItems.has(gearPorts) ? (
+                    <RoomGearPorts
+                      key={gearPorts}
+                      name={itemName(allItems.get(gearPorts), byId)}
+                      choices={portChoices(gearPorts)}
+                      cableAt={(port) => wireAt(gearPorts, port)?.about}
+                      from={pending && pending.item !== gearPorts ? pendingName : undefined}
+                      onPort={(port) => (setGearPorts(0), onPort(0, allItems.get(gearPorts)!, port))}
+                      onClose={() => setGearPorts(0)}
                     />
                   ) : (
                     <div className="dock-body">
@@ -1220,7 +1367,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                           <p>
                             {rich("From {port}.", { port: <strong>{pendingName}</strong> })}
                           </p>
-                          <p className="muted">{tr("Click the port at the other end, in any rack. Esc cancels.")}</p>
+                          <p className="muted">{rooms.length ? tr("Click the port at the other end, in any rack, or a room or something in it. Esc cancels.") : tr("Click the port at the other end, in any rack. Esc cancels.")}</p>
                           <button
                             className="primary"
                             onClick={() => {
@@ -1303,18 +1450,19 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
               )}
             </div>
           ) : (
-            <div key="layout" className={`rk-layout ${pickedItem ? "has-sel" : ""}`}>
-              <div className="rk-racks" ref={fitRacks}>
+            <div key="layout" className={`rk-layout ${pickedItem ? "has-sel" : ""} ${!rooms.length ? "" : racks.length ? "has-rooms" : "only-rooms"}`} style={{ ["--racks" as string]: `${racksWide}px` }}>
+              {roomWires.length > 0 && <RoomCables wires={roomWires} layoutKey={layoutKey} />}
+              {racks.length > 0 && <div className="rk-racks" ref={fitRacks}>
                 {showCables && overlay}
                 {rackViews}
-              </div>
+              </div>}
 
-              {mode === "view" ? (
+              {besideRooms(mode === "view" ? (
                 pickedItem ? (
                   <RackInspector
                     key={pickedItem.id}
                     item={pickedItem}
-                    rack={racks.find((r) => r.id === pickedItem.rack_id)!}
+                    rack={where.get(pickedItem.id)!}
                     node={pickedNode}
                     scan={scan}
                     live={pickedNode && live.get(pickedNode.id)}
@@ -1324,7 +1472,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                     power={power}
                     ups={pickedNode && ups.get(pickedNode.id)}
                     mgmt={itemBmc.has(pickedItem.id) ? mgmtFor(pickedItem, lookFor(pickedItem, pickedNode), pickedNode) : undefined}
-                    place={spot(racks.find((r) => r.id === pickedItem.rack_id), pickedItem.position, pickedItem.height, pickedItem)}
+                    place={placeIn(where.get(pickedItem.id)!, pickedItem)}
                     endText={(e) => ({ name: itemName(allItems.get(e.item), byId), port: portText(e.item, e.port) })}
                     onPick={setPicked}
                     onClose={closePicked}
@@ -1334,14 +1482,14 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                     onMap={isDevice(pickedItem) ? () => setMapping(pickedItem) : undefined}
                   />
                 ) : (
-                  <div className="rk-side">
+                  <div className={rooms.length ? "rk-rest" : "rk-side"}>
                     {edits && palette}
-                    <RackOverview racks={racks} byId={byId} ups={ups} power={power} nameOf={(it) => itemName(it, byId)} onPick={setPicked} />
+                    <RackOverview racks={racks} rooms={rooms} byId={byId} ups={ups} power={power} nameOf={(it) => itemName(it, byId)} onPick={setPicked} />
                   </div>
                 )
               ) : (
                 palette
-              )}
+              ))}
             </div>
           ))
         )}
@@ -1350,18 +1498,19 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       {rackForm && (
         <RackForm
           rack={rackForm === "new" ? null : rackForm}
+          rooms={rooms}
           maxUnits={maxUnits}
           onClose={() => setRackForm(null)}
-          onSave={async (name, units, width, form) => {
-            await api.addRack(name, units, width, form);
+          onSave={async (name, units, width, form, stands) => {
+            await api.addRack(name, units, width, form, stands);
             setRackForm(null);
             await loadRacks();
             if (mode === "view") setMode("arrange"); // the next step is putting hardware in it
             say(form === "din" ? tr("“{name}” created with {rails}.", { name, rails: railCount(units) }) : form === "box" ? tr("Media box “{name}” created.", { name }) : tr("Rack “{name}” created.", { name }));
           }}
-          onStore={async (name, units, width) => {
+          onStore={async (name, units, width, stands) => {
             if (rackForm === "new") return;
-            await api.editRack(rackForm.id, name, units, width);
+            await api.editRack(rackForm.id, name, units, width, stands);
             await loadRacks();
           }}
           onRemove={
@@ -1378,6 +1527,38 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           }
         />
       )}
+      {roomForm && (
+        <RoomForm
+          room={roomForm === "new" ? null : roomForm}
+          groups={[...new Set(rooms.map((r) => r.group ?? "").filter(Boolean))]}
+          onClose={() => setRoomForm(null)}
+          onSave={async (name, group) => {
+            const { id } = await api.addRoom(name, group);
+            setRoomForm(null);
+            await loadRacks();
+            navigate({ page: "racks", room: id }); // the next step is putting something in it
+            say(tr("“{name}” added.", { name }), true);
+          }}
+          onStore={async (name, group) => {
+            if (roomForm === "new") return;
+            await api.editRoom(roomForm.id, name, group);
+            await loadRacks();
+          }}
+          onRemove={
+            roomForm === "new"
+              ? undefined
+              : async () => {
+                  const r = rooms.find((x) => x.id === roomForm.id) ?? roomForm;
+                  if (!window.confirm(removeRoomQuestion(r, racks ?? [], cables))) return;
+                  await api.removeRoom(r.id);
+                  setRoomForm(null);
+                  closePicked();
+                  await loadRacks();
+                  say(tr("{name} removed.", { name: r.name }), true);
+                }
+          }
+        />
+      )}
       {mapping && (
         <DeviceForm
           nodes={nodes}
@@ -1386,12 +1567,14 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           onDone={(id) => void mapped(mapping, id)}
         />
       )}
-      {draft && racks && racks.length > 0 && (
+      {draft && racks && placed > 0 && (
         <ItemForm
           compact={compact}
           draft={draft}
           ctl={draft.id ? itemBmc.get(draft.id) : undefined}
           racks={racks}
+          rooms={rooms}
+          at={room?.id}
           nodes={nodes}
           mounted={mounted}
           lookOf={newFromDevice}
@@ -1407,7 +1590,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
             setDraft(null);
             await loadRacks();
             void loadNodes();
-            say(draft.id ? tr("Saved.") : tr("Mounted."));
+            say(draft.id ? tr("Saved.") : it.room_id ? tr("Added.") : tr("Mounted."));
           }}
           onStore={async (it, ctl, was) => {
             if (!draft.id) return;
@@ -1422,12 +1605,12 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
             draft.id
               ? async () => {
                   const it = allItems.get(draft.id!);
-                  const ask = it ? removeItemQuestion(itemName(it, byId), it.id, cables, racks?.find((r) => r.id === it.rack_id)) : "";
+                  const ask = it ? removeItemQuestion(itemName(it, byId), it.id, cables, racks?.find((r) => r.id === it.rack_id), rooms.find((r) => r.id === it.room_id)?.name) : "";
                   if (ask && !window.confirm(ask)) return;
                   await api.unmount(draft.id!);
                   setDraft(null);
                   await loadRacks();
-                say(tr("Removed from the rack."), true);
+                say(it?.room_id ? tr("Removed from the room.") : tr("Removed from the rack."), true);
                 }
               : undefined
           }
@@ -1636,8 +1819,9 @@ function onRail(it: Pick<RackItem, "ports" | "kind" | "preset" | "height" | "gea
 const dinWidth = (r: Rack, of: (it: RackItem) => OnRail) =>
   Math.max(rackSize({ width: 19 }, false).bayW, Math.min(1100, ...[Math.max(0, ...r.items.filter((it) => !it.shelf_id).map((rail) => dinNeeds(onShelf(r, rail.id).map(of))))]));
 
-function RackView({ r, byId, live, waiting, ups, mmOf, dinOf, compact, plugs, locked, viewing, face, tints, found, onTouchDrag, onStep, picked, pending, onPort, dragging, hover, onEdit, onItem, onFree, onDragStart, onDragEnd, onOver, onLeave, onDrop, mgmtFor }: {
+function RackView({ r, room, byId, live, waiting, ups, mmOf, dinOf, compact, plugs, locked, viewing, face, tints, found, onTouchDrag, onStep, picked, pending, onPort, dragging, hover, onEdit, onItem, onFree, onDragStart, onDragEnd, onOver, onLeave, onDrop, mgmtFor }: {
   r: Rack;
+  room?: HomeRoom; // it stands in
   waiting: ReadonlySet<number>;
   mgmtFor: (it: RackItem, p: Preset, node?: TopoNode) => { kind: string; on: boolean; name?: string };
   byId: Map<string, TopoNode>;
@@ -1783,6 +1967,7 @@ function RackView({ r, byId, live, waiting, ups, mmOf, dinOf, compact, plugs, lo
       <div className="rk-head">
         <h2>{r.name}</h2>
         <span className="muted">
+          {room && <><a href={href({ page: "racks", room: room.id })} title={tr("The room it stands in")}>{room.name}</a> · </>}
           {narrow ? "10″ · " : ""}
           {din ? tr("{rails} · {n} on them", { rails: railCount(r.units), n: thingsOn(r) }) : <>{boxed ? tn(r.units, "{n} hole", "{n} holes") : tr("{n}U", { n: r.units })} · {tr("{n} free", { n: r.units - used })}</>}
         </span>
@@ -1864,20 +2049,22 @@ function RackView({ r, byId, live, waiting, ups, mmOf, dinOf, compact, plugs, lo
 
 /** A rack's settings. An existing rack saves by itself; a new one is made with Create, and what was typed is kept
  *  as a draft until then (decision 0075). */
-function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
+function RackForm({ rack, rooms, maxUnits, onClose, onSave, onStore, onRemove }: {
   rack: Rack | null;
+  rooms: HomeRoom[];
   maxUnits: number;
   onClose: () => void;
   /** Create the rack (and close). */
-  onSave: (name: string, units: number, width: number, form?: Rack["form"]) => Promise<void>;
+  onSave: (name: string, units: number, width: number, form: Rack["form"], stands: number) => Promise<void>;
   /** Save an existing rack's change, staying open. */
-  onStore: (name: string, units: number, width: number) => Promise<void>;
+  onStore: (name: string, units: number, width: number, stands: number) => Promise<void>;
   onRemove?: () => Promise<void>;
 }) {
   const [name, setName] = useState(rack?.name ?? "");
   const [width, setWidth] = useState<number>(rack?.width ?? 19);
   const [units, setUnits] = useState(rack?.units ?? 12);
   const [form, setForm] = useState<Rack["form"]>(rack?.form);
+  const [stands, setStands] = useState(rack?.room_id ?? 0); // the room it stands in
   const [boxed, din] = [form === "box", form === "din"];
   const most = din ? MAX_RAILS : maxUnits;
   const [err, setErr] = useState("");
@@ -1895,7 +2082,7 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
     }
   };
   const valid = name.trim() !== "" && units >= 1 && units <= most && units >= top;
-  const saver = useSavedValue({ name: name.trim(), units, width }, (v) => onStore(v.name, v.units, v.width), {
+  const saver = useSavedValue({ name: name.trim(), units, width, stands }, (v) => onStore(v.name, v.units, v.width, v.stands), {
     delay: 800,
     enabled: !!rack,
     valid: () => valid,
@@ -1912,7 +2099,7 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (rack) void saver.flush().then(() => saver.state !== "error" && onClose());
-    else void run(async () => (await onSave(name.trim(), units, width, form), draft.clear()));
+    else void run(async () => (await onSave(name.trim(), units, width, form, stands), draft.clear()));
   };
   const close = () => {
     if (rack) void saver.flush();
@@ -1927,6 +2114,15 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
             {tr("Name")}
             <input autoFocus value={name} maxLength={80} placeholder={din ? tr("e.g. Control panel, Workshop wall") : tr("e.g. Main rack, Closet, Desk mini rack")} onChange={(e) => setName(e.target.value)} />
           </label>
+          {rooms.length > 0 && (
+            <label className="wide">
+              {tr("Stands in")}
+              <select value={stands} onChange={(e) => setStands(Number(e.target.value))}>
+                <option value={0}>{tr("No room")}</option>
+                <RoomOptions rooms={rooms} />
+              </select>
+            </label>
+          )}
           <div className="wide field">
             <span className="field-label">{tr("Type")}</span>
             <span className="choice">
@@ -2022,16 +2218,28 @@ function RackForm({ rack, maxUnits, onClose, onSave, onStore, onRemove }: {
   );
 }
 
+function RoomOptions({ rooms, sign = 1 }: { rooms: HomeRoom[]; sign?: 1 | -1 }) {
+  return roomGroups(rooms).map((g) =>
+    g.rooms.map((r) => (
+      <option key={r.id} value={sign * r.id}>
+        {g.group ? `${g.group} · ${r.name}` : r.name}
+      </option>
+    )),
+  );
+}
+
 const portLooks = new Set(["switch", "patch", "pdu", "kvm", "pi", "console"]);
 
 /** Hardware in a rack. A mounted item saves by itself (decision 0075); a new one is mounted with Mount. */
-function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, live, onDuplicate, onClose, onSave, onStore, onRemove }: {
+function ItemForm({ compact, draft, ctl: ctl0, racks, rooms, at, nodes, mounted, lookOf, live, onDuplicate, onClose, onSave, onStore, onRemove }: {
   compact: boolean;
   ctl?: string; // its management controller now
   draft: Draft;
   racks: Rack[];
+  rooms: HomeRoom[];
+  at?: number; // the room that is open: new hardware goes there unless it says otherwise
   nodes: TopoNode[];
-  mounted: Map<string, { rack: Rack; item: RackItem }>;
+  mounted: Map<string, { item: RackItem }>;
   lookOf: (n: TopoNode) => NewItem;
   live: Map<string, Ports>;
   onDuplicate: (it: RackItem) => void;
@@ -2042,7 +2250,10 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
   onRemove?: () => Promise<void>;
 }) {
   const i = draft.init;
-  const [rackId, setRackId] = useState(i.rack_id ?? racks[0]!.id);
+  // The rack it is in, or a room as its id below zero.
+  const [rackId, setRackId] = useState(i.room_id ? -i.room_id : i.rack_id || (at ? -at : racks[0]?.id) || -rooms[0]!.id);
+  const roomId = rackId < 0 ? -rackId : 0;
+  const [inRoomAt, setInRoomAt] = useState(i.spot ?? "");
   const [kind, setKind] = useState<RackItemKind>(i.kind ?? (isDin(racks.find((r) => r.id === i.rack_id) ?? {}) ? "switch" : "server"));
   const [preset, setPreset] = useState(i.preset ?? "");
   const [deviceId, setDeviceId] = useState(i.device_id ?? "");
@@ -2067,7 +2278,7 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const rack = racks.find((r) => r.id === rackId) ?? racks[0]!;
+  const rack: Rack = racks.find((r) => r.id === rackId) ?? { id: 0, name: "", units: maxHeight, width: 19, items: [] }; // in a room: no rack, and no limits
   const boxed = isBox(rack);
   const din = isDin(rack);
   const upright: Mount = boxed && kind !== "shelf" ? mount : "";
@@ -2164,13 +2375,13 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
     }
   };
 
-  const placed = !!shelf || (!!position && starts.includes(position));
-  const input: RackItemInput = {
+  const placed = !!roomId || !!shelf || (!!position && starts.includes(position));
+  const inRack: RackItemInput = {
     rack_id: rackId, kind, preset, device_id: deviceId || undefined, label: label.trim(), model: model.trim(), ports, height, depth, gear: gearId || undefined, parts: gearId ? parts : undefined,
     ...(shelf ? { position: shelf.position, shelf_id: shelf.id, slot: shelf.id === i.shelf_id ? i.slot : onShelf(rack, shelf.id).length } : { position, side: mountSide }),
     mount: shelf ? "" : upright, across: shelf ? "" : side, cols: boxed && !shelf ? cols || colsFor(mm, upright, kind) : 0, edge: boxed && !shelf && (edge === "" || edgesFor(upright).includes(edge)) ? edge : "",
   };
-  Object.assign(input, fitTo(rack, input));
+  const input: RackItemInput = roomId ? intoRoom(inRack, roomId, inRoomAt.trim()) : { ...inRack, ...fitTo(rack, inRack), room_id: 0, spot: "" };
   const ctlNow = useRef(ctl0 ?? "");
   const saver = useSavedValue(
     { input, ctl: hasMgmtPort(p) ? ctl : ctlNow.current },
@@ -2371,16 +2582,28 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
             />
           )}
           <label>
-            {din ? tr("DIN rails") : boxed ? tr("Media box") : tr("Rack")}
+            {rooms.length ? tr("Rack or room") : din ? tr("DIN rails") : boxed ? tr("Media box") : tr("Rack")}
             <select value={rackId} onChange={(e) => (setRackId(Number(e.target.value)), setShelfId(0))}>
               {racks.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name} ({isDin(r) ? railCount(r.units) : isBox(r) ? tn(r.units, "{n} hole", "{n} holes") : `${r.width === 10 ? "10″, " : ""}${tr("{n}U", { n: r.units })}`})
                 </option>
               ))}
+              {rooms.length > 0 && (
+                <optgroup label={tr("Rooms")}>
+                  <RoomOptions rooms={rooms} sign={-1} />
+                </optgroup>
+              )}
             </select>
           </label>
-          {din ? (
+          {roomId ? (
+            <label>
+              <span>
+                {tr("Where in the room")} <span className="muted">{tr("(optional)")}</span>
+              </span>
+              <input value={inRoomAt} maxLength={80} placeholder={tr("e.g. TV stand, on the wall")} onChange={(e) => setInRoomAt(e.target.value)} />
+            </label>
+          ) : din ? (
             <label>
               {tr("Clipped on")}
               <select value={shelf?.id ?? 0} onChange={(e) => setShelfId(Number(e.target.value))} disabled={shelves.length < 2}>
@@ -2524,7 +2747,7 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
             {position < 1 || position + height - 1 > rack.units ? tr("{place} don't fit in {n} holes.", { place: spot(rack, position, height), n: rack.units }) : tr("{place} aren't free.", { place: spot(rack, position, height) })}
           </p>
         )}
-        {!boxed && p.width === 10 && rack.width === 19 && <p className="muted small">{tr("This is made for 10″ racks; it's drawn full width here.")}</p>}
+        {!roomId && !boxed && p.width === 10 && rack.width === 19 && <p className="muted small">{tr("This is made for 10″ racks; it's drawn full width here.")}</p>}
         {err && (
           <p className="error" role="alert">
             {err}
@@ -2533,7 +2756,7 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
         <div className="form-actions">
           {onRemove && (
             <button type="button" className="danger" disabled={busy} onClick={() => void onRemove()}>
-              <Icon name="trash" size={15} /> {din ? tr("Take off the rail") : tr("Remove from rack")}
+              <Icon name="trash" size={15} /> {roomId ? tr("Remove from the room") : din ? tr("Take off the rail") : tr("Remove from rack")}
             </button>
           )}
           <span className="spacer" />
@@ -2553,7 +2776,7 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
                 {tr("Cancel")}
               </button>
               <button type="submit" className="primary" disabled={busy || !placed || !!full}>
-                {busy ? tr("Saving…") : tr("Mount")}
+                {busy ? tr("Saving…") : roomId ? tr("Add") : tr("Mount")}
               </button>
             </>
           )}

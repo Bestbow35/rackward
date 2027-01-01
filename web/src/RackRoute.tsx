@@ -8,7 +8,7 @@ import { farEnd, linkOfRun, type Run, type Stop } from "./rackView";
 export interface RunNames {
   name: (item: number) => string;
   port: (item: number, port: string) => string;
-  where: (item: number) => string; // "rack-01 · U9"
+  where: (item: number) => string; // "rack-01 · U9", "Living room · TV stand"
   device: (item: number) => string | undefined;
   byId: Map<string, TopoNode>;
   links: TopoLink[];
@@ -54,6 +54,32 @@ function legText(w: Wire): string {
   return [what[0]!.toUpperCase() + what.slice(1), w.rear ? t("behind the rack") : "", w.cable.label ? `“${w.cable.label}”` : ""].filter(Boolean).join(" · ");
 }
 
+/** A run step by step: each stop with its port, and the cable to the next. */
+export function RunSteps({ run, names: n, panels }: { run: Run; names: RunNames; panels: Set<number> }) {
+  return (
+    <ol className="rr-steps">
+      {run.stops.map((s, i) => {
+        const leg = run.legs[i];
+        const out = s.item === undefined ? outside(run, s, n) : undefined;
+        return (
+          <li key={i}>
+            <span className="rr-stop">
+              <strong>{out ? out.name : n.name(s.item!)}</strong>
+              <span className="muted">{!out ? n.where(s.item!) : s.room ? t("not said where in the room") : t("outside the rack")}</span>
+            </span>
+            {(!out || out.port) && <span className="rr-port">{out ? out.port : panels.has(s.item!) ? through(s) : n.port(s.item!, (s.in ?? s.out)!)}</span>}
+            {leg && (
+              <span className={`rr-leg ${leg.cable ? "" : "found"}`} style={{ ["--cc" as string]: leg.physical }}>
+                {legText(leg)}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function RunCard({ run, names: n, panels, more, note, hint }: {
   run: Run;
   names: RunNames;
@@ -79,26 +105,7 @@ export function RunCard({ run, names: n, panels, more, note, hint }: {
         <span className={`dot dot-${down ? "down" : up ? "up" : "unknown"}`} />
         {[down ? t("Link down") : idle ? t("No link right now") : up ? t("Link up") : "", speed ? speedText(speed) : t("speed unknown"), cables > 1 ? tn(cables, "{n} cable", "{n} cables") : ""].filter(Boolean).join(" · ")}
       </p>
-      <ol className="rr-steps">
-        {run.stops.map((s, i) => {
-          const leg = run.legs[i];
-          const out = s.item === undefined ? outside(run, s, n) : undefined;
-          return (
-            <li key={i}>
-              <span className="rr-stop">
-                <strong>{out ? out.name : n.name(s.item!)}</strong>
-                <span className="muted">{out ? t("outside the rack") : n.where(s.item!)}</span>
-              </span>
-              {(!out || out.port) && <span className="rr-port">{out ? out.port : panels.has(s.item!) ? through(s) : n.port(s.item!, (s.in ?? s.out)!)}</span>}
-              {leg && (
-                <span className={`rr-leg ${leg.cable ? "" : "found"}`} style={{ ["--cc" as string]: leg.physical }}>
-                  {legText(leg)}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      <RunSteps run={run} names={n} panels={panels} />
       {note && <p className="rr-foot">{note}</p>}
       {more > 0 && <p className="rr-foot">{tn(more, "Another cable runs here too. Point at a port to pick one.", "{n} more cables run here too. Point at a port to pick one.")}</p>}
       {hint && <p className="rr-foot">{hint}</p>}

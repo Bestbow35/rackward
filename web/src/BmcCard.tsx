@@ -8,6 +8,7 @@ import { useGear } from "./gear";
 import { placementMessage } from "./RackPlacement";
 import { tr } from "./i18n";
 import { rich } from "./rich";
+import { holders } from "./rooms";
 import { href } from "./route";
 import { useCanEdit } from "./role";
 import { statusWord } from "./status";
@@ -49,7 +50,7 @@ export function BmcCard({ d, nodes: given, onChanged, onDevice }: {
     if (!given) api.topology().then((t) => setNodes(t.nodes)).catch(() => undefined);
     api
       .racks()
-      .then((r) => setItems(r.racks.flatMap((rk) => rk.items.map((it) => ({ it, rack: rk.name })))))
+      .then((r) => setItems(holders(r.racks, r.rooms ?? []).flatMap((h) => h.items.map((it) => ({ it, rack: h.name })))))
       .catch(() => undefined);
   }, [pick, given]);
   useEffect(() => setNodes(given ?? []), [given]);

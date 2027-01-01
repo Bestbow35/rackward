@@ -644,7 +644,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
               <h3>{t("Details")}</h3>
               <dl className="facts">
                 <div>
-                  <dt>{!where && d.bmc_of ? t("Server") : !where && d.guest_kind ? t("Runs on") : t("Rack")}</dt>
+                  <dt>{!where && d.bmc_of ? t("Server") : !where && d.guest_kind ? t("Runs on") : placement?.room ? t("Room") : t("Rack")}</dt>
                   <dd>
                     <RackPlacement device={d} where={where} edits={edits} />
                   </dd>

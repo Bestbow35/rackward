@@ -97,6 +97,16 @@ export function exitPath(a: End, bay: Box, cx: number): string {
   return ortho([...toChannel(a, cx, up ? -1 : 1), { x: cx, y: exitY(bay, up) }]);
 }
 
+/** From a rack to a room beside the racks (decision 0210): out along the item's edge to the gap before the rooms, and in at
+ * the left of the room's tile. With another rack in between it goes over the tops, at `over`. */
+export function toRoomPath(a: End, bay: Box, tile: P, lane: number, over?: number): string {
+  const gap = tile.x - 12 - lane;
+  const end = [{ x: gap, y: tile.y }, tile];
+  if (over === undefined) return ortho([...toChannel(a, gap, tile.y < a.p.y ? -1 : 1), ...end]);
+  const cx = bay.r + CHANNEL - (lane % 10);
+  return ortho([...toChannel(a, cx, -1), { x: cx, y: over - lane }, { x: gap, y: over - lane }, ...end]);
+}
+
 /** Between racks: up and over the tops when side by side; through the gap
  * between them when one is above the other. */
 export function betweenRacks(a: End, b: End, A: Box, B: Box, lane: number): string {

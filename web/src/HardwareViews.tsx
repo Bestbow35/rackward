@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type DeviceDetail, type Ports, type RackItem, type TopoNode } from "./api";
 import { bmcKind } from "./bmc";
-import { spot } from "./boxView";
+import { holders, placeOf } from "./rooms";
 import { planFor } from "./faces/catalogue";
 import { Artwork } from "./faces/SocketArt";
 import { socketMap } from "./gear";
@@ -18,15 +18,15 @@ const viewLabels = () => ({ front: tr("Front"), rear: tr("Rear"), side: tr("Side
 
 // Reuse the device page's placement lookup. A late reply cannot supply the next device's artwork.
 export function usePlacement(id?: string) {
-  const [mount, setMount] = useState<{ item: RackItem; where: string }>();
+  const [mount, setMount] = useState<{ item: RackItem; where: string; room: boolean }>();
   useEffect(() => {
     if (!id) return;
     let current = true;
-    api.racks().then(({ racks }) => {
+    api.racks().then(({ racks, rooms }) => {
       if (!current) return;
-      for (const rack of racks) {
-        const item = rack.items.find((it) => it.device_id === id);
-        if (item) return setMount({ item, where: `${rack.name} · ${spot(rack, item.position, item.height, item)}` });
+      for (const h of holders(racks, rooms ?? [])) {
+        const item = h.items.find((it) => it.device_id === id);
+        if (item) return setMount({ item, where: placeOf(h, item), room: !!h.room });
       }
       setMount(undefined);
     }, () => current && setMount(undefined));
