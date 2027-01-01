@@ -73,7 +73,7 @@ var rules = func() map[string]rule {
 	m := map[string]rule{}
 	same(m, rKeep,
 		// what things are
-		"kind", "kinds", "status", "state", "role", "type", "level", "severity", "protocol", "use", "band", "quality", "basis",
+		"kind", "reported_kind", "kinds", "status", "state", "role", "type", "level", "severity", "protocol", "use", "band", "quality", "basis",
 		"material", "materials", "color", "colors", "color_style", "layout", "side", "depth", "media", "preset", "look", "order", "gear",
 		"format", "tone", "stage", "stages", "result", "unit", "units", "window", "mode", "by", "matched_by", "matched", "health", "from",
 		"category", "categories", "currency", "style", "header_style", "status_style", "card_size", "card_blur", "wallpaper", "bg_scope",

@@ -22,6 +22,7 @@ type ManualData interface {
 	UpdateManualDevice(ctx context.Context, id string, in store.ManualDevice) error
 	RemoveDevice(ctx context.Context, id string) error
 	RenameDevice(ctx context.Context, id, name string) error
+	SetDeviceKind(ctx context.Context, id string, kind model.DeviceKind) error
 	AddManualLink(ctx context.Context, a, b store.ManualLinkEnd, speedMbps ...int) (string, error)
 	DeleteManualLink(ctx context.Context, id string) error
 	SetManualWiFi(ctx context.Context, device, ap string) error
@@ -210,6 +211,28 @@ func (s *server) putName(w http.ResponseWriter, r *http.Request, raw json.RawMes
 	defer cancel()
 	if err := m.RenameDevice(ctx, r.PathValue("id"), name); err != nil {
 		s.manualError(w, "rename the device", err)
+		return
+	}
+	s.changed()
+	writeJSON(w, http.StatusOK, map[string]string{"id": r.PathValue("id")})
+}
+
+// putKind handles PUT /api/devices/{id} {"kind": "router"} for a discovered
+// device; "" or null goes back to the kind its source reports (decision 0209).
+func (s *server) putKind(w http.ResponseWriter, r *http.Request, raw json.RawMessage) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	var kind model.DeviceKind
+	if err := json.Unmarshal(raw, &kind); err != nil {
+		writeError(w, http.StatusBadRequest, "kind: must be text")
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := m.SetDeviceKind(ctx, r.PathValue("id"), kind); err != nil {
+		s.manualError(w, "change the device's type", err)
 		return
 	}
 	s.changed()

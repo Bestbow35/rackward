@@ -268,3 +268,86 @@ func TestRenameDevice(t *testing.T) {
 		t.Errorf("one added by hand has no other name: %v", err)
 	}
 }
+
+// A type the user chose survives scans, also one that began before the change; the source's comes back at once (decision 0209).
+func TestSetDeviceKind(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	next, evs := diff.Diff(nil, labResult(t), diff.Options{Now: time.Now(), GoneAfter: 2})
+	if _, err := s.SaveCycle(ctx, next, evs, nil); err != nil {
+		t.Fatal(err)
+	}
+	pick := func(ok func(*diff.Device) bool) string {
+		t.Helper()
+		i := slices.IndexFunc(next.Devices, func(d diff.Device) bool { return ok(&d) })
+		if i < 0 {
+			t.Fatal("no such device in the lab")
+		}
+		return next.Devices[i].ID
+	}
+	id := pick(func(d *diff.Device) bool { return d.Kind == model.KindClient && !d.IsGuest() })
+	guest := pick(func(d *diff.Device) bool { return d.IsGuest() })
+	load := func() *diff.State {
+		t.Helper()
+		st, err := s.LoadState(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	check := func(when string, kind model.DeviceKind, retyped bool) {
+		t.Helper()
+		st := load()
+		d := &st.Devices[slices.IndexFunc(st.Devices, func(d diff.Device) bool { return d.ID == id })]
+		if d.Kind != kind || d.SourceKind() != model.KindClient || d.Retyped() != retyped {
+			t.Errorf("%s: %s, source %s, retyped %v", when, d.Kind, d.SourceKind(), d.Retyped())
+		}
+	}
+	set := func(k model.DeviceKind) {
+		t.Helper()
+		if err := s.SetDeviceKind(ctx, id, k); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save := func(st *diff.State) {
+		t.Helper()
+		if _, err := s.SaveCycle(ctx, st, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("first seen", model.KindClient, false)
+	before := load()
+	if err := s.SetFineOff(ctx, []string{id}, true); err != nil {
+		t.Fatal(err)
+	}
+	set(model.KindRouter)
+	check("changed", model.KindRouter, true)
+	if load().FineOff[id] {
+		t.Error("a router may still be off")
+	}
+	save(before)
+	check("after an older scan", model.KindRouter, true)
+	with := load()
+	set("")
+	check("reset", model.KindClient, false)
+	save(with)
+	check("reset, after an older scan", model.KindClient, false)
+	set(model.KindAP)
+	set(model.KindClient)
+	check("given its own type", model.KindClient, false)
+
+	hand, err := s.AddManualDevice(ctx, ManualDevice{Name: "desk switch", Kind: model.KindUnmanaged})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		id   string
+		kind model.DeviceKind
+		want error
+	}{{id, "toaster", ErrInvalid}, {id, model.KindUnmanaged, ErrInvalid}, {guest, model.KindServer, ErrInvalid},
+		{hand, model.KindSwitch, ErrInvalid}, {"dev_nope", model.KindSwitch, ErrNotFound}} {
+		if err := s.SetDeviceKind(ctx, x.id, x.kind); !errors.Is(err, x.want) {
+			t.Errorf("%s → %s: %v", x.id, x.kind, err)
+		}
+	}
+}

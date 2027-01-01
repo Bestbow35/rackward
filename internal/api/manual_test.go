@@ -3,9 +3,11 @@ package api
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
@@ -154,5 +156,37 @@ func TestRenameDeviceAPI(t *testing.T) {
 	}
 	if x := get(); x.Name != d.Name || x.ReportedName != "" || len(x.ManualFields) != 0 {
 		t.Errorf("reset: %q, reported %q, %v", x.Name, x.ReportedName, x.ManualFields)
+	}
+}
+
+// A discovered device can be given another type, and its source's again (decision 0209).
+func TestDeviceKindAPI(t *testing.T) {
+	st, state := labStore(t)
+	n := 0
+	u := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}, Trigger: func() { n++ }}).URL
+	i := slices.IndexFunc(state.Devices, func(d diff.Device) bool { return d.Kind == model.KindSwitch })
+	path := u + "/api/devices/" + state.Devices[i].ID
+	for _, x := range []struct {
+		body     string
+		code     int
+		kind     model.DeviceKind
+		reported model.DeviceKind
+	}{
+		{`{"kind": "router"}`, http.StatusOK, model.KindRouter, model.KindSwitch},
+		{`{"kind": "toaster"}`, http.StatusBadRequest, model.KindRouter, model.KindSwitch},
+		{`{"kind": 5}`, http.StatusBadRequest, model.KindRouter, model.KindSwitch},
+		{`{"kind": "ap", "name": "x"}`, http.StatusBadRequest, model.KindRouter, model.KindSwitch},
+		{`{"kind": ""}`, http.StatusOK, model.KindSwitch, ""},
+	} {
+		if resp, body := do(t, nil, "PUT", path, x.body); resp.StatusCode != x.code {
+			t.Errorf("PUT %s: %d %s", x.body, resp.StatusCode, body)
+		}
+		_, body := do(t, nil, "GET", path, "")
+		if d := decode[DeviceDetail](t, body); d.Kind != x.kind || d.ReportedKind != x.reported {
+			t.Errorf("after %s: %q, reported %q", x.body, d.Kind, d.ReportedKind)
+		}
+	}
+	if n != 2 {
+		t.Errorf("each change should queue a cycle: %d", n)
 	}
 }

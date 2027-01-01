@@ -2441,6 +2441,12 @@ ones a source found. Rackward shows your name everywhere; the device and its sou
 to the old name (a service, an alert rule or an action in `config.yaml`, a log's sender) keeps working, and
 search finds both. *Use the source's name* in the same window goes back to it.
 
+**What a device is.** *Change type* next to it says what a device a source found really is, when the source takes it for
+something else: your provider's router is a client to the router behind it. Scans keep your choice. Anything but a client
+is on the map even when its cable isn't known, and Rackward can tell you when it is gone. What a source can do with a
+device (its actions, a Synology's port assignments) still goes by what the source says. A VM or container has no such choice, and one
+added by hand has its type under *Edit*.
+
 ## 9b. VMware ESXi (over SNMP)
 
 > ✅ Verified on ESXi 6.7 U3 (a mini PC, 4 VMs) and ESXi 8.0 U3 (nested under VMware Workstation), 2026-12-02.

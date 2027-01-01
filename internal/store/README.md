@@ -10,9 +10,10 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   entries go too (`removed.go`; config services stay, without a device) and whose MACs are kept in `removed_mac`
   (migration `00038`). Check results and finds for a service or device removed meanwhile are ignored. `LoadState` reads it back for the next diff.
 - Upserts never overwrite columns listed in a row's `manual_fields`, enforced in SQL. Only
-  `SetManualFields` and `RenameDevice` change the list. Every row carries `source`.
+  `SetManualFields`, `RenameDevice` and `SetDeviceKind` change the list. Every row carries `source`.
 - `device.reported_name` (migration `00073`, decision 0142; a test build had it as 72, see `adoptRenameBuild`): the source's name, always the latest. `RenameDevice` puts the user's in
   `name` and locks it; a cycle only ever writes the source's name, so one that began before a rename or a reset can't undo it.
+- `device.reported_kind` (migration `00097`, decision 0209): the same for its type. `SetDeviceKind` sets and resets it.
 - `updated_at` changes only when content changes (not on every cycle's `last_seen`).
 - `device.image` / `image_digest` (migration 00022, M14): a container's image and registry digest. Not lockable;
   always the latest discovered value. Kept for the update tracker (M19).

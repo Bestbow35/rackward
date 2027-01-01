@@ -61,7 +61,7 @@ func (r *Runner) offerUniFi(d *diff.Device, inv Inventory) []Action {
 	site, via := r.unifi[src], "UniFi "+src
 	macs := slices.Clone(d.MACs)
 	var out []Action
-	if d.Kind == model.KindAP && slices.Contains(site.allow, config.ActionKindAPReboot) {
+	if d.SourceKind() == model.KindAP && slices.Contains(site.allow, config.ActionKindAPReboot) {
 		out = append(out, Action{Kind: config.ActionKindAPReboot, Verb: VerbReboot, Label: "Reboot access point", Target: nameOf(d),
 			Via: via, Detail: "The controller reboots the access point. Wi-Fi on it is gone for a minute or two.",
 			Dangerous: true, Affects: []string{d.ID},

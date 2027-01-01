@@ -233,6 +233,7 @@ export interface DeviceDTO {
   sources: string[];
   manual_fields: string[];
   reported_name?: string; // its source's name, when the user gave it another (decision 0142)
+  reported_kind?: DeviceKind; // its source's kind, when the user chose another (decision 0209)
   first_seen: string;
   last_seen: string;
   no_data?: NoData;
@@ -1267,6 +1268,8 @@ export interface SuggestionDTO {
 }
 
 export const manualKinds: DeviceKind[] = ["unmanaged", "switch", "router", "ap", "server", "nas", "client", "other"];
+/** What a device a source found can be changed to (decision 0209): no source sees an unmanaged switch. */
+export const retypeKinds = manualKinds.filter((k) => k !== "unmanaged");
 
 // --- logs (decision 0021) ---
 
@@ -3956,6 +3959,7 @@ export const api = {
   editDevice: (id: string, d: ManualDeviceInput) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { manual: d }),
   /** "" takes back the name its source reports. */
   renameDevice: (id: string, name: string) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { name }),
+  setDeviceKind: (id: string, kind: DeviceKind | "") => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { kind }),
   removeDevice: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}`),
   clusterGraph: () => call<{ clusters: ClusterDTO[] }>("GET", "/api/cluster-graph"),
   addCable: (a: CableEnd, b: CableEnd, speedMbps?: number) =>

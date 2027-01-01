@@ -2,7 +2,7 @@
 // decision 0017). Discovery never changes or removes what is added here.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { api, manualKinds, type DeviceDetail, type DeviceDTO, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
+import { api, manualKinds, retypeKinds, type DeviceDetail, type DeviceDTO, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
 import { gearLibrary, gearName, isNetwork, sockets, type Gear } from "./gear";
 import { deviceKindOf, isDevice, PickStep } from "./GearPicker";
 import { t, tc, tn } from "./i18n";
@@ -306,7 +306,7 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
           <input id="md-name" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} required maxLength={100} autoFocus />
         </label>
         <label htmlFor="md-kind">
-          {t("Kind")}
+          {t("Type")}
           <select id="md-kind" value={d.kind} onChange={(e) => setD({ ...d, kind: e.target.value as DeviceKind })}>
             {manualKinds.map((k) => (
               <option key={k} value={k}>
@@ -662,6 +662,79 @@ function Rename({ d, onDone }: { d: DeviceDetail; onDone: () => void }) {
     <>
       <button onClick={() => setOpen(true)}>{t("Rename…")}</button>
       {open && createPortal(<RenameForm d={d} onClose={() => setOpen(false)} onDone={() => (setOpen(false), onDone())} />, document.body)}
+    </>
+  );
+}
+
+/** The user chose what it is: discovery leaves its type alone (decision 0209). */
+export const isRetyped = (d: Pick<DeviceDetail, "source" | "manual_fields">) => d.source !== "manual" && d.manual_fields.includes("kind");
+
+export function TypeForm({ d, onClose, onDone }: { d: DeviceDetail; onClose: () => void; onDone: () => void }) {
+  const [kind, setKind] = useState<DeviceKind>(d.kind);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const save = (v: DeviceKind | "") => {
+    setBusy(true);
+    setErr("");
+    api
+      .setDeviceKind(d.id, v)
+      .then(onDone)
+      .catch((e: Error) => (setErr(e.message), setBusy(false)));
+  };
+  return (
+    <Modal title={t("What is {name}?", { name: d.name })} onClose={onClose}>
+      <p className="muted small">{t("For a device its source takes for something else, like your provider's router listed as a client. Nothing changes on the device, and scans keep your choice.")}</p>
+      <form
+        className="ms-grid"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save(kind);
+        }}
+      >
+        <label className="ms-wide">
+          {t("Type")}
+          <select value={kind} onChange={(e) => setKind(e.target.value as DeviceKind)} autoFocus>
+            {retypeKinds.map((k) => (
+              <option key={k} value={k}>
+                {kindLabel[k] ?? k}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="ms-wide muted small">
+          {kind === "client"
+            ? t("A client is on the map only while its cable or access point is known, and you aren't told when it leaves.")
+            : t("It is on the map even when its cable isn't known, and you can be told when it is gone. Choose Client for what comes and goes, like a phone or a laptop.")}
+        </p>
+        {isRetyped(d) && d.reported_kind && <p className="ms-wide muted small">{t("Its source says: {type}.", { type: kindLabel[d.reported_kind] ?? d.reported_kind })}</p>}
+        {err && <p className="error ms-wide">{err}</p>}
+        <div className="svc-actions ms-wide">
+          <button className="primary" disabled={busy || kind === d.kind}>
+            {busy ? t("Saving…") : t("Save")}
+          </button>
+          {isRetyped(d) && (
+            <button type="button" disabled={busy} onClick={() => save("")}>
+              {t("Use the source's type")}
+            </button>
+          )}
+          <button type="button" onClick={onClose}>
+            {t("Cancel")}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Says what a device a source found really is (side panel, device page). One added by hand has Edit; a guest's host knows. */
+export const TypeButton = forAdmins(ChangeType);
+function ChangeType({ d, onDone }: { d: DeviceDetail; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (d.source === "manual" || d.guest_kind) return null;
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>{t("Change type…")}</button>
+      {open && createPortal(<TypeForm d={d} onClose={() => setOpen(false)} onDone={() => (setOpen(false), onDone())} />, document.body)}
     </>
   );
 }

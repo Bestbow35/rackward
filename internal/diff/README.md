@@ -40,6 +40,7 @@ Rules in detail: package doc in `diff.go` and decision 0008.
 - Transient clients (observed-only, no LLDP/LACP link): `device_new` once, otherwise silent.
 - `manual_fields` are never overwritten; `source = manual` devices/links never age out. `ReportedName` follows the source also when `name` is
   locked (decision 0142): match on `Names()`, and use `SourceName()` where a name has to prove which device it is.
+  `ReportedKind` does the same for a type the user chose (decision 0209): use `SourceKind()` where the kind decides what its source can do with it.
 - First cycle on an empty inventory → one `inventory_baseline` event.
 - Manual (M8): a `manual/<id>` correlate ID matches stored device `<id>`. A discovered link whose named port a
   manual link took is dropped quietly (no `link_down`). `ManualInput(state)` builds correlate's manual input;

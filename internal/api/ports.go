@@ -197,25 +197,29 @@ func (s *server) putDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		for k := range raw {
-			if k != "faceplate" && k != "manual" && k != "name" {
-				err = fmt.Errorf("%q can't be edited; only \"name\", \"faceplate\" or \"manual\" (a device added by hand)", k)
+			if k != "faceplate" && k != "manual" && k != "name" && k != "kind" {
+				err = fmt.Errorf("%q can't be edited; only \"name\", \"kind\", \"faceplate\" or \"manual\" (a device added by hand)", k)
 			}
 		}
 		_, fp := raw["faceplate"]
 		m, man := raw["manual"]
 		n, named := raw["name"]
+		kind, retyped := raw["kind"]
 		switch {
 		case err != nil:
 		case len(raw) > 1:
-			err = errors.New(`send "name", "faceplate" and "manual" separately`)
+			err = errors.New(`send "name", "kind", "faceplate" and "manual" separately`)
 		case named:
 			s.putName(w, r, n)
+			return
+		case retyped:
+			s.putKind(w, r, kind)
 			return
 		case man:
 			s.putManual(w, r, m) // M8: edit a device added by hand
 			return
 		case !fp:
-			err = errors.New(`body must be {"name": "..."}, {"faceplate": {...}}, {"faceplate": null} or {"manual": {...}}`)
+			err = errors.New(`body must be {"name": "..."}, {"kind": "..."}, {"faceplate": {...}}, {"faceplate": null} or {"manual": {...}}`)
 		}
 	}
 	if err != nil {

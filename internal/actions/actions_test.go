@@ -449,6 +449,22 @@ func TestUniFi(t *testing.T) {
 		t.Errorf("restart command %v, csrf %q", body, f.heads[cmd].Get("X-Csrf-Token"))
 	}
 
+	// What the user calls it offers nothing and takes nothing away (decision 0209).
+	called := lab()
+	for i := range called.Devices {
+		d := &called.Devices[i]
+		switch d.ID {
+		case "ap":
+			d.ReportedKind, d.Kind, d.ManualFields = d.Kind, model.KindOther, []string{"kind"}
+		case "sw":
+			d.ReportedKind, d.Kind, d.ManualFields = d.Kind, model.KindAP, []string{"kind"}
+		}
+	}
+	find(t, r, "device:ap", config.ActionKindAPReboot, VerbReboot, called)
+	if offered := r.Offer("device:sw", called); len(offered) != 1 || offered[0].Kind != config.ActionKindPortCycle {
+		t.Errorf("a switch called an access point: %+v", offered)
+	}
+
 	offered := r.Offer("device:sw", lab())
 	if len(offered) != 1 || offered[0].Arg != "Port 5" || !offered[0].Dangerous || !slices.Equal(offered[0].Affects, []string{"ap"}) ||
 		!strings.Contains(offered[0].Label, "ap-01") {

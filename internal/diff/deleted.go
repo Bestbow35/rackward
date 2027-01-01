@@ -84,7 +84,9 @@ func (d *differ) unlistedGear() map[string]bool {
 	out := map[string]bool{}
 	for i := range d.prev.Devices {
 		p := &d.prev.Devices[i]
-		if !d.claimed[p.ID] && listers[d.gearLister(&p.Device, p.CorrelateID)] && d.ok(p.Sources) {
+		was := p.Device
+		was.Kind = p.SourceKind() // not the user's type for it
+		if !d.claimed[p.ID] && listers[d.gearLister(&was, p.CorrelateID)] && d.ok(p.Sources) {
 			out[p.ID] = true
 		}
 	}

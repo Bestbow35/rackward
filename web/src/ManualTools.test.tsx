@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DeviceDetail, DeviceDTO, TopoNode } from "./api";
-import { cableChoices, isRenamed, RenameForm } from "./ManualTools";
+import { cableChoices, isRenamed, isRetyped, RenameForm, TypeForm } from "./ManualTools";
 
 const device = (x: Partial<DeviceDetail>) => ({ id: "dev_1", name: "ups", source: "nut", manual_fields: [], ...x }) as unknown as DeviceDetail;
 const form = (d: DeviceDetail) => renderToStaticMarkup(<RenameForm d={d} onClose={() => {}} onDone={() => {}} />);
@@ -18,6 +18,23 @@ describe("renaming a device (decision 0142)", () => {
     expect(renamed).toContain("Use the source");
     expect(renamed).toContain("“ups”");
     expect(form(device({ name: "Printer", manual_fields: ["name"] }))).toContain("gives it no name");
+  });
+});
+
+describe("changing what a device is (decision 0209)", () => {
+  const type = (d: DeviceDetail) => renderToStaticMarkup(<TypeForm d={d} onClose={() => {}} onDone={() => {}} />);
+  it("offers every type but the switch no source can see", () => {
+    const f = type(device({ kind: "client" }));
+    for (const k of ["switch", "router", "ap", "server", "nas", "client", "other"]) expect(f).toContain(`value="${k}"`);
+    expect(f).not.toContain('value="unmanaged"');
+    expect(f).not.toContain("Use the source");
+  });
+  it("says what the source calls it, and goes back to that", () => {
+    const d = device({ kind: "router", reported_kind: "client", manual_fields: ["kind"] });
+    expect(isRetyped(d)).toBe(true);
+    expect(isRetyped(device({ source: "manual", manual_fields: ["kind"] }))).toBe(false);
+    expect(type(d)).toContain("Its source says: client.");
+    expect(type(d)).toContain("Use the source");
   });
 });
 

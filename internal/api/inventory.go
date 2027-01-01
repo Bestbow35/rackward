@@ -151,6 +151,7 @@ type DeviceDTO struct {
 	ID           string           `json:"id"`
 	Name         string           `json:"name"`
 	ReportedName string           `json:"reported_name,omitempty"` // its source's name, when the user gave it another
+	ReportedKind model.DeviceKind `json:"reported_kind,omitempty"` // its source's kind, when the user chose another (decision 0209)
 	Kind         model.DeviceKind `json:"kind"`
 	Hostname     string           `json:"hostname,omitempty"`
 	Vendor       string           `json:"vendor,omitempty"`
@@ -302,7 +303,11 @@ func deviceDTO(d *diff.Device) DeviceDTO {
 	if d.Renamed() {
 		reported = d.ReportedName
 	}
-	return DeviceDTO{ID: d.ID, Name: displayName(d), ReportedName: reported, Kind: d.Kind, Hostname: d.Hostname, Vendor: d.Vendor,
+	var reportedKind model.DeviceKind
+	if d.Retyped() {
+		reportedKind = d.ReportedKind
+	}
+	return DeviceDTO{ID: d.ID, Name: displayName(d), ReportedName: reported, ReportedKind: reportedKind, Kind: d.Kind, Hostname: d.Hostname, Vendor: d.Vendor,
 		Model: d.Model, ModelCode: d.ModelCode, Serial: d.Serial, OS: d.OS, OSVersion: d.OSVersion, MgmtIP: d.MgmtIP,
 		MACs: d.MACs, ParentID: d.ParentID, GuestKind: d.GuestKind, GuestID: d.GuestID, Image: d.Image,
 		ImageDigest: d.ImageDigest, Status: status,

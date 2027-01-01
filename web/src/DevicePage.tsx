@@ -52,7 +52,8 @@ import { Usb, usbKnown, usbPrinter } from "./Usb";
 import { SharesCard } from "./SharesCard";
 import { UsageCard } from "./UsageCard";
 import { cpuText, memText, upText } from "./usage";
-import { isRenamed, RenameButton } from "./ManualTools";
+import { kindLabel } from "./DeviceNodeView";
+import { isRenamed, isRetyped, RenameButton, TypeButton } from "./ManualTools";
 import { PortMapMenu } from "./PortMapExport";
 import { PageBar, PageHeader } from "./Shell";
 import { sourceName } from "./linkText";
@@ -335,7 +336,8 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   const role = hypervisorRole(d, d.guests);
   const facts: [string, string | undefined][] = [
     ["Name at its source", isRenamed(d) ? d.reported_name || "none" : undefined],
-    ["Kind", d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : d.kind],
+    ["Type", d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : (kindLabel[d.kind] ?? d.kind)],
+    ["Type at its source", isRetyped(d) && d.reported_kind ? (kindLabel[d.reported_kind] ?? d.reported_kind) : undefined],
     ["Model", d.model_name || [d.vendor, d.model || d.model_code].filter(Boolean).join(" ") || undefined],
     ["Reported as", [d.vendor, d.model, d.model_code].filter(Boolean).join(" ") || undefined],
     ["Management IP", d.mgmt_ip],
@@ -379,6 +381,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
             Show on the map
           </a>
           <RenameButton d={d} onDone={load} />
+          <TypeButton d={d} onDone={load} />
           <NASPortsButton key={d.id} device={d} onChanged={load} />
           {phys.length > 0 && <PortMapMenu device={id} />}
         </PageHeader>

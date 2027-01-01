@@ -7,7 +7,7 @@ import { t, tc } from "./i18n";
 import { rich } from "./rich";
 import { bandText, originText, qualityText, rateText, signalColor, signalText, wifiText } from "./wifi";
 import { WifiByHand } from "./WifiForm";
-import { ManualDeviceActions, RemoveCableButton, RenameButton } from "./ManualTools";
+import { ManualDeviceActions, RemoveCableButton, RenameButton, TypeButton } from "./ManualTools";
 import { formatSpeed } from "./edges";
 import { sinceText, timeAgo } from "./time";
 import { href } from "./route";
@@ -213,7 +213,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   const ctlKind = d.bmc_of ? controllerKind(d.bmc_of, d) : "";
   const role = hypervisorRole(d, d.guests);
   const facts: [string, string | undefined, boolean?][] = [
-    [t("Kind"), d.bmc_of ? t("Management controller ({kind})", { kind: ctlKind }) : d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : (kindLabel[d.kind] ?? d.kind)],
+    [t("Type"), d.bmc_of ? t("Management controller ({kind})", { kind: ctlKind }) : d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : (kindLabel[d.kind] ?? d.kind)],
     [t("Management IP"), d.mgmt_ip, true],
     [t("Hostname"), d.hostname],
     [d.guest_kind === "app" ? t("App") : role?.platform ? t("Hypervisor") : t("OS"), [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
@@ -384,6 +384,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
           {t("Open device page")}
         </a>
         {d.source !== "manual" && <RenameButton d={d} onDone={changed} />}
+        <TypeButton d={d} onDone={changed} />
         {!d.guest_kind && <ManualDeviceActions d={d} nodes={nodes} onChanged={changed} onRemoved={() => (onChanged(), onClose())} />}
         {edits && arrange && (
           <button onClick={arrange} title={arranged ? t("Change how its Wi-Fi group is set out") : t("Set out its Wi-Fi devices in a grid by name, kept as its Wi-Fi group")}>

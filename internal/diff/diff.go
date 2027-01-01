@@ -51,8 +51,11 @@ type Device struct {
 	// ReportedName is the name its source gives it, kept when the user gave it
 	// another one (Name, locked in ManualFields: decision 0142).
 	ReportedName string `json:"reported_name,omitempty"`
-	Present      bool   `json:"present"`
-	Missing      int    `json:"missing_cycles"`
+	// ReportedKind is the kind its source gives it, kept when the user chose
+	// another one (Kind, locked in ManualFields: decision 0209).
+	ReportedKind model.DeviceKind `json:"reported_kind,omitempty"`
+	Present      bool             `json:"present"`
+	Missing      int              `json:"missing_cycles"`
 	// Unlisted: missing from the last list of the system it runs on, which
 	// could be trusted: probably deleted, removed after GoneAfter (deleted.go).
 	Unlisted  bool      `json:"unlisted,omitempty"`
@@ -72,6 +75,20 @@ func (d *Device) SourceName() string {
 		return d.ReportedName
 	}
 	return d.Name
+}
+
+// Retyped: the user chose what kind of device a discovered one is.
+func (d *Device) Retyped() bool {
+	return d.Source != correlate.ManualSource && slices.Contains(d.ManualFields, "kind")
+}
+
+// SourceKind is the kind the device's source reports, whatever the user chose:
+// what to go by where the kind decides what a source can do with it.
+func (d *Device) SourceKind() model.DeviceKind {
+	if d.Retyped() {
+		return d.ReportedKind
+	}
+	return d.Kind
 }
 
 // Names lists every name a device answers to: the user's, its source's and
@@ -495,7 +512,7 @@ func (d *differ) joined(p *Device) bool {
 func (d *differ) add(c *model.Device, parent string) {
 	id := d.mapping[c.ID]
 	n := &Device{Device: *c, CorrelateID: c.ID, Present: true, FirstSeen: d.o.Now, LastSeen: d.o.Now}
-	n.ID, n.Key, n.ParentID, n.ReportedName = id, "", parent, c.Name
+	n.ID, n.Key, n.ParentID, n.ReportedName, n.ReportedKind = id, "", parent, c.Name, c.Kind
 	n.AttachedID, n.AttachedIP = d.mapping[c.AttachedID], ""
 	d.full[id] = true
 	d.next[id] = n
@@ -512,7 +529,7 @@ func (d *differ) update(p *Device, c *model.Device, parent string) {
 		n.Sources = union(p.Sources, c.Sources)
 	} else {
 		d.full[p.ID] = true
-		n.CorrelateID, n.ReportedName = c.ID, c.Name
+		n.CorrelateID, n.ReportedName, n.ReportedKind = c.ID, c.Name, c.Kind
 		apply(&n.Device, c, p.ManualFields)
 		if parent != "" && !slices.Contains(p.ManualFields, "parent_device_id") {
 			n.ParentID = parent
@@ -1246,7 +1263,7 @@ func ManualInput(st *State) *correlate.Manual {
 			m.Devices = append(m.Devices, x)
 		} else if dv.CorrelateID != "" {
 			m.CorrelateIDs[dv.ID] = dv.CorrelateID
-			if ports := st.NASPorts[dv.ID]; len(ports) > 0 && dv.Kind == model.KindNAS && dv.Source == "synology" && correlate.SerialKey(dv.Serial) != "" {
+			if ports := st.NASPorts[dv.ID]; len(ports) > 0 && dv.SourceKind() == model.KindNAS && dv.Source == "synology" && correlate.SerialKey(dv.Serial) != "" {
 				if m.NASPorts == nil {
 					m.NASPorts = make(map[string]correlate.NASPorts)
 				}
