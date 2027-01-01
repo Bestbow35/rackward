@@ -5300,7 +5300,7 @@
     "one": "op basis van {n} geplaatste client, gemiddeld {error} dB ernaast",
     "other": "op basis van {n} geplaatste clients, gemiddeld {error} dB ernaast"
   },
-  "from {source}": "van {source}",
+  "from {source}": "volgens {source}",
   "front of port {n} · nothing on the other side yet": "voorkant van poort {n} · aan de andere kant nog niets",
   "front {n}": "voorkant {n}",
   "full": "volledig",
