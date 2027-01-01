@@ -114,6 +114,7 @@ func (c *GenieACS) Fetch(ctx context.Context) (collector.Raw, error) {
 		case 1:
 			id = ids[0]
 		default:
+			slices.Sort(ids)
 			return nil, fmt.Errorf("genieacs: GenieACS has several devices, fill in the device ID of one: %s", strings.Join(ids, ", "))
 		}
 	}
