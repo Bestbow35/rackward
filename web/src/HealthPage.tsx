@@ -16,6 +16,7 @@ import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 import { t } from "./i18n";
 import { AdminLink } from "./role";
+import { dateTime } from "./timeFormat";
 
 const statusWord: Record<HealthStatus, string> = { ok: "ok", warning: "needs a look", degraded: "degraded", unknown: "unknown" };
 const kindWord: Record<string, string> = { pool: "Pool", disk: "Disk", storage: "Storage", filesystem: "Disk space", backup: "Backups", cert: "Certificate", gateway: "Gateway", vpn: "VPN tunnel", container: "App or container", dns: "DNS / DHCP", ups: "UPS", battery: "UPS battery", sensor: "Sensor", psu: "Power supply", restart: "Updates", printer: t("Printer") };
@@ -181,7 +182,7 @@ export function HealthTable({ items, showDevice = false, onChanged }: { items: H
               <UsedBar pct={h.used_pct} status={h.status} reasons={h.reasons} />
               <FullIn h={h} />
             </td>
-            <td className="small muted nowrap" title={`read ${new Date(h.read_at).toLocaleString()} from ${h.source}`}>
+            <td className="small muted nowrap" title={`read ${dateTime(new Date(h.read_at))} from ${h.source}`}>
               {timeAgo(h.since)}
             </td>
           </tr>

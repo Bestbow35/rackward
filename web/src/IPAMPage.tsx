@@ -19,6 +19,7 @@ import { href, type Route } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 import { AdminLink, useCanEdit } from "./role";
+import { dateTime } from "./timeFormat";
 
 const roleText: Record<string, string> = { lan: "LAN", wan: "WAN", vpn: "VPN", other: "other", "": "" };
 
@@ -211,7 +212,7 @@ function IPLine({ r, edit, onAbout }: { r: IPRow; edit?: Edit; onAbout: () => vo
             {r.lease.hostname || r.lease.mac}
             <span className="muted">
               {" "}
-              {r.lease.static ? "reservation" : r.lease.expired ? "expired" : r.lease.expires ? `until ${new Date(r.lease.expires).toLocaleString()}` : "lease"} · {r.lease.source}
+              {r.lease.static ? "reservation" : r.lease.expired ? "expired" : r.lease.expires ? `until ${dateTime(new Date(r.lease.expires))}` : "lease"} · {r.lease.source}
             </span>
           </>
         ) : (

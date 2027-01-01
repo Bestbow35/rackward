@@ -6,6 +6,7 @@ import { ago, appName, bytes, DOWNLOADERS, downloaderName, initials, isDownloade
 import { cableDots, cables, type CableDots, type Cables } from "./mediaCables";
 import { tracks, type Tracks } from "./mediaTracks";
 import { ALL, ARR, FULL, LANES, layout, OWN, type Edge, type Ink, type Lane, type Layout, type NodeId, type Lacks } from "./mediaLayout";
+import { clockTime } from "./timeFormat";
 
 export type { NodeId } from "./mediaLayout";
 export type Tone = "ok" | "bad" | "warn" | "info" | "quiet";
@@ -611,7 +612,7 @@ const SAYS: Record<string, (arr: string, server: string, client: string, indexer
 const clock = (iso: string, before?: string) => {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "";
-  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const hm = clockTime(d, { hour: "2-digit", minute: "2-digit", hour12: false });
   const same = before && new Date(before).toDateString() === d.toDateString();
   return same ? hm : `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${hm}`;
 };

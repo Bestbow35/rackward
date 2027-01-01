@@ -59,6 +59,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { sourceName } from "./linkText";
 import { WirelessCard } from "./WirelessCard";
 import { useCanEdit } from "./role";
+import { dateTime } from "./timeFormat";
 
 const layoutSource: Record<string, string> = {
   override: "your saved layout",
@@ -349,7 +350,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
     ["MAC", d.macs?.[0]],
     [t("Runs on"), d.guest_kind && !where ? undefined : d.parent_name],
     ["Seen by", d.sources.join(", ")],
-    ["First seen", new Date(d.first_seen).toLocaleString()],
+    ["First seen", dateTime(new Date(d.first_seen))],
     ["Last seen", timeAgo(d.last_seen)],
   ];
   const linked = phys.filter((x) => x.links.length > 0).length;
@@ -543,7 +544,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                             {g.image ?? ""}
                           </td>
                         )}
-                        <td className="nowrap" title={g.usage?.started && `Running since ${new Date(g.usage.started).toLocaleString()}`}>
+                        <td className="nowrap" title={g.usage?.started && `Running since ${dateTime(new Date(g.usage.started))}`}>
                           <span className={`dot dot-${g.present ? g.status : "gone"}`} /> {g.present ? (g.status === "up" ? "running" : "stopped") : "gone"}
                           {g.present && g.usage?.started && <span className="small muted"> {upText(g.usage.started)}</span>}
                         </td>

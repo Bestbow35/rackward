@@ -7,6 +7,7 @@ import { api, type RouterDTO, type RouterNetwork } from "./api";
 import { HealthDot } from "./HealthPage";
 import { href } from "./route";
 import { timeAgo } from "./time";
+import { dateTime } from "./timeFormat";
 
 const addressWord: Record<string, string> = {
   public: "public address",
@@ -206,7 +207,7 @@ function One({ r }: { r: RouterDTO }) {
                   <td className="mono small">{l.mac ?? ""}</td>
                   <td className="small">{l.network ?? ""}</td>
                   <td className="small muted">
-                    {l.expired ? "expired" : l.expires ? new Date(l.expires).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "never"}
+                    {l.expired ? "expired" : l.expires ? dateTime(new Date(l.expires), { dateStyle: "short", timeStyle: "short" }) : "never"}
                   </td>
                 </tr>
               ))}

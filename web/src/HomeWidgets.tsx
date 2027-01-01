@@ -35,6 +35,7 @@ import { AttentionView, ClockView, NoteView, WeatherView } from "./HomeOwn";
 import { takeFiles } from "./files";
 import { rich } from "./rich";
 import { showing } from "./showing";
+import { clockTime, dateTime } from "./timeFormat";
 
 // --- values ---
 
@@ -158,7 +159,7 @@ export function fmtValue(v: WidgetBlock["value"], f: WidgetFormat): string {
   if (typeof v === "string") {
     if (f === "date") {
       const d = new Date(v);
-      return isNaN(d.getTime()) ? v : d.toLocaleString();
+      return isNaN(d.getTime()) ? v : dateTime(d);
     }
     return v;
   }
@@ -176,7 +177,7 @@ export function fmtValue(v: WidgetBlock["value"], f: WidgetFormat): string {
     case "duration":
       return duration(v);
     case "date":
-      return new Date(v * 1000).toLocaleString();
+      return dateTime(new Date(v * 1000));
     default:
       return Number.isInteger(v) ? v.toLocaleString() : v.toLocaleString(undefined, { maximumFractionDigits: 2 });
   }
@@ -267,7 +268,7 @@ function when(d: string, withDay = true): string {
   if (isNaN(t.getTime())) return d;
   const day = t.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   if (allDay) return withDay ? day : tr("all day");
-  const time = t.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const time = clockTime(t, { hour: "2-digit", minute: "2-digit" });
   return withDay ? `${day}, ${time}` : time;
 }
 

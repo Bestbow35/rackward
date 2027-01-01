@@ -26,6 +26,7 @@ import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 import { forAdmins } from "./role";
+import { clockTime, dateTime } from "./timeFormat";
 
 export const categoryLabel: Record<LogCategory, string> = {
   login: "Sign-ins",
@@ -110,7 +111,7 @@ export function SevDot({ s }: { s: Severity }) {
 }
 
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return clockTime(new Date(iso), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 function dayLabel(d: Date): string {
@@ -179,8 +180,8 @@ function Timeline({ sum, onPick }: { sum: LogSummary; onPick: (from: string, to:
     return span >= 86400000
       ? d.toLocaleDateString([], { month: "short", day: "numeric" })
       : span >= 3600000
-        ? d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
-        : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        ? dateTime(d, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+        : clockTime(d, { hour: "2-digit", minute: "2-digit" });
   };
   const ticks = [0, Math.floor(b.length / 2), b.length - 1];
   const h = hover !== null ? b[hover] : null;
@@ -314,7 +315,7 @@ function Detail({ e, repeats, onClose, onFilter }: {
       <h3>{e.message}</h3>
       <dl className="lg-fields">
         <Field k="When">
-          {new Date(e.ts).toLocaleString()} <span className="muted">({timeAgo(e.ts)})</span>
+          {dateTime(new Date(e.ts))} <span className="muted">({timeAgo(e.ts)})</span>
           <div className="muted small mono">{e.ts}</div>
         </Field>
         {(e.device_id || e.host) && (
@@ -349,7 +350,7 @@ function Detail({ e, repeats, onClose, onFilter }: {
       {repeats.length > 0 && (
         <p className="muted small">
           The same thing happened {repeats.length} more time{repeats.length > 1 ? "s" : ""} before this, back to{" "}
-          {new Date(repeats[repeats.length - 1]?.ts ?? e.ts).toLocaleString()}.
+          {dateTime(new Date(repeats[repeats.length - 1]?.ts ?? e.ts))}.
         </p>
       )}
       {e.attrs && Object.keys(e.attrs).length > 0 && (
@@ -937,7 +938,7 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
             <div className="lg-facets">
               {fixed && (
                 <span className="lg-facet">
-                  {new Date(f.from!).toLocaleString()} – {new Date(f.to!).toLocaleTimeString()}
+                  {dateTime(new Date(f.from!))} – {clockTime(new Date(f.to!))}
                   <button aria-label="Back to the time range" onClick={() => set({ from: undefined, to: undefined, range: f.range ?? "24h" })}>
                     ×
                   </button>
@@ -1073,7 +1074,7 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
                         onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), setSel(x))}
                         aria-label={`${sevLabel[x.e.severity]}: ${x.e.message}`}
                       >
-                        <td className="lg-c-time nowrap mono" title={new Date(x.e.ts).toLocaleString()}>
+                        <td className="lg-c-time nowrap mono" title={dateTime(new Date(x.e.ts))}>
                           <SevDot s={x.e.severity} /> {fmtTime(x.e.ts)}
                         </td>
                         <td className="lg-c-cat">
@@ -1159,7 +1160,7 @@ function Activity({ id }: { id: string }) {
               {e.message}
               {(e.actor || e.remote) && <span className="muted"> · {[e.actor, e.remote].filter(Boolean).join(" from ")}</span>}
             </span>
-            <time className="muted" dateTime={e.ts} title={new Date(e.ts).toLocaleString()}>
+            <time className="muted" dateTime={e.ts} title={dateTime(new Date(e.ts))}>
               {timeAgo(e.ts)}
             </time>
           </li>

@@ -8,6 +8,7 @@ import { Icon } from "./Icons";
 import { Markdown } from "./markdown";
 import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
+import { dateTime } from "./timeFormat";
 
 const gapText: Record<DRGap["kind"], string> = {
   credentials: "No credentials location",
@@ -39,7 +40,7 @@ export function RecoveryPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           title="Recovery plan"
           sub={
             doc
-              ? `${doc.devices} devices, ${doc.guests} guests, ${doc.services} services · ${doc.documented} of ${doc.devices} devices documented · built ${new Date(doc.generated_at).toLocaleString()}`
+              ? `${doc.devices} devices, ${doc.guests} guests, ${doc.services} services · ${doc.documented} of ${doc.devices} devices documented · built ${dateTime(new Date(doc.generated_at))}`
               : "Boot order, credentials locations, runbooks and backups for when the lab is down."
           }
           className="no-print"

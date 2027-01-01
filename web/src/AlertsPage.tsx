@@ -23,6 +23,7 @@ import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 import { useCanEdit } from "./role";
+import { dateTime } from "./timeFormat";
 
 function fmtDur(s: number): string {
   if (s < 60) return tr("{n} s", { n: Math.round(s) });
@@ -38,7 +39,7 @@ function between(a: string, b?: string): string {
 }
 
 function when(iso: string): string {
-  return new Date(iso).toLocaleString(language === "en" ? undefined : language, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return dateTime(new Date(iso), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }, language === "en" ? undefined : language);
 }
 
 const STATE_TEXT: Record<IncidentDTO["state"], string> = {

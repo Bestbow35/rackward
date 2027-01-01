@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { HomeProblem, WidgetAttention, WidgetClock, WidgetWeather } from "./api";
 import { tn, tr } from "./i18n";
 import { Icon } from "./Icons";
+import { hourOptions } from "./timeFormat";
 
 /** Everything that needs looking at now (GET /api/home), for the cards that list it. */
 export const AttentionContext = createContext<HomeProblem[]>([]);
@@ -27,7 +28,7 @@ export function ClockView({ c }: { c: WidgetClock }) {
   try {
     time = now.toLocaleTimeString(undefined, {
       ...zone, hour: "2-digit", minute: "2-digit", ...(c.seconds ? { second: "2-digit" } : {}),
-      ...(c.hours === "auto" ? {} : c.hours === "24" ? { hourCycle: "h23" } : { hour12: true }),
+      ...(c.hours === "auto" ? hourOptions() : c.hours === "24" ? { hourCycle: "h23" } : { hour12: true }),
     });
     date = now.toLocaleDateString(undefined, { ...zone, weekday: "long", day: "numeric", month: "long" });
   } catch {

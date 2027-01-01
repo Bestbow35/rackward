@@ -12,6 +12,7 @@ import { ShowSeg, type Shown } from "./ShowSeg";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 import { AdminLink, useCanEdit } from "./role";
+import { dateTime } from "./timeFormat";
 
 const statusText: Record<BackupStatus, string> = {
   ok: "Backed up",
@@ -337,7 +338,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       {j.failed && j.failed.length > 0 && <div className="small bad">{j.failed.join(", ")}</div>}
                       {j.last_status === "failed" && j.last_success && <div className="small muted">last OK {when(j.last_success)}</div>}
                     </td>
-                    <td className="small">{j.next_run ? new Date(j.next_run).toLocaleString() : ""}</td>
+                    <td className="small">{j.next_run ? dateTime(new Date(j.next_run)) : ""}</td>
                   </tr>
                 ))}
               </tbody>

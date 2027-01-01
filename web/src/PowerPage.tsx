@@ -11,6 +11,7 @@ import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 import { SaveStatus, useSavedValue } from "./autosave";
 import { AdminLink, forAdmins, useCanEdit } from "./role";
+import { dateTime } from "./timeFormat";
 
 export function duration(s?: number): string {
   if (s === undefined || s === null) return "";
@@ -320,7 +321,7 @@ function History({ rep }: { rep: PowerReport }) {
           return (
             <rect key={x.hour} x={((t - first) / span) * (W - bw)} y={H - bh} width={bw} height={bh}>
               <title>
-                {new Date(x.hour).toLocaleString()}: {watts(x.watts)}
+                {dateTime(new Date(x.hour))}: {watts(x.watts)}
               </title>
             </rect>
           );
