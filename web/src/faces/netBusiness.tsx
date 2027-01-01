@@ -56,13 +56,12 @@ function wan(d: Drawing, x: number, y: number, model: Model) {
 }
 
 function compact(d: Drawing, model: Model) {
-  // Keep the rear order while shortening the antennae and non-network banks.
+  // Keep the rear order while shortening the non-network banks.
   const old=model===132;
   d.w=old?276:254; d.h=46;
   d.box(.5,4,d.w-1,39,"#15171a",3,"#565d64",.8);
   d.box(4,7,d.w-8,33,"#292a2f",1);
   for (const x of [12,d.w-27]) d.box(x,43,15,2,dark,1);
-  if (model!==150) for(const x of [6,d.w-9]) d.box(x,0,3.2,17,"#393a40",1,"#707782");
   d.text(24,18,"LBB",7.5,orange);
   d.text(24,28,String(model),8.5,white);
   const x=model===140?210:model===150?53:71;
@@ -80,14 +79,6 @@ function compact(d: Drawing, model: Model) {
     d.dot(200,27,1.5,"#131719","#eb633c");
     d.box(204,18,5,14,"#0d0e10",.8);
     d.box(205,19,3,5,"#414549",.4);
-  }
-}
-
-function antennae(d: Drawing) {
-  for (const x of [13,287]) {
-    d.box(x-5,82,10,9,"#14171b",3,"#44484f");
-    d.mark(<path d={`M${x-4} 87l1.8-84q2.2-4 4.4 0L${x+4} 87Z`} fill="#2c3036" stroke="#646771" strokeWidth=".7"/>);
-    d.box(x-1.6,6,.7,78,"#444951");
   }
 }
 
@@ -150,16 +141,14 @@ export function business(d: Drawing): boolean {
     compact(d,model);
     return true;
   }
-  // Coordinates from the panel photos. The manuals give no chassis dimensions.
-  const top=model===150?3:80;
-  d.w=300; d.h=top+62;
-  if (!back && model!==150) antennae(d);
+  // Frame the chassis alone. Optional pivoting antennas do not set its height.
+  // These are drawing units from panel photos, not physical measurements.
+  const top=3;
+  d.w=300; d.h=65;
   d.box(1,top,298,58,"#15171a",3,"#565d64",.8);
   d.box(5,top+4,290,48,back?"#292a2f":"#202024",1);
   for (const x of [12,273]) d.box(x,top+58,15,3,"#15181d",1);
-  if (back) {
-    rear(d,model,top+32);
-    if (model!==150) antennae(d);
-  } else front(d,model,top);
+  if (back) rear(d,model,top+32);
+  else front(d,model,top);
   return true;
 }
