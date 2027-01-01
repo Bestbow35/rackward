@@ -1,5 +1,5 @@
 {
- "version": "8f35c6d915f720ef562c9a221e989df8ef1e22d6",
+ "version": "e12ff3ecdbaa1f44684b6dfa77b0a5116328adc4",
  "models": {
   "AF11FX": {
    "sku": "AF-11FX",
@@ -657,6 +657,10 @@
    "sku": "UAP-AC-M",
    "name": "Access Point AC Mesh"
   },
+  "U7MW": {
+   "sku": "U7-Mesh-Wall",
+   "name": "Access Point U7 Mesh Wall"
+  },
   "U7NHD": {
    "sku": "UAP-nanoHD",
    "name": "Access Point Nano HD"
@@ -928,6 +932,10 @@
   "UAPA6BE": {
    "sku": "U7-Industrial",
    "name": "Access Point U7 Industrial"
+  },
+  "UAPA6BF": {
+   "sku": "U7-Mesh-Wall",
+   "name": "Access Point U7 Mesh Wall"
   },
   "UAPAC14": {
    "sku": "Wave-AP",

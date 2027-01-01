@@ -373,6 +373,7 @@ var netboxDiffers = map[string]string{
 	"cisco-sg300-28":                         "ports 27 and 28 have a copper socket and a cage each; NetBox lists the cage only",
 	"rockwell-automation-1783-bms20cgn":      "NetBox lists all 20 as copper; ports 17 and 18 are cages, and the two gigabit ones have a cage and a copper socket each",
 	"rockwell-automation-1783-hms4sg8eg4cgn": "NetBox lists 16; the four combination ports have a cage and a copper socket each, and 5 to 8 are cages",
+	"synology-ds923-plus":                    "NetBox lists the 10GbE port of the optional E10G22-T1-Mini module; the data sheet has 2",
 	"ubiquiti-ups-2u":                        "NetBox counts the two surge-protected pass-through jacks as ports",
 }
 

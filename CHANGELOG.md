@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Racks: the QNAP TS-864eU is a model to pick,** with its eight drive bays and the sockets on its back.
+- **Newer device types from the NetBox library:** the built-in port catalog is updated, so more models are recognised with their real ports.
+
 ## v1.40.0 — 2027-01-01
 
 - **German and French on every page,** with the setup guides of all sources and the usual error messages. What your devices write, logs and the recovery document stay as they are. (Contributed by Eltarius.)

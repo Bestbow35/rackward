@@ -2,6 +2,7 @@ brand: Synology
 model: DS923+
 category: storage
 kind: storage
+netbox: synology-ds923-plus
 u: 0
 mm: [199, 223, 166]
 mount: desk
