@@ -125,7 +125,7 @@ export function HardwareViews({ children, selected, onSelect, ...drawing }: Draw
   if (!view) return children;
   const gear = isGear(preset) ? preset : undefined;
   const side = view !== "ports" ? gear?.faces[view] : undefined;
-  const plan = gear && view !== "ports" ? planFor(gear, view) : undefined;
+  const plan = gear && view !== "ports" ? planFor(gear, view, false, base) : undefined;
   const mm = gear?.gear.mm;
   const ratio = plan ? plan.h / plan.w : special ? special.height / special.width : mm && mm[2] && mm[view === "side" ? 1 : 0]
     ? mm[2] / mm[view === "side" ? 1 : 0] : Math.max(1, item.height) * 1.75 / (preset.width || 19);

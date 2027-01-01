@@ -359,7 +359,7 @@ export function portOn(face: Face, e: WireEnd, it: RackItem | undefined, preset:
   if (it.shelf_id) return true;
   const look = preset?.look;
   // An exact model says what is on its back; what is only there ends at the item's edge on the front.
-  if (sideOf(it) !== face && it.kind !== "patch" && preset && isGear(preset) && preset.faces.rear) return fullDepth(it) && !!socketFor(e.port, { rear: preset.faces.rear }, live);
+  if (sideOf(it) !== face && it.kind !== "patch" && preset && isGear(preset) && preset.faces.rear) return fullDepth(it) && !!socketFor(e.port, { rear: preset.faces.rear }, live, preset.gear.id);
   const back = /^r\d+$/.test(e.port);
   if (sideOf(it) === face) return !back;
   if (it.kind === "patch") return back;

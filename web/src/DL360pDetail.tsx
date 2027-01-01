@@ -3,7 +3,7 @@ import { useId, type ReactNode } from "react";
 // HPE c03231393, pp. 7–11. The front is the 8 SFF chassis. Its bays are
 // physical landmarks, not a count of the drives present or their health.
 const width = 445;
-const nics = [
+export const gen8Ports = [
   { key: "eno4", x: 45 }, { key: "eno3", x: 68 },
   { key: "eno2", x: 91 }, { key: "eno1", x: 114 },
   { key: "bmc", x: 210 },
@@ -99,7 +99,7 @@ function Rear() {
         </g>)}
       <rect x="31.5" y="11.7" width="96" height="20.6" rx="1.6" fill="#566673" />
       <rect x="196.5" y="11.3" width="27" height="31.5" rx="2" fill="#7140c7" />
-      {nics.map(({ key, x }) => <text key={key} x={x} y="40.2" fontSize="9.6" fill={key === "bmc" ? "#fff" : "#182835"}>
+      {gen8Ports.map(({ key, x }) => <text key={key} x={x} y="40.2" fontSize="9.6" fill={key === "bmc" ? "#fff" : "#182835"}>
         {key === "bmc" ? "iLO" : key.slice(3)}
       </text>)}
       {[145, 178].map((x, i) => <g key={x} transform={`translate(${x} 22)`}>
@@ -125,15 +125,20 @@ function Rear() {
   );
 }
 
+export function Gen8Art({ rear }: { rear: boolean }) {
+  return <g textAnchor="middle" fill="#1c2a37" fontFamily="Arial, sans-serif" fontWeight="700">
+    {rear ? <Rear /> : <Front />}
+  </g>;
+}
+
 export function DL360pDetail({ rear, socket }: { rear: boolean; socket: (key: string) => ReactNode }) {
   return (
     <span className="dl360-detail">
       <svg viewBox={`0 0 ${width} 44`} preserveAspectRatio="none" role="img"
-        aria-label={rear ? "HP ProLiant DL360p Gen8 · 4 × RJ45 · iLO" : "HP ProLiant DL360p Gen8 · 8 SFF"}
-        textAnchor="middle" fill="#1c2a37" fontFamily="Arial, sans-serif" fontWeight="700">
-        {rear ? <Rear /> : <Front />}
+        aria-label={rear ? "HP ProLiant DL360p Gen8 · 4 × RJ45 · iLO" : "HP ProLiant DL360p Gen8 · 8 SFF"}>
+        <Gen8Art rear={rear} />
       </svg>
-      {rear && nics.map(({ key, x }) => (
+      {rear && gen8Ports.map(({ key, x }) => (
         <span key={key} className="dl360-jack" style={{ left: `${100 * x / width}%` }}>
           {socket(key)}
         </span>

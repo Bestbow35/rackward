@@ -84,6 +84,73 @@ func TestLivePortsLandInTheirSockets(t *testing.T) {
 	}
 }
 
+// A cable saved on the rack socket must land on the same interface, whether
+// a collector supplies its name or the device was added by hand.
+func TestDetailedChassisSockets(t *testing.T) {
+	l, err := Load(files.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := faceplate.New(faceplate.Options{Gear: l})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		id          string
+		device      faceplate.Device
+		names, keys []string // reported interfaces in device order, sockets in drawing order
+	}{
+		{"netgear-jgs516pe", faceplate.Device{Vendor: "Ubiquiti", ModelCode: "USL16LP"}, ports(1, 16, "Port %d"), ports(1, 16, "p%d")},
+		{"free-freebox-pop", faceplate.Device{Model: "FBXGW8-R1"}, ports(1, 3, "Port%d"), ports(1, 3, "p%d")},
+		{"synology-ds918-plus", faceplate.Device{Vendor: "Synology", Model: "DS918+"}, []string{"eth0", "eth1"}, []string{"p1", "p2"}},
+		{"hpe-dl360p-gen8", faceplate.Device{Vendor: "HPE", Model: "ProLiant DL360p Gen8"}, ports(1, 4, "eno%d"), []string{"p4", "p3", "p2", "p1", "bmc"}},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			d := tc.device
+			d.ID = "d1"
+			r.Overrides = override{&faceplate.Override{Model: tc.id}}
+			sockets := ports(1, len(tc.names), "p%d")
+			if slices.Contains(tc.keys, "bmc") {
+				sockets = append(sockets, "bmc")
+			}
+			check := func(ifaces []model.Interface, names []string) {
+				t.Helper()
+				fp := r.Resolve(t.Context(), d, ifaces, false)
+				if fp.Source != faceplate.SourceGear || fp.Gear != tc.id || len(fp.Extra) > 0 {
+					t.Fatalf("source %q, gear %q, extra %v", fp.Source, fp.Gear, fp.Extra)
+				}
+				var keys []string
+				got := map[string]string{}
+				for _, b := range fp.Groups {
+					for _, s := range b.Ports {
+						if b.Type != faceplate.Console {
+							keys = append(keys, s.Socket)
+							got[s.Socket] = s.Interface
+						}
+					}
+				}
+				if !slices.Equal(keys, tc.keys) {
+					t.Errorf("socket order %v, want %v", keys, tc.keys)
+				}
+				for i, key := range sockets {
+					var want string // the host does not report its separate iLO
+					if i < len(names) {
+						want = names[i]
+					}
+					if got[key] != want {
+						t.Errorf("%s: got %q, want %q", key, got[key], want)
+					}
+				}
+			}
+			manual := ports(1, len(tc.keys), "Port%d")
+			check(live(manual...), manual)
+			reverse := slices.Clone(tc.names)
+			slices.Reverse(reverse) // names take precedence over a stale port index
+			check(reported(reverse), tc.names)
+		})
+	}
+}
+
 // TestBlocksOfPorts: the small gaps are after as many columns on the faceplate
 // as in a rack.
 func TestBlocksOfPorts(t *testing.T) {
@@ -128,6 +195,13 @@ func TestChosenModelGoesFirst(t *testing.T) {
 		t.Fatal("no such model in the library")
 	}
 	for _, c := range []struct{ name, vendor, model, choose, source, gear string }{
+		{"reported switch", "Ubiquiti", "USL16LP", "", faceplate.SourceHint, "ubiquiti-usw-lite-16-poe"},
+		{"switch by name", "NETGEAR", "JGS516PE", "", faceplate.SourceGear, "netgear-jgs516pe"},
+		{"router by reference", "Free", "FBXGW8-R1", "", faceplate.SourceGear, "free-freebox-pop"},
+		{"NAS by model", "Synology", "DS918+", "", faceplate.SourceGear, "synology-ds918-plus"},
+		{"eight small bays", "HPE", "ProLiant DL360p Gen8 (8 SFF)", "", faceplate.SourceGear, "hpe-dl360p-gen8"},
+		{"unspecified drive cage", "HPE", "ProLiant DL360p Gen8", "", faceplate.SourceCatalog, ""},
+		{"old catalog choice", "HPE", "ProLiant DL360p Gen8", "hpe-proliant-dl360p-gen8", faceplate.SourceCatalog, ""},
 		{"nothing chosen", "MikroTik", "CRS317-1G-16S+", "", faceplate.SourceHint, ""},
 		{"another gear model", "MikroTik", "CRS317-1G-16S+", "mikrotik-crs326-24g-2s-rm", faceplate.SourceGear, "mikrotik-crs326-24g-2s-rm"},
 		{"another catalog type", "MikroTik", "CRS317-1G-16S+", "mikrotik-crs326-24g-2s-plus-rm", faceplate.SourceGear, "mikrotik-crs326-24g-2s-rm"},

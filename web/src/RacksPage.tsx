@@ -38,6 +38,7 @@ import {
 } from "./rackView";
 import { runText, type RunNames } from "./RackRoute";
 import { useTouchDrag } from "./useTouchDrag";
+import { hasChassis } from "./faces/chassis";
 import { exactOf, gearChoices, gearDepth, gearLibrary, gearName, gearOf, gearPortText, gearPreset, gearUnits, isGear, isNetwork, sizeOf, sockets, useGear, wantGear, type Gear, type GearCategory, type Parts } from "./gear";
 import { GearParts } from "./GearParts";
 import { deviceKindOf, GearPicker, gearLine, isDevice, PickStep, type GearPickerProps } from "./GearPicker";
@@ -98,6 +99,13 @@ function forDevice(n: TopoNode, catalogU?: number, meter?: PowerMeter): { kind: 
 function lookFor(it: Pick<RackItem, "kind" | "preset" | "height" | "gear" | "parts">, node?: TopoNode, live?: Ports): Preset {
   const exact = gearOf(it, live, gearLibrary());
   if (exact) return exact;
+  // A device can be mounted before its model is picked on the device page.
+  // Keep the user's explicit rack look and any hand-edited port layout.
+  const fp = live?.faceplate;
+  if (!it.gear && !it.preset && fp?.gear && !fp.override?.layout && hasChassis(fp.gear)) {
+    const linked = gearOf({ gear: fp.gear }, live, gearLibrary());
+    if (linked?.kind === it.kind) return linked;
+  }
   if (!it.preset && node) {
     const m = matchDevice(node);
     if (m && m.height === it.height) return m;

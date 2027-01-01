@@ -561,6 +561,26 @@
   front_panel: 1/2 1 2 .. 12 Console/Boot
   rear: 2 c14
   note: Keys s1 to s12 are the SFP+ cages, s13 and s14 the SFP28 cages, as racks saved them before.
+- gear: [free-freebox-pop]
+  source: https://assistance.cdn.scw.iliad.fr/Userguide_Freebox_Pop_Server_156b8a4c95.pdf
+  seen: manual
+  u: 0
+  mm: [161, 161, 40]
+  rear: 1 usb-c/power, 2 rj45/1G, 1 rj45/2.5G, 1 usb-a/5G
+  rear_panel: ALIM | 1G+POWER 1G 2.5G USB
+  note: The original Server Pop has three LAN jacks. DSL, the dedicated fibre uplink and TEL are landmarks on the drawing. Dimensions and USB speed from https://www.free.fr/freebox/freebox-pop/
+- gear: [netgear-jgs516pe]
+  source: https://www.downloads.netgear.com/files/GDC/JGS516PE/JGS516PE_JGS524PE_IG_EN.pdf
+  seen: manual
+  u: 1
+  mm: [328, 169, 43]
+  watts: 110
+  poe: 85
+  front: 8 rj45/1G/poe, 8 rj45/1G
+  front_panel: 1/2 3/4 .. 15/16
+  rear: 1 c14
+  rear_panel: AC
+  note: The JGS516PE has two blocks of eight ports. Only the first block supplies 802.3af power. The larger JGS524PE shares this guide.
 - gear: [netgear-gs308e]
   source: https://www.netgear.com/business/wired/switches/plus/gs308e/
   seen: photo
@@ -766,6 +786,17 @@
   rear: 2 usb-a/5G, 1 rj45/1G/mgmt, 4 rj45/1G, 1 vga
   rear_panel: "[pcie1] [pcie2] [pcie3] [pcie4] [pcie5] [pcie6] | [flom] USB/USB iLO 1 2 3 4 VGA [psu2] [psu1]"
   note: Depth is 730.2 mm with 3.5-inch bays.
+- gear: [hpe-dl360p-gen8]
+  source: https://support.hpe.com/hpesc/public/api/document/c03231393
+  seen: manual
+  u: 1
+  mm: [434.7, 698.5, 43.2]
+  bays: front 8x2.5
+  front: 2 usb-a/480M
+  front_panel: USB USB
+  rear: 4 rj45/1G, 1 vga, 1 db9, 1 rj45/1G/mgmt, 4 usb-a/480M, 2 c14
+  rear_panel: 4 3 2 1 VGA Serial iLO USB/USB/USB/USB AC-2 AC-1
+  note: Pages 7, 10–11 and 96. This is the 8 SFF chassis with a four-port 1Gb FlexibleLOM and two power supplies. The front video connector requires an adapter. The NetBox entry covers other drive cages too.
 - gear: [hpe-dl380p-gen8]
   source: https://support.hpe.com/hpesc/public/api/document/c03231416
   seen: manual
@@ -1455,6 +1486,16 @@
   rear: 2 rj45/1G, 1 esata, 1 usb-a/5G, 1 dc
   rear_panel: 1 2 | eSATA [net] | DC USB
   note: Order from the figure on page 5.
+- gear: [synology-ds918-plus]
+  source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/18-year/DS918%2B/enu/Synology_DS918_Plus_Data_Sheet_enu.pdf
+  seen: datasheet
+  u: 0
+  mm: [199, 223, 166]
+  bays: front 4x3.5, inside 2xm.2
+  front: 1 usb-a/5G
+  front_panel: USB
+  rear: 2 rj45/1G, 1 esata, 1 dc, 1 usb-a/5G
+  rear_panel: 1 2 | eSATA | DC USB
 - gear: [synology-ds920-plus]
   source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/20-year/DS920+/enu/Synology_DS920_Plus_Data_Sheet_enu.pdf
   seen: datasheet
