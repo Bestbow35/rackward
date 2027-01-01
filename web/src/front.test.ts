@@ -139,11 +139,19 @@ describe("plugInto", () => {
   });
   it.each(["top", "bottom"] as const)("connects both rows of a LAG entering from the %s", (side) => {
     const ports = many(8).map((p, i) => i < 2 ? { ...p, bond_parent: "LAG 1" } : p);
-    const front = frontOf(device([block(2, 4)], ports))!;
+    const data = device([block(2, 4)], ports);
+    const narrow = frontOf(data)!;
+    expect(plugInto(narrow, ["LAG 1"], side, 0)!.more).toHaveLength(1);
+    data.faceplate!.look = "silver center";
+    const front = frontOf(data)!;
     for (const text of [0, front.w - 24]) {
       const plug = plugInto(front, ["LAG 1", "LAG 1"], side, text)!;
       expect(plug.more).toHaveLength(1);
       const lines = [plug.path, ...plug.more!];
+      expect(lines[0]!.slice(0, -2)).toEqual(lines[1]!.slice(0, -2));
+      const split = lines[0]!.at(-3)!;
+      expect(split.y).toBeCloseTo((lines[0]!.at(-1)!.y + lines[1]!.at(-1)!.y) / 2);
+      expect(split.x).toBeLessThan(front.ports[0]!.x);
       for (const [i, line] of lines.entries()) {
         const p = front.ports[i]!;
         const tip = line.at(-1)!;
@@ -160,6 +168,33 @@ describe("plugInto", () => {
         }
       }
     }
+  });
+
+  it.each(["top", "bottom"] as const)("keeps adjacent middle-column LAGs separate from the %s", (side) => {
+    const data = device([block(2, 4)], many(8).map((p, i) => ({
+      ...p, bond_parent: i === 2 || i === 3 ? "LAG A" : i === 4 || i === 5 ? "LAG B" : undefined,
+    })));
+    const front = frontOf(data)!;
+    const groups = ["LAG A", "LAG B"].map((n) => plugInto(front, [n], side, 0)!);
+    for (const [j, plug] of groups.entries()) {
+      expect(plug.more).toHaveLength(1);
+      const lines = [plug.path, ...plug.more!];
+      expect(lines[0]![1]).toEqual(lines[1]![1]);
+      for (const [i, line] of lines.entries()) {
+        const port = front.ports[2 + j * 2 + i]!;
+        const tip = line.at(-1)!;
+        expect(tip.x).toBeCloseTo(port.x + port.w / 2);
+        expect(tip.y).toBeCloseTo(HEAD_H + port.y + port.h / 2);
+        for (const [k, a] of line.slice(0, -1).entries()) {
+          const b = line[k + 1]!;
+          expect(front.ports.some((q) => q !== port &&
+            Math.min(a.x, b.x) < q.x + q.w && Math.max(a.x, b.x) > q.x &&
+            Math.min(a.y, b.y) < HEAD_H + q.y + q.h && Math.max(a.y, b.y) > HEAD_H + q.y)).toBe(false);
+        }
+      }
+    }
+    const xs = (plug: typeof groups[number]) => [plug.path, ...plug.more!].flatMap((line) => line.map((p) => p.x));
+    expect(Math.max(...xs(groups[0]!))).toBeLessThan(Math.min(...xs(groups[1]!)));
   });
 
   it("plugs in every cable of a bond, and none it doesn't know", () => {

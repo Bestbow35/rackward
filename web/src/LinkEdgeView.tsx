@@ -79,8 +79,10 @@ export function LinkEdgeView({ id, source, target, data, selected }: EdgeProps<L
         {(pa || pb) && (
           // Over the device, into its sockets.
           <svg className={`edge-plug ${lit ? "lit" : ""} ${faint ? "faint" : ""}`} width="1" height="1" aria-hidden="true">
-            {[pa, pb].flatMap((p) => p?.lines ?? []).map((ps, i) => {
-              const d = `M${ps.map((p) => `${p.x},${p.y}`).join(" L")}`;
+            {[pa, pb].map((plug, i) => {
+              if (!plug) return null;
+              // Stroke all branches together so the outline never cuts across their junction.
+              const d = plug.lines.map((ps) => `M${ps.map((p) => `${p.x},${p.y}`).join(" L")}`).join(" ");
               const w = Math.min(width, 4.4);
               return (
                 <g key={i}>
