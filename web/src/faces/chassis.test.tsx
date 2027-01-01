@@ -6,7 +6,7 @@ import { deviceDrawing, modelViews } from "../HardwareViews";
 import { portOn } from "../rackView";
 import { planFor, rackDrawing } from "./catalogue";
 import { compactFront } from "./compact";
-import type { Front } from "../front";
+import { HEAD_H, plugInto, type Front } from "../front";
 
 function face(keys: string): GearSide {
   const ports = keys.split(" ").map((key, col) => ({
@@ -90,6 +90,46 @@ describe("choosing a detailed chassis", () => {
     expect(deviceDrawing(device, live, undefined, lib)).toBeUndefined();
     expect(compactFront(base, live, lib)).toBe(base);
     expect(rackDrawing({ ...bounds, ...drawing, item }, "front")).toBeNull();
+  });
+
+  it("leaves room for the name when the rear drawing is narrower than a card", () => {
+    const live = { faceplate: { gear: models[1]!.id, groups: [{ ports: [{ socket: "p1", interface: "lan" }] }] } } as Ports;
+    const base = { w: 330, h: 52, ports: [{ name: "lan" }] } as Front;
+    const front = compactFront(base, live, lib)!;
+    expect([front.w, front.h]).toEqual([230, 52]);
+    const plan = front.artwork!.plan;
+    const hole = plan.holes.find(s => s.socket.key === "p1")!;
+    const k = base.h / plan.h;
+    expect(front.ports[0]!.x).toBeCloseTo((230 - plan.w * k) / 2 + hole.x * k);
+  });
+
+  it.each([
+    [520, 418, 56], // room on the sides
+    [330, 330, 45], // room above and below
+    [230, 230, 31],
+  ])("fits the map card to the drawing in %i px and keeps both cable ends on their sockets", (room, w, h) => {
+    const pair = ["p3", "p4"];
+    const ports = pair.map(socket => ({ socket, interface: socket }));
+    const live = { faceplate: { gear: models[0]!.id, groups: [{ ports }] } } as Ports;
+    const base = { w: room, h: 56, ports: pair.map(name => ({ name })) } as Front;
+    const front = compactFront(base, live, lib)!;
+    expect([front.w, front.h]).toEqual([w, h]);
+    const plan = front.artwork!.plan;
+    const k = Math.min(room / plan.w, base.h / plan.h);
+    expect(front.ports.map(p => p.name)).toEqual(pair);
+    for (const port of front.ports) {
+      const hole = plan.holes.find(s => s.socket.key === port.name)!;
+      expect(port.w).toBeCloseTo(hole.w * k);
+      expect(port.h).toBeCloseTo(hole.h * k);
+      const x = (w - plan.w * k) / 2 + (hole.x + hole.w / 2) * k;
+      const y = HEAD_H + (h - plan.h * k) / 2 + hole.y * k;
+      for (const side of ["top", "bottom"] as const) {
+        const path = plugInto(front, [port.name!], side, 100)!.path;
+        expect(path.at(-1)!.x).toBeCloseTo(x);
+        expect(path.at(-1)!.y).toBeGreaterThan(y);
+        expect(path.at(-1)!.y).toBeLessThan(y + hole.h * k);
+      }
+    }
   });
 
   it("keeps the previous NetBox management cable on iLO, apart from the reversed LAN bank", () => {

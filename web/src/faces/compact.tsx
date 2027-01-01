@@ -1,5 +1,6 @@
 import type { Ports } from "../api";
 import type { Front } from "../front";
+import { NODE_W } from "../layout";
 import { gearOf, isNetwork, socketMap, gearPreset, type GearLibrary, type GearPreset } from "../gear";
 import { planFor } from "./catalogue";
 import type { Plan } from "./plan";
@@ -34,8 +35,8 @@ export function smallDevice(d: TopoNode,lib: GearLibrary) {
 
 export interface CompactFace { plan:Plan; preset:GearPreset; live:Ports }
 
-// Keep exactly the footprint already allocated by the map. Project the same
-// socket boxes used in the SVG into card coordinates for cable endpoints.
+// Fit the card to the drawing within the space the map has left for it.
+// Project the SVG socket boxes into the fitted card for cable endpoints.
 export function compactFront(base: Front|null, live: Ports, lib: GearLibrary):Front|null {
   const fp=live.faceplate;
   if(!base||!fp?.gear||fp.override?.layout||fp.drawn||fp.extra?.length)return base;
@@ -48,7 +49,10 @@ export function compactFront(base: Front|null, live: Ports, lib: GearLibrary):Fr
     if(!drawing)continue;
     const plan=face==="front"?horizontal(preset,drawing):drawing;
     const k=Math.min(base.w/plan.w,base.h/plan.h);
-    const x0=(base.w-plan.w*k)/2,y0=(base.h-plan.h*k)/2;
+    // Round outwards to keep the same scale, leaving at least a card's width for the name.
+    const w=Math.min(base.w,Math.max(NODE_W,Math.ceil(plan.w*k)));
+    const h=Math.min(base.h,Math.ceil(plan.h*k));
+    const x0=(w-plan.w*k)/2,y0=(h-plan.h*k)/2;
     const ports=plan.holes.filter(s=>isNetwork(s.socket)).flatMap(h=>{
       const name=names.get(h.socket.key);
       const old=name&&byName.get(name);
@@ -60,9 +64,9 @@ export function compactFront(base: Front|null, live: Ports, lib: GearLibrary):Fr
       const column=ports.filter(q=>q!==p&&q.x<x&&q.x+q.w>x);
       p.under=column.some(q=>q.y>p.y);
       p.over=column.some(q=>q.y<p.y);
-      if(column.length)p.bypass=Math.min(base.w-1,Math.max(...column.map(q=>q.x+q.w),p.x+p.w)+.8);
+      if(column.length)p.bypass=Math.min(w-1,Math.max(...column.map(q=>q.x+q.w),p.x+p.w)+.8);
     }
-    return {...base,ports,artwork:{plan,preset,live}};
+    return {...base,w,h,ports,artwork:{plan,preset,live}};
   }
   return base;
 }

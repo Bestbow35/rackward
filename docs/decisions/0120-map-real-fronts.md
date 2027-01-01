@@ -10,8 +10,9 @@ A switch on the map was a card with a name, like any other device. Its real fron
 
 ## Decision
 - **A router, switch or unmanaged switch is drawn as its front**, with its name above (`front.ts`, `FrontView.tsx`): the side panel's port
-  layout and the front's own color, rack ears, screen, sockets with contacts and lights, and port numbers. Rack gear is 520 px wide, a small
-  switch as wide as its ports need, at least a card. The card is about as tall as any other.
+  layout and the front's own color, rack ears, screen, sockets with contacts and lights, and port numbers. Rack gear gets up to 520 px and a small
+  switch as much width as its ports need. A card with a catalogue drawing fits the drawing at that scale, with at least an ordinary
+  card's width for the name.
 - **Cables go into their own ports.** A cable leaves from below its socket and enters a lower device from above, past the name. Both cables of
   a bond are plugged in. With straight lines the cables end at the edge as before; the sockets still light up.
 - **Nothing that was placed moves.** A device keeps an ordinary card's place, and its front reaches past it on both sides. Where something
