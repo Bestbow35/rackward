@@ -1,6 +1,6 @@
 # 0208 — Subnet VLANs by hand, and virtual IP addresses
 
-Status: proposed
+Status: accepted
 Date: 2026-12-31
 Amends: 0031 (VLANs and IP conflicts), 0199 (a scan now reads one thing of a record)
 

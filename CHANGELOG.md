@@ -14,6 +14,8 @@ source carries; set it to the new number with the release's section.
   moved, was deleted or hasn't been seen for 30 days (unless it's marked *Fine when it's off*). *Not written down* lists the addresses you have no note about. A scan still never changes what you wrote. (Contributed by dsmitty166.)
 - **Give a subnet its VLAN.** Open a subnet on *IP addresses* and assign one, also when no source reports it. A scan never changes it. (Contributed by schmidi.)
 - **Virtual IP addresses.** Mark an address that moves between devices (keepalived, VRRP, a cluster), from the conflict list or its description: it is no longer reported as a conflict or as a changed address. (Contributed by schmidi.)
+- **Rackward speaks German and French.** Choose the language under *Settings → Language*; each browser remembers its own, for view-only users too. English stays the default. Setup guides, messages from your devices
+  and some less-used pages are still in English. How to help, or add your language: https://github.com/Bestbow35/rackward/blob/main/docs/translating.md (Contributed by Eltarius and Hellraiser28.)
 
 ## v1.38.0 — 2027-01-01
 

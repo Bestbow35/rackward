@@ -1,5 +1,5 @@
 # 0207 — Gear outlives its device
-Status: proposed
+Status: accepted (owner, 2027-01-01)
 Date: 2026-12-31
 Amends: 0128 (what a device takes with it when it leaves)
 

@@ -3598,6 +3598,13 @@ you do, and a line goes away once the two agree. It says nothing about an addres
 record (whoever is there is fine: a failover address, a panel Rackward can't see), or about DHCP giving an address to
 the next device. There are no alerts about it.
 
+**A subnet's VLAN:** open the subnet and type it in when no source knows it, or to correct it, then *Assign*. What the sources report stays
+beside it, and *Remove assignment* goes back to that. Your router and switches aren't changed.
+
+**Virtual IPs:** an address that is meant to move between devices (keepalived, VRRP, a cluster) isn't a conflict. Press
+*It's a virtual IP* beside it under *IP conflicts*, or check *Virtual IP* in what you write down about it. From the next
+scan on, it isn't reported as a conflict or as a changed address.
+
 **IP conflicts:** when two or more devices seen in the same cycle (and not reported down: a stopped VM's
 configured address isn't on the network) carry one address, Rackward raises **`ip_conflict`** at once, and
 **`ip_conflict_cleared`** once it's been gone for `gone_after_cycles` cycles. Both are notices, one
