@@ -5,9 +5,13 @@
 
 > Keeps watch over your rack, and charts every port in it.
 
-[![Join the Rackward server on Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865f2?logo=discord&logoColor=white)](https://discord.gg/JwuEU7hmTB)
-[![Join the Rackward chat on Telegram](https://img.shields.io/badge/Telegram-join%20the%20chat-26a5e4?logo=telegram&logoColor=white)](https://t.me/+BjS_6yiBFb45Yjhh)
-&nbsp;Questions, problems and ideas are welcome.
+<p>
+  <a href="https://discord.gg/JwuEU7hmTB"><img width="285" alt="Join us on Discord" src="https://img.shields.io/badge/Join_us_on_Discord-5865f2?style=for-the-badge&logo=discord&logoColor=white"></a>
+  &nbsp;
+  <a href="https://t.me/+BjS_6yiBFb45Yjhh"><img width="267" alt="Chat on Telegram" src="https://img.shields.io/badge/Chat_on_Telegram-1c86c0?style=for-the-badge&logo=telegram&logoColor=white"></a>
+</p>
+
+**Come and say hi:** get help setting it up, show your rack, suggest what comes next, and hear about new versions.
 
 Rackward finds what's in your homelab and draws how it's cabled, down to the port on the switch. You add your router, switches, access
 points, servers and NAS with read-only accounts, and it does the rest: it records every change, checks every service it finds, watches disks,

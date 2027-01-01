@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: 💬 Ask on Discord
+    url: https://discord.gg/JwuEU7hmTB
+    about: Questions, help with setting it up, and ideas. There's a help forum.
+  - name: 💬 Ask on Telegram
+    url: https://t.me/+BjS_6yiBFb45Yjhh
+    about: The same in one group chat, if you prefer Telegram.
   - name: Security problem
     url: https://github.com/Bestbow35/rackward/security/advisories/new
     about: Report a vulnerability privately, never in a public issue (see SECURITY.md).

@@ -79,6 +79,9 @@ jobs:
 
           Your config, secrets and data are kept, and a version that doesn't start is rolled back by itself.
           Proxmox container, source build, going back: [Updating](https://github.com/Bestbow35/rackward#updating).
+
+          ## Questions, or something not working?
+          Join us on [**Discord**](https://discord.gg/JwuEU7hmTB) or [**Telegram**](https://t.me/+BjS_6yiBFb45Yjhh).
           EOF
 
       - name: Test
