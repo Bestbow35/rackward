@@ -69,6 +69,12 @@ describe("gateways and demarcation devices", () => {
     const full = planFor(preset, face)!;
     const small = planFor(preset, face, true)!;
     expect(small.showContacts).toBe(true);
+    if (id.startsWith("orange-livebox-business-")) {
+      // Neither face reserves space above the chassis for removable antennas.
+      const front=planFor(preset, "front")!;
+      expect([front.w,front.h,full.w,full.h]).toEqual([300,65,300,65]);
+      for (const hole of full.holes) expect(hole.y+hole.h/2).toBe(35);
+    }
     const palette = markings[id];
     if (!palette?.length) throw new Error("Missing physical markings for " + id);
     for (const plan of [full, small]) {
