@@ -690,7 +690,7 @@ function ManualActions({ d, nodes, onChanged, onRemoved }: { d: DeviceDetail; no
       {removing && (
         <Confirm
           title={t("Remove {name}?", { name: d.name })}
-          text={t("Its cables and Wi-Fi added by hand go with it.")}
+          text={t("Its cables on the map and Wi-Fi added by hand go with it. If it is in a rack, its gear stays there, with the cables on it.")}
           action={t("Remove")}
           onYes={() => api.removeDevice(d.id).then(onRemoved)}
           onClose={() => setRemoving(false)}

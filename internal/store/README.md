@@ -94,7 +94,9 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   New links to guests or management controllers are refused. A mounted device must be unlinked from its rack
   item before assigning it as a controller. Existing layouts remain editable and undoable, even if a guest or a
   controller was already mounted.
-  Items cascade with their rack or device. `rack_cable` (migrations `00014` + `00015`): cables from a drawn port to a
+  Items cascade with their rack. When a device leaves the inventory, for any reason, its item stays (`keepGear` in `gear_stays.go`, decision 0207): unlinked,
+  with the device's name, model and parts, its power feeds and its controller; its cables stay and lose their `link_id`. Call `keepGear` before deleting a
+  `device` row, or the foreign key takes the item. `SetGearIDs` names a device's model as gear. `rack_cable` (migrations `00014` + `00015`): cables from a drawn port to a
   port in any rack, or out of the rack (`exit`), one per port, with media/speed and the discovered `link_id` they
   carry (`AddRackCable`, `AddRackRoute` (one transaction), `UpdateRackCable` (also replugs an end), `DeleteRackCable`,
   `DeleteRackRoute`). They never feed discovery. Migration `00057` (decision 0111): an item may stand on a shelf
@@ -105,7 +107,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `device_bmc` (migration `00016`): a device that is another machine's management controller (iLO / iDRAC / IPMI);
   the host is a device, or a rack item not linked to one (a server that is off). One per host, set by the user only
   (`BMCs`, `SetBMC` (a linked item is stored as its device; replaces the controller's or host's old one),
-  `DeleteBMC`). Cascades with the device or the item.
+  `DeleteBMC`). Cascades with the controller and the item; a host in a rack that leaves passes it on to its item.
 - Logs (`logs.go`, migration `00017`, decision 0021): `log_entry`, written **only** through `SaveLogs` (by
   `internal/logs`), in one transaction. An entry with a key upserts by (origin, source, key) and is returned only
   when its message, outcome or severity changed; an entry with an event ID is stored once. `Logs` (filters,
@@ -195,7 +197,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `SaveCycle`), `power_rollup` (per reading and hour: samples, sum / max watts, sum of load %, added by `SaveCycle` from
   fresh reads only, pruned with check rollups by `PruneChecks`), `power_feed` (a device or an unlinked rack item on a
   UPS / PDU / plug reading, at an outlet; written **only** by `SetPowerFeeds` from the API, one feed's list in one
-  transaction; a linked rack item is stored as its device; cascades with the device or item). Price, currency and rated
+  transaction; a linked rack item is stored as its device, and moves to the item when the device leaves; cascades with the item, or a device in no rack). Price, currency and rated
   watts per UPS are `setting` rows (`power.*`).
 - Notes (M22, `notes.go`, migration `00030`, decision 0037): `note` (subject `device:<id>` | `service:<id>` | `""` = the
   lab, kind `note` | `runbook`, title, Markdown body, version), `note_version` (every save, all kept; saving the same

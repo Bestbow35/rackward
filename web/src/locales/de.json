@@ -783,7 +783,7 @@
   "Its HTTPS certificate is self-signed; the form allows that for you when you save.": "Sein HTTPS-Zertifikat ist selbst signiert. Das Formular lässt das beim Speichern für dich zu.",
   "Its Wi-Fi devices are placed under {name} as before": "Die WLAN-Geräte werden wieder wie vorher unter {name} platziert",
   "Its address": "Ihre Adresse",
-  "Its cables and Wi-Fi added by hand go with it.": "Die von Hand hinzugefügten Kabel und WLAN-Verbindungen werden mit entfernt.",
+  "Its cables on the map and Wi-Fi added by hand go with it. If it is in a rack, its gear stays there, with the cables on it.": "Die von Hand hinzugefügten Kabel auf der Karte und WLAN-Verbindungen werden mit entfernt. Steht es in einem Rack, bleibt die Hardware dort, mit den Kabeln daran.",
   "Its container's homepage labels suggest changes: open it to see": "Die Homepage-Labels des Containers schlagen Änderungen vor: zum Ansehen öffnen",
   "Its description": "Ihre Beschreibung",
   "Its exact model, if you know it": "Sein genaues Modell, falls du es kennst",

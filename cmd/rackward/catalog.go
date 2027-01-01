@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"time"
 
+	gearfiles "github.com/Bestbow35/rackward/gear"
+	"github.com/Bestbow35/rackward/internal/api"
 	"github.com/Bestbow35/rackward/internal/config"
 	"github.com/Bestbow35/rackward/internal/faceplate"
 	"github.com/Bestbow35/rackward/internal/faceplate/catalog"
@@ -43,6 +45,34 @@ func newResolver(cfg *config.Config, st *store.Store, lib *gear.Library, log *sl
 		o.Online = faceplate.NewFetcher(cfg.Faceplates.CatalogRef, st, log)
 	}
 	return faceplate.New(o)
+}
+
+// loadGear reads the gear library, with the user's own and the port catalog's types in it, and tells the store its models' ids.
+func loadGear(ctx context.Context, cfg *config.Config, st *store.Store, log *slog.Logger) (*gear.Library, *faceplate.Resolver, error) {
+	lib, err := gear.Load(gearfiles.FS)
+	if err != nil {
+		return nil, nil, fmt.Errorf("gear library: %w", err)
+	}
+	if err := api.LoadOwnGear(ctx, st, lib); err != nil {
+		log.Warn("your own gear could not be read", "err", err)
+	}
+	fp, err := newResolver(cfg, st, lib, log)
+	if err != nil {
+		return nil, nil, fmt.Errorf("faceplates: %w", err)
+	}
+	lib.NetBox = func(slug string) *gear.Gear {
+		g, _ := gear.FromCatalog(fp.Catalog.BySlug(slug)) // nil when there is none
+		return g
+	}
+	st.SetGearIDs(func(model string) string {
+		for _, id := range []string{model, "nb/" + model} {
+			if lib.Get(id) != nil {
+				return id
+			}
+		}
+		return ""
+	})
+	return lib, fp, nil
 }
 
 const catalogUsage = `Usage: rackward catalog <command> [flags]

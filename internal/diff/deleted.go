@@ -46,7 +46,7 @@ var manyHosts = map[string]bool{"kubernetes": true, "portainer": true, "komodo":
 
 // readoptWait: the least time a UniFi or Omada device stays after it was last seen.
 // Removing one and adopting it again is a usual repair, and leaving the
-// inventory costs it its place in the rack.
+// inventory unlinks it from its gear in the rack.
 const readoptWait = 15 * time.Minute
 
 // gearKinds are the network controllers whose device list is whole, with their
