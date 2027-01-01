@@ -8190,6 +8190,10 @@ h3 .health-sum {
   inset: 0;
   border-radius: inherit;
 }
+/* No press shift: a transform would make the area above only as big as the name while the mouse is down, and the click is lost. */
+.room-name:active:not(:disabled) {
+  transform: none;
+}
 .room-name:focus-visible {
   outline: none;
 }
