@@ -213,57 +213,42 @@ export function plugInto(f: Front, names: string[], from: "top" | "bottom", text
   return { ...plug, more };
 }
 
-// Two stacked members can share a Y in the free space beside the column.
-// Enter both jacks horizontally, leaving the numbers and other rows clear.
+// Keep the nearest lead straight through the socket centre. The second
+// member approaches through the gap beside the column and joins it
+// tangentially in the free margin above or below the sockets.
 function stackedFork(f: Front, p: FrontPort, q: FrontPort, from: "top" | "bottom", text: number): Plug | null {
   const x = p.x + p.w / 2;
-  const a = HEAD_H + p.y + p.h / 2;
-  const b = HEAD_H + q.y + q.h / 2;
-  const y = (a + b) / 2;
-  if (Math.abs(x - q.x - q.w / 2) > 0.1 || Math.abs(a - b) < 8) return null;
-  const arm = Math.max(p.w, q.w) / 2 + 3;
-  const split = arm + Math.min(9, Math.abs(a - b) / 2);
-  const approach = from === "top" ? -1 : 1;
-  for (const dir of [-1, 1]) {
-    const lane = x + dir * (split + 7);
-    if (lane < 8 || lane > f.w - 8) continue;
-    const left = Math.min(x, lane) - 3, right = Math.max(x, lane) + 3;
-    if (f.ports.some((s) => s !== p && s !== q && s.x < right && s.x + s.w > left)) continue;
-    const edge = from === "top" ? Math.max(lane, Math.min(text, f.w - 16)) : lane;
-    const stem = [{ x: edge, y: from === "top" ? 0 : HEAD_H + f.h }];
-    if (edge !== lane) stem.push({ x: edge, y: HEAD_H - 3 }, { x: lane, y: HEAD_H - 3 });
-    // Round the common elbow before splitting into two equal leads.
-    for (let i = 0; i <= 4; i++) {
-      const angle = i * Math.PI / 8;
-      stem.push({ x: lane - dir * 4 * (1 - Math.cos(angle)), y: y + approach * 4 * (1 - Math.sin(angle)) });
-    }
-    stem.push({ x: x + dir * split, y });
-    const lead = (tip: number) => [...stem, { x: x + dir * arm, y: tip }, { x, y: tip }];
-    return { edge, path: lead(a), more: [lead(b)] };
-  }
-
-  // Between two occupied columns the fork belongs in the margin. Keep
-  // the nearer lead inside its column and the other in the adjacent gap.
+  const centre = (s: FrontPort) => HEAD_H + s.y + s.h / 2;
+  if (Math.abs(x - q.x - q.w / 2) > 0.1 || Math.abs(centre(p) - centre(q)) < 8) return null;
   const top = from === "top";
-  const near = top ? Math.min(a, b) : Math.max(a, b);
-  const gap = (p.bypass ?? q.bypass) ?? x + f.pitch * (p.sfp ? WIDE : 1) / 2;
-  const inner = x - Math.sign(gap - x) * Math.min(4, p.w / 4);
-  const mid = (inner + gap) / 2;
-  const edge = top ? Math.max(mid, Math.min(text, f.w - 16)) : mid;
-  const start = top ? 0 : HEAD_H + f.h;
-  const join = top ? HEAD_H - 3 : start - 2;
-  const stem = [{ x: edge, y: start }];
-  if (edge !== mid) stem.push({ x: edge, y: join });
-  stem.push({ x: mid, y: join });
-  const lead = (tip: number) => {
-    const lane = tip === near ? inner : gap;
-    const room = Math.abs(near - join) - (near === a ? p.h : q.h) / 2;
-    const spread = Math.min(7, Math.max(0, room - 1));
-    const radius = Math.min(4, Math.abs(lane - x));
-    return [...stem, { x: lane, y: join - approach * spread },
-      { x: lane, y: tip + approach * radius }, { x: lane + Math.sign(x - lane) * radius, y: tip }, { x, y: tip }];
-  };
-  return { edge, path: lead(a), more: [lead(b)] };
+  const [near, far] = (p.y < q.y) === top ? [p, q] : [q, p];
+  if (top ? near.over : near.under) return null; // Another row blocks the straight lead.
+  const sign = top ? 1 : -1;
+  const gap = far.bypass ?? x + f.pitch * (far.sfp ? WIDE : 1) / 2;
+  const side = Math.sign(gap - x);
+  const edge = top ? Math.max(x, Math.min(text, f.w - 16)) : x;
+  const stem = [{ x: edge, y: top ? 0 : HEAD_H + f.h }];
+  if (edge !== x) stem.push({ x: edge, y: HEAD_H - 3 }, { x, y: HEAD_H - 3 });
+
+  const finish = centre(near) - sign * (near.h / 2 + 1);
+  const room = sign * (finish - stem.at(-1)!.y);
+  if (room <= 0) return null;
+  const length = Math.min(15, room);
+  const start = finish - sign * length;
+  const straight = [...stem, { x, y: centre(near) }];
+  const branch = [...stem];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    branch.push({ x: x + (gap - x) * t * t * (3 - 2 * t), y: start + sign * length * t });
+  }
+  const y = centre(far);
+  const radius = Math.min(5, Math.abs(gap - x));
+  for (let i = 0; i <= 8; i++) {
+    const t = i * Math.PI / 16;
+    branch.push({ x: gap - side * radius * (1 - Math.cos(t)), y: y - sign * radius * (1 - Math.sin(t)) });
+  }
+  branch.push({ x, y });
+  return near === p ? { edge, path: straight, more: [branch] } : { edge, path: branch, more: [straight] };
 }
 
 function socketPlug(f: Front, p: FrontPort, from: "top" | "bottom", text: number): Plug {
