@@ -59,7 +59,7 @@ var Script = struct {
 	// phone-01 walks from ap-hall-01 to ap-office-01 and back: two wifi_roamed (decision 0053).
 	PhoneRoams: Phase{"phone-01 roams to ap-office-01 (wifi_roamed)", 2 * time.Minute, 8 * time.Minute},
 	// Its mail app has an old password (own_blocked, decision 0211).
-	PhoneBlocked: Phase{"CrowdSec blocks phone-01 (own_blocked)", time.Minute, 14 * time.Minute},
+	PhoneBlocked: Phase{"CrowdSec blocks phone-01 (own_blocked)", 4 * time.Minute, 14 * time.Minute},
 }
 
 // APUpgrade is when ap-hall-01 takes the firmware the controller offered

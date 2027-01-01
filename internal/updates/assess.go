@@ -137,7 +137,7 @@ func Assess(running []Running, reports []model.UpdateInfo, k Known) []Item {
 		if used[i] || u.DeviceID == "" || (u.Current == "" && (!u.App || u.Latest == "")) {
 			continue
 		}
-		it := Item{Key: "update:" + u.Key(), DeviceID: u.DeviceID, Kind: "firmware", Name: u.Product, Version: u.Current}
+		it := Item{Key: "update:" + u.Key(), DeviceID: u.DeviceID, Kind: "firmware", Name: u.Product, Version: u.Current, Status: Unknown}
 		if u.App {
 			it.Kind = "app"
 		}
