@@ -76,6 +76,8 @@ type Result struct {
 	WiFi []model.WiFiAP `json:"wifi,omitempty"`
 	// PrivateNets are private networks' machines (decision 0178), DeviceID the server's.
 	PrivateNets []model.PrivateNet `json:"private_nets,omitempty"`
+	// Blockers is what CrowdSec blocks (decision 0211), DeviceID where it runs.
+	Blockers []model.Blocker `json:"blockers,omitempty"`
 	// Clusters are Kubernetes clusters' apps (decision 0139), with device IDs.
 	Clusters []model.Cluster `json:"clusters,omitempty"`
 	// Joined names, for each record that is part of another record's device, that device: what was stored under the record's
@@ -1268,6 +1270,10 @@ func (s *state) output(res *Result) {
 			p.DeviceID, p.DeviceKey, p.Source = id(p.DeviceKey), "", sn.Collector
 			p.Machines = slices.Clone(p.Machines)
 			res.PrivateNets = append(res.PrivateNets, p)
+		}
+		for _, b := range sn.Blockers {
+			b.DeviceID, b.DeviceKey, b.Source = id(b.DeviceKey), "", sn.Collector
+			res.Blockers = append(res.Blockers, b)
 		}
 		for _, c := range sn.Clusters {
 			c.DeviceID, c.DeviceKey, c.Source = id(c.DeviceKey), "", sn.Collector

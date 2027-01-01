@@ -3,6 +3,7 @@
 // page in a frame that only gets scrubbed data (showing.ts); the picture is
 // taken from that frame (capture.ts), so what you see is what you post. Links
 // serve frozen pictures and are off until turned on here.
+import { language, tn, tr } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { api, HttpError, statsCard, type SharePicture, type ShareLink, type ShowcaseReport, type ShowSize, type ShowSpec } from "./api";
 import { boxOf, hidden, MAX_HEIGHT, paint, settled, shoot, type Box, type Shot } from "./capture";
@@ -22,9 +23,9 @@ export const showTabs = [
 ] as const;
 
 export const sizes: Record<ShowSize, { label: string; width: number; height: number }> = {
-  desktop: { label: "Desktop", width: 1600, height: 1000 },
-  large: { label: "Large screen", width: 2200, height: 1300 },
-  phone: { label: "Phone", width: 390, height: 844 },
+  desktop: { label: tr("Desktop"), width: 1600, height: 1000 },
+  large: { label: tr("Large screen"), width: 2200, height: 1300 },
+  phone: { label: tr("Phone"), width: 390, height: 844 },
 };
 
 /** Tabs that are long lists: one screen of them says enough. */
@@ -96,9 +97,9 @@ export const lookOf = (s: ShowSpec): Look => ({
 const rackSelector = (item: string) => (item.startsWith("rack:") ? `[data-rack="${Number(item.slice(5))}"]` : undefined);
 
 function itemName(item: string, rep: ShowcaseReport | null): string {
-  if (item === "card") return "Stats card";
+  if (item === "card") return tr("Stats card");
   if (!item.startsWith("rack:")) return pageInfo(item)?.label ?? item;
-  return rep?.racks.find((r) => `rack:${r.id}` === item)?.name ?? "A rack";
+  return rep?.racks.find((r) => `rack:${r.id}` === item)?.name ?? tr("A rack");
 }
 
 function save(blob: Blob, name: string) {
@@ -134,7 +135,7 @@ async function prepare(frame: HTMLIFrameElement, item: string, l: Look, gone: ()
   }
   const sel = rackSelector(item);
   const box = sel ? boxOf(win, sel) : { x: 0, y: 0, width: base.width, height: win.innerHeight };
-  if (!box) throw new Error("This rack isn't there any more.");
+  if (!box) throw new Error(tr("This rack isn't there any more."));
   return { height: win.innerHeight, box };
 }
 
@@ -182,7 +183,7 @@ function Frame({ item, look, real, frame, onReady, onError }: {
         setReady(r);
         tell.current.onReady(r);
       },
-      (x: unknown) => !gone() && tell.current.onError(x instanceof Error ? x.message : "The page could not be drawn."),
+      (x: unknown) => !gone() && tell.current.onError(x instanceof Error ? x.message : tr("The page could not be drawn.")),
     );
   };
   useEffect(() => {
@@ -204,11 +205,11 @@ function Frame({ item, look, real, frame, onReady, onError }: {
           key={key}
           ref={frame}
           src={src}
-          title={`Preview: ${itemName(item, null)}`}
+          title={tr("Preview: {item}", { item: itemName(item, null) })}
           onLoad={loaded}
           style={{ width: base.width, height: base.height, transform: `scale(${k}) translate(${-box.x}px, ${-box.y}px)` }}
         />
-        {!ready && <p className="muted sc-wait">Drawing the page…</p>}
+        {!ready && <p className="muted sc-wait">{tr("Drawing the page…")}</p>}
       </div>
     </div>
   );
@@ -288,7 +289,7 @@ export function ShowcasePage({ what, onLoggedOut }: { what?: string; onLoggedOut
     api
       .showcase()
       .then((r) => (setRep(r), setErr("")))
-      .catch((x: unknown) => fail(x, "Could not load the showcase.", setErr));
+      .catch((x: unknown) => fail(x, tr("Could not load the showcase."), setErr));
   }, [fail]);
   useEffect(reload, [reload]);
 
@@ -309,7 +310,7 @@ export function ShowcasePage({ what, onLoggedOut }: { what?: string; onLoggedOut
     const t = window.setTimeout(() => {
       statsCard(look.dark, cardTitle)
         .then((s) => !gone && (setCard(s), setPerr("")))
-        .catch((x: unknown) => !gone && (setCard(""), fail(x, "Could not draw the card.", setPerr)));
+        .catch((x: unknown) => !gone && (setCard(""), fail(x, tr("Could not draw the card."), setPerr)));
     }, 200);
     return () => {
       gone = true;
@@ -337,7 +338,7 @@ export function ShowcasePage({ what, onLoggedOut }: { what?: string; onLoggedOut
     setBusy(name);
     setPerr("");
     f()
-      .catch((x: unknown) => fail(x, "Could not make the picture.", setPerr))
+      .catch((x: unknown) => fail(x, tr("Could not make the picture."), setPerr))
       .finally(() => setBusy(""));
   };
   const download = () => run("png", async () => save(await picture(), fileBase + ".png"));
@@ -357,40 +358,40 @@ export function ShowcasePage({ what, onLoggedOut }: { what?: string; onLoggedOut
     <div className="page">
       <PageBar current="showcase" />
       <main className="page-body">
-        <PageHeader title="Showcase" sub="Any tab as it really looks, with names and addresses replaced, to post anywhere or share by a link.">
+        <PageHeader title={tr("Showcase")} sub={tr("Any tab as it really looks, with names and addresses replaced, to post anywhere or share by a link.")}>
           {canCopy && (
             <button onClick={copy} disabled={!have || !!busy}>
-              <Icon name={copied ? "check" : "copy"} size={16} /> {copied ? "Copied" : busy === "copy" ? "Copying…" : "Copy"}
+              <Icon name={copied ? "check" : "copy"} size={16} /> {copied ? tr("Copied") : busy === "copy" ? tr("Copying…") : tr("Copy")}
             </button>
           )}
           <button className="primary" onClick={download} disabled={!have || !!busy}>
-            <Icon name="download" size={16} /> {busy === "png" ? "Taking the picture…" : "Download picture"}
+            <Icon name="download" size={16} /> {busy === "png" ? tr("Taking the picture…") : tr("Download picture")}
           </button>
         </PageHeader>
         {err && <p className="error">{err}</p>}
-        {!rep && !err && <p className="muted">Loading…</p>}
+        {!rep && !err && <p className="muted">{tr("Loading…")}</p>}
         {rep && (
           <>
-            <div className="sc-tabs" role="group" aria-label="What to show">
+            <div className="sc-tabs" role="group" aria-label={tr("What to show")}>
               {showTabs.map((p) => (
                 <button key={p} className="sc-tab" aria-pressed={tab === p} onClick={() => setItem(p)}>
                   <Icon name={pageInfo(p)!.icon} size={15} /> {pageInfo(p)!.label}
                 </button>
               ))}
               <button className="sc-tab" aria-pressed={item === "card"} onClick={() => setItem("card")}>
-                <Icon name="tag" size={15} /> Stats card
+                <Icon name="tag" size={15} /> {tr("Stats card")}
               </button>
             </div>
             <div className="sc-body">
               <section className="card sc-settings">
                 {tab === "racks" && rep.racks.length > 0 && (
                   <label>
-                    Show
+                    {tr("Show")}
                     <select value={item} onChange={(e) => setItem(e.target.value)}>
-                      <option value="racks">The whole tab</option>
+                      <option value="racks">{tr("The whole tab")}</option>
                       {rep.racks.map((r) => (
                         <option key={r.id} value={`rack:${r.id}`}>
-                          Only {r.name} ({r.form === "din" ? rails(r.units) : `${r.units}${r.form === "box" ? " holes" : "U"}`})
+                          {tr("Only {name}", { name: r.name })} ({r.form === "din" ? rails(r.units) : r.form === "box" ? tn(r.units, "{n} hole", "{n} holes") : `${r.units}U`})
                         </option>
                       ))}
                     </select>
@@ -398,14 +399,14 @@ export function ShowcasePage({ what, onLoggedOut }: { what?: string; onLoggedOut
                 )}
                 {item === "card" && (
                   <label>
-                    Title
+                    {tr("Title")}
                     <input value={look.title} maxLength={80} placeholder={rep.title} onChange={(e) => set({ title: e.target.value })} />
                   </label>
                 )}
                 <Options look={look} set={set} item={item} real={real} setReal={setReal} />
                 {item !== "card" && (
-                  <button onClick={() => setAgain((n) => n + 1)} title="Draw the page again with the lab as it is now">
-                    <Icon name="refresh" size={15} /> Draw again
+                  <button onClick={() => setAgain((n) => n + 1)} title={tr("Draw the page again with the lab as it is now")}>
+                    <Icon name="refresh" size={15} /> {tr("Draw again")}
                   </button>
                 )}
               </section>
@@ -416,9 +417,9 @@ export function ShowcasePage({ what, onLoggedOut }: { what?: string; onLoggedOut
                     <p>{perr}</p>
                   </div>
                 )}
-                {noRack && <p className="muted">This rack isn&apos;t there any more. Pick another one.</p>}
+                {noRack && <p className="muted">{tr("This rack isn't there any more. Pick another one.")}</p>}
                 {item === "card"
-                  ? card && <img src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(card)} alt="Preview: stats card" className="sc-img" />
+                  ? card && <img src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(card)} alt={tr("Preview: stats card")} className="sc-img" />
                   : !noRack && <Frame key={again} item={item} look={look} real={real} frame={frame} onReady={setReady} onError={setPerr} />}
               </section>
             </div>
@@ -447,37 +448,37 @@ function Options({ look, set, item, real, setReal }: {
     <>
       {item !== "card" && (
         <fieldset className="sc-opts">
-          <legend>Privacy</legend>
+          <legend>{tr("Privacy")}</legend>
           {!real && (
             <>
               <label>
-                <input type="radio" name="sc-names" checked={!look.hide_names} onChange={() => set({ hide_names: false })} /> Made-up names (switch-01)
+                <input type="radio" name="sc-names" checked={!look.hide_names} onChange={() => set({ hide_names: false })} /> {tr("Made-up names (switch-01)")}
               </label>
               <label>
-                <input type="radio" name="sc-names" checked={look.hide_names} onChange={() => set({ hide_names: true })} /> No names, only kinds (Switch)
+                <input type="radio" name="sc-names" checked={look.hide_names} onChange={() => set({ hide_names: true })} /> {tr("No names, only kinds (Switch)")}
               </label>
               {about ? (
-                <p className="small muted">Addresses on this tab are made up: the same networks with other numbers.</p>
+                <p className="small muted">{tr("Addresses on this tab are made up: the same networks with other numbers.")}</p>
               ) : (
-                check("Made-up addresses", look.addresses, (on) => set({ addresses: on }), "Off: addresses are left out. On: the same networks with other numbers.")
+                check(tr("Made-up addresses"), look.addresses, (on) => set({ addresses: on }), tr("Off: addresses are left out. On: the same networks with other numbers."))
               )}
-              {check("Makers and models", look.models, (on) => set({ models: on }))}
-              {(item === "media" || item === "home") && check("Film and series titles", look.titles, (on) => set({ titles: on }))}
+              {check(tr("Makers and models"), look.models, (on) => set({ models: on }))}
+              {(item === "media" || item === "home") && check(tr("Film and series titles"), look.titles, (on) => set({ titles: on }))}
             </>
           )}
-          {check("Keep my real names", real, setReal, "For your own use: nothing is replaced")}
+          {check(tr("Keep my real names"), real, setReal, tr("For your own use: nothing is replaced"))}
         </fieldset>
       )}
       {real && item !== "card" && (
         <div className="callout callout-warn" role="alert">
           <Icon name="alerts" size={16} />
-          <p>This picture shows your real names and addresses. Keep it to yourself. Public links never do.</p>
+          <p>{tr("This picture shows your real names and addresses. Keep it to yourself. Public links never do.")}</p>
         </div>
       )}
       <fieldset className="sc-opts">
-        <legend>Look</legend>
+        <legend>{tr("Look")}</legend>
         {item !== "card" && (
-          <div className="seg" role="group" aria-label="Screen">
+          <div className="seg" role="group" aria-label={tr("Screen")}>
             {(Object.keys(sizes) as ShowSize[]).map((s) => (
               <button key={s} aria-pressed={look.size === s} onClick={() => set({ size: s })}>
                 {sizes[s].label}
@@ -485,12 +486,12 @@ function Options({ look, set, item, real, setReal }: {
             ))}
           </div>
         )}
-        {check("Dark", look.dark, (on) => set({ dark: on }))}
+        {check(tr("Dark"), look.dark, (on) => set({ dark: on }))}
         {item !== "card" && !item.startsWith("rack:") && (
           <>
             {item !== "map" &&
-              check("Whole page", isWhole(look, item), (on) => set({ whole: { ...look.whole, [item]: on } }), "From top to bottom, not one screen of it")}
-            {check(look.size === "phone" ? "Top bar" : "Sidebar", look.sidebar, (on) => set({ sidebar: on }))}
+              check(tr("Whole page"), isWhole(look, item), (on) => set({ whole: { ...look.whole, [item]: on } }), tr("From top to bottom, not one screen of it"))}
+            {check(look.size === "phone" ? tr("Top bar") : tr("Sidebar"), look.sidebar, (on) => set({ sidebar: on }))}
           </>
         )}
       </fieldset>
@@ -516,7 +517,7 @@ function ShareLinks({ rep, look, current, onChange, fail }: {
   const picked = choices.filter((c) => items.has(c));
 
   const run = async (f: () => Promise<unknown>, fallback: string) => {
-    setBusy("Working…");
+    setBusy(tr("Working…"));
     setErr("");
     try {
       await f();
@@ -527,60 +528,61 @@ function ShareLinks({ rep, look, current, onChange, fail }: {
       setBusy("");
     }
   };
-  const taking = (done: number, of: number) => setBusy(done < of ? `Taking pictures: ${done} of ${of}` : "Saving…");
+  const taking = (done: number, of: number) => setBusy(done < of ? tr("Taking pictures: {done} of {of}", { done, of }) : tr("Saving…"));
   const toggleSharing = (on: boolean) => {
-    if (!on && rep.shares.length > 0 && !window.confirm("Turn public links off? Every link stops working until you turn them on again.")) return;
-    void run(() => api.showcaseSettings(on), "Could not change the setting.");
+    if (!on && rep.shares.length > 0 && !window.confirm(tr("Turn public links off? Every link stops working until you turn them on again."))) return;
+    void run(() => api.showcaseSettings(on), tr("Could not change the setting."));
   };
   const create = () =>
     void run(async () => {
       const spec = specOf(picked, look, title.trim());
       const r = await api.addShare({ ...spec, expires_days: days }, await takeAll(spec, taking));
       setMade(base + r.path);
-    }, "Could not make the link.");
-  const refresh = (s: ShareLink) => void run(async () => api.refreshShare(s.id, await takeAll(s.show, taking)), "Could not take the pictures again.");
+    }, tr("Could not make the link."));
+  const refresh = (s: ShareLink) => void run(async () => api.refreshShare(s.id, await takeAll(s.show, taking)), tr("Could not take the pictures again."));
   const revoke = (s: ShareLink) => {
-    if (!window.confirm(`Revoke "${s.title}"? The link stops working at once, for everyone.`)) return;
-    void run(() => api.revokeShare(s.id), "Could not revoke the link.");
+    if (!window.confirm(tr('Revoke "{title}"? The link stops working at once, for everyone.', { title: s.title }))) return;
+    void run(() => api.revokeShare(s.id), tr("Could not revoke the link."));
   };
 
   return (
     <section className="card sc-share">
       <header className="sc-share-head">
         <div>
-          <h2>Public links</h2>
+          <h2>{tr("Public links")}</h2>
           <p className="small muted">
-            Anyone with a link sees the pictures you pick, with names and addresses replaced. No login, and nothing else of Rackward behind it.
-            Pictures stay as they were taken until you take them again. Revoke a link and it stops working at once.
+            {tr("Anyone with a link sees the pictures you pick, with names and addresses replaced. No login, and nothing else of Rackward behind it. Pictures stay as they were taken until you take them again. Revoke a link and it stops working at once.")}
           </p>
         </div>
         <label className="sc-switch">
-          <input type="checkbox" checked={rep.sharing} disabled={!!busy} onChange={(e) => toggleSharing(e.target.checked)} /> Allow public links
+          <input type="checkbox" checked={rep.sharing} disabled={!!busy} onChange={(e) => toggleSharing(e.target.checked)} /> {tr("Allow public links")}
         </label>
       </header>
       {err && <p className="error">{err}</p>}
       {!rep.sharing && (
         <p className="small muted">
-          Off{rep.shares.length > 0 ? `: your ${rep.shares.length} link${rep.shares.length === 1 ? "" : "s"} answer “not found” until you turn this on` : ""}.
-          {" "}This Rackward must be reachable from where people open the link.
+          {rep.shares.length > 0
+            ? tn(rep.shares.length, "Off: your {n} link answers “not found” until you turn this on.", "Off: your {n} links answer “not found” until you turn this on.")
+            : tr("Off.")}
+          {" "}{tr("This Rackward must be reachable from where people open the link.")}
         </p>
       )}
       {rep.sharing && (
         <div className="sc-new">
           <label>
-            Title
+            {tr("Title")}
             <input value={title} maxLength={80} placeholder={rep.title} onChange={(e) => setTitle(e.target.value)} />
           </label>
           <label>
-            Expires
+            {tr("Expires")}
             <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              <option value={0}>Never</option>
-              <option value={1}>In a day</option>
-              <option value={7}>In a week</option>
-              <option value={30}>In 30 days</option>
+              <option value={0}>{tr("Never")}</option>
+              <option value={1}>{tr("In a day")}</option>
+              <option value={7}>{tr("In a week")}</option>
+              <option value={30}>{tr("In 30 days")}</option>
             </select>
           </label>
-          <div className="sc-items" role="group" aria-label="Pictures on the page">
+          <div className="sc-items" role="group" aria-label={tr("Pictures on the page")}>
             {choices.map((c) => (
               <label key={c}>
                 <input
@@ -592,15 +594,15 @@ function ShareLinks({ rep, look, current, onChange, fail }: {
                     setItems(n);
                   }}
                 />{" "}
-                {c.startsWith("rack:") ? `Only ${itemName(c, rep)}` : itemName(c, rep)}
+                {c.startsWith("rack:") ? tr("Only {name}", { name: itemName(c, rep) }) : itemName(c, rep)}
               </label>
             ))}
           </div>
           <button className="primary" onClick={create} disabled={!!busy || picked.length === 0 || picked.length > MAX_PICTURES}>
-            <Icon name="share" size={16} /> Make a link
+            <Icon name="share" size={16} /> {tr("Make a link")}
           </button>
           <p className="small muted sc-note" role="status">
-            {busy || (picked.length > MAX_PICTURES ? `At most ${MAX_PICTURES} pictures on one link.` : "Uses the choices above. Real names are always replaced.")}
+            {busy || (picked.length > MAX_PICTURES ? tr("At most {max} pictures on one link.", { max: MAX_PICTURES }) : tr("Uses the choices above. Real names are always replaced."))}
           </p>
         </div>
       )}
@@ -611,7 +613,7 @@ function ShareLinks({ rep, look, current, onChange, fail }: {
             <a href={made} target="_blank" rel="noreferrer noopener">
               {made}
             </a>{" "}
-            <CopyButton text={made} title="Copy the link" className="small" />
+            <CopyButton text={made} title={tr("Copy the link")} className="small" />
           </p>
         </div>
       )}
@@ -619,12 +621,12 @@ function ShareLinks({ rep, look, current, onChange, fail }: {
         <table className="sc-links">
           <thead>
             <tr>
-              <th>Link</th>
-              <th>Pictures</th>
-              <th>Taken</th>
-              <th>Expires</th>
-              <th>Views</th>
-              <th aria-label="Actions" />
+              <th>{tr("Link")}</th>
+              <th>{tr("Pictures")}</th>
+              <th>{tr("Taken")}</th>
+              <th>{tr("Expires")}</th>
+              <th>{tr("Views")}</th>
+              <th aria-label={tr("Actions")} />
             </tr>
           </thead>
           <tbody>
@@ -641,21 +643,21 @@ function ShareLinks({ rep, look, current, onChange, fail }: {
                     </div>
                   </td>
                   <td className="small">{s.show.items.map((i) => itemName(i, rep)).join(", ")}</td>
-                  <td className="small" title={`Link made ${timeAgo(s.created_at)}`}>
+                  <td className="small" title={tr("Link made {when}", { when: timeAgo(s.created_at) })}>
                     {timeAgo(s.updated_at)}
                   </td>
-                  <td className="small">{s.expires_at ? (s.expired ? "expired" : new Date(s.expires_at).toLocaleDateString()) : "never"}</td>
+                  <td className="small">{s.expires_at ? (s.expired ? tr("expired") : new Date(s.expires_at).toLocaleDateString(language)) : tr("never")}</td>
                   <td className="small">
                     {s.views}
-                    {s.last_viewed && <span className="muted"> · last {timeAgo(s.last_viewed)}</span>}
+                    {s.last_viewed && <span className="muted"> · {tr("last {when}", { when: timeAgo(s.last_viewed) })}</span>}
                   </td>
                   <td className="sc-actions">
-                    <CopyButton text={url} title="Copy the link" className="small" />
-                    <button className="linklike small" title="New pictures of the lab as it is now, same link" onClick={() => refresh(s)} disabled={!!busy}>
-                      Take again
+                    <CopyButton text={url} title={tr("Copy the link")} className="small" />
+                    <button className="linklike small" title={tr("New pictures of the lab as it is now, same link")} onClick={() => refresh(s)} disabled={!!busy}>
+                      {tr("Take again")}
                     </button>
                     <button className="linklike small danger" onClick={() => revoke(s)} disabled={!!busy}>
-                      Revoke
+                      {tr("Revoke")}
                     </button>
                   </td>
                 </tr>

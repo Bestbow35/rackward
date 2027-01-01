@@ -1,8 +1,9 @@
 // What Home draws itself for Rackward's own widgets (decision 0101): the
 // clock, a note, the weather and what needs attention. No request from here.
+import { healthText } from "./healthText";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { HomeProblem, WidgetAttention, WidgetClock, WidgetWeather } from "./api";
-import { tn, tr } from "./i18n";
+import { language, tn, tr } from "./i18n";
 import { Icon } from "./Icons";
 
 /** Everything that needs looking at now (GET /api/home), for the cards that list it. */
@@ -25,11 +26,11 @@ export function ClockView({ c }: { c: WidgetClock }) {
   let time = "";
   let date = "";
   try {
-    time = now.toLocaleTimeString(undefined, {
+    time = now.toLocaleTimeString(language, {
       ...zone, hour: "2-digit", minute: "2-digit", ...(c.seconds ? { second: "2-digit" } : {}),
       ...(c.hours === "auto" ? {} : c.hours === "24" ? { hourCycle: "h23" } : { hour12: true }),
     });
-    date = now.toLocaleDateString(undefined, { ...zone, weekday: "long", day: "numeric", month: "long" });
+    date = now.toLocaleDateString(language, { ...zone, weekday: "long", day: "numeric", month: "long" });
   } catch {
     return <p className="wg-empty warn-text small">{tr("{zone} isn't a time zone (one is written like Europe/Berlin)", { zone: c.zone })}</p>;
   }
@@ -127,7 +128,7 @@ export function WeatherView({ w }: { w: WidgetWeather }) {
         <ol className="wg-weather-days">
           {w.days.map((d) => (
             <li key={d.date} title={`${d.text}${d.rain !== undefined ? `, ${tr("{n} % chance of rain", { n: Math.round(d.rain) })}` : ""}`}>
-              <span className="muted">{d.date === today ? tr("Today") : new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "short" })}</span>
+              <span className="muted">{d.date === today ? tr("Today") : new Date(`${d.date}T00:00:00`).toLocaleDateString(language, { weekday: "short" })}</span>
               <WeatherIcon kind={d.kind} size={24} />
               <span><b>{deg(d.high)}</b> <span className="muted">{deg(d.low)}</span></span>
               <span className="wg-weather-rain">{d.rain ? `${Math.round(d.rain)} %` : ""}</span>
@@ -143,8 +144,10 @@ export function WeatherView({ w }: { w: WidgetWeather }) {
 export const attentionFor = (items: HomeProblem[], a: WidgetAttention) =>
   items.filter((p) => (a.stalled || p.category !== "stalled") && (a.app_messages || p.category !== "app_message"));
 
+const problemText = (p: HomeProblem) => p.text && p.href === "#/health" ? healthText(p.text) : p.text;
+
 /** A problem in full, for hovering over its shortened line. */
-const fullText = (p: HomeProblem) => (p.text ? `${p.title}\n${p.text}` : p.title);
+const fullText = (p: HomeProblem) => (p.text ? `${p.title}\n${problemText(p)}` : p.title);
 
 /** What needs looking at: each line opens the Rackward page that says more. */
 export function AttentionList({ items, max = 0 }: { items: HomeProblem[]; max?: number }) {
@@ -158,7 +161,7 @@ export function AttentionList({ items, max = 0 }: { items: HomeProblem[]; max?: 
             <span>
               <b>{p.title}</b>
               {p.where && !p.title.toLowerCase().includes(p.where.toLowerCase()) && <span className="muted"> {tr("on {device}", { device: p.where })}</span>}
-              {p.text && <span className="attn-text">{p.text}</span>}
+              {p.text && <span className="attn-text">{problemText(p)}</span>}
             </span>
           </a>
         </li>

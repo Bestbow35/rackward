@@ -85,6 +85,9 @@ describe("updateSteps", () => {
     for (const product of ["routeros", "swos", "openwrt", "edgeos", "opnsense", "pfsense", "fritzos", "linksys", "proxmox-ve", "truenas", "dsm", "unraid", "unifi-os", undefined]) expect(updateSteps(row({ kind: "os", product })).length, product).toBeGreaterThan(0);
     expect(all({ kind: "os", name: "UniFi", product: undefined, device_name: "ap-01" })).toContain("UniFi Devices → ap-01");
     for (const name of ["UniFi firmware", "RouterBOOT", "other"]) expect(updateSteps(row({ kind: "firmware", name, product: undefined })).length, name).toBeGreaterThan(0);
+    const protect = all({ name: "UniFi Protect", product: undefined, version: "", latest: "7.4.120", from: "device", device_name: "gw-01", host_name: undefined });
+    expect(protect).toContain("In UniFi on gw-01");
+    expect(protect).not.toContain("docker");
     expect(updateSteps(row({ status: "current" }))).toEqual([]);
     expect(updateSteps(row({ status: "unknown", latest: undefined, cves: [{ id: "CVE-1" }] })).length).toBeGreaterThan(0);
   });

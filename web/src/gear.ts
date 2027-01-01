@@ -393,12 +393,14 @@ export function socketMap(live?: Ports): { port: Map<string, string>; socket: Ma
 /** The socket to draw a saved cable end at: a socket key as it is, a live port's
  * name where the server put it, "nic" on the first free copper port. undefined
  * = this model has no such port; the cable is kept and drawn beside it. */
-export function socketFor(saved: string, faces: GearFaces, live?: Ports): string | undefined {
+export function socketFor(saved: string, faces: GearFaces, live?: Ports, model?: string): string | undefined {
   const all = sockets(faces);
   if (all.some((s) => s.key === saved)) return saved;
   if (all.some((s) => s.role === "patch") && /^r\d+$/.test(saved)) return all.some((s) => s.key === saved.slice(1)) ? saved : undefined;
   const at = socketMap(live).socket.get(saved);
   if (at) return at;
+  // The older NetBox DL360p treated the management jack as a switch port.
+  if (saved === "m1" && model === "hpe-dl360p-gen8" && all.some(s => s.key === "bmc")) return "bmc";
   if (saved === "nic") return (all.find((s) => isNetwork(s) && s.type === "rj45" && s.role !== "mgmt") ?? all.find(isNetwork))?.key;
   return undefined;
 }
@@ -437,6 +439,7 @@ export function gearOf(it: { gear?: string; parts?: Parts }, live: Ports | undef
 
 /** A saved cable end on an exact model, as printed; undefined = no such socket. A panel's jacks have a front and a back: the caller names them. */
 export function gearPortText(p: GearPreset | undefined, key: string): string | undefined {
+  if (p && key === "m1") key = socketFor(key, p.faces, undefined, p.gear.id) ?? key;
   const s = p && p.kind !== "patch" ? sockets(p.faces).find((x) => x.key === key) : undefined;
   return s && socketText(s, slotOf(p!.gear, s));
 }

@@ -58,24 +58,26 @@ export function Artwork({plan,preset,compact=false,itemId=0,live,selected,plugs,
   const ports = new Map(live?.ports.map(p=>[p.name,p]));
   const aliases = new Map<string,string[]>();
   if (plugs) for (const key of plugs.keys()) {
-    const k=socketFor(key,preset.faces,live);
+    const k=socketFor(key,preset.faces,live,preset.gear.id);
     if(k) aliases.set(k,[...(aliases.get(k)??[]),key]);
   }
   const draw=(hole: Hole) => {
     const {x,y,w,h,turn=0,socket:s}=hole;
     const port: PortDTO|undefined = ports.get(map.get(s.key)??"");
+    const reading = plan.stale ? undefined : port;
     const key=port?.name??s.key;
     const saved=aliases.get(s.key)??[];
     const cable=plugs?.get(key)??plugs?.get(saved[0]??"");
-    const color=cable??(port?.oper_up?speedColor(port.speed_mbps??0):undefined);
+    const color=cable??(reading?.oper_up?speedColor(reading.speed_mbps??0):undefined);
     const active=key===selected||s.key===selected||saved.includes(selected??"");
-    const name=socketTitle(s,socketName(s,preset.gear.slots?.find(t=>s.key.startsWith(t.id+"."))?.name),port);
+    const title=socketTitle(s,socketName(s,preset.gear.slots?.find(t=>s.key.startsWith(t.id+"."))?.name),reading);
+    const name=hole.controller?.name ? title+" · "+hole.controller.name : title;
     const choose = onPort && (port || itemId) ? ()=>onPort(key,port?.name) : undefined;
     const attrs = choose && !itemId ? {role:"button", tabIndex:0, "aria-pressed":active, "aria-label":name} : {};
     const cross=turn===90||turn===270;
     return <g key={s.key} transform={`translate(${x} ${y})`}>
       <g transform={`translate(${w/2} ${h/2}) rotate(${turn}) scale(${(cross?h:w)/16} ${(cross?w:h)/13}) translate(-8 -6.5)`}>
-        {opening(s,compact,!!port?.oper_up,!!port?.poe_watts)}
+        {!hole.painted && opening(s,compact,!!(reading?.oper_up || hole.controller?.on),!!reading?.poe_watts)}
         {color&&<><path d="M2 4H5V2H11V4H14V11H2Z" fill={color}/><path d="M3.3 5V10" stroke="white" opacity=".35" strokeWidth=".75"/></>}
       </g>
       {active&&<rect width={w} height={h} rx={1} fill="none" stroke="#69adff" strokeWidth={2.6} vectorEffect="non-scaling-stroke"/>}

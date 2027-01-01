@@ -1,6 +1,7 @@
 // The Cluster page's drawing (decisions 0139, 0143): names on the left, each beside the app it leads to, and on the right what
 // the apps use. What uses one thing shares one cable: out of each app, along the thing's own lane between the columns, into its
 // card. Nothing passes behind a card. Pure; ClusterGraphPage.tsx draws it with the Media diagram's cards and cables.
+import { language, t, tc, tn } from "./i18n";
 import type { ClusterDTO, ClusterEdge, ClusterNode } from "./api";
 
 export const APP_H = 62;
@@ -297,9 +298,9 @@ export function clusterView(c: ClusterDTO, f: ClusterFilter, width = 0): Cluster
     }
   }
   const cols = [
-    ...(domains.length ? [{ title: "Names", x: 0 }] : []),
-    ...(apps.length ? [{ title: "Apps", x: appX }] : []),
-    ...(services.length ? [{ title: "What they use", x: rightX }] : []),
+    ...(domains.length ? [{ title: tc("cluster", "Names"), x: 0 }] : []),
+    ...(apps.length ? [{ title: t("Apps"), x: appX }] : []),
+    ...(services.length ? [{ title: t("What they use"), x: rightX }] : []),
   ];
   return { placed, cables: out, edges, cols, loose, alone, w, h: placed.length ? h + 6 : 0 };
 }
@@ -308,8 +309,11 @@ export function clusterView(c: ClusterDTO, f: ClusterFilter, width = 0): Cluster
 export function edgeText(e: ClusterEdge): string {
   if (e.via === "traffic") {
     const n = e.requests ?? 0;
-    return `${n.toLocaleString()} request${n === 1 ? "" : "s"} in the last hour${e.errors ? `, ${e.errors.toLocaleString()} failed` : ""}`;
+    const requests = tn(n, "{n} request in the last hour", "{n} requests in the last hour", { n: n.toLocaleString(language) });
+    return e.errors ? t("{requests}, {failed}", {
+      requests, failed: tn(e.errors, "{n} failed", "{n} failed", { n: e.errors.toLocaleString(language) }),
+    }) : requests;
   }
   if (e.via === "ingress") return e.protocol.toUpperCase();
-  return e.env ? `set in ${e.env}` : e.protocol;
+  return e.env ? t("set in {name}", { name: e.env }) : e.protocol;
 }

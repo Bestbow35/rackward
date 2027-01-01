@@ -51,6 +51,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
     - 11b. [Reverse proxies, tunnels and certificates](#11b-reverse-proxies-tunnels-and-certificates)
     - 11c. [Headscale](#11c-headscale)
     - 11d. [NetBird](#11d-netbird)
+    - 11e. [CrowdSec](#11e-crowdsec)
 12. [Alerts](#12-alerts)
 13. [Media stack (Seerr, Sonarr, Radarr, …)](#13-media-stack-seerr-sonarr-radarr-)
 14. [Health (disks, pools, storage, backups)](#14-health-disks-pools-storage-backups)
@@ -82,6 +83,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Caddy (§11b) | Caddy 2.6.2 (Debian's) and 2.11.9 | ✅ the read-only window (changes and other paths answer 403); one and several names, wildcard sites, `handle_path`, two targets, an HTTPS target, a login in front, other ports; certificates of its local CA (2026-12-28) |
 | Headscale (§11c) | Headscale 0.29.9 with four Tailscale clients | ✅ machines, connected or not, approved and waiting routes, keys that end soon or ended, Rackward's own key, a wrong key, an event for a newly approved route (2026-12-28). ⚠️ matching with known devices: the demo only; versions before 0.29: from its release notes |
 | NetBird (§11d) | NetBird 0.86.1, own server, with four clients | ✅ machines, a network with a subnet and a host name, an older route, an exit node, a user's sign-in with its end, the token's end, a wrong token, changes refused to the roles Auditor and User (2026-12-28). ⚠️ the hosted service, routers given as groups, the newer exit node list: from its API description; matching by MAC or serial number: tests only |
+| CrowdSec (§11e) | CrowdSec 1.8.3 in Docker | ✅ its own SSH ban, bans and a captcha by hand (address, range, country), 20,000 listed addresses counted, a wrong key, another program's address, a change refused to the key, the commands to unblock and to allow (2027-01-01). ⚠️ the community blocklist, AppSec and the console's blocks: from its source and documentation; a package install's steps: from its documentation |
 | Start page: app pages and icons (§11a) | 35 web services on PVE 9.2 guests + Proxmox, TrueNAS, UniFi, SwOS UIs | ✅ 30 recognised, 17 own icons, forwards folded (2026-11-23) |
 | Alerts (targets, rules, one message per root cause) | dev lab, `generic+http` webhook target | ✅ §12 incl. test send; host cut off → 1 message (2026-11-21) |
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19); qBittorrent 5.3 read, paused and resumed (2026-12-28) |
@@ -101,6 +103,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Backups: restic and Borg files (§14d) | restic and Borg as Debian 13 ships them | ✅ `restic snapshots --json` and `borg info --json --last 10`: hosts, times, sizes, joined to their machine (2026-12-28) |
 | Backups: TrueNAS replication / cloud sync (§14d) | — | ⚠️ written from TrueNAS 25.10 API reference (synthetic fixtures); none in the lab |
 | Backups: Duplicati, Kopia, Backrest, UrBackup (§14d) | Duplicati 2.4.1, Kopia 0.23.1, Backrest 1.15.1, UrBackup 2.5.39 on Debian 13 | ✅ good, failed, partly failed and never run jobs, times, sizes and reasons the same as each program says; wrong passwords; an UrBackup user that sees only Status; a script's check-in; the Home widgets (2026-12-28). Rackward v1.26.0 can't read Kopia; newer ones can. ⚠️ UrBackup images: from its source |
+| Backups: Zerobyte, Healthchecks (§14d) | Zerobyte 0.47.1, Healthchecks 5.1 in Docker on Debian 13 | ✅ good, failed, switched off and never run jobs, a mirror, a good backup that then failed → 1 `backup_failed` with its last good copy; wrong keys, Healthchecks' writing key refused, an unknown tag (2027-01-01). ⚠️ a failed mirror: from Zerobyte's API description; healthchecks.io itself |
 | Check-in links and restore reminders (§14d) | — | ⚠️ called over HTTP on a test instance (2026-12-27); no real script yet |
 | TrueNAS apps (§6) | TrueNAS 25.10 API reference; the lab's 25.10.8 answered `app.query` with no apps installed (2026-11-28) | ⚠️ synthetic fixture for the details; live: the lab's only app was read, and removed after it was deleted (`docker.network.query` works with the read-only role, 2026-12-23) |
 | Updates: what systems report themselves (§14e) | PVE 9.2 (PVEAuditor token: `/nodes/<n>/apt/update`, 38 pending, pve-manager 9.2.32 → 9.3.1), TrueNAS 25.10.3 (Read-only Administrator key: `update.status` → 25.10.8), UniFi OS console (7 devices' firmware, all current) | ✅ read live; a Proxmox upgrade 9.2.32 → 9.3.1 and a TrueNAS one 25.10.3 → 25.10.8 → 1 `version_changed` each (2026-11-27) |
@@ -498,6 +501,10 @@ Only account doesn't get them, and the config history (§14f) masks any it finds
 UniFi OS console → *Admins & Users → Add Admin*:
 - **Restrict to local access only**, username `rackward`, strong password
 - Network role: **View Only** (no access to other apps is needed)
+- Optional: **View Only** for Protect, Access or Talk as well, to see their updates (§14e). A console only names the
+  apps the account has a role in. Such a role opens more than versions: Protect's includes live video and recordings,
+  Access's the visitors, Talk's the call log. Rackward reads none of that, but whoever has the password could. Connect
+  and InnerSpace only offer *Full*: leave them on *None*
 - MFA **off** for this account (API logins can't answer MFA)
 
 Copy the password to `RACKWARD_UNIFI_PASSWORD`.
@@ -516,6 +523,7 @@ curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/portconf    | head -c 30
 curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/user -o /dev/null -w '%{http_code}\n'        # 200 (M16)
 curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/portforward | head -c 300; echo # forwards (M16)
 curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/setting | grep -o '"upnp_enabled":[a-z]*'      # UPnP (M17)
+curl -sk -b /tmp/uc $B/api/system | grep -o '"updateAvailable":[^,}]*'                    # the apps' updates (0210)
 rm /tmp/u.json /tmp/uc
 ```
 **Read-only proof:** `is_super` must be `false` **and** `stat/admin` must return `403`.
@@ -1633,7 +1641,7 @@ and Virtual Machine Manager guests every cycle; disks, storage pools, volumes, s
 uses (for Media → *Library & storage*, §13; DSM counts that on btrfs volumes) and Hyper Backup tasks every
 `schedule.health`. One session per cycle: a login (`SYNO.API.Auth`, the only POST, password in the body), then
 these reads only, then a logout: `SYNO.API.Info query`, `SYNO.DSM.Info getinfo`, `SYNO.DSM.Network list`,
-`SYNO.Core.System info` (network only, when advertised and no physical port MAC was read),
+`SYNO.Core.System info` (network only, when advertised and no physical port MAC was read or there is a bond),
 `SYNO.Core.Package list`, `SYNO.Docker.Container list`, `SYNO.Virtualization.Guest list`,
 `SYNO.Storage.CGI.Storage load_info`, `SYNO.Core.Share list` (with `share_quota`), `SYNO.Backup.Task list` /
 `status`. Any other API or method is refused
@@ -2960,6 +2968,51 @@ collectors:
 
 ---
 
+## 11e. CrowdSec
+
+**Rackward reads,** from CrowdSec's Local API: which addresses it blocks by its own decision or yours, why, and until when; and how many more its blocklists hold (decision 0211).
+
+### Create a key
+On the CrowdSec host (in Docker, put `docker exec crowdsec` in front):
+```sh
+cscli bouncers add rackward
+```
+It is shown only once. Copy it to `RACKWARD_CROWDSEC_KEY`. CrowdSec calls anything that reads its decisions a *bouncer*. Such a key **can only read**: CrowdSec itself refuses it a change (HTTP 401).
+
+### Let Rackward reach it
+Installed as a package, the Local API answers only on its own machine (`127.0.0.1:8080`). To open it to your network:
+1. In `/etc/crowdsec/config.yaml`, under `api` → `server`, set `listen_uri` to that machine's address, e.g. `10.0.0.5:8080`.
+2. Set the same address as `url` in `/etc/crowdsec/local_api_credentials.yaml`, and in the configuration of each bouncer on that machine, or they lose the connection.
+3. `sudo systemctl restart crowdsec`
+
+In Docker, publish port 8080 to your network. Never open it to the internet.
+
+### Verify
+```sh
+curl -s -H "X-Api-Key: $RACKWARD_CROWDSEC_KEY" "http://10.0.0.5:8080/v1/decisions?origins=crowdsec,cscli" | head -c 400; echo   # null = nothing blocked
+curl -s -X DELETE -H "X-Api-Key: $RACKWARD_CROWDSEC_KEY" http://10.0.0.5:8080/v1/decisions/0 -o /dev/null -w '%{http_code}\n'         # 401: it can't change anything
+```
+
+### Config
+**In the app (easiest):** Sources → **CrowdSec** → address and key, **Test**, **Save**. **Or** in `config.yaml`:
+```yaml
+collectors:
+  crowdsec:
+    - name: crowdsec
+      enabled: true
+      url: "http://10.0.0.5:8080"
+      api_key: ${RACKWARD_CROWDSEC_KEY}
+```
+
+### Notes
+- **Where it shows:** *Exposure*. An address of yours among them (a device, your network, your own internet address) is at the top, with the commands that let it in again and keep it in. Rackward only shows them.
+- **A message** when that happens, and one when it is over (`own_blocked`, `own_unblocked`): *Alerts → Choose notifications → Security → CrowdSec blocks one of your own devices*.
+- **Blocklists** (the community list, lists you subscribe to or import) hold tens of thousands of addresses: they are only counted, with health (`schedule.health`). Whether one of yours is on such a list isn't looked up.
+- **CrowdSec decides, a bouncer blocks.** Whether you have a bouncer in your firewall or proxy can't be read with this key; `cscli bouncers list` shows it. Rackward is on that list too, and blocks nothing.
+- The newest 200 blocks are kept. Which machine was attacked, and when, isn't in what a bouncer may read.
+
+---
+
 ## 12. Alerts
 
 Rackward sends a message when something breaks, and one when it's back. It sends **one message per
@@ -3012,7 +3065,7 @@ alerts:
 ```
 `match.kind` takes problems (`service_down guest_stopped device_down device_gone link_down
 health_degraded media_stage_down media_request_stuck`) and `health_warning` (needs a look, but works), which get a message by themselves when they are over,
-and one-off notices (`device_new ip_changed link_moved media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing restore_test_due version_changed config_changed warranty_ending port_up port_down port_speed port_flapping
+and one-off notices (`device_new ip_changed link_moved media_request_available ip_conflict ip_conflict_cleared own_blocked own_unblocked exposure_new exposure_gone backup_failed backup_missing restore_test_due version_changed config_changed warranty_ending port_up port_down port_speed port_flapping
 source_failing source_answers update_available security_issue`; also `wifi_roamed`, a device moving to another access point: phones do that all day,
 and `login_failures`, 5 failed logins or SSH attempts from one address within 10 minutes, at most once an hour per address, see §14a).
 Narrow a rule with `match.device: ["pve-*"]` (a guest matches its host's name too) or
@@ -3604,8 +3657,8 @@ you do, and a line goes away once the two agree. It says nothing about an addres
 record (whoever is there is fine: a failover address, a panel Rackward can't see), or about DHCP giving an address to
 the next device. There are no alerts about it.
 
-**A subnet's VLAN:** open the subnet and type it in when no source knows it, or to correct it, then *Assign*. What the sources report stays
-beside it, and *Remove assignment* goes back to that. Your router and switches aren't changed.
+**A subnet's VLAN:** open the subnet, pick one of the VLANs your sources report or choose *Another number…* and type it in, then *Assign*.
+A number that a source reports links the subnet to that VLAN, with its name. What the sources report for the subnet stays beside it, and *Remove assignment* goes back to that. Your router and switches aren't changed.
 
 **Virtual IPs:** an address that is meant to move between devices (keepalived, VRRP, a cluster) isn't a conflict. Press
 *It's a virtual IP* beside it under *IP conflicts*, or check *Virtual IP* in what you write down about it. From the next
@@ -3672,7 +3725,8 @@ nothing else claims (M18, decision 0033). Read every `schedule.health`.
 | Proxmox Backup Server | datastores, usage and when it reckons they will be full, the newest backup of every guest and host, verify / prune / sync / garbage-collection jobs, failed backups | a `pbs` source, below |
 | NAS datasets | TrueNAS: replication, cloud sync and rsync tasks, snapshot tasks | nothing more (§6) |
 | Synology Hyper Backup | its tasks | nothing more (§6b) |
-| Duplicati, Kopia, Backrest, UrBackup | every job, folder, plan or computer with its last runs | a source each, below |
+| Duplicati, Kopia, Backrest, UrBackup, Zerobyte | every job, folder, plan or computer with its last runs | a source each, below |
+| Healthchecks | every job that calls it | a source per project, below |
 | Your own script, whatever it uses | a link it calls when it finishes | *Add a script* on the Backups page, below |
 | restic, Borg | a status file the script writes | a `backup_status` source, below |
 
@@ -3738,7 +3792,7 @@ Read (GET only): `/version`, `/admin/datastore`, `/status/datastore-usage`, each
 `groups` and `snapshots` (only each group's newest is kept), `/admin/verify|prune|sync|gc` (sync jobs that pull and that push), and
 `/nodes/localhost/tasks?typefilter=backup` (a backup that failed after a group's last good one).
 
-### Duplicati, Kopia, Backrest, UrBackup
+### Duplicati, Kopia, Backrest, UrBackup, Zerobyte, Healthchecks
 
 Each is a source with its address and login (Sources → Add). They are read every `schedule.health`, and what each lists
 (a job, a folder, a plan, a computer) is judged like a guest: *Too old* after `backup_max_age`, *Failed*, *Not yet*.
@@ -3750,9 +3804,11 @@ One you gave up on purpose: *Ignore* it.
 | Kopia server | the `--server-username` and `--server-password` it was started with | `GET /` (its web page, for the token it wants) and `GET /api/v1/sources` |
 | Backrest 1.6 or newer | one of its users, if it asks for a login | `POST /v1.Backrest/GetSummaryDashboard` with an empty body: it only reads |
 | UrBackup server | a user whose only right is *status* | `POST /x?a=salt`, `login`, `status` |
+| Zerobyte 0.40 or newer | an API key of the account that made the backups (*Settings → API keys*); other accounts don't see them | `GET /api/v1/backups`, a backup's `/mirrors`, and a repository's `/snapshots` after a run that wasn't good |
+| Healthchecks 2.10 or newer, or healthchecks.io | the project's **read-only** key (*Settings → API Access*) | `GET /api/v3/checks/`, and `/flips/` of a check that is down |
 
-Only UrBackup has a login that can do no more than look. With the others Rackward's HTTP client refuses every call that isn't in
-the table. Duplicati's answer holds each destination's login and each job's settings: neither is kept.
+Only UrBackup and Healthchecks have a login that can do no more than look. With the others Rackward's HTTP client refuses every call that isn't in
+the table. Duplicati's answer holds each destination's login and each job's settings: neither is kept, nor is what Zerobyte says of its volumes and repositories.
 ```yaml
 collectors:
   duplicati:
@@ -3771,9 +3827,19 @@ collectors:
     - {name: backrest, enabled: true, url: "http://10.0.0.21:9898", username: rackward, password: "${RACKWARD_BACKREST_PASSWORD}"}
   urbackup:
     - {name: urbackup, enabled: true, url: "http://10.0.0.21:55414", username: rackward, password: "${RACKWARD_URBACKUP_PASSWORD}"}
+  zerobyte:
+    - {name: zerobyte, enabled: true, url: "http://10.0.0.21:4096", api_key: "${RACKWARD_ZEROBYTE_API_KEY}"}
+  healthchecks:
+    - {name: healthchecks, enabled: true, url: "https://healthchecks.io", api_key: "${RACKWARD_HEALTHCHECKS_API_KEY}", tag: backup}
 ```
 What they don't say: Kopia keeps nothing of a run that failed altogether (you are told when the last snapshot gets too old), and
 Backrest's summary has no reason for a failure.
+
+- **Zerobyte** sends copies on to other repositories (*mirrors*): each is listed on its own, as `documents → offsite`, because it can
+  fail while the backup itself is fine.
+- **Healthchecks** watches more than backups: with `tag`, only the checks that have it are read. A check that is down is *Failed*, with
+  the reason: the job said so, or it didn't call in time. Healthchecks itself never tells you about a check that was not called even
+  once; here it turns to *No backup* after `backup_max_age`. Paused checks don't count.
 
 ### Your own scripts: a check-in link
 
@@ -3845,7 +3911,7 @@ the marks of Helm, Argo CD, Flux and k3s on a workload, and the tag `community-s
 |---|---|---|
 | Proxmox VE | pending package updates, Proxmox VE's newer version (`pve-manager`) — §2 | health (`schedule.health`) |
 | TrueNAS | the NAS's own last update check (`update.status`) and, for each app, the version it offers — §6 | health |
-| UniFi | each device's firmware the controller offers (`upgradable`) — §3 | every cycle |
+| UniFi | each device's firmware the controller offers (`upgradable`), and the console's applications with the version it offers (`/api/system`): Network, and Protect, Access and Talk when the account may view them — §3 | every cycle |
 | RouterOS | `/system/package/update` (the result of the last *Check for updates*; Rackward never starts one) and RouterBOOT's `upgrade-firmware` — §4 | every cycle |
 | Media apps, DNS servers, containers | the version they report (their image and digest for containers) | every round |
 | Web apps in containers, VMs and other machines | the version the app itself says, see below | every hour |

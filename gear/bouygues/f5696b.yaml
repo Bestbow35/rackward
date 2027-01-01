@@ -1,0 +1,19 @@
+brand: Bouygues Telecom
+model: F5696b
+name: Bbox Wi-Fi 7 XT
+category: network
+kind: router
+match: [Bbox Wi-Fi 7 XT, Bbox WiFi 7 XT, F@st 5696b]
+look: graphite desk center
+u: 0
+mm: [191, 95, 215]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: dc, label: ALIM}
+    - {type: rj45, speed: 1G, count: 2, names: "LAN{n}"}
+    - {type: rj45, speed: 10G, titles: [10G LAN/WAN], names: LAN3}
+    - {type: usb-a, speed: 480M}
+source: https://www.frandroid.com/test/2493996_test-bbox-wi-fi-7-la-nouvelle-reine-des-box-internet-qui-detrone-la-freebox-ultra
+seen: photo

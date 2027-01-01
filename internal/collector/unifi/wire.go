@@ -316,6 +316,10 @@ func WireType(file string) any {
 		return &PortForwards{}
 	case FileSettings:
 		return &Settings{}
+	case FileSystem:
+		return &System{}
+	case FileInfo:
+		return &Info{}
 	}
 	return nil
 }

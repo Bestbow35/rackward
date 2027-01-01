@@ -3,6 +3,8 @@
 // OPNsense config.xml, OpenWrt UCI, Proxmox guest configs), every version
 // kept, side-by-side diffs, and any version to download. Secrets are masked
 // before anything is stored.
+import { language, tr, tn } from "./i18n";
+import { rich } from "./rich";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   api,
@@ -23,7 +25,7 @@ import { useStream } from "./useStream";
 export function when(iso: string): string {
   const d = new Date(iso);
   return Number.isFinite(d.getTime())
-    ? d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    ? d.toLocaleString(language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
     : "";
 }
 
@@ -47,7 +49,7 @@ export function lineStat(added: number, removed: number) {
     <span className="cf-stat">
       {added > 0 && <span className="cf-add">+{added}</span>}
       {removed > 0 && <span className="cf-rm">−{removed}</span>}
-      {added === 0 && removed === 0 && <span className="muted">first</span>}
+      {added === 0 && removed === 0 && <span className="muted">{tr("first")}</span>}
     </span>
   );
 }
@@ -66,7 +68,7 @@ export function ConfigsPage({ onLoggedOut, cfgKey, to, from }: { onLoggedOut: ()
     api
       .configs()
       .then((r) => (setRep(r), setErr("")))
-      .catch((x) => fail(x, "Could not load the configs."));
+      .catch((x) => fail(x, tr("Could not load the configs.")));
   }, [fail]);
   useEffect(load, [load]);
   const stream = useStream({ onEvents: load, onCycle: load, onError: () => undefined });
@@ -96,12 +98,12 @@ function ConfigList({ rep }: { rep: ConfigsReport | null }) {
   return (
     <>
       <PageHeader
-        title="Configs"
+        title={tr("Configs")}
         sub={
           rep && rep.configs.length > 0 && (
             <>
-              {rep.configs.length} config{rep.configs.length === 1 ? "" : "s"} from {devices} device{devices === 1 ? "" : "s"}
-              {last && <> · last change {timeAgo(last)}</>}
+              {tr("{configs} from {devices}", { configs: tn(rep.configs.length, "{n} config", "{n} configs"), devices: tn(devices, "{n} device", "{n} devices") })}
+              {last && <> · {tr("last change {when}", { when: timeAgo(last) })}</>}
             </>
           )
         }
@@ -109,18 +111,16 @@ function ConfigList({ rep }: { rep: ConfigsReport | null }) {
 
       {rep && rep.configs.length === 0 && (
         <section className="card">
-          <h3>No configs read yet</h3>
+          <h3>{tr("No configs read yet")}</h3>
           <p className="muted">
-            Configs come from your sources, read with the access they already have: SwitchOS backups, RouterOS, UniFi device and site
-            settings, OPNsense's config.xml, OpenWrt's UCI files and Proxmox guest configs. Add one on the{" "}
-            <a href={href({ page: "sources" })}>Sources</a> page; its config shows here after the next cycle.
+            {rich("Configs come from your sources, read with the access they already have: SwitchOS backups, RouterOS, UniFi device and site settings, OPNsense's config.xml, OpenWrt's UCI files and Proxmox guest configs. Add one on the {link} page; its config shows here after the next cycle.", { link: <a href={href({ page: "sources" })}>{tr("Sources")}</a> })}
           </p>
         </section>
       )}
 
       {rep && rep.recent.length > 0 && (
         <section className="card ip-card">
-          <h3>Latest changes</h3>
+          <h3>{tr("Latest changes")}</h3>
           <table className="tbl">
             <tbody>
               {rep.recent.slice(0, 12).map((e) => {
@@ -141,15 +141,15 @@ function ConfigList({ rep }: { rep: ConfigsReport | null }) {
 
       {rep && rep.configs.length > 0 && (
         <section className="card ip-card">
-          <h3>Every config</h3>
+          <h3>{tr("Every config")}</h3>
           <table className="tbl ex-tbl">
             <thead>
               <tr>
-                <th>Device</th>
-                <th>Config</th>
-                <th>Versions</th>
-                <th>This version since</th>
-                <th>Size</th>
+                <th>{tr("Device")}</th>
+                <th>{tr("Config")}</th>
+                <th>{tr("Versions")}</th>
+                <th>{tr("This version since")}</th>
+                <th>{tr("Size")}</th>
                 <th></th>
               </tr>
             </thead>
@@ -161,7 +161,7 @@ function ConfigList({ rep }: { rep: ConfigsReport | null }) {
                   </td>
                   <td>
                     <a href={href({ page: "configs", key: c.key })}>{c.name}</a>
-                    {c.masked > 0 && <span className="muted small"> · {c.masked} secret{c.masked === 1 ? "" : "s"} masked</span>}
+                    {c.masked > 0 && <span className="muted small"> · {tn(c.masked, "{n} secret masked", "{n} secrets masked")}</span>}
                   </td>
                   <td>{c.versions}</td>
                   <td className="muted small" title={when(c.since)}>
@@ -170,7 +170,7 @@ function ConfigList({ rep }: { rep: ConfigsReport | null }) {
                   <td className="muted small">{bytes(c.size)}</td>
                   <td className="nowrap">
                     <a className="small" href={configTextURL(c.key, undefined, true)} download>
-                      Download
+                      {tr("Download")}
                     </a>
                   </td>
                 </tr>
@@ -206,7 +206,7 @@ function ConfigView({
     api
       .configVersions(cfgKey)
       .then((r) => (setInfo(r.config), setVersions(r.versions), setMissing(false)))
-      .catch((x) => (x instanceof HttpError && x.status === 404 ? setMissing(true) : fail(x, "Could not load the config.")));
+      .catch((x) => (x instanceof HttpError && x.status === 404 ? setMissing(true) : fail(x, tr("Could not load the config."))));
   }, [cfgKey, fail, refresh]);
 
   const target = to || info?.hash;
@@ -215,15 +215,15 @@ function ConfigView({
     api
       .configDiff(cfgKey, target, from, whole ? "all" : 3)
       .then(setDiff)
-      .catch((x) => fail(x, "Could not load the diff."));
+      .catch((x) => fail(x, tr("Could not load the diff.")));
   }, [cfgKey, target, from, whole, fail]);
 
   if (missing)
     return (
       <section className="card">
-        <h3>No such config</h3>
+        <h3>{tr("No such config")}</h3>
         <p className="muted">
-          It may belong to a device that was removed. <a href={href({ page: "configs" })}>All configs</a>
+          {rich("It may belong to a device that was removed. {link}", { link: <a href={href({ page: "configs" })}>{tr("All configs")}</a> })}
         </p>
       </section>
     );
@@ -243,7 +243,7 @@ function ConfigView({
       <header className="dev-head">
         <div className="dev-head-text">
           <div className="small">
-            <a href={href({ page: "configs" })}>Configs</a>
+            <a href={href({ page: "configs" })}>{tr("Configs")}</a>
           </div>
           <h1>
             {info.device_id ? (
@@ -254,39 +254,39 @@ function ConfigView({
             · {info.name}
           </h1>
           <div className="muted dev-head-sub">
-            {info.versions} version{info.versions === 1 ? "" : "s"} · read {timeAgo(info.checked)}
+            {tn(info.versions, "{n} version · read {when}", "{n} versions · read {when}", { when: timeAgo(info.checked) })}
             {info.masked > 0 && (
               <>
                 {" "}
-                · {info.masked} secret{info.masked === 1 ? "" : "s"} masked
+                · {tn(info.masked, "{n} secret masked", "{n} secrets masked")}
               </>
             )}
           </div>
         </div>
         <div className="dev-head-actions">
           <a className="button" href={configTextURL(cfgKey, target, true)} download>
-            Download this version
+            {tr("Download this version")}
           </a>
         </div>
       </header>
 
       <div className="cf-layout">
         <section className="card cf-versions">
-          <h3>Versions</h3>
+          <h3>{tr("Versions")}</h3>
           <ul className="plain">
             {versions.map((v, i) => (
               <li key={v.id}>
                 <button className={`cf-version ${v.hash === target ? "cf-version-on" : ""}`} onClick={() => pick(v)} aria-current={v.hash === target ? "true" : undefined}>
                   <span>{when(v.at)}</span>
                   <span className="small">
-                    {i === versions.length - 1 ? <span className="muted">first read</span> : lineStat(v.added, v.removed)}
-                    {i === 0 && <span className="muted"> · current</span>}
+                    {i === versions.length - 1 ? <span className="muted">{tr("first read")}</span> : lineStat(v.added, v.removed)}
+                    {i === 0 && <span className="muted"> {tr("· current")}</span>}
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-          {versions.length >= 500 && <p className="muted small">The 500 newest versions are kept.</p>}
+          {versions.length >= 500 && <p className="muted small">{tr("The 500 newest versions are kept.")}</p>}
         </section>
 
         <section className="card cf-diff-card">
@@ -294,25 +294,25 @@ function ConfigView({
             <div>
               <h3>
                 {diff && diff.from
-                  ? `Changes since ${fromVersion ? when(fromVersion.at) : "the version compared"}`
+                  ? tr("Changes since {value}", { value: fromVersion ? when(fromVersion.at) : tr("the version compared") })
                   : selected && idx === versions.length - 1
-                    ? "First version read"
-                    : "Whole file"}
+                    ? tr("First version read")
+                    : tr("Whole file")}
               </h3>
               {diff && (diff.added > 0 || diff.removed > 0) && diff.from && (
                 <div className="small">
                   {lineStat(diff.added, diff.removed)}
-                  {diff.sections.length > 0 && <span className="muted"> in {diff.sections.slice(0, 8).join(", ")}</span>}
-                  {diff.sections.length > 8 && <span className="muted"> and {diff.sections.length - 8} more</span>}
+                  {diff.sections.length > 0 && <span className="muted"> {tr("in {value}", { value: diff.sections.slice(0, 8).join(", ") })}</span>}
+                  {diff.sections.length > 8 && <span className="muted"> {tr("and {sections} more", { sections: diff.sections.length - 8 })}</span>}
                 </div>
               )}
             </div>
             <div className="cf-diff-tools">
               {versions.length > 1 && (
                 <label className="small">
-                  Compare with{" "}
+                  {tr("Compare with")}
                   <select value={diff?.from ?? ""} onChange={(e) => compareWith(e.target.value)}>
-                    <option value="">nothing (show the file)</option>
+                    <option value="">{tr("nothing (show the file)")}</option>
                     {versions
                       .filter((v) => v.hash !== target)
                       .map((v) => (
@@ -324,12 +324,12 @@ function ConfigView({
                 </label>
               )}
               {diff?.from && (
-                <span className="seg" role="group" aria-label="Show">
+                <span className="seg" role="group" aria-label={tr("Show")}>
                   <button aria-pressed={!whole} onClick={() => setWhole(false)}>
-                    Changes
+                    {tr("Changes")}
                   </button>
                   <button aria-pressed={whole} onClick={() => setWhole(true)}>
-                    Whole file
+                    {tr("Whole file")}
                   </button>
                 </span>
               )}
@@ -338,9 +338,7 @@ function ConfigView({
           {diff && <DiffTable diff={diff} onExpand={() => setWhole(true)} />}
           {info.masked > 0 && (
             <p className="muted small">
-              Secrets are masked before anything is stored: <span className="mono">[masked 3fa1]</span>. The four characters change when the
-              secret does, so a new password shows as a changed line without being readable. Downloads are masked too: put the secrets back
-              before restoring one.
+              {rich("Secrets are masked before anything is stored: {label}. The four characters change when the secret does, so a new password shows as a changed line without being readable. Downloads are masked too: put the secrets back before restoring one.", { label: <span className="mono">[masked 3fa1]</span> })}
             </p>
           )}
         </section>
@@ -351,7 +349,7 @@ function ConfigView({
 
 function DiffTable({ diff, onExpand }: { diff: ConfigDiff; onExpand: () => void }) {
   const single = !diff.from;
-  if (diff.from && diff.added === 0 && diff.removed === 0) return <p className="muted">The two versions are the same.</p>;
+  if (diff.from && diff.added === 0 && diff.removed === 0) return <p className="muted">{tr("The two versions are the same.")}</p>;
   return (
     <div className="cf-scroll">
       <table className={`cf-diff ${single ? "cf-single" : ""}`}>
@@ -392,7 +390,7 @@ function PairRow({ r, onExpand }: { r: DiffRow; onExpand: () => void }) {
       <tr className="cf-skip">
         <td colSpan={4}>
           <button className="linklike small" onClick={onExpand}>
-            ⋯ {r.skip} unchanged line{r.skip === 1 ? "" : "s"}
+            ⋯ {tn(r.skip ?? 0, "{n} unchanged line", "{n} unchanged lines")}
           </button>
         </td>
       </tr>

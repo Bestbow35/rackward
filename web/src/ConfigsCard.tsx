@@ -1,5 +1,6 @@
 // A device's configs (M20, decision 0035): each config Rackward keeps for
 // it, when it last changed, and a link to the diff.
+import { tr, tn } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, configTextURL, type ConfigsReport } from "./api";
 import { changeHref, when } from "./ConfigsPage";
@@ -23,7 +24,7 @@ function Configs({ deviceId, refresh }: { deviceId: string; refresh?: string }) 
   if (!rep || rep.configs.length === 0) return null;
   return (
     <section className="card dv-configs">
-      <h3>Config</h3>
+      <h3>{tr("Config")}</h3>
       <table className="tbl">
         <tbody>
           {rep.configs.map((c) => (
@@ -32,14 +33,14 @@ function Configs({ deviceId, refresh }: { deviceId: string; refresh?: string }) 
                 <a href={href({ page: "configs", key: c.key })}>{c.name}</a>
               </td>
               <td className="muted small">
-                {c.versions} version{c.versions === 1 ? "" : "s"}
+                {tn(c.versions, "{n} version", "{n} versions")}
               </td>
               <td className="muted small" title={when(c.since)}>
-                {c.versions > 1 ? `changed ${timeAgo(c.since)}` : `read since ${timeAgo(c.since)}`}
+                {c.versions > 1 ? tr("changed {timeAgo}", { timeAgo: timeAgo(c.since) }) : tr("read since {timeAgo}", { timeAgo: timeAgo(c.since) })}
               </td>
               <td className="nowrap">
                 <a className="small" href={configTextURL(c.key, undefined, true)} download>
-                  Download
+                  {tr("Download")}
                 </a>
               </td>
             </tr>
@@ -48,7 +49,7 @@ function Configs({ deviceId, refresh }: { deviceId: string; refresh?: string }) 
       </table>
       {rep.recent.length > 0 && (
         <>
-          <h4>Changes</h4>
+          <h4>{tr("Changes")}</h4>
           <ul className="plain">
             {rep.recent.slice(0, 8).map((e) => {
               const h = changeHref(e);

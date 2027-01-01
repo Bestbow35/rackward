@@ -2,6 +2,8 @@
 // dependencies, power feeds, configs and backups Rackward knows, plus the
 // notes, runbooks and credentials locations typed in. Exported as Markdown or
 // PDF (or printed) to keep somewhere that doesn't depend on the lab.
+import { language, t, tn } from "./i18n";
+import { rich } from "./rich";
 import { useCallback, useEffect, useState } from "react";
 import { api, HttpError, type DRDoc, type DRGap } from "./api";
 import { Icon } from "./Icons";
@@ -10,9 +12,9 @@ import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 
 const gapText: Record<DRGap["kind"], string> = {
-  credentials: "No credentials location",
-  runbook: "No runbook",
-  backup: "No recent backup",
+  credentials: t("No credentials location"),
+  runbook: t("No runbook"),
+  backup: t("No recent backup"),
 };
 
 export function RecoveryPage({ onLoggedOut }: { onLoggedOut: () => void }) {
@@ -24,7 +26,7 @@ export function RecoveryPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       .then((d) => (setDoc(d), setErr("")))
       .catch((x: unknown) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not build the plan.");
+        else setErr(x instanceof HttpError ? x.message : t("Could not build the plan."));
       });
   }, [onLoggedOut]);
   useEffect(load, [load]);
@@ -36,16 +38,22 @@ export function RecoveryPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       <PageBar current="recovery" />
       <main className="page-body">
         <PageHeader
-          title="Recovery plan"
+          title={t("Recovery plan")}
           sub={
             doc
-              ? `${doc.devices} devices, ${doc.guests} guests, ${doc.services} services · ${doc.documented} of ${doc.devices} devices documented · built ${new Date(doc.generated_at).toLocaleString()}`
-              : "Boot order, credentials locations, runbooks and backups for when the lab is down."
+              ? t("{devices}, {guests}, {services} · {documented} · built {when}", {
+                  devices: tn(doc.devices, "{n} device", "{n} devices"),
+                  guests: tn(doc.guests, "{n} guest", "{n} guests"),
+                  services: tn(doc.services, "{n} service", "{n} services"),
+                  documented: tn(doc.devices, "{done} of {n} device documented", "{done} of {n} devices documented", { done: doc.documented }),
+                  when: new Date(doc.generated_at).toLocaleString(language),
+                })
+              : t("Boot order, credentials locations, runbooks and backups for when the lab is down.")
           }
           className="no-print"
         >
           <button onClick={load}>
-            <Icon name="refresh" size={16} /> Rebuild
+            <Icon name="refresh" size={16} /> {t("Rebuild")}
           </button>
           <a className="button" href="/api/dr.md" download>
             <Icon name="download" size={16} /> Markdown
@@ -53,22 +61,23 @@ export function RecoveryPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           <a className="button primary" href="/api/dr.pdf" download>
             <Icon name="download" size={16} /> PDF
           </a>
-          <button onClick={() => window.print()}>Print</button>
+          <button onClick={() => window.print()}>{t("Print")}</button>
         </PageHeader>
         {err && <p className="error">{err}</p>}
         <div className="callout no-print">
           <Icon name="lifebuoy" />
           <div>
             <p>
-              Rackward may run on the lab it documents. <strong>Export this plan and keep a copy elsewhere</strong>: printed, on a laptop, in your
-              password manager. Without the web UI, <code>rackward dr -pdf -o plan.pdf</code> writes it from the database.
+              {rich("Rackward may run on the lab it documents. {export}: printed, on a laptop, in your password manager. Without the web UI, {command} writes it from the database.", {
+                export: <strong>{t("Export this plan and keep a copy elsewhere")}</strong>, command: <code>rackward dr -pdf -o plan.pdf</code>,
+              })}
             </p>
-            <p className="small muted">It never holds a password: credentials are listed by where they're kept.</p>
+            <p className="small muted">{t("It never holds a password: credentials are listed by where they're kept.")}</p>
           </div>
         </div>
         {gaps.length > 0 && (
           <section className="card no-print dr-gaps">
-            <h3>What's missing</h3>
+            <h3>{t("What's missing")}</h3>
             {(["credentials", "runbook", "backup"] as const).map((k) =>
               byKind(k).length > 0 ? (
                 <p key={k} className="small">
@@ -85,12 +94,14 @@ export function RecoveryPage({ onLoggedOut }: { onLoggedOut: () => void }) {
               ) : null,
             )}
             <p className="small muted">
-              Add credentials locations and runbooks on each device's page (<em>Notes &amp; runbooks</em>), or{" "}
-              <a href={href({ page: "notes", subject: "" })}>write a runbook for the whole lab</a>.
+              {rich("Add credentials locations and runbooks on each device's page ({notes}), or {write}.", {
+                notes: <em>{t("Notes & runbooks")}</em>,
+                write: <a href={href({ page: "notes", subject: "" })}>{t("write a runbook for the whole lab")}</a>,
+              })}
             </p>
           </section>
         )}
-        {!doc && !err && <p className="muted">Building…</p>}
+        {!doc && !err && <p className="muted">{t("Building…")}</p>}
         {doc && (
           <article className="card dr-doc">
             <Markdown text={doc.markdown} />

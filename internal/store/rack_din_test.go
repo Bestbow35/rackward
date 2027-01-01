@@ -60,12 +60,12 @@ func TestDINRails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	psu, err := s.AddRackItem(ctx, RackItem{Kind: "other", Label: "24 V supply", ShelfID: high.ID, Slot: 0, Height: 1})
+	psu, err := s.AddRackItem(ctx, RackItem{Kind: "other", Label: "24 V supply", Orientation: "vertical", ShelfID: high.ID, Slot: 0, Height: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	r = get(wall)
-	if n := len(r.Items); n != 4 || r.Items[2].ID != psu || r.Items[3].ID != sw || r.Items[3].Slot != 1 {
+	if n := len(r.Items); n != 4 || r.Items[2].ID != psu || r.Items[2].Orientation != "" || r.Items[3].ID != sw || r.Items[3].Slot != 1 {
 		t.Errorf("on the rail %+v", r.Items)
 	}
 	if got := r.Where(r.Items[3]) + ", " + r.Spot(r.Items[3]); got != "rail 2, rail 2" {

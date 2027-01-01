@@ -5,6 +5,7 @@
 //
 // ref (per AP radio) and n (per band, fitted from placed clients) come from
 // the server; this file only evaluates the field and paints it.
+import { t } from "./i18n";
 import type { Band, Floor, FloorCoverage, FloorsReport, Wall } from "./api";
 
 /** Whether segments p1p2 and p3p4 cross (touching ends don't count). */
@@ -103,4 +104,4 @@ export function paint(f: Field, levels: FloorsReport["levels"], colors: [number,
   return c.toDataURL("image/png");
 }
 
-export const bandName: Record<Band, string> = { "2.4": "2.4 GHz", "5": "5 GHz", "6": "6 GHz" };
+export const bandName: Record<Band, string> = { "2.4": t("2.4 GHz"), "5": "5 GHz", "6": "6 GHz" };

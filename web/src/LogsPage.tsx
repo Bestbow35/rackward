@@ -3,6 +3,8 @@
 // services, health, tasks, changes and security events — with a timeline,
 // filters kept in the URL, a detail panel, export, and the "send logs here"
 // guide for the syslog listener. New entries arrive over SSE.
+import { language, tr, tn } from "./i18n";
+import { rich } from "./rich";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   api,
@@ -28,45 +30,45 @@ import { useStream } from "./useStream";
 import { forAdmins } from "./role";
 
 export const categoryLabel: Record<LogCategory, string> = {
-  login: "Sign-ins",
-  access: "SSH & shell",
-  port: "Ports",
-  network: "Network",
-  device: "Devices",
-  client: "Clients",
-  service: "Services",
-  health: "Health",
-  task: "Tasks",
-  config: "Changes",
-  security: "Security",
-  system: "System",
+  login: tr("Sign-ins"),
+  access: tr("SSH & shell"),
+  port: tr("Ports"),
+  network: tr("Network"),
+  device: tr("Devices"),
+  client: tr("Clients"),
+  service: tr("Services"),
+  health: tr("Health"),
+  task: tr("Tasks"),
+  config: tr("Changes"),
+  security: tr("Security"),
+  system: tr("System"),
 };
 const categoryHelp: Record<LogCategory, string> = {
-  login: "Sign-ins and sign-outs to Rackward and to your sources' web UIs and APIs, failed ones too",
-  access: "SSH logins, web shells and consoles, sudo and su, VPN sessions",
-  port: "Ports going up or down, changing speed or flapping; cables moved",
-  network: "Internet / WAN, STP, DHCP and other network-wide events",
-  device: "Devices and guests appearing, disappearing, going down, starting and stopping",
-  client: "Clients joining, leaving and roaming",
-  service: "Service checks and media apps going down and up",
-  health: "Disks, pools, storage and backups",
-  task: "Jobs a source ran: backups, VM start/stop, migrations, scans",
-  config: "Settings changed, in Rackward or on a source",
-  security: "Firewall blocks and refused actions",
-  system: "Everything else a host logs; sources failing",
+  login: tr("Sign-ins and sign-outs to Rackward and to your sources' web UIs and APIs, failed ones too"),
+  access: tr("SSH logins, web shells and consoles, sudo and su, VPN sessions"),
+  port: tr("Ports going up or down, changing speed or flapping; cables moved"),
+  network: tr("Internet / WAN, STP, DHCP and other network-wide events"),
+  device: tr("Devices and guests appearing, disappearing, going down, starting and stopping"),
+  client: tr("Clients joining, leaving and roaming"),
+  service: tr("Service checks and media apps going down and up"),
+  health: tr("Disks, pools, storage and backups"),
+  task: tr("Jobs a source ran: backups, VM start/stop, migrations, scans"),
+  config: tr("Settings changed, in Rackward or on a source"),
+  security: tr("Firewall blocks and refused actions"),
+  system: tr("Everything else a host logs; sources failing"),
 };
 const categories = Object.keys(categoryLabel) as LogCategory[];
 
 const sevLabel: Record<Severity, string> = {
-  debug: "Debug",
-  info: "Info",
-  notice: "Notice",
-  warning: "Warning",
-  error: "Error",
-  critical: "Critical",
+  debug: tr("Debug"),
+  info: tr("Info"),
+  notice: tr("Notice"),
+  warning: tr("Warning"),
+  error: tr("Error"),
+  critical: tr("Critical"),
 };
 const ranges = ["1h", "24h", "7d", "30d"] as const;
-const rangeLabel: Record<string, string> = { "15m": "15 min", "1h": "1 hour", "6h": "6 hours", "24h": "24 hours", "7d": "7 days", "30d": "30 days", "90d": "90 days" };
+const rangeLabel: Record<string, string> = { "15m": "15 min", "1h": tr("1 hour"), "6h": tr("6 hours"), "24h": tr("24 hours"), "7d": tr("7 days"), "30d": tr("30 days"), "90d": tr("90 days") };
 
 const originLabel = (o: string) => (o === "rackward" ? "Rackward" : o === "syslog" ? "Syslog" : o.charAt(0).toUpperCase() + o.slice(1));
 
@@ -110,7 +112,7 @@ export function SevDot({ s }: { s: Severity }) {
 }
 
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return new Date(iso).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 function dayLabel(d: Date): string {
@@ -118,10 +120,10 @@ function dayLabel(d: Date): string {
   const y = new Date();
   y.setDate(today.getDate() - 1);
   const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-  const date = d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
-  if (same(d, today)) return `Today · ${date}`;
-  if (same(d, y)) return `Yesterday · ${date}`;
-  return d.toLocaleDateString([], { weekday: "long", year: "numeric", month: "short", day: "numeric" });
+  const date = d.toLocaleDateString(language, { weekday: "long", month: "short", day: "numeric" });
+  if (same(d, today)) return tr("Today · {date}", { date });
+  if (same(d, y)) return tr("Yesterday · {date}", { date });
+  return d.toLocaleDateString(language, { weekday: "long", year: "numeric", month: "short", day: "numeric" });
 }
 
 function who(e: LogEntryDTO): ReactNode {
@@ -131,7 +133,7 @@ function who(e: LogEntryDTO): ReactNode {
       {e.actor && <span className="lg-actor">{e.actor}</span>}
       {e.remote && (
         <span className="muted">
-          {e.actor ? " from " : ""}
+          {e.actor ? tr(" from ") : ""}
           <span className="mono">{e.remote}</span>
         </span>
       )}
@@ -177,10 +179,10 @@ function Timeline({ sum, onPick }: { sum: LogSummary; onPick: (from: string, to:
   const fmt = (t: string) => {
     const d = new Date(t);
     return span >= 86400000
-      ? d.toLocaleDateString([], { month: "short", day: "numeric" })
+      ? d.toLocaleDateString(language, { month: "short", day: "numeric" })
       : span >= 3600000
-        ? d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
-        : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        ? d.toLocaleString(language, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+        : d.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
   };
   const ticks = [0, Math.floor(b.length / 2), b.length - 1];
   const h = hover !== null ? b[hover] : null;
@@ -188,18 +190,18 @@ function Timeline({ sum, onPick }: { sum: LogSummary; onPick: (from: string, to:
     <div className="lg-timeline">
       <div className="lg-legend" aria-hidden="true">
         <span>
-          <i className="sw sw-info" /> Info
+          <i className="sw sw-info" /> {tr("Info")}
         </span>
         <span>
-          <i className="sw sw-warning" /> Warnings
+          <i className="sw sw-warning" /> {tr("Warnings")}
         </span>
         <span>
-          <i className="sw sw-error" /> Errors
+          <i className="sw sw-error" /> {tr("Errors")}
         </span>
-        <span className="muted small">Click a bar to zoom in</span>
+        <span className="muted small">{tr("Click a bar to zoom in")}</span>
       </div>
       <div className="lg-plot" onMouseLeave={() => setHover(null)}>
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Entries over time, ${sum.total} in all`}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={tr("Entries over time, {total} in all", { total: sum.total })}>
           <line x1="0" x2={W} y1={H - 0.5} y2={H - 0.5} className="lg-axis" />
           {b.map((x, i) => {
             const segs: { k: "error" | "warning" | "info"; n: number }[] = [
@@ -247,13 +249,13 @@ function Timeline({ sum, onPick }: { sum: LogSummary; onPick: (from: string, to:
           <div className="lg-tip" style={{ left: `${Math.min(88, Math.max(12, ((hover + 0.5) / b.length) * 100))}%` }} role="status">
             <strong>{fmt(h.t)}</strong>
             <div>
-              <i className="sw sw-error" /> {h.error} errors
+              <i className="sw sw-error" /> {tn(h.error, "{n} error", "{n} errors")}
             </div>
             <div>
-              <i className="sw sw-warning" /> {h.warning} warnings
+              <i className="sw sw-warning" /> {tn(h.warning, "{n} warning", "{n} warnings")}
             </div>
             <div>
-              <i className="sw sw-info" /> {h.info} info
+              <i className="sw sw-info" /> {tr("{info} info", { info: h.info })}
             </div>
           </div>
         )}
@@ -300,72 +302,71 @@ function Detail({ e, repeats, onClose, onFilter }: {
     });
   };
   return (
-    <aside className="lg-detail card" aria-label="Log entry">
-      <button className="close" onClick={onClose} aria-label="Close">
+    <aside className="lg-detail card" aria-label={tr("Log entry")}>
+      <button className="close" onClick={onClose} aria-label={tr("Close")}>
         ×
       </button>
       <div className="lg-detail-head">
         <SevDot s={e.severity} />
         <span className="muted small">
           {categoryLabel[e.category]} · {sevLabel[e.severity]}
-          {e.outcome === "failure" && <span className="badge badge-bad">failed</span>}
+          {e.outcome === "failure" && <span className="badge badge-bad">{tr("failed")}</span>}
         </span>
       </div>
       <h3>{e.message}</h3>
       <dl className="lg-fields">
-        <Field k="When">
-          {new Date(e.ts).toLocaleString()} <span className="muted">({timeAgo(e.ts)})</span>
+        <Field k={tr("When")}>
+          {new Date(e.ts).toLocaleString(language)} <span className="muted">({timeAgo(e.ts)})</span>
           <div className="muted small mono">{e.ts}</div>
         </Field>
         {(e.device_id || e.host) && (
-          <Field k="Device">
+          <Field k={tr("Device")}>
             {e.device_id ? <a href={href({ page: "device", id: e.device_id })}>{e.device_name || e.device_id}</a> : e.host}
-            {e.device_id && e.host && e.host !== e.device_name && <span className="muted"> (logged as {e.host})</span>}
+            {e.device_id && e.host && e.host !== e.device_name && <span className="muted"> {tr("(logged as {host})", { host: e.host })}</span>}
             {e.host_ip && <div className="muted small mono">{e.host_ip}</div>}
           </Field>
         )}
-        {e.actor && <Field k="Who">{e.actor}</Field>}
+        {e.actor && <Field k={tr("Who")}>{e.actor}</Field>}
         {e.remote && (
-          <Field k="From">
+          <Field k={tr("From")}>
             <span className="mono">{e.remote}</span>
           </Field>
         )}
         {e.subject && (
-          <Field k="About">
+          <Field k={tr("About")}>
             <span className="mono">{e.subject}</span>
           </Field>
         )}
-        {e.app && <Field k="Program">{e.app}</Field>}
+        {e.app && <Field k={tr("Program")}>{e.app}</Field>}
         {e.action && (
-          <Field k="Action">
+          <Field k={tr("Action")}>
             <span className="mono">{e.action}</span>
           </Field>
         )}
-        <Field k="Recorded by">
+        <Field k={tr("Recorded by")}>
           {originLabel(e.origin)}
           {e.source && <span className="muted"> · {e.source}</span>}
         </Field>
       </dl>
       {repeats.length > 0 && (
         <p className="muted small">
-          The same thing happened {repeats.length} more time{repeats.length > 1 ? "s" : ""} before this, back to{" "}
-          {new Date(repeats[repeats.length - 1]?.ts ?? e.ts).toLocaleString()}.
+          {tn(repeats.length, "The same thing happened {n} more time before this, back to {date}.", "The same thing happened {n} more times before this, back to {date}.", { date: new Date(repeats[repeats.length - 1]?.ts ?? e.ts).toLocaleString(language) })}
         </p>
       )}
       {e.attrs && Object.keys(e.attrs).length > 0 && (
         <>
-          <h4>Details</h4>
+          <h4>{tr("Details")}</h4>
           <pre className="lg-attrs">{JSON.stringify(e.attrs, null, 2)}</pre>
         </>
       )}
       <div className="lg-detail-actions">
         <button onClick={around}>
-          <Icon name="search" size={15} /> What happened around then
+          <Icon name="search" size={15} /> {tr("What happened around then")}
         </button>
-        {e.actor && <button onClick={() => onFilter({ actor: e.actor })}>Only {e.actor}</button>}
-        {e.remote && <button onClick={() => onFilter({ remote: e.remote })}>Only from {e.remote}</button>}
-        {e.device_id && <button onClick={() => onFilter({ device: e.device_id })}>Only this device</button>}
-        <CopyButton text={JSON.stringify(e, null, 2)} label="Copy as JSON" title="Copy this entry as JSON" />
+        {e.actor && <button onClick={() => onFilter({ actor: e.actor })}>{tr("Only {actor}", { actor: e.actor })}</button>}
+        {e.remote && <button onClick={() => onFilter({ remote: e.remote })}>{tr("Only from {remote}", { remote: e.remote })}</button>}
+        {e.device_id && <button onClick={() => onFilter({ device: e.device_id })}>{tr("Only this device")}</button>}
+        <CopyButton text={JSON.stringify(e, null, 2)} label={tr("Copy as JSON")} title={tr("Copy this entry as JSON")} />
       </div>
     </aside>
   );
@@ -391,14 +392,14 @@ const kindName: Record<string, string> = {
   swos: "SwitchOS",
   snmp: "SNMP",
   docker: "Docker",
-  demo: "Demo",
+  demo: tr("Demo"),
 };
 const readsWhat: Record<string, string> = {
-  proxmox: "tasks, web shells and consoles; with Sys.Syslog also SSH, sudo and link changes",
-  truenas: "sign-ins, sudo, admin changes, SMB sign-ins",
-  unifi: "admin sign-ins and changes, clients, VPN, firewall, port and WAN events",
-  mikrotik: "logins, failed logins, link changes, config changes",
-  demo: "a scripted day of activity",
+  proxmox: tr("tasks, web shells and consoles; with Sys.Syslog also SSH, sudo and link changes"),
+  truenas: tr("sign-ins, sudo, admin changes, SMB sign-ins"),
+  unifi: tr("admin sign-ins and changes, clients, VPN, firewall, port and WAN events"),
+  mikrotik: tr("logins, failed logins, link changes, config changes"),
+  demo: tr("a scripted day of activity"),
 };
 
 // --- bulk forwarding for Proxmox guests (same steps as deploy/forward-guest-logs.sh) ---
@@ -471,16 +472,15 @@ function SetupModal({ onClose }: { onClose: () => void }) {
   const port = s?.syslog.port || 5514;
   const addr = `${host}:${port}`;
   return (
-    <Modal title="Where logs come from" onClose={onClose}>
+    <Modal title={tr("Where logs come from")} onClose={onClose}>
       {err && <p className="error">{err}</p>}
       {s && (
         <div className="lg-setup">
           <p className="muted small">
-            Rackward records its own sign-ins and every change made in it, every event it sees (ports, devices, services,
-            health), and reads each source's own log. Kept {s.retention_days} days
-            {s.max_entries > 0 ? `, at most ${s.max_entries.toLocaleString()} entries` : ""}.
+            {tr("Rackward records its own sign-ins and every change made in it, every event it sees (ports, devices, services, health), and reads each source's own log. Kept {retentionDays} days", { retentionDays: s.retention_days })}
+            {s.max_entries > 0 ? tr(", at most {maxEntries} entries", { maxEntries: s.max_entries.toLocaleString(language) }) : ""}.
           </p>
-          <h4>Sources</h4>
+          <h4>{tr("Sources")}</h4>
           <table className="tbl small">
             <tbody>
               {s.sources.map((x) => (
@@ -491,54 +491,51 @@ function SetupModal({ onClose }: { onClose: () => void }) {
                   <td>
                     {x.reads ? (
                       <>
-                        <span className={`dot ${x.problem ? "dot-warn" : "dot-up"}`} /> {readsWhat[x.kind] ?? "its own log"}
+                        <span className={`dot ${x.problem ? "dot-warn" : "dot-up"}`} /> {readsWhat[x.kind] ?? tr("its own log")}
                         {x.problem && <div className="warn-text small">{x.problem}</div>}
                       </>
                     ) : (
-                      <span className="muted">no log to read: send its syslog here if it has one</span>
+                      <span className="muted">{tr("no log to read: send its syslog here if it has one")}</span>
                     )}
                   </td>
-                  <td className="muted nowrap">{x.last_read ? `newest ${timeAgo(x.last_read)}` : ""}</td>
+                  <td className="muted nowrap">{x.last_read ? tr("newest {timeAgo}", { timeAgo: timeAgo(x.last_read) }) : ""}</td>
                 </tr>
               ))}
               {s.sources.length === 0 && (
                 <tr>
                   <td className="muted">
-                    No sources yet: add one on the <a href={href({ page: "sources" })}>Sources</a> page.
+                    {rich("No sources yet: add one on the {link} page.", { link: <a href={href({ page: "sources" })}>{tr("Sources")}</a> })}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
 
-          <h4>Syslog: SSH logins and everything else your servers log</h4>
+          <h4>{tr("Syslog: SSH logins and everything else your servers log")}</h4>
           {!s.syslog.on ? (
             <p className="muted small">
               {s.sources.some((x) => x.kind === "demo")
-                ? "The demo doesn't listen for syslog. On a real install, devices send it to port 5514."
-                : "The syslog listener is off (logs.syslog_listen: off in the config)."}
+                ? tr("The demo doesn't listen for syslog. On a real install, devices send it to port 5514.")
+                : tr("The syslog listener is off (logs.syslog_listen: off in the config).")}
             </p>
           ) : s.syslog.error ? (
-            <p className="error small">The listener couldn't start on {s.syslog.listen}: {s.syslog.error}</p>
+            <p className="error small">{tr("The listener couldn't start on {value}:", { value: s.syslog.listen })} {s.syslog.error}</p>
           ) : (
             <>
               <p className="small">
-                Send syslog to <strong className="mono">{addr}</strong> over UDP or TCP. Accepted from{" "}
-                <span className="mono">{s.syslog.allow.join(", ")}</span>; at most {s.syslog.rate} messages a second per sender.
+                {rich("Send syslog to {label} over UDP or TCP. Accepted from {label2}; at most {value} messages a second per sender.", { label: <strong className="mono">{addr}</strong>, label2: <span className="mono">{s.syslog.allow.join(", ")}</span>, value: s.syslog.rate })}
               </p>
               {local && (
                 <p className="warn-text small">
-                  You opened Rackward as {seen}, which your devices can't reach: replace RACKWARD_IP below with this server's
-                  address on your network.
+                  {tr("You opened Rackward as {seen}, which your devices can't reach: replace RACKWARD_IP below with this server's address on your network.", { seen })}
                 </p>
               )}
               {named && (
                 <p className="warn-text small">
-                  You opened Rackward as {seen}, a name. Syslog goes straight to this server on port {port}, never through a
-                  reverse proxy or tunnel: if that name leads to a proxy, use this server&apos;s own IP address below instead.
+                  {tr("You opened Rackward as {seen}, a name. Syslog goes straight to this server on port {port}, never through a reverse proxy or tunnel: if that name leads to a proxy, use this server's own IP address below instead.", { seen, port })}
                 </p>
               )}
-              <span className="seg" role="group" aria-label="Device type">
+              <span className="seg" role="group" aria-label={tr("Device type")}>
                 {(["linux", "proxmox", "truenas", "unifi", "routeros"] as const).map((t) => (
                   <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
                     {{ linux: "Linux", proxmox: "Proxmox", truenas: "TrueNAS", unifi: "UniFi", routeros: "RouterOS" }[t]}
@@ -547,63 +544,47 @@ function SetupModal({ onClose }: { onClose: () => void }) {
               </span>
               {tab === "linux" && (
                 <Snippet
-                  title="Any Linux server or VM (rsyslog)"
+                  title={tr("Any Linux server or VM (rsyslog)")}
                   code={`sudo apt install -y rsyslog
 echo '*.info;auth,authpriv.*  @@${addr}' | sudo tee /etc/rsyslog.d/90-rackward.conf
 sudo systemctl restart rsyslog
 logger -p user.notice "hello from $(hostname)"`}
                 >
                   <p className="small">
-                    <strong>Needs root:</strong> run it as root or with <span className="mono">sudo</span> as shown. As a regular
-                    user every step fails with &ldquo;Permission denied&rdquo; or &ldquo;are you root?&rdquo; and nothing is
-                    sent. Already root, or no <span className="mono">sudo</span> on the machine (many Proxmox containers)? Leave
-                    out <span className="mono">sudo</span>.
+                    {rich("{label} run it as root or with {sudo} as shown. As a regular user every step fails with “Permission denied” or “are you root?” and nothing is sent. Already root, or no {sudo} on the machine (many Proxmox containers)? Leave out {sudo}.", { label: <strong>{tr("Needs root:")}</strong>, sudo: <span className="mono">sudo</span> })}
                   </p>
                   <p className="muted small">
-                    The last line sends a test message: it shows on this page within seconds. After that a quiet machine
-                    stays quiet here: SSH logins, sudo, failed services and notices are kept, everyday info lines aren&apos;t.{" "}
-                    <span className="mono">@@</span> sends over TCP; use a single <span className="mono">@</span> for UDP.
+                    {rich("The last line sends a test message: it shows on this page within seconds. After that a quiet machine stays quiet here: SSH logins, sudo, failed services and notices are kept, everyday info lines aren't. {label} sends over TCP; use a single {label2} for UDP.", { label: <span className="mono">@@</span>, label2: <span className="mono">@</span> })}
                   </p>
                 </Snippet>
               )}
               {tab === "proxmox" && (
                 <>
                   <Snippet
-                    title="Read the journal through the API (no change on the node)"
+                    title={tr("Read the journal through the API (no change on the node)")}
                     code={`pveum role add RackwardLogs -privs "Sys.Syslog"
 pveum acl modify / --users rackward@pve --roles RackwardLogs
 pveum acl modify / --tokens 'rackward@pve!rackward' --roles RackwardLogs`}
                   >
                     <p className="muted small">
-                      One extra read-only privilege on the token Rackward already uses (change the user and token names to
-                      yours). Grant it on <span className="mono">/</span>, next to PVEAuditor: a role given on a deeper path
-                      such as <span className="mono">/nodes</span> replaces the inherited ones there, and the token would lose
-                      read access to the nodes. Rackward then reads each node's journal every minute: SSH logins and
-                      attempts, sudo, console logins, failed web logins, NIC link changes.
+                      {rich("One extra read-only privilege on the token Rackward already uses (change the user and token names to yours). Grant it on {label}, next to PVEAuditor: a role given on a deeper path such as {label2} replaces the inherited ones there, and the token would lose read access to the nodes. Rackward then reads each node's journal every minute: SSH logins and attempts, sudo, console logins, failed web logins, NIC link changes.", { label: <span className="mono">/</span>, label2: <span className="mono">/nodes</span> })}
                     </p>
                   </Snippet>
-                  <Snippet title="Every container at once" code={containersScript(host, port)}>
+                  <Snippet title={tr("Every container at once")} code={containersScript(host, port)}>
                     <p className="muted small">
-                      Paste into the Proxmox host's shell. Each running Debian or Ubuntu container gets rsyslog (installed if
-                      it's missing), and OpenWrt its built-in remote log, sending its logs here: SSH logins and failures, sudo, failed services. The container
-                      Rackward runs in is skipped. Each line ends in <span className="mono">forwarding</span>, or says why not.
+                      {rich("Paste into the Proxmox host's shell. Each running Debian or Ubuntu container gets rsyslog (installed if it's missing), and OpenWrt its built-in remote log, sending its logs here: SSH logins and failures, sudo, failed services. The container Rackward runs in is skipped. Each line ends in {forwarding}, or says why not.", { forwarding: <span className="mono">forwarding</span> })}
                     </p>
                   </Snippet>
-                  <Snippet title="Every VM at once" code={vmsScript(host, port)}>
+                  <Snippet title={tr("Every VM at once")} code={vmsScript(host, port)}>
                     <p className="muted small">
-                      Same for VMs, through the QEMU guest agent; Windows and other systems are skipped and no VM is
-                      restarted. A VM whose agent doesn't answer can't be reached from the host: its agent option is turned
-                      on and the line says what's left (install the agent inside it: <span className="mono">apt install qemu-guest-agent</span>,
-                      or on OpenWrt <span className="mono">opkg install qemu-ga</span> / <span className="mono">apk add qemu-ga</span>;
-                      then shut it down and start it from Proxmox, and run this again).
+                      {rich("Same for VMs, through the QEMU guest agent; Windows and other systems are skipped and no VM is restarted. A VM whose agent doesn't answer can't be reached from the host: its agent option is turned on and the line says what's left (install the agent inside it: {apt}, or on OpenWrt {opkg} / {apk}; then shut it down and start it from Proxmox, and run this again).", { apt: <span className="mono">apt install qemu-guest-agent</span>, opkg: <span className="mono">opkg install qemu-ga</span>, apk: <span className="mono">apk add qemu-ga</span> })}
                     </p>
                   </Snippet>
-                  <Snippet title="Or one host by hand, like any Linux machine" code={`sudo apt install -y rsyslog
+                  <Snippet title={tr("Or one host by hand, like any Linux machine")} code={`sudo apt install -y rsyslog
 echo '*.info;auth,authpriv.*  @@${addr}' | sudo tee /etc/rsyslog.d/90-rackward.conf
 sudo systemctl restart rsyslog`}>
                     <p className="muted small">
-                      Needs root: run it as root or with <span className="mono">sudo</span>, as shown. Already root, or no{" "}
-                      <span className="mono">sudo</span> in the container? Leave out <span className="mono">sudo</span>.
+                      {rich("Needs root: run it as root or with {sudo}, as shown. Already root, or no {sudo} in the container? Leave out {sudo}.", { sudo: <span className="mono">sudo</span> })}
                     </p>
                   </Snippet>
                 </>
@@ -611,49 +592,45 @@ sudo systemctl restart rsyslog`}>
               {tab === "truenas" && (
                 <Snippet title="TrueNAS">
                   <p className="small">
-                    <strong>System → Advanced Settings → Syslog → Configure</strong>: Syslog Server{" "}
-                    <span className="mono">{addr}</span>, transport TCP or UDP, level Info. Sign-ins, sudo and admin changes are
-                    already read from TrueNAS's audit log.
+                    {rich("{label}: Syslog Server {label2}, transport TCP or UDP, level Info. Sign-ins, sudo and admin changes are already read from TrueNAS's audit log.", { label: <strong>{tr("System → Advanced Settings → Syslog → Configure")}</strong>, label2: <span className="mono">{addr}</span> })}
                   </p>
                 </Snippet>
               )}
               {tab === "unifi" && (
                 <Snippet title="UniFi">
                   <p className="small">
-                    In UniFi Network, open <strong>Settings</strong> and search for <strong>Syslog</strong> (Activity Logging /
-                    SIEM server). Enter <span className="mono">{host}</span>, port <span className="mono">{port}</span>. The
-                    system log (admin sign-ins, clients, firewall, ports) is already read through the API.
+                    {rich("In UniFi Network, open {label} and search for {syslog} (Activity Logging / SIEM server). Enter {host}, port {port}. The system log (admin sign-ins, clients, firewall, ports) is already read through the API.", { label: <strong>{tr("Settings")}</strong>, syslog: <strong>Syslog</strong>, host: <span className="mono">{host}</span>, port: <span className="mono">{port}</span> })}
                   </p>
                 </Snippet>
               )}
               {tab === "proxmox" && (
                 <Snippet
-                  title="One OpenWrt router by hand"
+                  title={tr("One OpenWrt router by hand")}
                   code={`uci set system.@system[0].log_ip='${host}'
 uci set system.@system[0].log_port='${port}'
 uci set system.@system[0].log_proto='udp'
 uci commit system && /etc/init.d/log restart`}
                 >
-                  <p className="muted small">OpenWrt sends its own log; nothing to install. SSH (dropbear) and LuCI logins show up as sign-ins.</p>
+                  <p className="muted small">{tr("OpenWrt sends its own log; nothing to install. SSH (dropbear) and LuCI logins show up as sign-ins.")}</p>
                 </Snippet>
               )}
               {tab === "routeros" && (
                 <Snippet
-                  title="RouterOS (terminal)"
+                  title={tr("RouterOS (terminal)")}
                   code={`/system logging action add name=rackward target=remote remote=${host} remote-port=${port}
 /system logging add topics=info action=rackward
 /system logging add topics=warning action=rackward
 /system logging add topics=error action=rackward
 /system logging add topics=account action=rackward`}
                 >
-                  <p className="muted small">Use an IP address for remote= if the name doesn't resolve on the router.</p>
+                  <p className="muted small">{tr("Use an IP address for remote= if the name doesn't resolve on the router.")}</p>
                 </Snippet>
               )}
             </>
           )}
           {data.senders.length > 0 && (
             <>
-              <h4>Sending syslog (last 7 days)</h4>
+              <h4>{tr("Sending syslog (last 7 days)")}</h4>
               <table className="tbl small">
                 <tbody>
                   {data.senders.map((x) => (
@@ -662,7 +639,7 @@ uci commit system && /etc/init.d/log restart`}
                       <td>
                         {x.device_id ? <a href={href({ page: "device", id: x.device_id })}>{x.device_name || x.host}</a> : x.host}
                       </td>
-                      <td className="num">{x.count.toLocaleString()}</td>
+                      <td className="num">{x.count.toLocaleString(language)}</td>
                       <td className="muted nowrap">{timeAgo(x.last)}</td>
                     </tr>
                   ))}
@@ -818,12 +795,12 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
   };
 
   const facets: { k: keyof LogFilter; label: string }[] = [];
-  if (f.device) facets.push({ k: "device", label: `Device: ${devices.find((d) => d.id === f.device)?.name ?? f.device}` });
-  if (f.host) facets.push({ k: "host", label: `Host: ${f.host}` });
-  if (f.actor) facets.push({ k: "actor", label: `Who: ${f.actor}` });
-  if (f.remote) facets.push({ k: "remote", label: `From: ${f.remote}` });
-  if (f.origin) facets.push({ k: "origin", label: `Recorded by: ${originLabel(f.origin)}` });
-  if (f.source) facets.push({ k: "source", label: `Source: ${f.source}` });
+  if (f.device) facets.push({ k: "device", label: tr("Device: {value}", { value: devices.find((d) => d.id === f.device)?.name ?? f.device }) });
+  if (f.host) facets.push({ k: "host", label: tr("Host: {host}", { host: f.host }) });
+  if (f.actor) facets.push({ k: "actor", label: tr("Who: {actor}", { actor: f.actor }) });
+  if (f.remote) facets.push({ k: "remote", label: tr("From: {remote}", { remote: f.remote }) });
+  if (f.origin) facets.push({ k: "origin", label: tr("Recorded by: {originLabel}", { originLabel: originLabel(f.origin) }) });
+  if (f.source) facets.push({ k: "source", label: tr("Source: {source}", { source: f.source }) });
   const filtered = facets.length > 0 || !!f.category?.length || !!f.severity || !!f.outcome || !!f.q || fixed;
   const totalAll = sum ? Object.values(sum.categories).reduce((a, b) => a + (b ?? 0), 0) : 0;
   const sortedDevices = useMemo(
@@ -837,17 +814,17 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
       <PageBar stream={fixed ? undefined : stream} current="logs" />
       <main className="page-body lg-page">
         <PageHeader
-          title="Logs"
+          title={tr("Logs")}
           sub={
             sum && (
               <>
-                {sum.total.toLocaleString()} {sum.total === 1 ? "entry" : "entries"}
-                {fixed ? "" : ` in the last ${rangeLabel[f.range ?? "24h"] ?? f.range}`}
+                {tn(sum.total, "{n} entry", "{n} entries", { n: sum.total.toLocaleString(language) })}
+                {fixed ? "" : tr(" in the last {range}", { range: rangeLabel[f.range ?? "24h"] ?? f.range ?? "" })}
               </>
             )
           }
         >
-          <span className="seg" role="group" aria-label="Time range">
+          <span className="seg" role="group" aria-label={tr("Time range")}>
             {ranges.map((r) => (
               <button key={r} aria-pressed={!fixed && (f.range ?? "24h") === r} onClick={() => set({ range: r })}>
                 {r}
@@ -855,53 +832,53 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
             ))}
           </span>
           <Menu
-            title="Export these log entries"
+            title={tr("Export these log entries")}
             label={
               <>
-                <Icon name="download" size={16} /> Export <Icon name="chevronDown" size={14} />
+                <Icon name="download" size={16} /> {tr("Export")} <Icon name="chevronDown" size={14} />
               </>
             }
           >
-            <div className="dropdown-title">What's filtered now, up to 50,000 entries</div>
+            <div className="dropdown-title">{tr("What's filtered now, up to 50,000 entries")}</div>
             <a role="menuitem" href={api.logExportURL(f, "csv")} download>
               <Icon name="list" size={16} />
               <span>
-                CSV<small>For spreadsheets</small>
+                CSV<small>{tr("For spreadsheets")}</small>
               </span>
             </a>
             <a role="menuitem" href={api.logExportURL(f, "json")} download>
               <Icon name="config" size={16} />
               <span>
-                JSON<small>For scripts</small>
+                JSON<small>{tr("For scripts")}</small>
               </span>
             </a>
           </Menu>
           <button onClick={() => setSetup(true)}>
-            <Icon name="sources" size={16} /> Where logs come from
+            <Icon name="sources" size={16} /> {tr("Where logs come from")}
           </button>
         </PageHeader>
 
-        <section className="card lg-filters" aria-label="Filters">
+        <section className="card lg-filters" aria-label={tr("Filters")}>
           <div className="lg-filter-row">
             <label className="lg-search">
               <Icon name="search" size={16} />
               <input
                 type="search"
-                placeholder="Search messages, users, addresses, hosts…"
+                placeholder={tr("Search messages, users, addresses, hosts…")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                aria-label="Search logs"
+                aria-label={tr("Search logs")}
               />
             </label>
-            <select value={f.severity ?? ""} onChange={(e) => set({ severity: (e.target.value || undefined) as Severity | undefined })} aria-label="Severity">
-              <option value="">Any severity</option>
-              <option value="notice">Notice and up</option>
-              <option value="warning">Warnings and errors</option>
-              <option value="error">Errors only</option>
-              <option value="debug">Everything, with debug</option>
+            <select value={f.severity ?? ""} onChange={(e) => set({ severity: (e.target.value || undefined) as Severity | undefined })} aria-label={tr("Severity")}>
+              <option value="">{tr("Any severity")}</option>
+              <option value="notice">{tr("Notice and up")}</option>
+              <option value="warning">{tr("Warnings and errors")}</option>
+              <option value="error">{tr("Errors only")}</option>
+              <option value="debug">{tr("Everything, with debug")}</option>
             </select>
-            <select value={f.device ?? ""} onChange={(e) => set({ device: e.target.value || undefined })} aria-label="Device">
-              <option value="">All devices</option>
+            <select value={f.device ?? ""} onChange={(e) => set({ device: e.target.value || undefined })} aria-label={tr("Device")}>
+              <option value="">{tr("All devices")}</option>
               {sortedDevices.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -910,17 +887,17 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
             </select>
             <label className="lg-check">
               <input type="checkbox" checked={f.outcome === "failure"} onChange={(e) => set({ outcome: e.target.checked ? "failure" : undefined })} />
-              Failures only
+              {tr("Failures only")}
             </label>
             {filtered && (
               <button className="linklike" onClick={() => navigate({ page: "logs", q: f.range && f.range !== "24h" ? `range=${f.range}` : undefined }, true)}>
-                Clear filters
+                {tr("Clear filters")}
               </button>
             )}
           </div>
-          <div className="chips lg-cats" role="group" aria-label="Categories">
+          <div className="chips lg-cats" role="group" aria-label={tr("Categories")}>
             <button aria-pressed={!f.category?.length} onClick={() => toggleCat(null)}>
-              All <span className="lg-n">{totalAll.toLocaleString()}</span>
+              {tr("All")} <span className="lg-n">{totalAll.toLocaleString(language)}</span>
             </button>
             {categories.map((c) => {
               const n = sum?.categories[c] ?? 0;
@@ -928,7 +905,7 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
               if (n === 0 && !on) return null;
               return (
                 <button key={c} aria-pressed={on} onClick={() => toggleCat(c)} title={categoryHelp[c]}>
-                  {categoryLabel[c]} <span className="lg-n">{n.toLocaleString()}</span>
+                  {categoryLabel[c]} <span className="lg-n">{n.toLocaleString(language)}</span>
                 </button>
               );
             })}
@@ -937,8 +914,8 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
             <div className="lg-facets">
               {fixed && (
                 <span className="lg-facet">
-                  {new Date(f.from!).toLocaleString()} – {new Date(f.to!).toLocaleTimeString()}
-                  <button aria-label="Back to the time range" onClick={() => set({ from: undefined, to: undefined, range: f.range ?? "24h" })}>
+                  {new Date(f.from!).toLocaleString(language)} – {new Date(f.to!).toLocaleTimeString(language)}
+                  <button aria-label={tr("Back to the time range")} onClick={() => set({ from: undefined, to: undefined, range: f.range ?? "24h" })}>
                     ×
                   </button>
                 </span>
@@ -946,7 +923,7 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
               {facets.map((x) => (
                 <span className="lg-facet" key={x.k}>
                   {x.label}
-                  <button aria-label={`Remove ${x.label}`} onClick={() => set({ [x.k]: undefined })}>
+                  <button aria-label={tr("Remove {label}", { label: x.label })} onClick={() => set({ [x.k]: undefined })}>
                     ×
                   </button>
                 </span>
@@ -963,7 +940,7 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
               <div className="lg-insight" role="note">
                 <Icon name="alerts" size={16} />
                 <span>
-                  <strong>{failedLogins.reduce((a, b) => a + b.n, 0).toLocaleString()} failed sign-ins</strong> from{" "}
+                  {rich("{label} from", { label: <strong>{tn(failedLogins.reduce((a, b) => a + b.n, 0), "{n} failed sign-in", "{n} failed sign-ins")}</strong> })}
                   {failedLogins.map((x, i) => (
                     <span key={x.value}>
                       {i > 0 && ", "}
@@ -981,9 +958,9 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
         )}
 
         {recurring.length > 0 && (
-          <section className="card lg-recurring" aria-label="Recurring problems">
-            <h3>Recurring problems</h3>
-            <p className="muted small">Warnings and errors that keep coming back in this range, most frequent first.</p>
+          <section className="card lg-recurring" aria-label={tr("Recurring problems")}>
+            <h3>{tr("Recurring problems")}</h3>
+            <p className="muted small">{tr("Warnings and errors that keep coming back in this range, most frequent first.")}</p>
             <ul>
               {recurring.map((r) => {
                 const where = [...r.device_names, ...r.hosts];
@@ -1003,17 +980,17 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
                           device: undefined,
                         });
                       }}
-                      title="Show these entries"
+                      title={tr("Show these entries")}
                     >
                       <SevDot s={r.severity} />
                       <span className="lg-rec-msg">
                         {r.message}
                         <span className="muted small">
-                          {where.length > 0 && <> · on {where.slice(0, 3).join(", ")}{where.length > 3 ? ` +${where.length - 3}` : ""}</>}
-                          {" "}· last {timeAgo(r.last)}
+                          {where.length > 0 && <> {tr("· on {value}", { value: where.slice(0, 3).join(", ") })}{where.length > 3 ? ` +${where.length - 3}` : ""}</>}
+                          {tr("· last {timeAgo}", { timeAgo: timeAgo(r.last) })}
                         </span>
                       </span>
-                      <span className="lg-rec-n">×{r.n.toLocaleString()}</span>
+                      <span className="lg-rec-n">×{r.n.toLocaleString(language)}</span>
                     </button>
                   </li>
                 );
@@ -1024,33 +1001,33 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
 
         {fresh > 0 && (
           <button className="lg-fresh primary" onClick={() => (window.scrollTo({ top: 0, behavior: "smooth" }), load())}>
-            {fresh} new {fresh === 1 ? "entry" : "entries"} — show
+            {tn(fresh, "{n} new entry — show", "{n} new entries — show")}
           </button>
         )}
 
         <section className={`card lg-list ${sel ? "with-detail" : ""}`}>
-          {entries === null && !err && <p className="muted">Loading…</p>}
+          {entries === null && !err && <p className="muted">{tr("Loading…")}</p>}
           {entries && entries.length === 0 && (
             <div className="empty">
               <Icon name="logs" size={36} className="icon" />
-              <h3>{filtered ? "Nothing matches these filters" : "No log entries yet"}</h3>
+              <h3>{filtered ? tr("Nothing matches these filters") : tr("No log entries yet")}</h3>
               <p>
                 {filtered
-                  ? "Try a longer time range or clear a filter."
-                  : "Sign-ins, changes and events show up here as they happen. Sources' own logs are read every minute."}
+                  ? tr("Try a longer time range or clear a filter.")
+                  : tr("Sign-ins, changes and events show up here as they happen. Sources' own logs are read every minute.")}
               </p>
-              {!filtered && <button onClick={() => setSetup(true)}>Where logs come from</button>}
+              {!filtered && <button onClick={() => setSetup(true)}>{tr("Where logs come from")}</button>}
             </div>
           )}
           {entries && entries.length > 0 && (
             <table className="tbl lg-tbl no-stack">
               <thead>
                 <tr>
-                  <th className="lg-c-time">Time</th>
-                  <th className="lg-c-cat">Category</th>
-                  <th className="lg-c-dev">Device</th>
-                  <th className="lg-c-who">Who</th>
-                  <th>What happened</th>
+                  <th className="lg-c-time">{tr("Time")}</th>
+                  <th className="lg-c-cat">{tr("Category")}</th>
+                  <th className="lg-c-dev">{tr("Device")}</th>
+                  <th className="lg-c-who">{tr("Who")}</th>
+                  <th>{tr("What happened")}</th>
                 </tr>
               </thead>
               {days.map((d) => (
@@ -1073,7 +1050,7 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
                         onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), setSel(x))}
                         aria-label={`${sevLabel[x.e.severity]}: ${x.e.message}`}
                       >
-                        <td className="lg-c-time nowrap mono" title={new Date(x.e.ts).toLocaleString()}>
+                        <td className="lg-c-time nowrap mono" title={new Date(x.e.ts).toLocaleString(language)}>
                           <SevDot s={x.e.severity} /> {fmtTime(x.e.ts)}
                         </td>
                         <td className="lg-c-cat">
@@ -1090,13 +1067,13 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
                         </td>
                         <td className="lg-c-who">{who(x.e)}</td>
                         <td className="lg-c-msg">
-                          {x.e.outcome === "failure" && <span className="badge badge-bad lg-fail">failed</span>}
+                          {x.e.outcome === "failure" && <span className="badge badge-bad lg-fail">{tr("failed")}</span>}
                           <span className="lg-msg">{x.e.message}</span>
                           {i === 0 && r.repeats.length > 0 && (
                             <button
                               className="lg-count"
                               aria-expanded={expanded}
-                              title={expanded ? "Fold the repeats" : `Happened ${r.repeats.length + 1} times in a row: show them`}
+                              title={expanded ? tr("Fold the repeats") : tr("Happened {repeats} times in a row: show them", { repeats: r.repeats.length + 1 })}
                               onClick={(ev) => {
                                 ev.stopPropagation();
                                 setOpen((s) => {
@@ -1121,10 +1098,10 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
           <div ref={endRef} className="lg-end">
             {next ? (
               <button onClick={older} disabled={busy}>
-                {busy ? "Loading…" : "Load older"}
+                {busy ? tr("Loading…") : tr("Load older")}
               </button>
             ) : (
-              entries && entries.length > 0 && <span className="muted small">That's everything in this range.</span>
+              entries && entries.length > 0 && <span className="muted small">{tr("That's everything in this range.")}</span>
             )}
           </div>
         </section>
@@ -1149,24 +1126,24 @@ function Activity({ id }: { id: string }) {
   if (!es || es.length === 0) return null;
   return (
     <section className="card">
-      <h3>Activity</h3>
+      <h3>{tr("Activity")}</h3>
       <ul className="lg-mini">
         {es.map((e) => (
           <li key={e.id}>
             <SevDot s={e.severity} />
             <span className="lg-mini-msg">
-              {e.outcome === "failure" && <span className="badge badge-bad lg-fail">failed</span>}
+              {e.outcome === "failure" && <span className="badge badge-bad lg-fail">{tr("failed")}</span>}
               {e.message}
-              {(e.actor || e.remote) && <span className="muted"> · {[e.actor, e.remote].filter(Boolean).join(" from ")}</span>}
+              {(e.actor || e.remote) && <span className="muted"> · {[e.actor, e.remote].filter(Boolean).join(tr(" from "))}</span>}
             </span>
-            <time className="muted" dateTime={e.ts} title={new Date(e.ts).toLocaleString()}>
+            <time className="muted" dateTime={e.ts} title={new Date(e.ts).toLocaleString(language)}>
               {timeAgo(e.ts)}
             </time>
           </li>
         ))}
       </ul>
       <a className="small" href={href({ page: "logs", q: `device=${encodeURIComponent(id)}&range=7d` })}>
-        All activity on this device →
+        {tr("All activity on this device →")}
       </a>
     </section>
   );

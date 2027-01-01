@@ -410,6 +410,8 @@ export const KIND_TEXT: Record<string, string> = {
   media_request_available: tr("a requested movie or show is ready to watch"),
   ip_conflict: tr("two devices use the same IP address"),
   ip_conflict_cleared: tr("an IP address is no longer shared"),
+  own_blocked: tr("CrowdSec blocks one of your own devices or your internet address"),
+  own_unblocked: tr("CrowdSec lets one of your own devices in again"),
   exposure_new: tr("something new is reachable from the internet (a port forward, a tunnel name, UPnP)"),
   exposure_gone: tr("something is no longer reachable from the internet"),
   backup_failed: tr("a backup, replication, sync or verify job fails, or a script says so"),

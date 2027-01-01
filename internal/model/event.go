@@ -61,6 +61,12 @@ const (
 	EventIPConflict        EventKind = "ip_conflict"
 	EventIPConflictCleared EventKind = "ip_conflict_cleared"
 
+	// CrowdSec (decision 0211): it blocks one of the user's own addresses, or no
+	// longer does. Subject "blocked:<address or range>"; DeviceID the (first)
+	// device that has it, "" when none is known.
+	EventOwnBlocked   EventKind = "own_blocked"
+	EventOwnUnblocked EventKind = "own_unblocked"
+
 	// Exposure (M17, decision 0032): something became reachable from the
 	// internet (a port forward, a UPnP mapping, a tunnel's name, a VPN server,
 	// a name on a proxy the internet reaches), or no longer is. Subject

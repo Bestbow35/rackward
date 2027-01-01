@@ -2,6 +2,7 @@
 // share as one tall card the tracks run through. Lights run along the tracks while their apps answer, and the points where a
 // track meets a card glow as one passes. The titles on their way are named in the card that has them, on their track, with
 // a dot that shows how far they are. Geometry in mediaTracks.ts.
+import { tr } from "./i18n";
 import { Fragment, useState, type CSSProperties } from "react";
 import type { MediaRequestDTO } from "./api";
 import { laneOf, routeEdges, traceStates, type NodeId } from "./mediaFlow";
@@ -116,7 +117,7 @@ export function TrackBoard({ view, requests, traced, paused, icons, open, onPick
                   key={r.key}
                   type="button"
                   className={`tk-title ${r.stuck ? "stuck" : r.blocked ? "held" : ""} ${traced?.key === r.key ? "on" : ""}`}
-                  title={`${r.title}: show its route`}
+                  title={tr("{title}: show its route", { title: r.title })}
                   aria-pressed={traced?.key === r.key}
                   onClick={() => onTrace(traced?.key === r.key ? undefined : r)}
                 >
@@ -124,7 +125,7 @@ export function TrackBoard({ view, requests, traced, paused, icons, open, onPick
                   <b>{r.stuck ? "stuck" : r.progress !== undefined ? `${Math.round(r.progress * 100)}%` : ""}</b>
                 </button>
               ))}
-              {list.length > show.length && <span className="tk-more">+{list.length - show.length} more</span>}
+              {list.length > show.length && <span className="tk-more">+{tr("{list} more", { list: list.length - show.length })}</span>}
               {!up && cap}
             </span>
           );

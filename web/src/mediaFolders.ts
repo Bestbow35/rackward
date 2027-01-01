@@ -1,6 +1,7 @@
 // The folders a media app needs, and how to give them to it (decision 0099). Pure. What is known comes from the mounts in
 // the Proxmox container configs and the folders the apps name; a command is only filled in when another container has
 // that very folder. Otherwise the steps have blanks. Rackward shows them and never runs them.
+import { tr } from "./i18n";
 import type { MediaAppFoldersDTO, MediaFoldersDTO, MediaGuestDTO } from "./api";
 import { quote, type FixStep } from "./fix";
 import { appName, isDownloader, isPlayer, KINDS } from "./mediaNames";
@@ -34,7 +35,7 @@ export const NEEDS: Record<string, Need[]> = {
   audiobookshelf: ro("books"),
 };
 
-const LABEL: Record<What, string> = { downloads: "Downloads", movies: "Movies", tv: "TV shows", music: "Music", books: "Books" };
+const LABEL: Record<What, string> = { downloads: tr("Downloads"), movies: tr("Movies"), tv: tr("TV shows"), music: tr("Music"), books: tr("Books") };
 const EXAMPLE: Record<What, string> = { downloads: "/mnt/downloads", movies: "/mnt/movies", tv: "/mnt/tv", music: "/mnt/music", books: "/mnt/books" };
 const MANAGERS = ["radarr", "sonarr", "lidarr", "chaptarr", "holyarrs"];
 
@@ -115,7 +116,7 @@ export interface FolderPlan {
   trouble: boolean;
 }
 
-const list = (w: string[]) => w.join(", ").replace(/, ([^,]+)$/, " and $1");
+const list = (w: string[]) => w.join(", ").replace(/, ([^,]+)$/, tr(" and ") + "$1");
 
 /** What an app has and lacks, and the steps. guest: the Proxmox guest it runs on, when it is one; device: any machine. */
 export function folderPlan(kind: string, guest: MediaGuestDTO | undefined, d: MediaFoldersDTO, device = guest?.device_id): FolderPlan | undefined {
@@ -160,17 +161,17 @@ export function folderPlan(kind: string, guest: MediaGuestDTO | undefined, d: Me
         need.state = "readonly";
         if (at!.mount.key)
           steps.push({
-            title: `Let it write to ${LABEL[n.what]}`,
-            text: `${at!.mount.path} is mounted read-only, and ${name} has to change files in it. In the shell of ${lxc.host || "the Proxmox host"}:`,
+            title: tr("Let it write to {value}", { value: LABEL[n.what] }),
+            text: tr("{value} is mounted read-only, and {name} has to change files in it. In the shell of {value2}:", { value: at!.mount.path, name, value2: lxc.host || tr("the Proxmox host") }),
             code: `pct set ${lxc.id} -${at!.mount.key} ${quote(at!.mount.source)},mp=${quote(at!.mount.path)}\npct reboot ${lxc.id}`,
-            warn: "The second line restarts the container.",
+            warn: tr("The second line restarts the container."),
           });
       } else if (n.what === "downloads" && !isDownloader(kind) && at!.path !== f.path) {
         need.state = "elsewhere";
         need.path = f.path;
         steps.push({
-          title: "Tell it where the downloads are",
-          text: `${s.app} calls the folder ${f.path}, but here it is ${at!.path}. If finished downloads aren't picked up, open Settings → Download Clients → Remote Path Mappings in ${name} and add one: remote path ${f.path}, local path ${at!.path}.`,
+          title: tr("Tell it where the downloads are"),
+          text: tr("{app} calls the folder {path}, but here it is {value}. If finished downloads aren't picked up, open Settings → Download Clients → Remote Path Mappings in {name} and add one: remote path {path}, local path {value}.", { app: s.app, path: f.path, value: at!.path, name }),
         });
       } else if (need.state === "unknown") need.state = "there";
     }
@@ -191,41 +192,41 @@ function* freeKeys(g: MediaGuestDTO): Generator<string, string> {
 }
 
 function mountSteps(g: MediaGuestDTO, name: string, all: { s: Shared; what: What[]; write: boolean }[], keys: Generator<string>): FixStep[] {
-  const host = g.host || "the Proxmox host";
+  const host = g.host || tr("the Proxmox host");
   const taken = all.filter(({ s }) => g.mounts.some((m) => trim(m.path) === s.path));
   const ok = all.filter((x) => !taken.includes(x) && !x.s.source.includes(",") && !x.s.path.includes(","));
   const out: FixStep[] = [];
   const far = ok.filter(({ s }) => s.guest.host_id !== g.host_id);
   if (far.length > 0)
     out.push({
-      title: `See that ${host} has the folder`,
-      text: `${list([...new Set(far.map(({ s }) => s.app))])} runs on ${list([...new Set(far.map(({ s }) => s.guest.host || "another host"))])}. This has to list the same files on ${host}; if it doesn't, add the storage there first (Datacenter → Storage).`,
+      title: tr("See that {host} has the folder", { host }),
+      text: tr("{list} runs on {list2}. This has to list the same files on {host}; if it doesn't, add the storage there first (Datacenter → Storage).", { list: list([...new Set(far.map(({ s }) => s.app))]), list2: list([...new Set(far.map(({ s }) => s.guest.host || tr("another host")))]), host }),
       code: far.map(({ s }) => `ls ${quote(s.source)}`).join("\n"),
     });
   if (ok.length > 0) {
     const whose = list([...new Set(ok.map(({ s }) => s.app))]);
     out.push({
-      title: `Mount ${list(ok.flatMap((x) => x.what.map((w) => LABEL[w])))} in the container`,
-      text: `In the shell of ${host}. It is the same folder at the same path as ${whose} has.`,
+      title: tr("Mount {list} in the container", { list: list(ok.flatMap((x) => x.what.map((w) => LABEL[w]))) }),
+      text: tr("In the shell of {host}. It is the same folder at the same path as {whose} has.", { host, whose }),
       code: [...ok.map(({ s, write }) => `pct set ${g.id} -${keys.next().value} ${quote(s.source)},mp=${quote(s.path)}${write ? "" : ",ro=1"}`), `pct reboot ${g.id}`].join("\n"),
-      warn: `The last line restarts the container${g.name ? ` ${g.name}` : ""}.`,
+      warn: tr("The last line restarts the container{value}.", { value: g.name ? ` ${g.name}` : "" }),
     });
   }
   for (const { s, what } of taken)
-    out.push({ title: `${s.path} is taken`, text: `Another folder is mounted there. ${name} needs ${s.source} of ${host} for ${list(what.map((w) => LABEL[w]))}: mount it at another path, or change what is there now.` });
+    out.push({ title: tr("{path} is taken", { path: s.path }), text: tr("Another folder is mounted there. {name} needs {source} of {host} for {list}: mount it at another path, or change what is there now.", { name, source: s.source, host, list: list(what.map((w) => LABEL[w])) }) });
   return out;
 }
 
 function blankContainer(g: MediaGuestDTO, needs: FolderNeed[], keys: Generator<string>): FixStep[] {
-  const host = g.host || "the Proxmox host";
+  const host = g.host || tr("the Proxmox host");
   const what = list(needs.map((n) => n.label));
   return [
-    { title: `Have ${what} on the Proxmox host`, text: `For a folder on a NAS: Datacenter → Storage → Add → NFS or SMB/CIFS. It then is under /mnt/pve/ on ${host}. What is there now:`, code: "ls /mnt/pve/" },
+    { title: tr("Have {what} on the Proxmox host", { what }), text: tr("For a folder on a NAS: Datacenter → Storage → Add → NFS or SMB/CIFS. It then is under /mnt/pve/ on {host}. What is there now:", { host }), code: "ls /mnt/pve/" },
     {
-      title: `Mount ${what} in the container`,
-      text: `In the shell of ${host}. Put your own folder where it says <folder>. Use the same path in every app.`,
+      title: tr("Mount {what} in the container", { what }),
+      text: tr("In the shell of {host}. Put your own folder where it says <folder>. Use the same path in every app.", { host }),
       code: [...needs.map((n) => `pct set ${g.id} -${g.known ? keys.next().value : "mp<free number>"} /mnt/pve/<folder>,mp=${quote(n.path ?? EXAMPLE[n.what])}${n.write ? "" : ",ro=1"}`), `pct reboot ${g.id}`].join("\n"),
-      warn: "The last line restarts the container.",
+      warn: tr("The last line restarts the container."),
     },
   ];
 }
@@ -234,19 +235,19 @@ function blankContainer(g: MediaGuestDTO, needs: FolderNeed[], keys: Generator<s
 function machine(needs: FolderNeed[], guest?: MediaGuestDTO): FixStep[] {
   const paths = needs.map((n) => n.path ?? EXAMPLE[n.what]);
   return [
-    { title: "See what it has already", text: `Rackward can't look inside ${guest?.kind === "vm" ? "a VM" : "this machine"}. On it:`, code: "findmnt -t nfs,nfs4,cifs" },
+    { title: tr("See what it has already"), text: tr("Rackward can't look inside {value}. On it:", { value: guest?.kind === "vm" ? tr("a VM") : tr("this machine") }), code: "findmnt -t nfs,nfs4,cifs" },
     {
-      title: "Mount what is missing",
-      text: "For a folder a NAS shares over NFS, on Debian or Ubuntu. Put your NAS and its folder where it says so. Use the same path in every app.",
+      title: tr("Mount what is missing"),
+      text: tr("For a folder a NAS shares over NFS, on Debian or Ubuntu. Put your NAS and its folder where it says so. Use the same path in every app."),
       code: [
         "sudo apt install nfs-common",
         `sudo mkdir -p ${paths.map(quote).join(" ")}`,
         ...needs.map((n, i) => `echo '<NAS address>:<folder on the NAS> ${paths[i]!.replace(/ /g, "\\040").replace(/'/g, "'\\''")} nfs ${n.write ? "rw" : "ro"},_netdev,nofail 0 0' | sudo tee -a /etc/fstab`),
         "sudo mount -a",
       ].join("\n"),
-      warn: "Run each echo line once: it adds a line to /etc/fstab.",
+      warn: tr("Run each echo line once: it adds a line to /etc/fstab."),
     },
-    { title: "If the app runs in Docker", text: "Its container needs the folder too: add it as a volume with the same path on both sides, and make the container again." },
+    { title: tr("If the app runs in Docker"), text: tr("Its container needs the folder too: add it as a volume with the same path on both sides, and make the container again.") },
   ];
 }
 
@@ -256,16 +257,16 @@ function after(kind: string, name: string, guest: MediaGuestDTO | undefined, nee
   const lib = needs.filter((n) => n.what !== "downloads");
   const paths = lib.map((n) => n.path ?? EXAMPLE[n.what]);
   if (lib.length > 0) {
-    if (MANAGERS.includes(kind)) out.push({ title: `Choose it in ${name}`, text: `Settings → Media Management → Add Root Folder: ${list(paths)}.` });
-    else if (kind === "navidrome") out.push({ title: "Choose it in Navidrome", text: `Set MusicFolder to ${list(paths)} in its configuration file (often /etc/navidrome/navidrome.toml) and restart Navidrome.` });
-    else if (kind === "audiobookshelf") out.push({ title: "Choose it in Audiobookshelf", text: `Settings → Libraries: add a library, or a folder to a library, with ${list(paths)}.` });
-    else if (isPlayer(kind)) out.push({ title: `Choose it in ${name}`, text: `Add a library, or a folder to a library, with ${list(paths)}.` });
+    if (MANAGERS.includes(kind)) out.push({ title: tr("Choose it in {name}", { name }), text: tr("Settings → Media Management → Add Root Folder: {list}.", { list: list(paths) }) });
+    else if (kind === "navidrome") out.push({ title: tr("Choose it in Navidrome"), text: tr("Set MusicFolder to {list} in its configuration file (often /etc/navidrome/navidrome.toml) and restart Navidrome.", { list: list(paths) }) });
+    else if (kind === "audiobookshelf") out.push({ title: tr("Choose it in Audiobookshelf"), text: tr("Settings → Libraries: add a library, or a folder to a library, with {list}.", { list: list(paths) }) });
+    else if (isPlayer(kind)) out.push({ title: tr("Choose it in {name}", { name }), text: tr("Add a library, or a folder to a library, with {list}.", { list: list(paths) }) });
   }
   const write = needs.filter((n) => n.write).map((n) => n.path ?? EXAMPLE[n.what]);
   if (write.length > 0)
     out.push({
-      title: "Let it write there",
-      text: `The user ${name} runs as needs write access. If it says it may not, compare the owner shown here with the one in a container where it works${guest?.kind === "lxc" ? "; an owner of 65534 means the NAS has to give the rights" : ""}:`,
+      title: tr("Let it write there"),
+      text: tr("The user {name} runs as needs write access. If it says it may not, compare the owner shown here with the one in a container where it works{value}:", { name, value: guest?.kind === "lxc" ? tr("; an owner of 65534 means the NAS has to give the rights") : "" }),
       code: `${guest?.kind === "lxc" ? `pct exec ${guest.id} -- ` : ""}ls -ldn ${write.map(quote).join(" ")}`,
     });
   return out;

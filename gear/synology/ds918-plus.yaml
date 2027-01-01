@@ -1,0 +1,23 @@
+brand: Synology
+model: DS918+
+category: storage
+kind: storage
+match: [DiskStation DS918+]
+netbox: synology-ds918-plus
+u: 0
+mm: [199, 223, 166]
+mount: desk
+bays: [{id: std, name: "4× 3.5″", sets: [{side: front, size: "3.5", count: 4}, {side: inside, size: m.2, count: 2}]}]
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 5G}]
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, names: eth0}
+    - {type: rj45, speed: 1G, names: eth1}
+    - {type: esata, break: true}
+    - {type: dc, break: true}
+    - {type: usb-a, speed: 5G, gap: 4}
+source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/18-year/DS918%2B/enu/Synology_DS918_Plus_Data_Sheet_enu.pdf
+seen: datasheet

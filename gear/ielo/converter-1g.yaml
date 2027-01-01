@@ -1,0 +1,20 @@
+brand: IELO
+model: Gigabit Media Converter
+name: IELO · 1G SFP / RJ45 media converter
+category: network
+kind: switch
+u: 0
+mm: [70, 95, 26]
+mount: desk
+watts: 3
+front:
+  checked: true
+  groups:
+    - {type: sfp, speed: 1G, start: 2, names: SFP, titles: [1000BASE-X]}
+    - {type: rj45, speed: 1G, start: 1, names: RJ45, titles: [10/100/1000BASE-T]}
+rear:
+  checked: true
+  groups:
+    - {type: dc, label: 5V}
+source: https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/User_Guide_mediaconverter_ielo.pdf
+seen: manual

@@ -103,7 +103,10 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   carry (`AddRackCable`, `AddRackRoute` (one transaction), `UpdateRackCable` (also replugs an end), `DeleteRackCable`,
   `DeleteRackRoute`). They never feed discovery. Migration `00057` (decision 0111): an item may stand on a shelf
   (`shelf_id`, `slot`; it carries the shelf's rack, position, height and side, so skip `ShelfID != 0` when counting
-  units), be on the `rear` rails, and be shallow or full `depth` ('' = by kind). `SwapRackItems`. Every rack write goes
+  units), be on the `rear` rails, and be shallow or full `depth` ('' = by kind). Migration `00098` adds an optional `orientation` override
+  (horizontal or vertical) for items on shelves in 10- and 19-inch racks. The default uses the model's pose and
+  is omitted from snapshots to keep earlier undo steps valid. It has no effect on rack units or media box mounts.
+  `SwapRackItems`. Every rack write goes
   through `rackChange` (`rack_undo.go`), which keeps the racks as they were (`rack_undo`, last 20) for `UndoRack`. `UpdateRackCable` can also move the far end to another item
   (`BItem` + `BPort`) or make it leave the rack (`Leaves` + `Exit`).
   `device_bmc` (migration `00016`): a device that is another machine's management controller (iLO / iDRAC / IPMI);

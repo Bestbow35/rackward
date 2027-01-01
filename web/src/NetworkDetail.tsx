@@ -4,7 +4,7 @@ import type { PortDTO } from "./api";
 export type NetworkModel = "udm" | "netgear";
 export type Position = { n: number; key: string; port?: PortDTO; kind: string; alias?: string };
 
-function Brackets({ inset }: { inset: number }) {
+export function Brackets({ inset }: { inset: number }) {
   return <svg className="network-art" aria-hidden="true" viewBox="0 0 482.6 44.45" preserveAspectRatio="none">
     {[false, true].map(right => <g key={String(right)} transform={right ? "translate(482.6 0) scale(-1 1)" : undefined}>
       <rect width={inset} height="44.45" fill="#525961" />
@@ -40,8 +40,8 @@ function Gateway() {
 
 // Printed indicators of the JGS516PE. Only network link and PoE consumption
 // are available here. Power, fan and PoE Max remain neutral.
-function Switch({ slots, stale }: { slots: (Position & { bottom: boolean })[]; stale?: boolean }) {
-  return <svg className="network-art" aria-hidden="true" viewBox="0 0 328 44" preserveAspectRatio="none">
+export function NetgearArt({ slots, stale }: { slots: (Pick<Position, "port" | "n"> & { bottom: boolean })[]; stale?: boolean }) {
+  return <>
     <rect width="328" height="44" fill="#c9cbd0" />
     <path d="M28 44V15Q28 5 38 5H328V44Z" fill="#3a3e45" />
     <text x="3" y="6.5" fontSize="5.6" fontWeight="bold" fill="#282d35">NETGEAR</text>
@@ -70,8 +70,10 @@ function Switch({ slots, stale }: { slots: (Position & { bottom: boolean })[]; s
     </g>)}
     <rect x="158" y="5" width="61.5" height="38" rx=".6" fill="#ffe661" />
     {[159.4, 254.4].map(x => <rect key={x} x={x} y="10.6" width="58.7" height="26" fill="#a9b1bb" />)}
-  </svg>;
+  </>;
 }
+
+export const netgearX = (n: number) => (n <= 8 ? 167 : 262) + Math.floor((n - 1) / 2) % 4 * 14.5;
 
 type Props = {
   model: NetworkModel;
@@ -88,14 +90,18 @@ export function NetworkDetail({ model, positions, rack, stale, socket }: Props) 
   const slots = positions.map(p => {
     const n = p.n;
     const col = Math.floor((n - 1) / 2);
-    const x = netgear ? (n <= 8 ? 167 : 262) + (col % 4) * 14.5 : n <= 8 ? 316 + col * 16 : n === 9 ? 394 : 413;
+    const x = netgear ? netgearX(n) : n <= 8 ? 316 + col * 16 : n === 9 ? 394 : 413;
     const bottom = netgear || n <= 8 ? n % 2 === 0 : n !== 10;
     return { ...p, x, bottom, w: netgear ? 13.6 : n <= 9 ? 14.5 : 16 };
   });
   return <span className="network-detail">
     {rack && <Brackets inset={inset} />}
     <span className="network-body" style={{ insetInline: 100 * inset / 482.6 + "%" }}>
-      {model === "udm" ? <Gateway /> : <Switch slots={slots} stale={stale} />}
+      {model === "udm" ? <Gateway /> : (
+        <svg className="network-art" aria-hidden="true" viewBox="0 0 328 44" preserveAspectRatio="none">
+          <NetgearArt slots={slots} stale={stale} />
+        </svg>
+      )}
       {slots.map((p) => {
         const { n, x, w, bottom } = p;
         return (

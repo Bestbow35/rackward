@@ -1,4 +1,5 @@
 // The end of life of what the lab owns, and "it is fine as it is" for one that is used past it on purpose (decision 0163).
+import { t } from "./i18n";
 import { useState, type ReactNode } from "react";
 import { api, HttpError, type Asset } from "./api";
 import { daysText, WarrantyPill } from "./AssetsPage";
@@ -21,7 +22,7 @@ export function EolPill({ a }: { a: Asset }) {
   if (!eolAccepted(a) || a.eol_state === "ok") return <WarrantyPill state={a.eol_state} days={a.eol_days} date={a.eol} what="end-of-life" />;
   return (
     <span className="pill s-up" title={a.eol}>
-      accepted · {a.eol_state === "ended" ? "past" : "soon"} {daysText(a.eol_days)}
+      {a.eol_state === "ended" ? t("accepted · past {when}", { when: daysText(a.eol_days) }) : t("accepted · soon {when}", { when: daysText(a.eol_days) })}
     </span>
   );
 }
@@ -32,13 +33,12 @@ export function EolNote({ a }: { a: Asset }) {
   if (!x) return null;
   return (
     <p className={`ex-note small ${a.eol_lapsed ? "warn-text" : ""}`}>
-      {a.eol_lapsed === "date" && `You accepted this for another end-of-life date (${x.for}). `}
-      {a.eol_lapsed === "review" && "You wanted to look at this again by now. "}
+      {a.eol_lapsed === "date" && t("You accepted this for another end-of-life date ({date}).", { date: x.for }) + " "}
+      {a.eol_lapsed === "review" && t("You wanted to look at this again by now.") + " "}
       {x.note && <>“{x.note}” </>}
       <span className="muted">
-        accepted {timeAgo(x.at)}
-        {x.by && ` by ${x.by}`}
-        {x.review && !a.eol_lapsed && ` · again on ${x.review}`}
+        {x.by ? t("accepted {when} by {user}", { when: timeAgo(x.at), user: x.by }) : t("accepted {when}", { when: timeAgo(x.at) })}
+        {x.review && !a.eol_lapsed && " · " + t("again on {date}", { date: x.review })}
       </span>
     </p>
   );
@@ -55,7 +55,7 @@ function AcceptForm({ a, onDone, onClose }: { a: Asset; onDone: () => void; onCl
     api
       .acceptEol(a.id, accept, accept ? note.trim() : "", accept ? review : "")
       .then(onDone)
-      .catch((e) => (setErr(e instanceof HttpError ? e.message : "Could not save it."), setBusy(false)));
+      .catch((e) => (setErr(e instanceof HttpError ? e.message : t("Could not save it.")), setBusy(false)));
   };
   return (
     <form
@@ -67,33 +67,33 @@ function AcceptForm({ a, onDone, onClose }: { a: Asset; onDone: () => void; onCl
     >
       <label className="grow">
         <span>
-          Why is it fine? <span className="muted">(optional)</span>
+          {t("Why is it fine?")} <span className="muted">{t("(optional)")}</span>
         </span>
-        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} autoFocus placeholder="Isolated VLAN, no internet access" />
+        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} autoFocus placeholder={t("Isolated VLAN, no internet access")} />
       </label>
       <label>
         <span>
-          Ask me again on <span className="muted">(optional)</span>
+          {t("Ask me again on")} <span className="muted">{t("(optional)")}</span>
         </span>
         <span className="row">
           <input type="date" value={review} min={local(new Date(Date.now() + 86400000))} onChange={(e) => setReview(e.target.value)} />
           <button type="button" onClick={() => setReview(inMonths(12))}>
-            In 12 months
+            {t("In 12 months")}
           </button>
         </span>
       </label>
       <button className="primary" disabled={busy}>
-        {on ? "Save" : "Accept"}
+        {on ? t("Save") : t("Accept")}
       </button>
       {on && (
         <button type="button" disabled={busy} onClick={() => save(false)}>
-          Stop accepting
+          {t("Stop accepting")}
         </button>
       )}
       <button type="button" disabled={busy} onClick={onClose}>
-        Cancel
+        {t("Cancel")}
       </button>
-      <p className="muted small">It isn't counted any more, here and on Home. The date stays, and if you change it, it comes back.</p>
+      <p className="muted small">{t("It isn't counted any more, here and on Home. The date stays, and if you change it, it comes back.")}</p>
       {err && <p className="error small">{err}</p>}
     </form>
   );
@@ -106,14 +106,14 @@ export function EndOfLifeCard({ items, name, onChanged }: { items: Asset[]; name
   if (items.length === 0) return null;
   return (
     <section className="card ip-card">
-      <h3>End of life</h3>
-      <p className="small muted">When a maker stops updates or support, soonest first. Retired things are left out.</p>
+      <h3>{t("End of life")}</h3>
+      <p className="small muted">{t("When a maker stops updates or support, soonest first. Retired things are left out.")}</p>
       <table className="tbl">
         <thead>
           <tr>
-            <th>Asset</th>
-            <th>End of life</th>
-            <th>Date</th>
+            <th>{t("Asset")}</th>
+            <th>{t("End of life")}</th>
+            <th>{t("Date")}</th>
             <th />
           </tr>
         </thead>
@@ -134,11 +134,11 @@ export function EndOfLifeCard({ items, name, onChanged }: { items: Asset[]; name
                 <td className="num">
                   {edits && due && accepting !== a.id && (
                     <button
-                      aria-label={`${fine ? "Change what you accepted" : "Accept"}: ${a.name}`}
-                      title={fine ? undefined : "You know about it and keep using it on purpose"}
+                      aria-label={fine ? t("Change what you accepted: {name}", { name: a.name }) : t("Accept: {name}", { name: a.name })}
+                      title={fine ? undefined : t("You know about it and keep using it on purpose")}
                       onClick={() => setAccepting(a.id)}
                     >
-                      {fine ? "Change" : "Accept…"}
+                      {fine ? t("Change") : t("Accept…")}
                     </button>
                   )}
                 </td>

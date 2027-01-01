@@ -27,6 +27,7 @@ code. Access setup: `docs/setup-guide.md` §9. Fixtures: `testdata/snmp/`.
     collector), the text is the label, and model/version come from sysDescr.
   - MikroTik: serial and version from MIKROTIK-MIB, SFP cages from its optical table.
   - EdgeOS: calls its switch, VLANs and internal interfaces Ethernet, so only `eth<n>` is a port; the version is from sysDescr.
+  - net-snmp (Linux, the BSDs, UniFi gateways) does too: bridges, bonds, dummy interfaces and `<port>.<vlan>` go by their name (`linuxKind`).
   - VMware ESXi: the host, its VMs as guests and its datastores ("VMware ESXi" below).
   - FortiSwitch (decision 0185, `fortinet.go`): its trunks are bonds, with their ports, from a text of Fortinet's own. A neighbour heard on a trunk is
     reported on the trunk: `correlate` works out the port, with the bytes that went through the trunks' ports (`Snapshot.Traffic`). Its `internal` is its own

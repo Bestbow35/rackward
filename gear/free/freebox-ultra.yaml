@@ -1,0 +1,20 @@
+brand: Freebox
+model: Server Ultra
+name: Freebox Server Ultra
+category: network
+kind: router
+match: [Freebox Ultra, Freebox Server Ultra]
+look: white desk center
+u: 0
+mm: [230, 119, 65]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: usb-c, role: power, label: ALIM}
+    - {type: sfp, start: 5, titles: [FIBRE], names: Fibre, gap: 1}
+    - {type: sfp+, speed: 10G, start: 6, titles: [SFP10G], names: SFP10G}
+    - {type: rj45, speed: 2.5G, count: 4, names: "Port{n}"}
+    - {type: usb-a, speed: 5G, gap: 1}
+source: https://iliad-strapi-assistance.s3.fr-par.scw.cloud/UG_Freebox_Ultra_E011364_0_17f15a8f91.pdf
+seen: manual

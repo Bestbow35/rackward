@@ -1,6 +1,7 @@
 package synology
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/netip"
@@ -59,8 +60,8 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 		dev.Name, dev.Hostname = net.Hostname, net.Hostname
 		parseNetwork(snap, net)
 	}
-	if !net.hasPortMAC() {
-		if net != nil && raw[FileSystemNetwork] == nil {
+	if net.needsSystemView() {
+		if net != nil && !net.hasPortMAC() && raw[FileSystemNetwork] == nil {
 			snap.Warnf("SYNO.DSM.Network: no physical port MAC (%d interfaces reported, %d retained)", len(net.Interfaces), len(snap.Interfaces))
 		}
 		parseSystemNetwork(snap, raw, net)
@@ -140,12 +141,47 @@ func (n *Network) hasPortMAC() bool {
 	return false
 }
 
+// isBond reports DSM's bonds (bond0), whatever type it gives them.
+func isBond(id string) bool {
+	n, ok := strings.CutPrefix(id, "bond")
+	_, err := strconv.ParseUint(n, 10, 16)
+	return ok && err == nil
+}
+
+func (n *Network) hasBond() bool {
+	if n == nil {
+		return false
+	}
+	for _, i := range n.Interfaces {
+		if isBond(i.ID) {
+			return true
+		}
+	}
+	return false
+}
+
+// needsSystemView: the first list doesn't say which ports the NAS has. With a
+// bond it leaves out the ports in it (issue 147).
+func (n *Network) needsSystemView() bool { return !n.hasPortMAC() || n.hasBond() }
+
+// usableIP: a link-local address is no address, and no sign of a link: DSM
+// lists one on ports with nothing plugged in.
+func usableIP(s string) (netip.Addr, bool) {
+	ip, err := netip.ParseAddr(s)
+	return ip, err == nil && !ip.IsLoopback() && !ip.IsLinkLocalUnicast()
+}
+
 func parseNetwork(snap *collector.Snapshot, n *Network) {
 	for _, i := range n.Interfaces {
-		if !isLAN(i.Type) {
+		if !isLAN(i.Type) && !isBond(i.ID) {
 			continue // pppoe, VPN tunnels
 		}
-		x := model.Interface{DeviceKey: devKey, Name: i.ID, OperUp: len(i.IP) > 0, Source: Kind}
+		x := model.Interface{DeviceKey: devKey, Name: i.ID, Source: Kind}
+		for _, a := range i.IP {
+			if _, ok := usableIP(a.Address); ok {
+				x.OperUp = true
+			}
+		}
 		switch {
 		case strings.HasPrefix(i.ID, "ovs_"):
 			x.Kind = model.IfBridge // Open vSwitch (Virtual Machine Manager): carries its port's MAC
@@ -166,8 +202,8 @@ func parseNetwork(snap *collector.Snapshot, n *Network) {
 		}
 		snap.Interfaces = append(snap.Interfaces, x)
 		for _, a := range i.IP {
-			ip, err := netip.ParseAddr(a.Address)
-			if err != nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+			ip, ok := usableIP(a.Address)
+			if !ok {
 				continue
 			}
 			snap.Addresses = append(snap.Addresses, model.Address{DeviceKey: devKey, Interface: i.ID, IP: ip.String(),
@@ -196,17 +232,21 @@ func parseSystemNetwork(snap *collector.Snapshot, raw collector.Raw, primary *Ne
 		}
 	}
 	added := parseOVSPorts(snap, primary, n)
+	bonded := primary.hasBond()
 	for _, i := range n.Interfaces {
 		port, mac := lanIndex(i.ID), model.MustMAC(i.MAC)
-		if port == 0 || !model.UsableMAC(mac) || ids[i.ID] != 1 || macs[mac] != 1 {
+		if port == 0 || !model.UsableMAC(mac) || ids[i.ID] != 1 || (macs[mac] != 1 && !bonded) {
 			continue
+		}
+		if macs[mac] != 1 {
+			mac = "" // the ports of a bond can share its MAC: they are still two ports
 		}
 		added++
 		addr, _ := netip.ParseAddr(i.Addr)
 		status := strings.ToLower(strings.TrimSpace(i.Status))
 		up := status == "connected" || status == "up" || (status == "" && addr.IsGlobalUnicast())
 		if j := slices.IndexFunc(snap.Interfaces, func(x model.Interface) bool { return x.Name == i.ID }); j >= 0 {
-			snap.Interfaces[j].MAC = mac
+			snap.Interfaces[j].MAC = cmp.Or(mac, snap.Interfaces[j].MAC)
 			if snap.Interfaces[j].OperUp {
 				continue // already has addresses from Network
 			}
@@ -217,7 +257,7 @@ func parseSystemNetwork(snap *collector.Snapshot, raw collector.Raw, primary *Ne
 				PortIndex: port, Label: fmt.Sprintf("LAN %d", port), OperUp: up,
 			})
 		}
-		if up && addr.IsGlobalUnicast() {
+		if up && addr.IsGlobalUnicast() && !bonded { // a bond's address is the bond's
 			snap.Addresses = append(snap.Addresses, model.Address{
 				DeviceKey: devKey, Interface: i.ID, IP: addr.String(), Source: Kind,
 			})

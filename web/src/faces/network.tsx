@@ -1,6 +1,13 @@
 import type { Designer } from "./plan";
 import { Drawing } from "./netDrawing";
 import { mikrotik } from "./netMikrotik";
+import { gateway } from "./netISP";
+import { access } from "./netAccess";
+import { etx102 } from "./netEtx102";
+import { freePro } from "./netFreePro";
+import { keyyo } from "./netKeyyo";
+import { oneAccess } from "./netOneAccess";
+import { rad } from "./netRad";
 import { uniFi } from "./netUniFi";
 
 function catalyst(p: Drawing) {
@@ -257,6 +264,12 @@ export const network: Designer = (preset,face,compact) => {
   if (face!=="front" && !preset.faces[face]) return;
   const p=new Drawing(preset,face,compact);
   const {id}=p;
+  if (access(p) || etx102(p) || rad(p) || (gear.kind==="router" && (keyyo(p) || oneAccess(p) || freePro(p) || gateway(p)))) {
+    // At this density, even the map can show copper contacts and cage rails.
+    const plan=p.finish();
+    if (plan && compact) plan.showContacts=true;
+    return plan;
+  }
   if(id.startsWith("ubiquiti-")) uniFi(p);
   else if(id.startsWith("mikrotik-")) mikrotik(p);
   else if(/^(generic-firewall-|pc-engines-|protectli-)/.test(id)) firewall(p);

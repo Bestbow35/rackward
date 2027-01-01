@@ -1,0 +1,17 @@
+brand: SFR
+model: Box 8X
+category: network
+kind: router
+match: [SFR Box 8X]
+look: black desk center
+u: 0
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 4, rows: 4, names: "LAN{n}"}
+    - {type: sfp+, speed: 10G, start: 5, titles: [10G], names: SFP10G, below: true}
+    - {type: usb-c, below: true}
+    - {type: dc, below: true}
+source: https://assistance.sfr.fr/internet-tel-fixe/box-8/caracteristiques-techniques-box-8-sfr.html
+seen: page

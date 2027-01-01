@@ -1,6 +1,7 @@
 // Turning a note's [[links]] into what the page shows (M29, decision 0057): a
 // link to what exists, a note that isn't written yet (click to write it), or
 // something that's gone. The picker for typing a link lives in NoteLinkPicker.tsx.
+import { tr } from "./i18n";
 import type { LinkTargets } from "./api";
 import { lowerTitle, type LinkResolver, type WikiLink } from "./markdown";
 import { href } from "./route";
@@ -34,7 +35,7 @@ export function makeResolver(t: LinkTargets | null): LinkResolver {
     switch (l.kind) {
       case "note": {
         const n = notes.get(Number(l.target));
-        if (!n) return { text: l.label || `note ${l.target}`, state: "missing", hint: "This note was deleted." };
+        if (!n) return { text: l.label || tr("note {id}", { id: l.target }), state: "missing", hint: tr("This note was deleted.") };
         return { text: l.label || n.title, href: href({ page: "notes", id: n.id }), state: "ok", hint: n.title };
       }
       case "title": {
@@ -44,19 +45,19 @@ export function makeResolver(t: LinkTargets | null): LinkResolver {
             text: l.label || l.target,
             href: href({ page: "notes", subject: "", title: l.target }),
             state: "missing",
-            hint: `No note called “${l.target}” yet: click to write it.`,
+            hint: tr("No note called “{title}” yet: click to write it.", { title: l.target }),
           };
         return { text: l.label || l.target, href: href({ page: "notes", id }), state: "ok", hint: notes.get(id)?.title };
       }
       case "device": {
         const d = devices.get(l.target);
         if (!d || !d.present)
-          return { text: l.label || d?.name || "a device", state: "gone", hint: "This device is no longer in the inventory." };
+          return { text: l.label || d?.name || tr("a device"), state: "gone", hint: tr("This device is no longer in the inventory.") };
         return { text: l.label || d.name, href: href({ page: "device", id: d.id }), state: "ok", hint: d.name };
       }
       case "service": {
         const s = services.get(Number(l.target));
-        if (!s) return { text: l.label || "a service", state: "gone", hint: "This service is no longer found." };
+        if (!s) return { text: l.label || tr("a service"), state: "gone", hint: tr("This service is no longer found.") };
         const name = s.device_name ? `${s.device_name} · ${s.name}` : s.name;
         return { text: l.label || name, href: href({ page: "services", id: s.id }), state: "ok", hint: name };
       }
@@ -84,17 +85,17 @@ export function pickItems(t: LinkTargets | null, query: string, limit = 8): Pick
   const items: { score: number; item: PickItem }[] = [];
   for (const n of t.notes) {
     const score = match(n.title);
-    if (score) items.push({ score, item: { key: `n${n.id}`, group: "Notes", label: n.title, detail: `${n.kind === "runbook" ? "Runbook" : "Note"}${n.about ? ` · ${n.about}` : ""}`, link: `note:${n.id}|${linkSafe(n.title)}` } });
+    if (score) items.push({ score, item: { key: `n${n.id}`, group: "Notes", label: n.title, detail: `${n.kind === "runbook" ? tr("Runbook") : tr("Note")}${n.about ? ` · ${n.about}` : ""}`, link: `note:${n.id}|${linkSafe(n.title)}` } });
   }
   for (const d of t.devices) {
     if (!d.present) continue;
     const score = match(d.name);
-    if (score) items.push({ score, item: { key: `d${d.id}`, group: "Devices", label: d.name, detail: d.guest ? "guest" : d.kind, link: `device:${d.id}|${linkSafe(d.name)}` } });
+    if (score) items.push({ score, item: { key: `d${d.id}`, group: "Devices", label: d.name, detail: d.guest ? tr("guest") : d.kind, link: `device:${d.id}|${linkSafe(d.name)}` } });
   }
   for (const s of t.services) {
     const name = s.device_name ? `${s.device_name} · ${s.name}` : s.name;
     const score = match(name);
-    if (score) items.push({ score, item: { key: `s${s.id}`, group: "Services", label: name, detail: "service", link: `service:${s.id}|${linkSafe(name)}` } });
+    if (score) items.push({ score, item: { key: `s${s.id}`, group: "Services", label: name, detail: tr("service"), link: `service:${s.id}|${linkSafe(name)}` } });
   }
   const order = { Notes: 0, Devices: 1, Services: 2 };
   items.sort((a, b) => b.score - a.score || order[a.item.group] - order[b.item.group] || a.item.label.localeCompare(b.item.label));

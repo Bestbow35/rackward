@@ -1,0 +1,21 @@
+brand: Orange
+model: Livebox Business 150
+category: network
+kind: router
+match: [LBB150, LBB 150]
+look: black desk center
+u: 0
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: console-rj45}
+    - {type: rj45, speed: 1G, titles: [LAN 0/0], names: "0/0"}
+    - {type: rj45, speed: 1G, titles: [LAN 0/1], names: "0/1"}
+    - {type: rj45, speed: 1G, titles: [LAN 0/2], names: "0/2"}
+    - {type: rj45, speed: 1G, titles: [LAN 0/3], names: "0/3"}
+    - {type: rj45, speed: 1G, shared: true, titles: [WAN 1/0], names: "1/0"}
+    - {type: sfp, speed: 1G, start: 5, shared: true, titles: [WAN 1/0 SFP], names: SFP}
+    - {type: dc, label: 12V, gap: 2}
+source: https://orange.binaries.pl/binaries/o/map/instrukcje/Instrukcja_obslugi_LBB150v1_1.pdf
+seen: manual

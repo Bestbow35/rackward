@@ -1,0 +1,19 @@
+brand: Freebox
+model: FBXGW8-R1
+name: Freebox Server Pop
+category: network
+kind: router
+match: [Freebox Pop, Freebox Server Pop]
+look: white desk center
+u: 0
+mm: [161, 161, 40]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: usb-c, role: power, label: ALIM}
+    - {type: rj45, speed: 1G, count: 2, labels: [1G+POWER, 1G], names: "Port{n}", break: true}
+    - {type: rj45, speed: 2.5G, label: 2.5G, names: Port3}
+    - {type: usb-a, speed: 5G, gap: 1}
+source: https://assistance.cdn.scw.iliad.fr/Userguide_Freebox_Pop_Server_156b8a4c95.pdf
+seen: manual

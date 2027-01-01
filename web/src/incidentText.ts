@@ -1,5 +1,7 @@
 // In the incident list only, recognize the stock titles in internal/alert/graph.go
 // and engine.go. Never change the incident, its log entries or the message sent.
+import { healthText } from "./healthText";
+import { sourceDiagnostic } from "./sourceDiagnostic";
 import type { IncidentDTO } from "./api";
 import { language, t, tn } from "./i18n";
 
@@ -58,8 +60,7 @@ export function incidentCause(i: Incident): string | undefined {
   }
   if (i.cause === "the port is reported down") return t("the port is reported down");
   if (i.cause === "no source has seen it for a while") return t("no source has seen it for a while");
-  if (i.cause === "connection refused") return t("connection refused");
-  return i.cause;
+  return i.key.startsWith("health:") ? healthText(i.cause) : sourceDiagnostic(i.cause);
 }
 
 // LoginFailuresEvent, internal/logs/logins.go. The accounts, address and names

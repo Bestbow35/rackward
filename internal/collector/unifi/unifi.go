@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
@@ -69,6 +70,9 @@ type Collector struct {
 	logHC  *http.Client // own cookie jar: a log read and a cycle never share a session
 	base   string
 	prefix string // "/proxy/network" on UniFi OS
+
+	appsMu     sync.Mutex
+	lastSystem []byte // the last answer about the applications, for a cycle the console is too busy
 }
 
 // New builds a collector from its config entry.
@@ -189,6 +193,7 @@ func (c *Collector) Fetch(ctx context.Context) (raw collector.Raw, err error) {
 		}
 		raw[e.file] = body
 	}
+	c.fetchApps(ctx, raw)
 	return raw, nil
 }
 
@@ -359,6 +364,22 @@ func Parse(name string, raw collector.Raw) (*collector.Snapshot, error) {
 		parseClient(snap, cl, known, ports)
 	}
 	parseWiFi(snap, devs.Data, clients.Data)
+	if err := parseApps(snap, raw, func(sys *System) string {
+		if mac := model.MustMAC(sys.MAC); mac != "" {
+			for i := range snap.Devices {
+				if d := &snap.Devices[i]; slices.Contains(d.MACs, mac) {
+					return d.Key
+				}
+			}
+		}
+		// Without a MAC that is known: the gateway, when the console is its very model.
+		if gw != nil && sys.Hardware.Shortname != "" && strings.EqualFold(sys.Hardware.Shortname, gw.Model) {
+			return gwKey
+		}
+		return ""
+	}); err != nil {
+		return nil, err
+	}
 	snap.Sort()
 	return snap, nil
 }
@@ -574,16 +595,17 @@ func parseClient(snap *collector.Snapshot, cl wireClient, known map[string]bool,
 	known[mac] = true
 	// An alias someone gave it in UniFi is a chosen name; its hostname is
 	// what it announced (DNS records and reservations rank above that: M15).
+	host := collector.HostName(cl.Hostname)
 	name, rank := cl.Name, model.NameChosen
 	if name == "" {
-		name, rank = cl.Hostname, model.NameLease
+		name, rank = host, model.NameLease
 	}
 	dev := model.Device{
 		Key:      "client:" + mac,
 		Kind:     model.KindClient,
 		Name:     name,
 		NameRank: rank,
-		Hostname: cl.Hostname,
+		Hostname: host,
 		Vendor:   cl.OUI,
 		MgmtIP:   ip(cl.IP),
 		Status:   model.StatusUp,

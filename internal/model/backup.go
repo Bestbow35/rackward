@@ -30,7 +30,7 @@ const (
 type BackupInfo struct {
 	DeviceKey string `json:"device_key,omitempty"` // the system's device in the snapshot (PVE node, NAS)
 	DeviceID  string `json:"device_id,omitempty"`  // set by correlate
-	Kind      string `json:"kind"`                 // proxmox | pbs | truenas | synology | restic | borg | status | duplicati | kopia | backrest | urbackup
+	Kind      string `json:"kind"`                 // proxmox | pbs | truenas | synology | restic | borg | status | duplicati | kopia | backrest | urbackup | zerobyte | healthchecks
 	Source    string `json:"source"`               // collector instance name
 	Name      string `json:"name,omitempty"`       // the system's own name ("PVE1", "pbs-01")
 

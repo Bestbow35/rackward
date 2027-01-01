@@ -248,7 +248,7 @@ func (c *Collector) fetchSession(ctx context.Context, apis APIInfo, raw collecto
 			// Only try this optional read when explicitly advertised, never
 			// from apiInfo's defaults. Parse reports any malformed first reply.
 			n, _ := decode[Network](raw, FileNetwork)
-			if raw[FileAPIs] == nil || n.hasPortMAC() {
+			if raw[FileAPIs] == nil || !n.needsSystemView() {
 				continue
 			}
 		}

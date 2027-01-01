@@ -135,7 +135,7 @@ export function spot(r: Pick<Rack, "form"> | undefined, position: number, height
 /** The item as it goes into a rack of this kind: the other kind's words are dropped. In a box the holes say
  * nothing about the look (they aren't U), so an item with no look or exact model keeps its type's usual one. */
 export function fitTo<T extends RackItemInput>(r: Pick<Rack, "form">, it: T): T {
-  if (isBox(r)) return { ...it, side: "front", depth: "", preset: it.preset || (it.gear ? "" : presetFor(it.kind, "", 1).id) };
-  if (isDin(r)) return { ...it, side: "front", depth: "", mount: "", across: "", cols: 0, edge: "" };
+  if (isBox(r)) return { ...it, orientation: undefined, side: "front", depth: "", preset: it.preset || (it.gear ? "" : presetFor(it.kind, "", 1).id) };
+  if (isDin(r)) return { ...it, orientation: undefined, side: "front", depth: "", mount: "", across: "", cols: 0, edge: "" };
   return { ...it, mount: "", across: "", cols: 0, edge: "" };
 }

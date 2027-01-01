@@ -3,6 +3,8 @@
 // roll back; the release notes the binary carries. Also the "What's new"
 // panel shown once after an upgrade, and the shared about data the sidebar
 // reads its version line from.
+import { t, tc, tn } from "./i18n";
+import { rich } from "./rich";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, HttpError, type AboutReport, type ChangelogSection } from "./api";
 import { Modal } from "./ManualTools";
@@ -92,7 +94,7 @@ function Sections({ sections }: { sections: ChangelogSection[] }) {
       {sections.map((s) => (
         <Fragment key={s.version || "unreleased"}>
           <h3 className="ab-rel">
-            {s.version ? `v${s.version}` : "Not released yet"}
+            {s.version ? `v${s.version}` : tc("software version", "Not released yet")}
             {s.date && <span className="muted small"> · {s.date}</span>}
           </h3>
           <Markdown text={s.body} />
@@ -113,14 +115,14 @@ export function WhatsNew() {
   // The update question comes first (UpdateNotice.tsx).
   if (!a?.whats_new || a.ask_releases || closed) return null;
   return (
-    <Modal title={`What's new in Rackward ${versionLabel(a.whats_new.to)}`} onClose={done}>
-      <p className="muted">Updated from {versionLabel(a.whats_new.from)}.</p>
+    <Modal title={t("What's new in Rackward {version}", { version: versionLabel(a.whats_new.to) })} onClose={done}>
+      <p className="muted">{t("Updated from {version}.", { version: versionLabel(a.whats_new.from) })}</p>
       <div className="ab-whatsnew">
         <Sections sections={a.whats_new.sections} />
       </div>
       <div className="form-actions">
         <button className="primary" onClick={done}>
-          Got it
+          {t("Got it")}
         </button>
       </div>
     </Modal>
@@ -145,7 +147,7 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       .then((x) => (setA(x), setErr("")))
       .catch((x) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not save the setting.");
+        else setErr(x instanceof HttpError ? x.message : t("Could not save the setting."));
       })
       .finally(() => setBusy(false));
   };
@@ -157,67 +159,68 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       <PageBar current="about" />
       <main className="page-body">
         <PageHeader
-          title="About Rackward"
+          title={t("About Rackward")}
           sub={a && versionLabel(a.version)}
         />
         {err && <p className="error">{err}</p>}
         {a && (
           <>
             <section className="card ab-card">
-              <h3>This installation</h3>
+              <h3>{t("This installation")}</h3>
               <dl className="ab-facts">
-                <dt>Version</dt>
+                <dt>{t("Version")}</dt>
                 <dd className="mono">{a.version}</dd>
-                <dt>Commit</dt>
+                <dt>{t("Commit")}</dt>
                 <dd className="mono">{a.commit}</dd>
-                <dt>Built</dt>
+                <dt>{t("Built")}</dt>
                 <dd>{a.date}</dd>
-                <dt>Database schema</dt>
+                <dt>{t("Database schema")}</dt>
                 <dd>{a.schema}</dd>
                 {a.last_upgrade && (
                   <>
-                    <dt>Last upgrade</dt>
+                    <dt>{t("Last upgrade")}</dt>
                     <dd>
-                      {timeAgo(a.last_upgrade.at)}: schema {a.last_upgrade.from_schema} → {a.last_upgrade.to_schema}
-                      {a.last_upgrade.by && <span className="muted"> (by {versionLabel(a.last_upgrade.by)})</span>}. A copy of the
-                      database from before it is kept for <code>{a.container ? "rackward container restore" : "rackward rollback"}</code>.
+                      {rich("{when}: schema {from} → {to}{by}. A copy of the database from before it is kept for {restore}.", {
+                        when: timeAgo(a.last_upgrade.at), from: a.last_upgrade.from_schema, to: a.last_upgrade.to_schema,
+                        by: a.last_upgrade.by && <span className="muted"> {t("(by {version})", { version: versionLabel(a.last_upgrade.by) })}</span>,
+                        restore: <code>{a.container ? "rackward container restore" : "rackward rollback"}</code>,
+                      })}
                     </dd>
                   </>
                 )}
                 {a.container?.image && (
                   <>
-                    <dt>Container image</dt>
+                    <dt>{t("Container image")}</dt>
                     <dd>
-                      {versionLabel(a.container.image)}. The newer version was installed over it from the app. Once the container gets another image, that image's version runs.
+                      {t("{version}. The newer version was installed over it from the app. Once the container gets another image, that image's version runs.", { version: versionLabel(a.container.image) })}
                     </dd>
                   </>
                 )}
                 {a.container?.not_kept && (
                   <>
-                    <dt>Undoing an update</dt>
+                    <dt>{t("Undoing an update")}</dt>
                     <dd>
-                      Not possible by itself: this version couldn't be kept in the data folder ({a.container.not_kept}). Copy the volume before
-                      you update.
+                      {t("Not possible by itself: this version couldn't be kept in the data folder ({reason}). Copy the volume before you update.", { reason: a.container.not_kept })}
                     </dd>
                   </>
                 )}
               </dl>
               {!a.release && (
                 <p className="muted small">
-                  This is a development build, not a release: there's no newer release to compare it with, and What's new isn't shown.
+                  {t("This is a development build, not a release: there's no newer release to compare it with, and What's new isn't shown.")}
                 </p>
               )}
             </section>
 
             {edits && <section className="card ab-card">
-              <h3>How to update</h3>
+              <h3>{t("How to update")}</h3>
               {a.one_click && a.one_click.state !== "off" ? (
                 <div className="small">
                   <ButtonIsOn newest={!!a.latest?.version && !a.latest.newer} checks={a.rackward_releases} docker={!!a.container} />
-                  <p>Updating by hand works too:</p>
+                  <p>{t("Updating by hand works too:")}</p>
                 </div>
               ) : (
-                <p className="small">Rackward doesn't update itself. How was it installed?</p>
+                <p className="small">{t("Rackward doesn't update itself. How was it installed?")}</p>
               )}
               <div className="small">
                 <UpdateSteps />
@@ -225,14 +228,14 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             </section>}
 
             {edits && <section className="card ab-card">
-              <h3>New releases</h3>
+              <h3>{t("New releases")}</h3>
               <label className="ab-switch">
                 <input type="checkbox" checked={a.rackward_releases} disabled={busy} onChange={(e) => save({ rackward_releases: e.target.checked })} />
                 <span>
-                  Tell me when a new Rackward is released
+                  {t("Tell me when a new Rackward is released")}
                   <span className="muted small">
                     {" "}
-                    — asks GitHub once an hour. Nothing is sent but the request itself: not your version, not anything about your lab.
+                    — {t("asks GitHub once an hour. Nothing is sent but the request itself: not your version, not anything about your lab.")}
                   </span>
                 </span>
               </label>
@@ -244,87 +247,81 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   onChange={(e) => save({ release_alerts: e.target.checked })}
                 />
                 <span>
-                  Also send a message to my alert targets
+                  {t("Also send a message to my alert targets")}
                   <span className="muted small">
                     {" "}
-                    — once per release.{" "}
+                    — {t("once per release.")}{" "}
                     {a.alert_targets === 0 ? (
                       <>
-                        No target yet: <a href={href({ page: "alerts" })}>add one on the Alerts page</a>.
+                        {rich("No target yet: {link}.", { link: <a href={href({ page: "alerts" })}>{t("add one on the Alerts page")}</a> })}
                       </>
                     ) : (
-                      `${a.alert_targets} target${a.alert_targets === 1 ? "" : "s"}.`
+                      tn(a.alert_targets, "{n} target.", "{n} targets.")
                     )}
                   </span>
                 </span>
               </label>
               {a.rackward_releases && a.latest?.error && (
-                <p className="small bad">Couldn't check {timeAgo(a.latest.checked)}: {a.latest.error}</p>
+                <p className="small bad">{t("Couldn't check {when}: {error}", { when: timeAgo(a.latest.checked), error: a.latest.error })}</p>
               )}
               {a.rackward_releases && a.latest?.version && (
                 <p className={a.latest.newer ? "ab-newer" : "muted"}>
                   {a.latest.newer ? (
                     <>
-                      <strong>Rackward {versionLabel(a.latest.version)} is available</strong>
-                      {a.latest.published && <> (released {timeAgo(a.latest.published)})</>}.{" "}
+                      <strong>{t("Rackward {version} is available", { version: versionLabel(a.latest.version) })}</strong>
+                      {a.latest.published && <> {t("(released {when})", { when: timeAgo(a.latest.published) })}</>}.{" "}
                     </>
                   ) : (
-                    <>The newest release is {versionLabel(a.latest.version)}. </>
+                    <>{t("The newest release is {version}.", { version: versionLabel(a.latest.version) })} </>
                   )}
                   {a.latest.url && (
                     <a href={a.latest.url} target="_blank" rel="noreferrer">
-                      Release notes
+                      {t("Release notes")}
                     </a>
                   )}
-                  <span className="muted small"> · checked {timeAgo(a.latest.checked)}</span>
+                  <span className="muted small"> · {t("checked {when}", { when: timeAgo(a.latest.checked) })}</span>
                 </p>
               )}
               {a.rackward_releases && a.latest?.newer && (a.one_click?.state === "ready" || a.one_click?.state === "failed") && (
-                <UpdateButton label={`Update to ${versionLabel(a.latest.version ?? "")}`} />
+                <UpdateButton label={t("Update to {version}", { version: versionLabel(a.latest.version ?? "") })} />
               )}
-              {a.rackward_releases && !a.latest && <p className="muted small">Checking…</p>}
+              {a.rackward_releases && !a.latest && <p className="muted small">{t("Checking…")}</p>}
             </section>}
 
             <section className="card ab-card ab-chat">
               <div className="ab-chat-text">
-                <h3>Join the chat</h3>
+                <h3>{t("Join the chat")}</h3>
                 <p className="small">
-                  Ask a question, report a problem, or tell us what you'd like Rackward to do next. It helps to say
-                  what gear you run, so we know which sources matter most.
+                  {t("Ask a question, report a problem, or tell us what you'd like Rackward to do next. It helps to say what gear you run, so we know which sources matter most.")}
                 </p>
               </div>
               <div className="ab-chat-links">
                 <a className="button primary" href={DISCORD_URL} target="_blank" rel="noreferrer">
-                  Join the Discord server
+                  {t("Join the Discord server")}
                 </a>
                 <a className="button" href={CHAT_URL} target="_blank" rel="noreferrer">
-                  Open the Telegram chat
+                  {t("Open the Telegram chat")}
                 </a>
               </div>
             </section>
 
             <section className="card ab-card">
-              <h3>Built with</h3>
+              <h3>{t("Built with")}</h3>
               <p className="small">
-                Home's widgets are ported from{" "}
-                <a href="https://github.com/gethomepage/homepage" target="_blank" rel="noreferrer">
-                  Homepage
-                </a>{" "}
-                (GPL-3.0), rewritten in Go to only read. Its app icons come from{" "}
-                <a href="https://github.com/homarr-labs/dashboard-icons" target="_blank" rel="noreferrer">
-                  dashboard-icons
-                </a>{" "}
-                (Apache-2.0); the logos belong to their owners. Port layouts come from the NetBox devicetype-library (CC0).
-                Every license is in THIRD_PARTY_NOTICES.txt, or run <code>rackward licenses</code>.
+                {rich("Home's widgets are ported from {homepage} (GPL-3.0), rewritten in Go to only read. Its app icons come from {icons} (Apache-2.0); the logos belong to their owners. Port layouts come from the NetBox devicetype-library (CC0). Every license is in THIRD_PARTY_NOTICES.txt, or run {command}.", {
+                  homepage: <a href="https://github.com/gethomepage/homepage" target="_blank" rel="noreferrer">Homepage</a>,
+                  icons: <a href="https://github.com/homarr-labs/dashboard-icons" target="_blank" rel="noreferrer">dashboard-icons</a>,
+                  command: <code>rackward licenses</code>,
+                })}
               </p>
             </section>
 
             <section className="card ab-card">
-              <h3>Release notes</h3>
+              <h3>{t("Release notes")}</h3>
               {released.length > 0 && <Sections sections={released} />}
               {unreleased && released.length === 0 && (
                 <>
-                  <p className="muted small">No release has been made yet. This build carries:</p>
+                  <p className="muted small">{t("No release has been made yet. This build carries:")}</p>
                   <Markdown text={unreleased.body} />
                 </>
               )}

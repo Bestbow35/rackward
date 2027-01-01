@@ -48,3 +48,47 @@ export function alertTextsIn(src) {
   }
   return [...keys].map((text) => `alert topic::${text}`);
 }
+
+// Token permissions are described by the server, sometimes across several Go
+// string literals. Key the translation by the full text so a changed permission
+// is shown as sent until the translation catches up.
+export function tokenScopeTextsIn(src) {
+  const scopes = src.match(/var tokenScopes = \[\]TokenScope\{([\s\S]*?)\n\}/)?.[1] ?? "";
+  const fields = new RegExp(String.raw`\b(?:Label|About):\s*(${STR}(?:\s*\+\s*${STR})*)\s*(?=[,}])`, "g");
+  return [...scopes.matchAll(fields)].map(([, expression]) => {
+    const text = [...expression.matchAll(new RegExp(STR, "g"))].map(([part]) => value(part)).join("");
+    return `token scope::${text}`;
+  });
+}
+
+// English messages emitted by collectors with no format arguments. Messages with
+// variable parts have their own templates in collectorText and sourceDiagnostic.
+export function collectorTextsIn(src) {
+  const calls = /\b(?:errors\.New|fmt\.Errorf|Warnf)\(\s*("(?:[^"\\\n]|\\.)*")\s*\)/g;
+  return [...code(src).matchAll(calls)]
+    .map(([, literal]) => value(literal))
+    .filter((text) => text.includes(" "))
+    .map((text) => `collector::${text}`);
+}
+
+// The Sources form and the guides alongside it come from internal/sources.
+// Read only the prose fields. In particular, never extract Code, Options or Default.
+export function sourceTextsIn(guides, forms) {
+  const keys = new Set();
+  const quoted = String.raw`"(?:[^"\\\n]|\\.)*"`;
+  const literals = (s) => [...s.matchAll(new RegExp(quoted, "g"))].map(([part]) => value(part));
+  const fields = new RegExp(String.raw`\b(Label|Help|Short|Adds|Text|Title|Intro|Check|Doc|Placeholder):\s*(${quoted}(?:\s*\+\s*${quoted})*)`, "g");
+  const src = code(guides + "\n" + forms);
+  for (const [, field, expression] of src.matchAll(fields)) {
+    const text = literals(expression).join("");
+    if (field !== "Placeholder" || text.includes(" ")) keys.add(text);
+  }
+  const lists = new RegExp(String.raw`\b(?:Needs|Tips):\s*\[\]string\{((?:\s*${quoted}\s*,?)*)\s*\}`, "g");
+  for (const [, list] of src.matchAll(lists))
+    for (const text of literals(list)) keys.add(text);
+  const shared = guides.match(new RegExp(String.raw`\bstepTest\s*=\s*(${quoted})`));
+  if (shared) keys.add(value(shared[1]));
+  const tips = forms.match(/func addressTips\b([\s\S]*?)\n\}/)?.[1] ?? "";
+  for (const text of literals(tips)) if (text.includes(" ")) keys.add(text);
+  return [...keys].map((text) => `source::${text}`);
+}

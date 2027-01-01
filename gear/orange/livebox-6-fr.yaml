@@ -1,0 +1,19 @@
+brand: Orange
+model: Livebox 6
+category: network
+kind: router
+name: Orange Livebox 6 (France)
+match: [Orange Livebox 6 (France)]
+look: black desk center
+u: 0
+mm: [80, 183, 183]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 4, rows: 4, order: bottom-up, names: "Port{n}"}
+    - {type: rj45, speed: 2.5G, titles: [2.5G], names: "LAN 2.5G", below: true}
+    - {type: usb-a, speed: 5G, break: true}
+    - {type: dc, label: Alim.}
+source: https://cdn.woopic.com/c10f167280f2414abb346a5347e1ecd9/prod/binaries/files/916628_24716011_1_guide_livebox_6_ed_1.1.pdf
+seen: manual

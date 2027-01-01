@@ -1,6 +1,8 @@
 // Opt-in actions (M26, decisions 0023, 0042): nothing shows unless config.yaml
 // turns an action on for this target. Every one is confirmed, with what will
 // happen and what goes down with it; a dangerous one needs the target's name.
+import { t } from "./i18n";
+import { rich } from "./rich";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, type Action } from "./api";
 import { useImpact } from "./ImpactCard";
@@ -11,7 +13,7 @@ import { forAdmins } from "./role";
 const keyOf = (a: Action) => `${a.kind}/${a.verb}/${a.arg ?? ""}`;
 
 /** Kinds with one action per port or unit are picked from a list. */
-const picked: Record<string, string> = { port_cycle: "Power-cycle a port", service_restart: "Restart a service" };
+const picked: Record<string, string> = { port_cycle: t("Power-cycle a port"), service_restart: t("Restart a service") };
 
 export const ActionsCard = forAdmins(Actions);
 function Actions({ subject, refresh, bare }: { subject: string; refresh?: string; bare?: boolean }) {
@@ -58,7 +60,7 @@ function Actions({ subject, refresh, bare }: { subject: string; refresh?: string
               ))}
             </select>
             <button className={sel.dangerous ? "danger" : ""} onClick={() => setOpen(sel)}>
-              {g.kind === "port_cycle" ? "Power-cycle" : "Restart"}
+              {g.kind === "port_cycle" ? t("Power-cycle") : t("Restart")}
             </button>
           </div>
         );
@@ -67,7 +69,7 @@ function Actions({ subject, refresh, bare }: { subject: string; refresh?: string
         <p className="ok small" role="status">
           {done}{" "}
           <a href={href({ page: "logs" })}>
-            Logs
+            {t("Logs")}
           </a>
         </p>
       )}
@@ -88,7 +90,7 @@ function Actions({ subject, refresh, bare }: { subject: string; refresh?: string
   if (bare) return <div className="act-bare">{body}</div>;
   return (
     <section className="card act-card">
-      <h3>Actions</h3>
+      <h3>{t("Actions")}</h3>
       {body}
     </section>
   );
@@ -129,10 +131,10 @@ export function Confirm({ subject, a, onClose, onDone, children }: {
       <form className="act-confirm" onSubmit={run}>
         {children}
         <p>{a.detail}</p>
-        <p className="muted small">Through {a.via}. Who did it is logged.</p>
+        <p className="muted small">{t("Through {via}. Who did it is logged.", { via: a.via })}</p>
         {a.affects && a.affects.length > 0 && (
           <div className="act-blast">
-            <h4>What goes down with it</h4>
+            <h4>{t("What goes down with it")}</h4>
             {a.affects.map((id) => (
               <Blast key={id} id={id} />
             ))}
@@ -141,7 +143,7 @@ export function Confirm({ subject, a, onClose, onDone, children }: {
         {a.dangerous && (
           <label className="field">
             <span className="field-label">
-              Type <strong>{a.target}</strong> to confirm
+              {rich("Type {target} to confirm", { target: <strong>{a.target}</strong> })}
             </span>
             <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} autoFocus />
           </label>
@@ -153,10 +155,10 @@ export function Confirm({ subject, a, onClose, onDone, children }: {
         )}
         <div className="form-actions">
           <button type="button" onClick={close} disabled={busy}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button type="submit" className={a.dangerous ? "danger" : "primary"} disabled={!ready} autoFocus={!a.dangerous}>
-            {busy ? "Working…" : a.label}
+            {busy ? t("Working…") : a.label}
           </button>
         </div>
       </form>
@@ -167,8 +169,8 @@ export function Confirm({ subject, a, onClose, onDone, children }: {
 /** One affected device's blast radius (M22), in a line or two. */
 function Blast({ id }: { id: string }) {
   const im = useImpact(`device:${id}`);
-  if (!im) return <p className="muted small">Working it out…</p>;
-  const names = (xs: string[]) => (xs.length > 8 ? `${xs.slice(0, 8).join(", ")} and ${xs.length - 8} more` : xs.join(", "));
+  if (!im) return <p className="muted small">{t("Working it out…")}</p>;
+  const names = (xs: string[]) => (xs.length > 8 ? t("{names} and {n} more", { names: xs.slice(0, 8).join(", "), n: xs.length - 8 }) : xs.join(", "));
   const devices = im.devices.map((d) => d.name);
   const services = im.services.map((v) => (v.device_name && v.device_name !== im.name ? `${v.name} (${v.device_name})` : v.name));
   return (
@@ -176,13 +178,13 @@ function Blast({ id }: { id: string }) {
       <li>
         <strong>{im.name}</strong>
         {devices.length + services.length + im.apps.length + im.domains.length === 0 && (
-          <span className="muted"> — nothing else depends on it, as far as Rackward can see</span>
+          <span className="muted"> — {t("nothing else depends on it, as far as Rackward can see")}</span>
         )}
       </li>
-      {devices.length > 0 && <li>Devices: {names(devices)}</li>}
-      {services.length > 0 && <li>Services: {names(services)}</li>}
-      {im.apps.length > 0 && <li>Media apps: {names(im.apps)}</li>}
-      {im.domains.length > 0 && <li>Domains: {names(im.domains.map((d) => d.host))}</li>}
+      {devices.length > 0 && <li>{t("Devices: {names}", { names: names(devices) })}</li>}
+      {services.length > 0 && <li>{t("Services: {names}", { names: names(services) })}</li>}
+      {im.apps.length > 0 && <li>{t("Media apps: {names}", { names: names(im.apps) })}</li>}
+      {im.domains.length > 0 && <li>{t("Domains: {names}", { names: names(im.domains.map((d) => d.host)) })}</li>}
     </ul>
   );
 }

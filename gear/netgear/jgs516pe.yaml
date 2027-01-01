@@ -1,0 +1,21 @@
+brand: NETGEAR
+model: JGS516PE
+category: network
+kind: switch
+match: [ProSAFE JGS516PE]
+look: graphite right
+u: 1
+mm: [328, 169, 43]
+mount: rack19
+watts: 110
+poe: 85
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, poe: poe, count: 8, rows: 2, names: "Port {n}"}
+    - {type: rj45, speed: 1G, count: 8, rows: 2, start: 9, gap: 2, names: "Port {n}"}
+rear:
+  checked: true
+  groups: [{type: c14}]
+source: https://www.downloads.netgear.com/files/GDC/JGS516PE/JGS516PE_JGS524PE_IG_EN.pdf
+seen: manual
