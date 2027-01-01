@@ -663,35 +663,35 @@ export function CertificateNote({ cert, pin, off, onRemember }: {
     <div className="sp-cert small">
       <p className={changed && !trusted ? "bad" : off && seen !== "" ? "warn-text" : cert.tone} role="status">
         {cert.checking
-          ? "Checking the certificate…"
+          ? t("Checking the certificate…")
           : changed && trusted
-            ? "The server now has a certificate this host trusts, so the remembered one isn't needed any more."
+            ? t("The server now has a certificate this host trusts, so the remembered one isn't needed any more.")
             : changed
-              ? "The server presents another certificate than the remembered one. Remember the new one only if you know why it changed: it was renewed, or the device was reset or replaced."
+              ? t("The server presents another certificate than the remembered one. Remember the new one only if you know why it changed: it was renewed, or the device was reset or replaced.")
               : same && cert.result?.state !== "untrusted"
-                ? "The server presents the remembered certificate."
+                ? t("The server presents the remembered certificate.")
                 : off && seen !== ""
-                  ? "Any certificate is accepted now, so Rackward can't tell this server from an impostor. Remembering the certificate is safer."
+                  ? t("Any certificate is accepted now, so Rackward can't tell this server from an impostor. Remembering the certificate is safer.")
                   : cert.message}
       </p>
       {!cert.checking && !trusted && seen !== "" && (
         <p>
-          It presents <code className="sp-fingerprint">{seen}</code>
+          {rich("It presents {fingerprint}", { fingerprint: <code className="sp-fingerprint">{seen}</code> })}
         </p>
       )}
       {offer && (
         <button type="button" onClick={() => onRemember(seen)}>
-          Remember this certificate
+          {t("Remember this certificate")}
         </button>
       )}
       {changed && trusted && !cert.checking && (
         <button type="button" onClick={() => onRemember("")}>
-          Verify it as usual
+          {t("Verify it as usual")}
         </button>
       )}
       {!cert.result && cert.canLook && (
         <button type="button" onClick={cert.look}>
-          Check the certificate
+          {t("Check the certificate")}
         </button>
       )}
     </div>

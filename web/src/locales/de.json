@@ -2770,5 +2770,13 @@
   "Added {n} devices to {zone}": {
     "one": "{n} Gerät zu {zone} hinzugefügt",
     "other": "{n} Geräte zu {zone} hinzugefügt"
-  }
+  },
+  "The server now has a certificate this host trusts, so the remembered one isn't needed any more.": "Der Server hat jetzt ein Zertifikat, dem dieser Host vertraut. Das gemerkte wird nicht mehr gebraucht.",
+  "The server presents another certificate than the remembered one. Remember the new one only if you know why it changed: it was renewed, or the device was reset or replaced.": "Der Server zeigt ein anderes Zertifikat als das gemerkte. Merk dir das neue nur, wenn du weißt, warum es sich geändert hat: Es wurde erneuert, oder das Gerät wurde zurückgesetzt oder ersetzt.",
+  "The server presents the remembered certificate.": "Der Server zeigt das gemerkte Zertifikat.",
+  "Any certificate is accepted now, so Rackward can't tell this server from an impostor. Remembering the certificate is safer.": "Jetzt wird jedes Zertifikat angenommen. Rackward kann diesen Server also nicht von einem falschen unterscheiden. Sicherer ist es, das Zertifikat zu merken.",
+  "Remember this certificate": "Dieses Zertifikat merken",
+  "Verify it as usual": "Wie üblich prüfen",
+  "Check the certificate": "Zertifikat prüfen",
+  "It presents {fingerprint}": "Es zeigt {fingerprint}"
 }
