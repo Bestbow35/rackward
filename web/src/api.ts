@@ -518,6 +518,7 @@ export interface RackItem {
   cols?: number;
   /** In a media box: where its ports face ("" = up, or toward the middle when upright). */
   edge?: "" | "top" | "bottom" | "left" | "right";
+  orientation?: "" | "horizontal" | "vertical"; // display on a rack shelf, empty follows the model
   shelf_id?: number; // stands on this item: its position, height and side are the shelf's (decision 0111)
   slot?: number; // its place on the shelf, 0 = left
   side?: "front" | "rear"; // the rails it's on

@@ -428,4 +428,4 @@ export function findItems(q: string, racks: Rack[], textOf: (it: RackItem) => st
 }
 
 /** What dragging an item somewhere sends: off a shelf unless it is put on one. */
-export const placeAt = (it: RackItemInput, at: { rack_id: number; position: number; side: Face; height?: number }): RackItemInput => ({ ...it, shelf_id: 0, slot: 0, ...at, height: at.height ?? it.height });
+export const placeAt = (it: RackItemInput, at: { rack_id: number; position: number; side: Face; height?: number }): RackItemInput => ({ ...it, shelf_id: 0, slot: 0, orientation: undefined, ...at, height: at.height ?? it.height });

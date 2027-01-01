@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rack, RackItem, RackItemInput } from "./api";
 import { BOX_W, boxDraw, boxHoles, colsFor, columns, edgeOf, edgesFor, fitTo, spot, thirdAt } from "./boxView";
-import { canSwap, freeStarts, portOn } from "./rackView";
+import { canSwap, freeStarts, placeAt, portOn } from "./rackView";
 
 /** UniFi Switch Flex 2.5G 8 PoE: width, depth, height in mm. */
 const FLEX = [212.9, 99.4, 33.5];
@@ -106,4 +106,12 @@ describe("where a shelf is", () => {
     expect(spot({ form: "box" }, 30, 6, { kind: "shelf", across: "left", cols: 3 })).toBe("holes 30–35");
     expect(spot({ form: "box" }, 30, 6, { kind: "other", across: "left", cols: 1 })).toBe("holes 30–35, left side");
   });
+});
+
+it("keeps an orientation only between ordinary rack shelves", () => {
+  const item: RackItemInput = { rack_id: 1, position: 2, kind: "router", height: 3, shelf_id: 4, orientation: "vertical" };
+  expect(fitTo({}, item).orientation).toBe("vertical");
+  expect(fitTo({ form: "box" }, item).orientation).toBeUndefined();
+  expect(fitTo({ form: "din" }, item).orientation).toBeUndefined();
+  expect(placeAt(item, { rack_id: 2, position: 1, side: "front" }).orientation).toBeUndefined();
 });

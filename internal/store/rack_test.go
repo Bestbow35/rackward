@@ -517,3 +517,136 @@ func TestRackMountedController(t *testing.T) {
 		t.Fatalf("item changed: %+v %v", got, err)
 	}
 }
+
+// A shelf item keeps its pose when duplicated or moved between U racks.
+// Taking it off the shelf or moving the whole shelf into a media box clears it.
+func TestRackShelfOrientation(t *testing.T) {
+	ctx, s := t.Context(), open(t)
+	wide, err := s.AddRack(ctx, "Wide", 12, 19)
+	if err != nil {
+		t.Fatal(err)
+	}
+	small, err := s.AddRack(ctx, "Small", 8, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box, err := s.AddBox(ctx, "Closet", 52)
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(it RackItem) int64 {
+		t.Helper()
+		id, err := s.AddRackItem(ctx, it)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	get := func(id int64) RackItem {
+		t.Helper()
+		racks, err := s.Racks(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range racks {
+			for _, it := range r.Items {
+				if it.ID == id {
+					return it
+				}
+			}
+		}
+		t.Fatalf("no item %d", id)
+		return RackItem{}
+	}
+	shelf := add(RackItem{Kind: "shelf", RackID: wide, Position: 2, Height: 3})
+	a := add(RackItem{Kind: "router", ShelfID: shelf, Orientation: "horizontal"})
+	b := add(get(a))
+	if it := get(b); it.Orientation != "horizontal" || it.Height != 3 || it.Position != 2 {
+		t.Fatalf("duplicate: %+v", it)
+	}
+	sh := get(shelf)
+	sh.RackID = small
+	if err := s.UpdateRackItem(ctx, shelf, sh); err != nil {
+		t.Fatal(err)
+	}
+	it := get(a)
+	if it.RackID != small || it.Orientation != "horizontal" {
+		t.Fatalf("in 10-inch rack: %+v", it)
+	}
+	it.ShelfID, it.Position, it.Height = 0, 6, 1
+	if err := s.UpdateRackItem(ctx, a, it); err != nil || get(a).Orientation != "" {
+		t.Fatal("off the shelf:", get(a), err)
+	}
+	sh.RackID = box
+	if err := s.UpdateRackItem(ctx, shelf, sh); err != nil || get(b).Orientation != "" {
+		t.Fatal("moved into box:", get(b), err)
+	}
+	if err := s.UpdateRackItem(ctx, b, RackItem{Kind: "router", ShelfID: shelf, Orientation: "vertical"}); err != nil || get(b).Orientation != "" {
+		t.Fatal("on box shelf:", get(b), err)
+	}
+}
+
+// An existing shelf and its cables survive the upgrade. Even a pre-upgrade
+// undo step should still work after changing the orientation and undoing it.
+func TestRackMigration98(t *testing.T) {
+	ctx, s := t.Context(), open(t)
+	fsys, err := fs.Sub(migrationFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, s.db, fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, 97); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, s.db, `INSERT INTO rack (id, name, units) VALUES (1, 'R', 12)`)
+	mustExec(t, s.db, `INSERT INTO rack_item (id, rack_id, kind, position, height) VALUES (1, 1, 'shelf', 5, 2)`)
+	mustExec(t, s.db, `INSERT INTO rack_item (id, rack_id, kind, position, height, shelf_id) VALUES (2, 1, 'router', 5, 2, 1)`)
+	if _, err := s.AddRackCable(ctx, RackCable{AItem: 2, APort: "wan", Exit: "Office"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want string, n int) RackItem {
+		t.Helper()
+		rs, err := s.Racks(ctx)
+		if err != nil || len(rs) != 1 || len(rs[0].Items) != 2 {
+			t.Fatal(rs, err)
+		}
+		it := rs[0].Items[1]
+		if it.Orientation != want || it.ShelfID != 1 || it.Position != 5 || it.Height != 2 {
+			t.Fatalf("want %q, got %+v", want, it)
+		}
+		if cs, err := s.RackCables(ctx); err != nil || len(cs) != n || n > 0 && (cs[0].AItem != it.ID || cs[0].APort != "wan") {
+			t.Fatal("cables:", cs, err)
+		}
+		return it
+	}
+	it := check("", 1)
+	for _, o := range []string{"vertical", "horizontal"} {
+		it.Orientation = o
+		if err := s.UpdateRackItem(ctx, it.ID, it); err != nil {
+			t.Fatal(err)
+		}
+		check(o, 1)
+	}
+	undo := func() {
+		t.Helper()
+		u, err := s.LastRackUndo(ctx)
+		if err != nil || u == nil {
+			t.Fatal("missing undo", err)
+		}
+		if _, err := s.UndoRack(ctx, u.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	undo()
+	check("vertical", 1)
+	undo()
+	check("", 1)
+	undo()
+	check("", 0)
+}

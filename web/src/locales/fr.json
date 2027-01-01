@@ -4122,5 +4122,11 @@
   "It presents {fingerprint}": "Il présente {fingerprint}",
   "Remember this certificate": "Mémoriser ce certificat",
   "Verify it as usual": "Le vérifier normalement",
-  "Check the certificate": "Vérifier le certificat"
+  "Check the certificate": "Vérifier le certificat",
+  "Orientation": "Orientation",
+  "Model default": "Celle du modèle",
+  "Horizontal": "Horizontale",
+  "Vertical": "Verticale",
+  "The case is {n} mm high and exceeds the shelf space.": "La hauteur du boîtier ({n} mm) dépasse l’espace réservé à l’étagère.",
+  "Display only. Follow the manufacturer's mounting instructions.": "Ce réglage modifie uniquement l’affichage. Respectez les consignes d’installation du fabricant."
 }
