@@ -167,7 +167,12 @@ describe("plugInto", () => {
           const tip = line.at(-1)!;
           expect(line[0]).toEqual(plug.path[0]);
           expect(tip.x).toBeCloseTo(port.x + port.w / 2);
-          expect(tip.y).toBeCloseTo(HEAD_H + port.y + port.h / 2);
+          if (line === straight) {
+            expect(tip.y).toBeCloseTo(HEAD_H + port.y + port.h / 2);
+          } else {
+            const single = plugInto(front, [port.name!], side, 0)!.path.slice(1);
+            expect(line.slice(-single.length)).toEqual(single);
+          }
           for (const [k, a] of line.slice(0, -1).entries()) {
             const b = line[k + 1]!;
             const hit = front.ports.find((q) => q !== port &&

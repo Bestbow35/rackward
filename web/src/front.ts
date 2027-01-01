@@ -224,8 +224,9 @@ function stackedFork(f: Front, p: FrontPort, q: FrontPort, from: "top" | "bottom
   const [near, far] = (p.y < q.y) === top ? [p, q] : [q, p];
   if (top ? near.over : near.under) return null; // Another row blocks the straight lead.
   const sign = top ? 1 : -1;
-  const gap = far.bypass ?? x + f.pitch * (far.sfp ? WIDE : 1) / 2;
-  const side = Math.sign(gap - x);
+  // The other jack keeps the exact same exit and bend as a single cable.
+  const other = socketPlug(f, far, from, 0);
+  const gap = other.edge;
   const edge = top ? Math.max(x, Math.min(text, f.w - 16)) : x;
   const stem = [{ x: edge, y: top ? 0 : HEAD_H + f.h }];
   if (edge !== x) stem.push({ x: edge, y: HEAD_H - 3 }, { x, y: HEAD_H - 3 });
@@ -241,13 +242,7 @@ function stackedFork(f: Front, p: FrontPort, q: FrontPort, from: "top" | "bottom
     const t = i / 12;
     branch.push({ x: x + (gap - x) * t * t * (3 - 2 * t), y: start + sign * length * t });
   }
-  const y = centre(far);
-  const radius = Math.min(5, Math.abs(gap - x));
-  for (let i = 0; i <= 8; i++) {
-    const t = i * Math.PI / 16;
-    branch.push({ x: gap - side * radius * (1 - Math.cos(t)), y: y - sign * radius * (1 - Math.sin(t)) });
-  }
-  branch.push({ x, y });
+  branch.push(...other.path.slice(1));
   return near === p ? { edge, path: straight, more: [branch] } : { edge, path: branch, more: [straight] };
 }
 
