@@ -13,7 +13,7 @@ describe("blocked addresses", () => {
   });
   it("has the command for an address and for a range, safe to paste", () => {
     expect(unblock(x({}))).toBe("cscli decisions delete --ip 10.0.0.71");
-    expect(unblock(x({ scope: "range", value: "10.0.0.0/24" }))).toBe("cscli decisions delete --range 10.0.0.0/24");
+    expect(unblock(x({ value: "10.0.0.0/24" }))).toBe("cscli decisions delete --range 10.0.0.0/24");
     expect(unblock(x({ value: "1;reboot" }))).toContain("'1;reboot'");
     expect(allow(x({}))).toContain("allowlists add home 10.0.0.71");
   });

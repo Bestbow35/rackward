@@ -46,7 +46,7 @@ type Phase struct {
 
 // Script is what happens in each period (offsets from the period's start).
 var Script = struct {
-	IPClash, AppDown, VMRunning, DiskOffline, Resilver, DeskDown, BackupFail, PhoneRoams Phase
+	IPClash, AppDown, VMRunning, DiskOffline, Resilver, DeskDown, BackupFail, PhoneRoams, PhoneBlocked Phase
 }{
 	IPClash:     Phase{"tv-lounge takes printer-01's address (ip_conflict)", 9*time.Minute + 15*time.Second, 10 * time.Minute},
 	AppDown:     Phase{"wiki-01 answers HTTP 502", 3 * time.Minute, 5 * time.Minute},
@@ -58,6 +58,8 @@ var Script = struct {
 	BackupFail: Phase{"backup-nightly fails for media-01 (backup_failed)", 5 * time.Minute, 6 * time.Minute},
 	// phone-01 walks from ap-hall-01 to ap-office-01 and back: two wifi_roamed (decision 0053).
 	PhoneRoams: Phase{"phone-01 roams to ap-office-01 (wifi_roamed)", 2 * time.Minute, 8 * time.Minute},
+	// Its mail app has an old password (own_blocked, decision 0211).
+	PhoneBlocked: Phase{"CrowdSec blocks phone-01 (own_blocked)", time.Minute, 14 * time.Minute},
 }
 
 // APUpgrade is when ap-hall-01 takes the firmware the controller offered
@@ -97,6 +99,7 @@ type state struct {
 	backupFailed bool
 	apUpgraded   bool // ap-hall-01 runs its new firmware (M19)
 	portRenamed  bool // sw-agg-01 port 5 has its new comment (M20)
+	phoneBlocked bool // CrowdSec blocks phone-01
 	phoneRoamed  bool // phone-01 is on ap-office-01, not ap-hall-01
 }
 
@@ -108,16 +111,17 @@ func (l *Lab) state() state {
 	}
 	in := func(p Phase) bool { return off >= p.From && off < p.To }
 	st := state{
-		at:          now,
-		appDown:     in(Script.AppDown),
-		vmRunning:   in(Script.VMRunning),
-		diskOffline: in(Script.DiskOffline),
-		resilver:    in(Script.Resilver),
-		deskDown:    in(Script.DeskDown),
-		phoneRoamed: in(Script.PhoneRoams),
-		ipClash:     in(Script.IPClash),
-		apUpgraded:  now.Sub(l.start) >= APUpgrade,
-		portRenamed: now.Sub(l.start) >= PortRenamed,
+		at:           now,
+		appDown:      in(Script.AppDown),
+		vmRunning:    in(Script.VMRunning),
+		diskOffline:  in(Script.DiskOffline),
+		resilver:     in(Script.Resilver),
+		deskDown:     in(Script.DeskDown),
+		phoneRoamed:  in(Script.PhoneRoams),
+		phoneBlocked: in(Script.PhoneBlocked),
+		ipClash:      in(Script.IPClash),
+		apUpgraded:   now.Sub(l.start) >= APUpgrade,
+		portRenamed:  now.Sub(l.start) >= PortRenamed,
 	}
 	start := now.Add(-off)
 	switch {

@@ -16,7 +16,7 @@ source carries; set it to the new number with the release's section.
 - **Updates lists the applications on your UniFi console,** not only the firmware: UniFi Network with the version it runs and the one the console offers. Protect, Access and Talk show too once
   Rackward's account may view them; the guide says what each of those roles opens. Nothing to set up for Network. (Asked for by magicdude4eva, worked out on a real console by Eltarius.)
 - **CrowdSec as a source.** *Exposure* now also shows who is kept out: every address CrowdSec blocks, why in plain words, and for how long, and how many more its blocklists hold. If it blocks one of your
-  own devices or your own internet address, that is at the top, with the commands to let it in again. Its key can only read.
+  own devices or your own internet address, that is at the top, with the commands to let it in again, and you can get a message (*Alerts → Choose notifications → Security*). Its key can only read.
 
 ## v1.39.0 — 2027-01-01
 

@@ -36,6 +36,9 @@ type Blocked struct {
 	Scenario string    `json:"scenario,omitempty"` // "" when blocked by hand
 	ByHand   bool      `json:"by_hand,omitempty"`
 	Until    time.Time `json:"until"`
+	// Own: it is the user's: a known device's, one of a private network, or that
+	// of their internet connection. Set by diff, and kept while the block lasts.
+	Own bool `json:"own,omitempty"`
 }
 
 // Blocked.Scope.

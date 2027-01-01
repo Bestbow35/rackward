@@ -610,6 +610,7 @@ alerts:
                                    #   health_degraded media_stage_down media_request_stuck
                                    # early signs (told at once, and when over): health_warning
                                    # notices (one-off, no recovery): device_new ip_changed link_moved ip_conflict ip_conflict_cleared
+                                   #   own_blocked own_unblocked
                                    #   media_request_available exposure_new exposure_gone
                                    #   backup_failed backup_missing version_changed config_changed warranty_ending
         # device: ["pve-*"]        # optional: device name/ID globs (a guest also matches its host's name)

@@ -694,7 +694,7 @@ var (
 	AlertProblemKinds = []string{"service_down", "guest_stopped", "device_down", "device_gone", "link_down",
 		"media_stage_down", "media_request_stuck", "health_degraded", "ups_on_battery", "ups_low_battery"}
 	AlertNoticeKinds = []string{"device_new", "ip_changed", "link_moved", "media_request_available", "health_warning",
-		"ip_conflict", "ip_conflict_cleared", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "restore_test_due", "version_changed", "config_changed",
+		"ip_conflict", "ip_conflict_cleared", "own_blocked", "own_unblocked", "exposure_new", "exposure_gone", "backup_failed", "backup_missing", "restore_test_due", "version_changed", "config_changed",
 		"warranty_ending", "wifi_roamed", "login_failures", "port_up", "port_down", "port_speed", "port_flapping",
 		"source_failing", "source_answers", "update_available", "security_issue"}
 	// Recovery kinds aren't matched: the recovery message is sent by itself

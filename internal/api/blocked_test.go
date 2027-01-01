@@ -7,7 +7,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-// Which blocked addresses are the user's own (decision 0211).
+// Whose the blocked addresses are (decision 0211).
 func TestBuildBlocked(t *testing.T) {
 	dev := func(id, ip string) diff.Device {
 		return diff.Device{Device: model.Device{ID: id, MgmtIP: ip}, Present: true}
@@ -20,10 +20,10 @@ func TestBuildBlocked(t *testing.T) {
 			{ID: 5, Scope: model.BlockIP, Value: "198.51.100.1"}, {ID: 6, Scope: model.BlockCountry, Value: "XX"}}}}}
 	got := buildBlocked(st, func(id string) string { return id })[0].Blocked
 	for i, want := range []struct {
-		own, wan bool
-		devices  int
-	}{{true, false, 1}, {true, false, 2}, {true, false, 0}, {true, true, 0}, {false, false, 0}, {false, false, 0}} {
-		if x := got[i]; x.Own != want.own || x.WAN != want.wan || len(x.Devices) != want.devices {
+		wan     bool
+		devices int
+	}{{false, 1}, {false, 2}, {false, 0}, {true, 0}, {false, 0}, {false, 0}} {
+		if x := got[i]; x.WAN != want.wan || len(x.Devices) != want.devices {
 			t.Errorf("%s = %+v", x.Value, x)
 		}
 	}

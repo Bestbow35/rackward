@@ -240,7 +240,7 @@ func TestScriptThroughPipeline(t *testing.T) {
 	all := strings.Join(kinds, "\n")
 	for _, want := range []string{
 		"inventory_baseline", "service_down", "service_up", "guest_started", "guest_stopped",
-		"health_degraded", "health_ok", "device_down", "device_up", "link_down", "ip_conflict", "ip_conflict_cleared",
+		"health_degraded", "health_ok", "device_down", "device_up", "link_down", "ip_conflict", "ip_conflict_cleared", "own_blocked", "own_unblocked",
 		"exposure_new", "exposure_gone", "backup_failed", "version_changed", "config_changed",
 		"ups_on_battery", "ups_on_mains", "ups_low_battery", "ups_battery_ok", "wifi_roamed",
 	} {
@@ -254,7 +254,7 @@ func TestScriptThroughPipeline(t *testing.T) {
 		"Backup failed: backup job backup-nightly on pve-01 · media-01 (ct/103) · 1 of 22 guests failed",
 		"ap-hall-01: UniFi 8.0.21 → 8.0.24",
 		"sw-agg-01: RouterOS configuration changed (+1 −1 lines): /interface ethernet",
-		"phone-01 moved from ap-hall-01 to ap-office-01", "phone-01 moved from ap-office-01 to ap-hall-01"} {
+		"CrowdSec blocks phone-01 (10.10.20.71)", "phone-01 moved from ap-hall-01 to ap-office-01", "phone-01 moved from ap-office-01 to ap-hall-01"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("no event mentions %q:\n%s", want, all)
 		}

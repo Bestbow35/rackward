@@ -26,6 +26,8 @@ var eventClasses = map[model.EventKind]eventClass{
 
 	model.EventIPConflict:        {model.LogDevice, model.SevWarning},
 	model.EventIPConflictCleared: {model.LogDevice, model.SevInfo},
+	model.EventOwnBlocked:        {model.LogDevice, model.SevWarning},
+	model.EventOwnUnblocked:      {model.LogDevice, model.SevInfo},
 	model.EventExposureNew:       {model.LogConfig, model.SevWarning},
 	model.EventExposureGone:      {model.LogConfig, model.SevInfo},
 	model.EventBackupFailed:      {model.LogHealth, model.SevWarning},

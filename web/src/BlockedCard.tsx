@@ -1,7 +1,7 @@
 // What CrowdSec keeps out, on Exposure (decision 0211): first what is the user's own, then the strangers.
 import { useState } from "react";
 import type { Blocked, Blocker } from "./api";
-import { allow, left, listName, unblock, what, why } from "./blocked";
+import { left, listName, ownSteps, what, why } from "./blocked";
 import { FixSteps } from "./HowToFix";
 import { href } from "./route";
 import { timeAgo } from "./time";
@@ -35,13 +35,7 @@ export function OwnBlocked({ blockers }: { blockers: Blocker[] }) {
           <span className="muted">{x.by_hand ? "Blocked by hand." : `Why: ${why(x.scenario ?? "")}.`}</span>
           <details className="blk-own">
             <summary>Let it in again</summary>
-            <FixSteps
-              steps={[
-                { title: "Find out why", text: "A wrong password saved in an app is the usual reason. If you can't explain it, look at the device first: it may be doing this by itself." },
-                { title: "Take the block away", text: `On the machine CrowdSec runs on${b.device_name ? ` (${b.device_name})` : ""}. In Docker, put docker exec crowdsec in front.`, code: unblock(x) },
-                { title: "Keep it from happening again", text: "An allowlist is never blocked. If the list exists already, only the second command is needed. Needs CrowdSec 1.6.8 or newer.", code: allow(x) },
-              ]}
-            />
+            <FixSteps steps={ownSteps(x, b.device_name)} />
           </details>
         </section>
       )),

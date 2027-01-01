@@ -284,6 +284,7 @@ func Diff(prev *State, res *correlate.Result, o Options) (*State, []model.Event)
 		// devices already share is a problem, not inventory: say so.
 		d.events = nil
 		d.conflicts(next)
+		d.ownBlocked(next)
 		d.exposures(next, true)
 		d.backups(next, true)
 		d.versions(next, true)
@@ -291,6 +292,7 @@ func Diff(prev *State, res *correlate.Result, o Options) (*State, []model.Event)
 		return next, append([]model.Event{d.baseline(next)}, d.events...)
 	}
 	d.conflicts(next)
+	d.ownBlocked(next)
 	d.exposures(next, false)
 	d.backups(next, false)
 	d.versions(next, false)

@@ -13,4 +13,4 @@ What the internet can reach, and how worrying each thing is. Pure; depends on `m
 - `Private(nets)` → what the machines of a private network may reach through one of them (`KindMesh`, decision 0178): not the internet, so not in `Collect`, not graded or counted; `diff` raises the same events for it.
 - Events (`exposure_new` / `exposure_gone`) are raised by `internal/diff` (`exposures.go`); the page is `GET
   /api/exposure` (`internal/api/exposure.go`).
-- What CrowdSec blocks (decision 0211) is beside it on the page, not in here: `internal/api/blocked.go` tells which blocked addresses are the user's own.
+- What CrowdSec blocks (decision 0211) is beside it on the page, not in here: `diff.BlockedOwner` tells which blocked addresses are the user's own.

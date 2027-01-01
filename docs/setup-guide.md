@@ -3005,6 +3005,7 @@ collectors:
 
 ### Notes
 - **Where it shows:** *Exposure*. An address of yours among them (a device, your network, your own internet address) is at the top, with the commands that let it in again and keep it in. Rackward only shows them.
+- **A message** when that happens, and one when it is over (`own_blocked`, `own_unblocked`): *Alerts → Choose notifications → Security → CrowdSec blocks one of your own devices*.
 - **Blocklists** (the community list, lists you subscribe to or import) hold tens of thousands of addresses: they are only counted, with health (`schedule.health`). Whether one of yours is on such a list isn't looked up.
 - **CrowdSec decides, a bouncer blocks.** Whether you have a bouncer in your firewall or proxy can't be read with this key; `cscli bouncers list` shows it. Rackward is on that list too, and blocks nothing.
 - The newest 200 blocks are kept. Which machine was attacked, and when, isn't in what a bouncer may read.
@@ -3063,7 +3064,7 @@ alerts:
 ```
 `match.kind` takes problems (`service_down guest_stopped device_down device_gone link_down
 health_degraded media_stage_down media_request_stuck`) and `health_warning` (needs a look, but works), which get a message by themselves when they are over,
-and one-off notices (`device_new ip_changed link_moved media_request_available ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing restore_test_due version_changed config_changed warranty_ending port_up port_down port_speed port_flapping
+and one-off notices (`device_new ip_changed link_moved media_request_available ip_conflict ip_conflict_cleared own_blocked own_unblocked exposure_new exposure_gone backup_failed backup_missing restore_test_due version_changed config_changed warranty_ending port_up port_down port_speed port_flapping
 source_failing source_answers update_available security_issue`; also `wifi_roamed`, a device moving to another access point: phones do that all day,
 and `login_failures`, 5 failed logins or SSH attempts from one address within 10 minutes, at most once an hour per address, see §14a).
 Narrow a rule with `match.device: ["pve-*"]` (a guest matches its host's name too) or
