@@ -336,3 +336,22 @@ func TestClientOnAPortTheSwitchLacks(t *testing.T) {
 		t.Error("the client itself must stay")
 	}
 }
+
+// A client's name ends where the bytes it sends after it begin; an alias is as someone typed it.
+func TestClientNameWithJunk(t *testing.T) {
+	raw := load(t)
+	raw[FileClients] = []byte(`{"meta":{"rc":"ok"},"data":[
+		{"mac":"02:00:00:00:0f:01","hostname":"humidifier-01\ufffd\u0002\u00108\ufffd","ip":"10.0.0.41","dhcpend_time":60},
+		{"mac":"02:00:00:00:0f:02","hostname":"\u0000","name":"Alias","ip":"10.0.0.42","dhcpend_time":60}]}`)
+	snap, err := Parse("u", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, d := range snap.Devices {
+		got[d.Key] = d.Name + "/" + d.Hostname
+	}
+	if got["client:02:00:00:00:0f:01"] != "humidifier-01/humidifier-01" || got["client:02:00:00:00:0f:02"] != "Alias/" {
+		t.Errorf("names = %v", got)
+	}
+}

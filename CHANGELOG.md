@@ -6,6 +6,11 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **No unreadable characters after a device's name.** Some devices, such as a humidifier, send a few bytes of their memory along with their name over DHCP. Those are left out now.
+  A device you had seen with such a name gets its real one at the next scan. (Contributed by pepo72.)
+
 ## v1.39.0 — 2027-01-01
 
 - **Gear stays in the rack when its device leaves the inventory,** whether you removed the device or its source no longer lists it. It keeps its place, name and model, the cables on it,

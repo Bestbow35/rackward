@@ -3,6 +3,7 @@ package collector
 import (
 	"net/netip"
 	"strings"
+	"unicode"
 
 	"github.com/Bestbow35/rackward/internal/model"
 )
@@ -65,8 +66,15 @@ func (s *Snapshot) AddClients(own map[string]bool, names map[string]string, seen
 }
 
 // HostName is a hostname as people would use it, or "" ("*", "?", "-" are no name).
+// Some devices announce bytes of their memory after their name: it ends at the
+// first control character, and unreadable characters at the end go too. One in
+// the middle stays visible: it stands for a letter in another encoding.
 func HostName(s string) string {
-	s = strings.TrimSpace(s)
+	s = strings.ToValidUTF8(strings.TrimSpace(s), "\uFFFD")
+	if i := strings.IndexFunc(s, unicode.IsControl); i >= 0 {
+		s = s[:i]
+	}
+	s = strings.TrimSpace(strings.TrimRight(s, "\uFFFD"))
 	switch s {
 	case "", "*", "?", "-", "unknown":
 		return ""

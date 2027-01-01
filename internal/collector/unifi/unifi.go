@@ -574,16 +574,17 @@ func parseClient(snap *collector.Snapshot, cl wireClient, known map[string]bool,
 	known[mac] = true
 	// An alias someone gave it in UniFi is a chosen name; its hostname is
 	// what it announced (DNS records and reservations rank above that: M15).
+	host := collector.HostName(cl.Hostname)
 	name, rank := cl.Name, model.NameChosen
 	if name == "" {
-		name, rank = cl.Hostname, model.NameLease
+		name, rank = host, model.NameLease
 	}
 	dev := model.Device{
 		Key:      "client:" + mac,
 		Kind:     model.KindClient,
 		Name:     name,
 		NameRank: rank,
-		Hostname: cl.Hostname,
+		Hostname: host,
 		Vendor:   cl.OUI,
 		MgmtIP:   ip(cl.IP),
 		Status:   model.StatusUp,
