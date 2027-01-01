@@ -2485,8 +2485,8 @@
   "Virtual IP": "Virtueel IP-adres",
   "Virtual machines, containers and apps": "Virtuele machines, containers en apps",
   "Wall display": "Wandscherm",
-  "Wall jack": "Wandcontactdoos",
-  "Wall jacks, access points and Wi-Fi coverage.": "Wandcontactdozen, accesspoints en wifidekking.",
+  "Wall jack": "Netwerkaansluiting",
+  "Wall jacks, access points and Wi-Fi coverage.": "Netwerkaansluitingen, accesspoints en wifidekking.",
   "Wall tablet": "Wandtablet",
   "Wallpaper": "Wallpaper",
   "Want it to arrange Home for you? It proposes a layout and changes nothing until you apply it.": "Wil je dat Rackward Home voor je ordent? Het stelt een indeling voor en verandert niets tot je haar toepast.",
@@ -2802,7 +2802,7 @@
   "alert topic::a server's management port (Redfish: iDRAC, iLO…)": "de beheerpoort van een server (Redfish: iDRAC, iLO…)",
   "alert topic::a source with backup jobs, or a check-in link (Backups page)": "een bron met back-uptaken, of een check-inlink (pagina Back-ups)",
   "alert topic::online version checks (Updates page)": "online versiecontroles (pagina Updates)",
-  "alert topic::the Media page to be set up": "dat de pagina Media is ingesteld",
+  "alert topic::the Media page to be set up": "een ingestelde pagina Media",
   "alerts": "meldingen",
   "alerts::Open": "Open",
   "all day": "hele dag",
@@ -2924,9 +2924,9 @@
   "e.g. Dell PowerEdge R740": "bijv. Dell PowerEdge R740",
   "e.g. Main rack, Closet, Desk mini rack": "bijv. Hoofdrack, Meterkast, Minirack op bureau",
   "e.g. Rack 01": "bijv. Rack 01",
-  "e.g. office wall jack 12": "bijv. wandcontactdoos 12 op kantoor",
-  "e.g. office wall jack 12, upstairs": "bijv. wandcontactdoos 12 op kantoor, boven",
-  "e.g. office wall jack 12, upstairs AP, rack 2": "bijv. wandcontactdoos 12 op kantoor, accesspoint boven, rack 2",
+  "e.g. office wall jack 12": "bijv. netwerkaansluiting 12 op kantoor",
+  "e.g. office wall jack 12, upstairs": "bijv. netwerkaansluiting 12 op kantoor, boven",
+  "e.g. office wall jack 12, upstairs AP, rack 2": "bijv. netwerkaansluiting 12 op kantoor, accesspoint boven, rack 2",
   "e.g. pve-02, Patch A": "bijv. pve-02, Patch A",
   "e.g. truenas LAN 1": "bijv. truenas LAN 1",
   "e.g. uplink, camera 3": "bijv. uplink, camera 3",
@@ -3533,7 +3533,10 @@
     "one": "{n} back-uptaak",
     "other": "{n} back-uptaken"
   },
-  "{n} cables": "{n} kabels",
+  "{n} cables": {
+    "one": "{n} kabel",
+    "other": "{n} kabels"
+  },
   "{n} cables carry it": {
     "one": "{n} kabel voert het",
     "other": "{n} kabels voeren het"
@@ -3729,8 +3732,8 @@
     "other": "nog {n} clients"
   },
   "{n} more that need {source}": {
-    "one": "nog {n} waarvoor {source} nodig is",
-    "other": "nog {n} waarvoor {source} nodig is"
+    "one": "nog {n} die {source} nodig heeft",
+    "other": "nog {n} die {source} nodig hebben"
   },
   "{n} need a look": {
     "one": "{n} vraagt aandacht",
@@ -3745,7 +3748,7 @@
     "other": "{n} buurapparaten"
   },
   "{n} no data": "{n} zonder gegevens",
-  "{n} not answering": "{n} antwoorden niet",
+  "{n} not answering": "{n} zonder antwoord",
   "{n} not checked yet": {
     "one": "{n} nog niet gecontroleerd",
     "other": "{n} nog niet gecontroleerd"
@@ -3754,7 +3757,7 @@
     "one": "{n} nog niet afgeleverd",
     "other": "{n} nog niet afgeleverd"
   },
-  "{n} not running": "{n} draaien niet",
+  "{n} not running": "{n} niet actief",
   "{n} notes are due for review": {
     "one": "{n} notitie is aan herziening toe",
     "other": "{n} notities zijn aan herziening toe"
@@ -3772,11 +3775,11 @@
     "other": "{n} notificaties aan"
   },
   "{n} notifications that need {source}": {
-    "one": "{n} notificatie waarvoor {source} nodig is",
-    "other": "{n} notificaties waarvoor {source} nodig is"
+    "one": "{n} notificatie die {source} nodig heeft",
+    "other": "{n} notificaties die {source} nodig hebben"
   },
-  "{n} of its {all} cables are down": "{n} van de {all} kabels zijn uitgevallen",
-  "{n} of the changes failed: {why}": "{n} van de wijzigingen zijn mislukt: {why}",
+  "{n} of its {all} cables are down": "{n} van de {all} kabels uitgevallen",
+  "{n} of the changes failed: {why}": "{n} van de wijzigingen mislukt: {why}",
   "{n} of {all}": "{n} van {all}",
   "{n} of {all} cables down": "{n} van {all} kabels uitgevallen",
   "{n} of {all} down": "{n} van {all} offline",
