@@ -83,6 +83,12 @@ function what(x: BackupItem): string {
 const isGuest = (x: BackupItem) => /^(vm|ct)\//.test(x.target);
 const isDataset = (x: BackupItem) => x.target.startsWith("dataset/");
 
+/** The server's "8 days" in the chosen language. "36 h" reads the same in all of them. */
+export function ageText(age: string): string {
+  const days = /^(\d+) days?$/.exec(age);
+  return days ? tn(Number(days[1]), "{n} day", "{n} days") : age;
+}
+
 export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const edits = useCanEdit();
   const [rep, setRep] = useState<BackupsReport | null>(null);
@@ -125,7 +131,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           sub={
             rep && !none && (
               <>
-                {tr("{ok} of {total} backed up in the last {age}", { ok: wanted - flagged, total: wanted, age: rep.max_age })}
+                {tr("{ok} of {total} backed up in the last {age}", { ok: wanted - flagged, total: wanted, age: ageText(rep.max_age) })}
                 {(rep.counts.missing ?? 0) + (rep.counts.stale ?? 0) + (rep.counts.failed ?? 0) > 0 && (
                   <>
                     {" · "}
@@ -171,7 +177,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <h3>{rep.items.every((x) => isGuest(x) || isDataset(x)) ? tr("VMs, containers and datasets") : tr("VMs, containers, datasets and backup jobs")}</h3>
             {items.length === 0 ? (
               <p className="muted bk-empty">
-                {show === "ignored" ? tr("Nothing is ignored.") : tr("Every one has a good copy from the last {maxAge}.", { maxAge: rep.max_age })}
+                {show === "ignored" ? tr("Nothing is ignored.") : tr("Every one has a good copy from the last {maxAge}.", { maxAge: ageText(rep.max_age) })}
               </p>
             ) : (
               <table className="tbl ex-tbl">
@@ -446,7 +452,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
         )}
         {rep && !none && (
           <p className="muted small">
-            {rich("A copy counts when its last good run is less than {maxAge} old ({health}). Local snapshots don't count: they're lost with the pool.", { maxAge: rep.max_age, health: <span className="mono">health.backup_max_age</span> })}
+            {rich("A copy counts when its last good run is less than {maxAge} old ({health}). Local snapshots don't count: they're lost with the pool.", { maxAge: ageText(rep.max_age), health: <span className="mono">health.backup_max_age</span> })}
           </p>
         )}
       </main>

@@ -6869,7 +6869,7 @@
   },
   "{n}U rack": "Rack mit {n} HE",
   "{off} of {apps} down": "{off} von {apps} offline",
-  "{ok} of {total} backed up in the last {age}": "In den letzten {age} gesichert · {ok} von {total}",
+  "{ok} of {total} backed up in the last {age}": "Mit einer Kopie, die jünger als {age} ist: {ok} von {total}",
   "{on} — any device on your network can open ports to the internet by itself.": "{on} – jedes Gerät in deinem Netzwerk kann selbstständig Ports zum Internet öffnen.",
   "{open} open": "{open} offen",
   "{panel} port {port} ({side})": "{panel}, Port {port} ({side})",
