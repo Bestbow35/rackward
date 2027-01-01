@@ -1633,7 +1633,7 @@ and Virtual Machine Manager guests every cycle; disks, storage pools, volumes, s
 uses (for Media → *Library & storage*, §13; DSM counts that on btrfs volumes) and Hyper Backup tasks every
 `schedule.health`. One session per cycle: a login (`SYNO.API.Auth`, the only POST, password in the body), then
 these reads only, then a logout: `SYNO.API.Info query`, `SYNO.DSM.Info getinfo`, `SYNO.DSM.Network list`,
-`SYNO.Core.System info` (network only, when advertised and no physical port MAC was read),
+`SYNO.Core.System info` (network only, when advertised and no physical port MAC was read or there is a bond),
 `SYNO.Core.Package list`, `SYNO.Docker.Container list`, `SYNO.Virtualization.Guest list`,
 `SYNO.Storage.CGI.Storage load_info`, `SYNO.Core.Share list` (with `share_quota`), `SYNO.Backup.Task list` /
 `status`. Any other API or method is refused
