@@ -11,6 +11,7 @@ source carries; set it to the new number with the release's section.
 - **No unreadable characters after a device's name.** Some devices, such as a humidifier, send a few bytes of their memory along with their name over DHCP. Those are left out now.
   A device you had seen with such a name gets its real one at the next scan. (Contributed by pepo72.)
 - **Pick a subnet's VLAN from the ones Rackward found,** or type any number. A number that a source reports links the subnet to that VLAN: its name shows in the list, and a click opens it.
+- **A gateway or Linux machine read over SNMP shows only its real ports.** Its bridges, VLANs and dummy interfaces no longer count as ports, so a UniFi Cloud Gateway Fiber has 7 instead of 13.
 - **A Synology's bond shows up, with the ports in it,** and a port with nothing plugged in no longer shows as up. Which ports belong to the bond isn't read yet.
 
 ## v1.39.0 — 2027-01-01
