@@ -70,6 +70,9 @@ const connection = new Map([
   ["certificate has expired or is not yet valid", t("certificate has expired or is not yet valid")],
   ["HTTP 401 (check credentials)", t("HTTP 401 (check credentials)")],
   ["HTTP 403 (account lacks a read privilege for this endpoint)", t("HTTP 403 (account lacks a read privilege for this endpoint)")],
+  ["it didn't call in time", t("it didn't call in time")],
+  ["the job said it failed", t("the job said it failed")],
+  ["down in Healthchecks: open the check there to see why", t("down in Healthchecks: open the check there to see why")],
 ]);
 
 const requirements = new Map([

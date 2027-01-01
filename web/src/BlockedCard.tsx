@@ -1,8 +1,10 @@
 // What CrowdSec keeps out, on Exposure (decision 0211): first what is the user's own, then the strangers.
 import { useState } from "react";
 import type { Blocked, Blocker } from "./api";
-import { left, listName, ownSteps, what, why } from "./blocked";
+import { count, left, listName, ownSteps, what, why } from "./blocked";
 import { FixSteps } from "./HowToFix";
+import { t, tc, tn } from "./i18n";
+import { rich } from "./rich";
 import { href } from "./route";
 import { timeAgo } from "./time";
 
@@ -18,10 +20,10 @@ function whose(x: Blocked) {
             <a href={href({ page: "device", id: d.device_id })}>{d.device_name}</a>
           </span>
         ))}
-        {x.more ? ` and ${x.more} more` : ""}
+        {x.more ? " " + tn(x.more, "and {n} more", "and {n} more") : ""}
       </>
     );
-  return x.wan ? "your own internet address" : "an address in your network";
+  return x.wan ? t("your own internet address") : t("an address in your network");
 }
 
 /** The user's own addresses that are locked out. Nothing when there are none. */
@@ -31,10 +33,11 @@ export function OwnBlocked({ blockers }: { blockers: Blocker[] }) {
       .filter((x) => x.own)
       .map((x) => (
         <section className="card ex-upnp ex-upnp-on" key={`${b.source}/${x.id}`}>
-          <strong className="warn-text">CrowdSec blocks something of yours:</strong> {whose(x)} (<span className="mono">{x.value}</span>), for another {left(x.until)}.{" "}
-          <span className="muted">{x.by_hand ? "Blocked by hand." : `Why: ${why(x.scenario ?? "")}.`}</span>
+          <strong className="warn-text">{t("CrowdSec blocks something of yours:")}</strong>{" "}
+          {rich("{who} ({address}), for another {time}.", { who: whose(x), address: <span className="mono">{x.value}</span>, time: left(x.until) })}{" "}
+          <span className="muted">{x.by_hand ? t("Blocked by hand.") : t("Why: {reason}.", { reason: why(x.scenario ?? "") })}</span>
           <details className="blk-own">
-            <summary>Let it in again</summary>
+            <summary>{t("Let it in again")}</summary>
             <FixSteps steps={ownSteps(x, b.device_name)} />
           </details>
         </section>
@@ -48,26 +51,20 @@ function BlockedCard({ b }: { b: Blocker }) {
   const shown = all ? rows : rows.slice(0, FEW);
   return (
     <section className="card">
-      <h3>Blocked by CrowdSec</h3>
+      <h3>{t("Blocked by CrowdSec")}</h3>
       <p className="muted small">
-        {b.total === 0 ? "No address at the moment" : `${b.total} ${b.total === 1 ? "address" : "addresses"} by its own decision or yours`}
-        {b.lists && b.lists.total > 0 && ` · ${b.lists.total.toLocaleString("en-US")} more from blocklists`} · {b.source}
-        {b.device_id && (
-          <>
-            {" on "}
-            <a href={href({ page: "device", id: b.device_id })}>{b.device_name}</a>
-          </>
-        )}
-        {" · read "}
-        {timeAgo(b.read_at)}
+        {b.total === 0 ? t("No address at the moment") : tn(b.total, "{n} address by its own decision or yours", "{n} addresses by its own decision or yours")}
+        {b.lists && b.lists.total > 0 && <> · {t("{n} more from blocklists", { n: count(b.lists.total) })}</>} ·{" "}
+        {b.device_id ? rich("{source} on {device}", { source: b.source, device: <a href={href({ page: "device", id: b.device_id })}>{b.device_name}</a> }) : b.source} ·{" "}
+        {t("read {when}", { when: timeAgo(b.read_at) })}
       </p>
       {shown.length > 0 && (
         <table className="tbl blk-tbl">
           <thead>
             <tr>
-              <th>Who</th>
-              <th>Why</th>
-              <th>For another</th>
+              <th>{tc("blocked address", "Who")}</th>
+              <th>{tc("blocked address", "Why")}</th>
+              <th>{t("For another")}</th>
             </tr>
           </thead>
           <tbody>
@@ -75,8 +72,8 @@ function BlockedCard({ b }: { b: Blocker }) {
               <tr key={x.id}>
                 <td className="mono">{what(x)}</td>
                 <td title={x.scenario}>
-                  {x.by_hand ? "Blocked by hand" : why(x.scenario ?? "")}
-                  {x.type === "captcha" ? <span className="muted small"> · has to solve a captcha</span> : x.type !== "ban" && <span className="muted small"> · {x.type}</span>}
+                  {x.by_hand ? t("Blocked by hand") : why(x.scenario ?? "")}
+                  {x.type === "captcha" ? <span className="muted small"> · {t("has to solve a captcha")}</span> : x.type !== "ban" && <span className="muted small"> · {x.type}</span>}
                 </td>
                 <td>{left(x.until)}</td>
               </tr>
@@ -86,10 +83,10 @@ function BlockedCard({ b }: { b: Blocker }) {
       )}
       {rows.length > FEW && (
         <button type="button" className="linklike small" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all ${rows.length}`}
+          {all ? t("Show fewer") : t("Show all {n}", { n: rows.length })}
         </button>
       )}
-      {b.total > b.blocked.length && <p className="muted small">The newest {b.blocked.length} of {b.total} are kept here.</p>}
+      {b.total > b.blocked.length && <p className="muted small">{t("The newest {n} of {total} are kept here.", { n: b.blocked.length, total: b.total })}</p>}
       {b.causes.length > 1 && b.total > FEW && (
         <p className="small blk-causes">
           {b.causes.slice(0, 6).map((c) => (
@@ -101,10 +98,10 @@ function BlockedCard({ b }: { b: Blocker }) {
       )}
       {b.lists && b.lists.total > 0 && (
         <p className="muted small">
-          Blocklists: {b.lists.lists.map((x) => `${listName(x)} (${x.count.toLocaleString("en-US")})`).join(", ")}
+          {t("Blocklists: {lists}", { lists: b.lists.lists.map((x) => `${listName(x)} (${count(x.count)})`).join(", ") })}
         </p>
       )}
-      <p className="muted small">CrowdSec decides, a bouncer in your firewall or proxy does the blocking. Rackward can't see whether you have one: cscli bouncers list shows it.</p>
+      <p className="muted small">{t("CrowdSec decides, a bouncer in your firewall or proxy does the blocking. Rackward can't see whether you have one: cscli bouncers list shows it.")}</p>
     </section>
   );
 }

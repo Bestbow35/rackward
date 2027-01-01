@@ -39,6 +39,9 @@ function diagnostic(text: string, detail: Detail): string | undefined {
   if (text === "no servers: give Rackward's user the Read level on them in Komodo")
     return t("no servers: give Rackward's user the Read level on them in Komodo");
 
+  const tag = /^no check in this project has the tag "(.+)"$/.exec(text);
+  if (tag) return t("no check in this project has the tag “{tag}”", { tag: tag[1]! });
+
   const login = /^synology login: (.+) \(DSM error (\d+)\)$/.exec(text);
   if (login) return t("synology login: {reason} (DSM error {code})", { reason: dsmReason(login[1]!), code: login[2]! });
 
