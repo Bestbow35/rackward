@@ -7,6 +7,7 @@
 // a title shows its route. Pause stops the movement and prefers-reduced-motion turns it off. Too narrow for the diagram:
 // the same cards as steps. What is connected is in mediaLayout.ts, the cards' words in mediaFlow.ts, the geometry in
 // mediaCables.ts and mediaTracks.ts.
+import { language, tr } from "./i18n";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { MediaRequestDTO } from "./api";
 import { Icon } from "./Icons";
@@ -24,21 +25,21 @@ type Look = "cables" | "tracks" | "lights";
 const LOOKS: { id: Look; name: string; title: string; says: string }[] = [
   {
     id: "cables",
-    name: "Cables",
-    title: "One cable for each kind of title, through the apps it uses",
-    says: "Each cable is the way one kind of title travels. Point at a card to see what its apps do, click it for its app, or click a title to see its route.",
+    name: tr("Cables"),
+    title: tr("One cable for each kind of title, through the apps it uses"),
+    says: tr("Each cable is the way one kind of title travels. Point at a card to see what its apps do, click it for its app, or click a title to see its route."),
   },
   {
     id: "tracks",
-    name: "Tracks",
-    title: "One straight track for each kind of title; shared apps are tall cards",
-    says: "Each track is the way one kind of title travels; the tall cards are apps they share. Point at a card to see what its apps do, or click a title to see its route.",
+    name: tr("Tracks"),
+    title: tr("One straight track for each kind of title; shared apps are tall cards"),
+    says: tr("Each track is the way one kind of title travels; the tall cards are apps they share. Point at a card to see what its apps do, or click a title to see its route."),
   },
   {
     id: "lights",
-    name: "Every line",
-    title: "Every connection as its own line, with a light running each route",
-    says: "Every connection is a line; a light runs each kind's route in turn. Dots are things on their way. Click a card for its app, or a request below to see its route.",
+    name: tr("Every line"),
+    title: tr("Every connection as its own line, with a light running each route"),
+    says: tr("Every connection is a line; a light runs each kind's route in turn. Dots are things on their way. Click a card for its app, or a request below to see its route."),
   },
 ];
 const LOOK_KEY = "rackward.mediaLook";
@@ -90,12 +91,12 @@ export function MediaTiles({ tiles, show, onPick }: { tiles: Tile[]; show: strin
           type="button"
           className={`mf-tile tone-${t.tone}`}
           aria-pressed={t.show ? t.show === show : undefined}
-          title={t.show ? "Show these in the list" : "Show the app's details"}
+          title={t.show ? tr("Show these in the list") : tr("Show the app's details")}
           onClick={() => onPick(t)}
         >
           <span className="mf-lbl">{t.label}</span>
           <span className="mf-tile-row">
-            <span className="mf-tile-value">{t.value.toLocaleString()}</span>
+            <span className="mf-tile-value">{t.value.toLocaleString(language)}</span>
             <span className="mf-tile-sub">{t.sub}</span>
           </span>
         </button>
@@ -206,7 +207,7 @@ function CableBoard({ view, requests, traced, paused, icons, open, onPick, onTra
                     type="button"
                     className={`cb-tag ink-${l} ${traced ? "" : fade(l)} ${r.stuck ? "stuck" : r.blocked ? "held" : ""} ${traced?.key === r.key ? "on" : ""}`}
                     style={{ ["--p" as string]: `${(p ?? 0) * 100}%` }}
-                    title={`${r.title}: show its route`}
+                    title={tr("{title}: show its route", { title: r.title })}
                     aria-pressed={traced?.key === r.key}
                     onClick={() => onTrace(traced?.key === r.key ? undefined : r)}
                   >
@@ -215,7 +216,7 @@ function CableBoard({ view, requests, traced, paused, icons, open, onPick, onTra
                   </button>
                 );
               })}
-              {more > 0 && <span className="cb-more">+{more} more</span>}
+              {more > 0 && <span className="cb-more">+{tr("{more} more", { more })}</span>}
               {!up && cap}
             </span>
           );
@@ -265,31 +266,31 @@ export function FlowBoard({ view, requests, traced, paused, icons, open, onPause
   );
   const status = traced && traceStatus(traced);
   return (
-    <section className="mf-board card" aria-label="The route a request takes">
+    <section className="mf-board card" aria-label={tr("The route a request takes")}>
       <div className="mf-board-bar">
         {traced && status ? (
           <>
-            <span className="mf-lbl">Route of</span>
-            <button type="button" className="linklike mf-traced" onClick={onDetails} title="Go to it in the list">
+            <span className="mf-lbl">{tr("Route of")}</span>
+            <button type="button" className="linklike mf-traced" onClick={onDetails} title={tr("Go to it in the list")}>
               {traced.title}
               {traced.year ? ` (${traced.year})` : ""}
             </button>
             <span className={`mf-pill tone-${status.tone}`}>{status.text}</span>
             <button type="button" className="small" onClick={onClear}>
-              <Icon name="close" size={13} /> Clear
+              <Icon name="close" size={13} /> {tr("Clear")}
             </button>
           </>
         ) : (
           <span className="muted small">
             {scale === 0
-              ? "Tap a card for its app, or a request below to see its route."
+              ? tr("Tap a card for its app, or a request below to see its route.")
               : LOOKS.find((l) => l.id === look)!.says}
           </span>
         )}
         {scale !== 0 && (
-          <span className="seg mf-looks" role="group" aria-label="Draw it as">
+          <span className="seg mf-looks" role="group" aria-label={tr("Draw it as")}>
             {LOOKS.map((l) => (
-              <button key={l.id} type="button" aria-pressed={look === l.id} disabled={!fits(l.id)} title={fits(l.id) ? l.title : "Too wide for this window"} onClick={() => pick(l.id)}>
+              <button key={l.id} type="button" aria-pressed={look === l.id} disabled={!fits(l.id)} title={fits(l.id) ? l.title : tr("Too wide for this window")} onClick={() => pick(l.id)}>
                 {l.name}
               </button>
             ))}
@@ -297,7 +298,7 @@ export function FlowBoard({ view, requests, traced, paused, icons, open, onPause
         )}
         {scale !== 0 && (
           <button type="button" className="ghost small mf-pause" onClick={onPause}>
-            {paused ? "Resume motion" : "Pause motion"}
+            {paused ? tr("Resume motion") : tr("Pause motion")}
           </button>
         )}
       </div>

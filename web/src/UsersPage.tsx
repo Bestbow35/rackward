@@ -1,5 +1,7 @@
 // Users and access (decision 0145): connect a program, the users, signing in with another app (0146), and the API tokens.
 // For admins only.
+import { t, tc, tn } from "./i18n";
+import { rich } from "./rich";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, HttpError, type SignInApp, type TokenList, type User, type UserEdit, type UserList } from "./api";
 import { ApiTokens } from "./ApiTokens";
@@ -20,7 +22,7 @@ export function UsersPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       .then(([u, t, a]) => (setUsers(u), setTokens(t), setApp(a), setErr("")))
       .catch((x) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not load the users.");
+        else setErr(x instanceof HttpError ? x.message : t("Could not load the users."));
       });
   }, [onLoggedOut]);
   useEffect(load, [load]);
@@ -29,7 +31,7 @@ export function UsersPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     <div className="page">
       <PageBar />
       <main className="page-body st">
-        <PageHeader title="Users and access" sub="Who can look at Rackward, and which programs read it." />
+        <PageHeader title={t("Users and access")} sub={t("Who can look at Rackward, and which programs read it.")} />
         {err && (
           <p className="error" role="alert">
             {err}
@@ -39,8 +41,12 @@ export function UsersPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           <p className="callout">
             <Icon name="info" size={16} />
             <span>
-              This server has no login (<code>server.auth</code> is <code>none</code>), so it has no users: everyone who can reach it can
-              change everything. Set <code>server.auth: password</code> in <code>config.yaml</code> and restart Rackward to add view-only users.
+              {rich("This server has no login ({auth} is {none}), so it has no users: everyone who can reach it can change everything. Set {password} in {config} and restart Rackward to add view-only users.", {
+                auth: <code>server.auth</code>,
+                none: <code>none</code>,
+                password: <code>server.auth: password</code>,
+                config: <code>config.yaml</code>,
+              })}
             </span>
           </p>
         )}
@@ -71,7 +77,7 @@ function Users({ list, reload }: { list: UserList; reload: () => void }) {
       await what();
       return true;
     } catch (x) {
-      setErr(x instanceof HttpError ? x.message : "Could not reach the server.");
+      setErr(x instanceof HttpError ? x.message : t("Could not reach the server."));
       return false;
     } finally {
       setBusy(false);
@@ -79,23 +85,22 @@ function Users({ list, reload }: { list: UserList; reload: () => void }) {
     }
   };
   const remove = (u: User) => {
-    const also = u.tokens > 0 ? ` ${u.tokens === 1 ? "Its token stops" : `Its ${u.tokens} tokens stop`} working at once.` : "";
-    if (window.confirm(`Delete "${u.name}"?${also} To stop it for a while, switch it off instead.`)) void run(() => api.removeUser(u.id));
+    const also = u.tokens > 0 ? " " + tn(u.tokens, "Its token stops working at once.", "Its {n} tokens stop working at once.") : "";
+    if (window.confirm(t('Delete "{name}"?{warning} To stop it for a while, switch it off instead.', { name: u.name, warning: also }))) void run(() => api.removeUser(u.id));
   };
 
   return (
     <section className="card tok" aria-labelledby="uac-users">
       <div className="st-head">
-        <h3 id="uac-users">Users</h3>
+        <h3 id="uac-users">{t("Users")}</h3>
         <button className="primary" onClick={() => (setAdding(!adding), setEditing(0))} aria-expanded={adding} disabled={list.users.length >= list.max}>
-          <Icon name="plus" size={15} /> Add a view-only user
+          <Icon name="plus" size={15} /> {t("Add a view-only user")}
         </button>
       </div>
       <p className="muted small tok-intro">
-        A view-only user opens every page about the lab and changes nothing. Notes, logs, config backups, the recovery plan, sources and this
-        page stay closed. A camera on Home is visible to them.
+        {t("A view-only user opens every page about the lab and changes nothing. Notes, logs, config backups, the recovery plan, sources and this page stay closed. A camera on Home is visible to them.")}
         {!password &&
-          " Your reverse proxy signs people in, so the users here only hold tokens. To let some people only look, set server.proxy_groups_header and server.proxy_admin_groups in config.yaml."}
+          " " + t("Your reverse proxy signs people in, so the users here only hold tokens. To let some people only look, set server.proxy_groups_header and server.proxy_admin_groups in config.yaml.")}
       </p>
       {err && (
         <p className="error" role="alert">
@@ -109,12 +114,12 @@ function Users({ list, reload }: { list: UserList; reload: () => void }) {
       <table className="tbl tok-list">
         <thead>
           <tr>
-            <th>Name</th>
-            <th>Role</th>
-            <th>Last sign-in</th>
-            <th>Tokens</th>
-            <th>On</th>
-            <th aria-label="Actions" />
+            <th>{t("Name")}</th>
+            <th>{t("Role")}</th>
+            <th>{t("Last sign-in")}</th>
+            <th>{t("Tokens")}</th>
+            <th>{t("On")}</th>
+            <th aria-label={t("Actions")} />
           </tr>
         </thead>
         <tbody>
@@ -123,12 +128,12 @@ function Users({ list, reload }: { list: UserList; reload: () => void }) {
               <td>
                 <strong>{list.admin}</strong>
               </td>
-              <td data-label="Role">admin</td>
-              <td data-label="Last sign-in" className="muted">
-                in the Logs
+              <td data-label={t("Role")}>{t("admin")}</td>
+              <td data-label={t("Last sign-in")} className="muted">
+                {t("in the Logs")}
               </td>
-              <td data-label="Tokens" />
-              <td data-label="On">always</td>
+              <td data-label={t("Tokens")} />
+              <td data-label={t("On")}>{t("always")}</td>
               <td />
             </tr>
           )}
@@ -144,35 +149,35 @@ function Users({ list, reload }: { list: UserList; reload: () => void }) {
               <tr key={u.id} className={u.enabled ? undefined : "muted"}>
                 <td>
                   <strong>{u.name}</strong>
-                  {u.via && <span className="muted small"> · via {u.via}</span>}
+                  {u.via && <span className="muted small"> · {t("via {app}", { app: u.via })}</span>}
                   {u.comment && <span className="muted small"> · {u.comment}</span>}
                 </td>
-                <td data-label="Role">
-                  {u.role === "admin" ? "admin" : "view-only"}
-                  {u.stay && password && <span className="muted small"> · stays signed in</span>}
+                <td data-label={t("Role")}>
+                  {u.role === "admin" ? t("admin") : t("view-only")}
+                  {u.stay && password && <span className="muted small"> · {t("stays signed in")}</span>}
                 </td>
-                <td data-label="Last sign-in">
+                <td data-label={t("Last sign-in")}>
                   {u.waiting ? (
-                    <span className="warn-text">waits for your OK</span>
+                    <span className="warn-text">{t("waits for your OK")}</span>
                   ) : u.last_login_at ? (
                     timeAgo(u.last_login_at)
                   ) : (
-                    <span className="muted">{u.password || u.via || !password ? "never" : "no password"}</span>
+                    <span className="muted">{u.password || u.via || !password ? t("never") : t("no password")}</span>
                   )}
                 </td>
-                <td data-label="Tokens">{u.tokens || "none"}</td>
-                <td data-label="On">
+                <td data-label={t("Tokens")}>{u.tokens || tc("tokens", "none")}</td>
+                <td data-label={t("On")}>
                   <Toggle checked={u.enabled} onChange={(on) => void run(() => api.saveUser(u.id, { enabled: on }))}
-                    title={u.enabled ? "Switch off: signed out, and the tokens stop working" : u.waiting ? "Switch on: they can sign in" : "Switch on: the tokens work again"}>
-                    <span className="sr-only">{u.name} is on</span>
+                    title={u.enabled ? t("Switch off: signed out, and the tokens stop working") : u.waiting ? t("Switch on: they can sign in") : t("Switch on: the tokens work again")}>
+                    <span className="sr-only">{t("{name} is on", { name: u.name })}</span>
                   </Toggle>
                 </td>
                 <td className="tok-act">
                   <button className="linklike" onClick={() => (setEditing(u.id), setAdding(false))} disabled={busy}>
-                    Edit
+                    {t("Edit")}
                   </button>{" "}
                   <button className="linklike danger" onClick={() => remove(u)} disabled={busy}>
-                    Delete
+                    {t("Delete")}
                   </button>
                 </td>
               </tr>
@@ -180,7 +185,7 @@ function Users({ list, reload }: { list: UserList; reload: () => void }) {
           )}
         </tbody>
       </table>
-      {list.users.length === 0 && <p className="muted small">No other users yet.</p>}
+      {list.users.length === 0 && <p className="muted small">{t("No other users yet.")}</p>}
     </section>
   );
 }
@@ -218,53 +223,53 @@ function UserForm({ user, password, group, busy, onSave, onCancel }: {
   return (
     <form className="uac-form" onSubmit={submit}>
       <label>
-        Name
+        {t("Name")}
         <input autoFocus autoComplete="off" maxLength={32} value={name} onChange={(e) => setName(e.target.value)} required />
       </label>
       {user?.via && (
         <label>
-          Role
+          {t("Role")}
           <select value={role} disabled={!!group} onChange={(e) => setRole(e.target.value as User["role"])}>
-            <option value="viewer">view-only</option>
-            <option value="admin">admin</option>
+            <option value="viewer">{t("view-only")}</option>
+            <option value="admin">{t("admin")}</option>
           </select>
           <span className="muted small">
-            {group ? `From the group ${group} in ${user.via}, at every sign-in.` : "An admin changes everything you can, this page too."}
+            {group ? t("From the group {group} in {app}, at every sign-in.", { group, app: user.via }) : t("An admin changes everything you can, this page too.")}
           </span>
         </label>
       )}
       {here && (
         <label>
-          {user?.password ? "New password" : "Password"}
+          {user?.password ? t("New password") : t("Password")}
           <input type="password" autoComplete="new-password" value={pw} disabled={none} onChange={(e) => setPw(e.target.value)} />
           <span className={`small ${short ? "bad" : "muted"}`}>
-            At least 8 characters. {user?.password ? "Empty: it stays as it is." : "Empty: can't sign in, only holds tokens."}
+            {t("At least 8 characters.")} {user?.password ? t("Empty: it stays as it is.") : t("Empty: can't sign in, only holds tokens.")}
           </span>
         </label>
       )}
       <label>
-        Comment
-        <input value={comment} maxLength={200} placeholder="Optional" onChange={(e) => setComment(e.target.value)} />
+        {t("Comment")}
+        <input value={comment} maxLength={200} placeholder={t("Optional")} onChange={(e) => setComment(e.target.value)} />
       </label>
       {here && (
         <div className="uac-wide uac-checks">
           <Toggle checked={stay} onChange={setStay}>
-            Stay signed in for a year <span className="muted small">for a wall tablet</span>
+            {t("Stay signed in for a year")} <span className="muted small">{t("for a wall tablet")}</span>
           </Toggle>
           {user?.password && (
             <Toggle checked={none} onChange={setNone}>
-              Remove the password <span className="muted small">only its tokens still work</span>
+              {t("Remove the password")} <span className="muted small">{t("only its tokens still work")}</span>
             </Toggle>
           )}
-          {user && (pw || none) && <p className="muted small">Browsers signed in as {user.name} are signed out.</p>}
+          {user && (pw || none) && <p className="muted small">{t("Browsers signed in as {name} are signed out.", { name: user.name })}</p>}
         </div>
       )}
       <div className="uac-wide form-actions">
         <button className="primary" type="submit" disabled={busy || short || name.trim() === ""}>
-          {busy ? "Saving…" : user ? "Save" : "Add"}
+          {busy ? t("Saving…") : user ? t("Save") : t("Add")}
         </button>
         <button type="button" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </form>

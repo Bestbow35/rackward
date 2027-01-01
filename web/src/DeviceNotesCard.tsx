@@ -1,5 +1,6 @@
 // A device's notes and runbooks and where its credentials are kept (M22,
 // decision 0037), on its page. Writing a note opens the Notes page.
+import { t, tn } from "./i18n";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, type CredentialRef, type Note } from "./api";
 import { Icon } from "./Icons";
@@ -10,7 +11,13 @@ import { timeAgo } from "./time";
 import { forAdmins } from "./role";
 
 // Places offered before any has been used; "Somewhere else…" takes any other.
-const places = ["Password manager", "Encrypted file", "Printed sheet in a safe"];
+// Keep the values already used in saved notes and exports across browser languages.
+const places = new Map([
+  ["Password manager", t("Password manager")],
+  ["Encrypted file", t("Encrypted file")],
+  ["Printed sheet in a safe", t("Printed sheet in a safe")],
+]);
+const locationLabel = (place: string) => places.get(place) ?? place;
 const other = "\u0000other"; // not a location anyone can type
 
 export const DeviceNotesCard = forAdmins(NotesCard);
@@ -49,7 +56,7 @@ function NotesCard({ deviceId }: { deviceId: string }) {
   };
   // The current location is listed even before the others have loaded.
   const mine = cred && !used.includes(cred.location) ? [cred.location, ...used] : used;
-  const common = places.filter((p) => !mine.includes(p));
+  const common = [...places.keys()].filter((p) => !mine.includes(p));
 
   // Saves by itself: a pick at once, typed text a moment after typing stops (decision 0075).
   const where = choice === other ? text.trim() : choice;
@@ -72,64 +79,64 @@ function NotesCard({ deviceId }: { deviceId: string }) {
   return (
     <section className="card dev-notes">
       <h3>
-        <a href={href({ page: "notes" })}>Notes &amp; runbooks</a>
+        <a href={href({ page: "notes" })}>{t("Notes & runbooks")}</a>
       </h3>
       <div className="dev-cred">
         <span className="small muted">
-          <Icon name="lock" size={14} /> Credentials kept in
+          <Icon name="lock" size={14} /> {t("Credentials kept in")}
         </span>
         {editing ? (
           <form onSubmit={save} className="dev-cred-form">
             <select
               value={choice}
               onChange={(e) => setChoice(e.target.value)}
-              aria-label="Where the credentials are kept"
+              aria-label={t("Where the credentials are kept")}
               autoFocus
             >
-              <option value="">Not recorded</option>
+              <option value="">{t("Not recorded")}</option>
               {mine.length > 0 && (
-                <optgroup label="Already used">
+                <optgroup label={t("Already used")}>
                   {mine.map((l) => (
                     <option key={l} value={l}>
-                      {l}
+                      {locationLabel(l)}
                     </option>
                   ))}
                 </optgroup>
               )}
               {common.length > 0 && (
-                <optgroup label="Common places">
+                <optgroup label={t("Common places")}>
                   {common.map((l) => (
                     <option key={l} value={l}>
-                      {l}
+                      {locationLabel(l)}
                     </option>
                   ))}
                 </optgroup>
               )}
-              <option value={other}>Somewhere else…</option>
+              <option value={other}>{t("Somewhere else…")}</option>
             </select>
             {choice === other && (
               <input
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Password manager › Lab › this device"
-                aria-label="Describe where the credentials are kept"
+                placeholder={t("Password manager › Lab › this device")}
+                aria-label={t("Describe where the credentials are kept")}
                 maxLength={500}
                 required
                 autoFocus
               />
             )}
             <button className="primary" type="submit">
-              Done
+              {t("Done")}
             </button>
             <SaveStatus state={saver.state} error={saver.error} />
-            <span className="small muted">Where they're kept, never the password itself.</span>
+            <span className="small muted">{t("Where they're kept, never the password itself.")}</span>
             {err && <span className="small bad">{err}</span>}
           </form>
         ) : (
           <span>
-            {cred ? <strong>{cred.location}</strong> : <span className="muted">not recorded</span>}{" "}
+            {cred ? <strong>{locationLabel(cred.location)}</strong> : <span className="muted">{t("not recorded")}</span>}{" "}
             <button className="linklike small" onClick={edit}>
-              {cred ? "Change" : "Add"}
+              {cred ? t("Change") : t("Add")}
             </button>
           </span>
         )}
@@ -143,12 +150,12 @@ function NotesCard({ deviceId }: { deviceId: string }) {
               {n.due && (
                 <>
                   {" "}
-                  <span className="badge badge-due">Due for review</span>
+                  <span className="badge badge-due">{t("Due for review")}</span>
                 </>
               )}
               <span className="small muted">
                 {n.subject.startsWith("service:") ? ` · ${n.subject_name}` : ""} · {timeAgo(n.updated_at)}
-                {n.attachments.length > 0 ? ` · ${n.attachments.length} file${n.attachments.length === 1 ? "" : "s"}` : ""}
+                {n.attachments.length > 0 ? " · " + tn(n.attachments.length, "{n} file", "{n} files") : ""}
               </span>
             </li>
           ))}
@@ -156,14 +163,14 @@ function NotesCard({ deviceId }: { deviceId: string }) {
       )}
       {mentioned.length > 0 && (
         <div className="dev-mentions">
-          <span className="small muted">Mentioned in</span>
+          <span className="small muted">{t("Mentioned in")}</span>
           <ul className="plain dev-note-list">
             {mentioned.map((n) => (
               <li key={n.id}>
                 <span className={`badge ${n.kind === "runbook" ? "badge-runbook" : ""}`}>{kindLabel[n.kind]}</span>{" "}
                 <a href={href({ page: "notes", id: n.id })}>{n.title}</a>
                 <span className="small muted">
-                  {n.subject_name ? ` · about ${n.subject_name}` : " · whole lab"} · {timeAgo(n.updated_at)}
+                   · {n.subject_name ? t("about {name}", { name: n.subject_name }) : t("whole lab")} · {timeAgo(n.updated_at)}
                 </span>
               </li>
             ))}
@@ -171,8 +178,8 @@ function NotesCard({ deviceId }: { deviceId: string }) {
         </div>
       )}
       <p className="small">
-        <a href={href({ page: "notes", subject })}>Write a note or runbook</a>
-        {notes.length === 0 && <span className="muted"> — how to rebuild it, where its manual is, what to do when it fails.</span>}
+        <a href={href({ page: "notes", subject })}>{t("Write a note or runbook")}</a>
+        {notes.length === 0 && <span className="muted"> {t("— how to rebuild it, where its manual is, what to do when it fails.")}</span>}
       </p>
     </section>
   );

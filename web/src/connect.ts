@@ -1,5 +1,6 @@
 // What reads Rackward with a token (M27, decision 0145): each program's configuration for this server, ready to copy.
 // Users and access shows them; docs/integrations.md has the same ones, and its Go tests compare them.
+import { t } from "./i18n";
 import type { User } from "./api";
 
 /** The view-only user that programs get their tokens from, made with the first one. */
@@ -18,13 +19,13 @@ export interface Program {
 }
 
 export const programs: Program[] = [
-  { id: "homepage", label: "Homepage", token: "Homepage", scopes: ["read"], about: "A widget with what's up, what's down and the open alerts." },
-  { id: "prometheus", label: "Prometheus / Grafana", token: "Prometheus", scopes: ["metrics"], about: "Every device, service, disk and backup as metrics, every 30 seconds." },
-  { id: "homeassistant", label: "Home Assistant", token: "Home Assistant", scopes: ["read"], about: "Sensors for what's down, open alerts and a UPS on battery." },
-  { id: "uptimekuma", label: "Uptime Kuma", token: "Uptime Kuma", scopes: ["read"], about: "Monitors that go down when a device is down or an alert is open." },
-  { id: "telegraf", label: "Telegraf / InfluxDB", token: "Telegraf", scopes: ["metrics"], about: "Telegraf reads the metrics and passes them on to InfluxDB." },
-  { id: "zabbix", label: "Zabbix", token: "Zabbix", scopes: ["metrics"], about: "One HTTP agent item, and dependent items for the values you want." },
-  { id: "other", label: "Another program", token: "", scopes: ["read"], about: "Anything that can send a header and read JSON or CSV." },
+  { id: "homepage", label: "Homepage", token: "Homepage", scopes: ["read"], about: t("A widget with what's up, what's down and the open alerts.") },
+  { id: "prometheus", label: "Prometheus / Grafana", token: "Prometheus", scopes: ["metrics"], about: t("Every device, service, disk and backup as metrics, every 30 seconds.") },
+  { id: "homeassistant", label: "Home Assistant", token: "Home Assistant", scopes: ["read"], about: t("Sensors for what's down, open alerts and a UPS on battery.") },
+  { id: "uptimekuma", label: "Uptime Kuma", token: "Uptime Kuma", scopes: ["read"], about: t("Monitors that go down when a device is down or an alert is open.") },
+  { id: "telegraf", label: "Telegraf / InfluxDB", token: "Telegraf", scopes: ["metrics"], about: t("Telegraf reads the metrics and passes them on to InfluxDB.") },
+  { id: "zabbix", label: "Zabbix", token: "Zabbix", scopes: ["metrics"], about: t("One HTTP agent item, and dependent items for the values you want.") },
+  { id: "other", label: t("Another program"), token: "", scopes: ["read"], about: t("Anything that can send a header and read JSON or CSV.") },
 ];
 
 /** A token name nobody has yet: "Homepage", then "Homepage 2". */
@@ -164,11 +165,11 @@ export function prometheusTokenCommand(token: string): string {
 /** Uptime Kuma's fields for a monitor that goes down when a number in the summary isn't 0. */
 export function uptimeKumaFields(origin: string, token: string, field: string): { label: string; value: string }[] {
   return [
-    { label: "Monitor Type", value: "HTTP(s) - Json Query" },
+    { label: t("Monitor Type"), value: "HTTP(s) - Json Query" },
     { label: "URL", value: `${origin}/api/summary` },
-    { label: "Json Query Expression", value: field },
-    { label: "Expected Value", value: "0" },
-    { label: "Headers", value: JSON.stringify({ Authorization: `Bearer ${token}` }) },
+    { label: t("Json Query Expression"), value: field },
+    { label: t("Expected Value"), value: "0" },
+    { label: t("Headers"), value: JSON.stringify({ Authorization: `Bearer ${token}` }) },
   ];
 }
 
@@ -183,21 +184,21 @@ export function telegrafSnippet(origin: string, token: string): string {
 /** Zabbix: the HTTP agent item every other item depends on. */
 export function zabbixFields(origin: string, token: string): { label: string; value: string }[] {
   return [
-    { label: "Type", value: "HTTP agent" },
-    { label: "Key", value: "rackward.metrics" },
-    { label: "Type of information", value: "Text" },
+    { label: t("Type"), value: "HTTP agent" },
+    { label: t("Key"), value: "rackward.metrics" },
+    { label: t("Type of information"), value: "Text" },
     { label: "URL", value: `${origin}/metrics` },
-    { label: "Header name", value: "Authorization" },
-    { label: "Header value", value: `Bearer ${token}` },
-    { label: "Update interval", value: "1m" },
+    { label: t("Header name"), value: "Authorization" },
+    { label: t("Header value"), value: `Bearer ${token}` },
+    { label: t("Update interval"), value: "1m" },
   ];
 }
 
 /** Patterns for Zabbix's "Prometheus pattern" step, one dependent item each. */
 export const zabbixPatterns = [
-  { what: "Is a device up (1) or down (0)", pattern: 'rackward_device_up{device="nas-01"}' },
-  { what: "Open alerts", pattern: 'rackward_alerts_open{state="open"}' },
-  { what: "How full a storage is, 0 to 1", pattern: 'rackward_storage_used_ratio{name="tank"}' },
+  { what: t("Is a device up (1) or down (0)"), pattern: 'rackward_device_up{device="nas-01"}' },
+  { what: t("Open alerts"), pattern: 'rackward_alerts_open{state="open"}' },
+  { what: t("How full a storage is, 0 to 1"), pattern: 'rackward_storage_used_ratio{name="tank"}' },
 ];
 
 /** The inventory as a file, from a shell. */

@@ -2,6 +2,7 @@
 // blocking, upstreams, local records, DHCP pools, leases and reservations —
 // on its device page. Draws nothing for a device that isn't one. Refetches
 // after every cycle.
+import { language, t, tc, tn } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { api, type DNSServerDTO } from "./api";
 import { HealthDot } from "./HealthPage";
@@ -18,9 +19,9 @@ function Blocking({ s }: { s: DNSServerDTO }) {
   const on = s.blocking === "on";
   return (
     <div>
-      <span className={`dot dot-${on ? "up" : "warn"}`} /> <strong>Blocking {on ? "on" : "off"}</strong>
+      <span className={`dot dot-${on ? "up" : "warn"}`} /> <strong>{on ? t("Blocking on") : t("Blocking off")}</strong>
       {!on && s.blocking_until && (
-        <span className="muted small"> · back on {new Date(s.blocking_until).toLocaleTimeString([], { timeStyle: "short" })}</span>
+        <span className="muted small"> · {t("back on {time}", { time: new Date(s.blocking_until).toLocaleTimeString(language, { timeStyle: "short" }) })}</span>
       )}
     </div>
   );
@@ -35,10 +36,10 @@ function One({ s }: { s: DNSServerDTO }) {
   return (
     <section className="card router-card">
       <h3>
-        {what || "DNS"} server{" "}
+        {t("{service} server", { service: what || "DNS" })}{" "}
         <span className="muted small">
           · {s.kind_label}
-          {s.version ? ` ${s.version}` : ""} · source {s.source}
+          {s.version ? ` ${s.version}` : ""} · {t("source {name}", { name: s.source })}
         </span>
       </h3>
 
@@ -48,12 +49,12 @@ function One({ s }: { s: DNSServerDTO }) {
           .filter((h) => h.name !== "blocking")
           .map((h) => (
             <div key={h.name}>
-              <HealthDot s={h.status} /> {h.name} <span className="muted small">{h.summary} · since {timeAgo(h.since)}</span>
+              <HealthDot s={h.status} /> {h.name} <span className="muted small">{h.summary} · {tc("health reading", "since {when}", { when: timeAgo(h.since) })}</span>
             </div>
           ))}
         {s.upstreams.length > 0 && (
           <div className="small">
-            <span className="muted">Upstreams </span>
+            <span className="muted">{t("Upstreams")} </span>
             <span className="mono">{s.upstreams.join(", ")}</span>
           </div>
         )}
@@ -61,13 +62,13 @@ function One({ s }: { s: DNSServerDTO }) {
 
       {s.records.length > 0 && (
         <>
-          <h4>Local records ({s.records.length})</h4>
+          <h4>{t("Local records ({n})", { n: s.records.length })}</h4>
           <table className="tbl">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Type</th>
-                <th>Points to</th>
+                <th>{t("Name")}</th>
+                <th>{t("Type")}</th>
+                <th>{t("Points to")}</th>
               </tr>
             </thead>
             <tbody>
@@ -75,7 +76,7 @@ function One({ s }: { s: DNSServerDTO }) {
                 <tr key={r.type + r.name + r.value} className={r.enabled ? "" : "row-off"}>
                   <td className="mono small">
                     {r.name}
-                    {!r.enabled && <span className="badge"> off</span>}
+                    {!r.enabled && <span className="badge"> {tc("DNS record", "off")}</span>}
                   </td>
                   <td className="small muted">{r.type}</td>
                   <td className="small">
@@ -93,7 +94,7 @@ function One({ s }: { s: DNSServerDTO }) {
           </table>
           {s.records.length > 12 && (
             <button className="link-btn small" onClick={() => setAllRecords(!allRecords)}>
-              {allRecords ? "Show fewer" : `Show all ${s.records.length}`}
+              {allRecords ? t("Show fewer") : t("Show all {n}", { n: s.records.length })}
             </button>
           )}
         </>
@@ -101,15 +102,15 @@ function One({ s }: { s: DNSServerDTO }) {
 
       {s.pools.length > 0 && (
         <>
-          <h4>DHCP pools</h4>
+          <h4>{t("DHCP pools")}</h4>
           <table className="tbl">
             <thead>
               <tr>
-                <th>Pool</th>
-                <th>Subnet</th>
-                <th>Range</th>
-                <th>Gateway</th>
-                <th className="num">In use</th>
+                <th>{tc("DHCP", "Pool")}</th>
+                <th>{t("Subnet")}</th>
+                <th>{tc("DHCP", "Range")}</th>
+                <th>{t("Gateway")}</th>
+                <th className="num">{tc("DHCP", "In use")}</th>
               </tr>
             </thead>
             <tbody>
@@ -132,15 +133,15 @@ function One({ s }: { s: DNSServerDTO }) {
       {s.leases.length > 0 && (
         <>
           <h4>
-            Leases and reservations ({s.leases.length})
+            {t("Leases and reservations ({n})", { n: s.leases.length })}
           </h4>
           <table className="tbl">
             <thead>
               <tr>
-                <th>Address</th>
-                <th>Device</th>
+                <th>{t("Address")}</th>
+                <th>{t("Device")}</th>
                 <th>MAC</th>
-                <th>Expires</th>
+                <th>{t("Expires")}</th>
               </tr>
             </thead>
             <tbody>
@@ -149,11 +150,11 @@ function One({ s }: { s: DNSServerDTO }) {
                   <td className="mono small">{l.ip}</td>
                   <td>
                     <DevLink id={l.device_id} name={l.device_name || l.hostname} fallback={l.hostname || "—"} />
-                    {l.static && <span className="badge"> reserved</span>}
+                    {l.static && <span className="badge"> {tc("DHCP", "reserved")}</span>}
                   </td>
                   <td className="mono small">{l.mac ?? ""}</td>
                   <td className="small muted">
-                    {l.expired ? "expired" : l.expires ? new Date(l.expires).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "never"}
+                    {l.expired ? tc("DHCP", "expired") : l.expires ? new Date(l.expires).toLocaleString(language, { dateStyle: "short", timeStyle: "short" }) : t("never")}
                   </td>
                 </tr>
               ))}
@@ -161,7 +162,7 @@ function One({ s }: { s: DNSServerDTO }) {
           </table>
           {s.leases.length > 12 && (
             <button className="link-btn small" onClick={() => setAllLeases(!allLeases)}>
-              {allLeases ? "Show fewer" : `Show all ${s.leases.length}`}
+              {allLeases ? t("Show fewer") : t("Show all {n}", { n: s.leases.length })}
             </button>
           )}
         </>
@@ -170,7 +171,7 @@ function One({ s }: { s: DNSServerDTO }) {
       {s.missing.length > 0 && (
         <details className="small router-missing">
           <summary className="muted">
-            Not read: {s.missing.length} part{s.missing.length === 1 ? "" : "s"}
+            {tn(s.missing.length, "Not read: {n} part", "Not read: {n} parts")}
           </summary>
           <ul className="plain">
             {s.missing.map((m) => (

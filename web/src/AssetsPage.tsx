@@ -2,24 +2,25 @@
 // life, location and spare-parts bin per asset; the lab's total cost; the
 // warranties soonest-ending first; the devices with no record yet. Typed in
 // here; discovery fills in what it knows (model, serial) as a hint.
+import { language, tc, tn, tr } from "./i18n";
+import { rich } from "./rich";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api, HttpError, money, type Asset, type AssetDevice, type AssetInput, type AssetStatus, type AssetsReport, type DateState } from "./api";
 import { Icon } from "./Icons";
-import { language, t } from "./i18n";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
 import { EndOfLifeCard, EolPill } from "./EndOfLife";
 import { forAdmins, useCanEdit } from "./role";
 
-export const statusText: Record<AssetStatus, string> = { in_use: "In use", spare: "Spare", retired: "Retired" };
+export const statusText: Record<AssetStatus, string> = { in_use: tc("asset", "In use"), spare: tr("Spare"), retired: tr("Retired") };
 
 const relative = new Intl.RelativeTimeFormat(language);
 
 /** "in 12 days", "today", "3 months ago" for a day count. */
 export function daysText(n: number | undefined): string {
   if (n === undefined) return "";
-  if (n === 0) return t("today");
+  if (n === 0) return tr("today");
   const a = Math.abs(n);
   const unit = a >= 730 ? "year" : a >= 60 ? "month" : "day";
   const count = a >= 730 ? Math.round(a / 365) : a >= 60 ? Math.round(a / 30.4) : a;
@@ -28,9 +29,12 @@ export function daysText(n: number | undefined): string {
 
 export function ageText(months: number | undefined): string {
   if (months === undefined) return "";
-  if (months < 1) return "new";
-  if (months < 24) return `${months} mo old`;
-  return `${Math.floor(months / 12)} yr ${months % 12 ? `${months % 12} mo ` : ""}old`;
+  if (months < 1) return tr("new");
+  if (months < 24) return tn(months, "{n} mo old", "{n} mo old");
+  const years = Math.floor(months / 12);
+  return months % 12
+    ? tr("{years} yr {months} mo old", { years, months: months % 12 })
+    : tr("{years} yr old", { years });
 }
 
 const pillClass: Record<DateState, string> = { none: "pill", ok: "pill s-up", ending: "pill warn", ended: "pill s-down" };
@@ -49,13 +53,15 @@ export function WarrantyPill({
   what?: string;
   relative?: boolean; // "for 3 months" instead of the date (the date is shown beside it)
 }) {
-  if (state === "none") return <span className="muted small">no {what} date</span>;
-  const word = state === "ended" ? (what === "warranty" ? "ended" : "past") : state === "ending" ? (what === "warranty" ? "ends" : "soon") : "until";
-  return (
-    <span className={pillClass[state]} title={date}>
-      {state !== "ok" ? `${word} ${daysText(days)}` : relative ? `ends ${daysText(days)}` : `${word} ${date}`}
-    </span>
-  );
+  const warranty = what === "warranty";
+  if (state === "none") return <span className="muted small">{warranty ? tr("no warranty date") : tr("no end-of-life date")}</span>;
+  const when = daysText(days);
+  const label = state === "ended"
+    ? (warranty ? tr("ended {when}", { when }) : tr("past {when}", { when }))
+    : state === "ending" && !warranty ? tr("soon {when}", { when })
+    : state === "ending" || relative ? tr("ends {when}", { when })
+    : tr("until {date}", { date: date ?? "" });
+  return <span className={pillClass[state]} title={date}>{label}</span>;
 }
 
 const empty: AssetInput = {
@@ -146,8 +152,8 @@ function LocationField({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       maxLength={200}
-      aria-label="Location"
-      placeholder={mounted ?? "Closet, rack 01, office…"}
+      aria-label={tr("Location")}
+      placeholder={mounted ?? tr("Closet, rack 01, office…")}
       autoFocus={custom}
     />
   );
@@ -167,12 +173,12 @@ function LocationField({
           setCustom(other);
           onChange(other ? "" : e.target.value);
         }}
-        aria-label="Location"
+        aria-label={tr("Location")}
       >
-        <option value="">{mounted ? `Where it's mounted (${mounted})` : "Not set"}</option>
-        {racks.length > 0 && <optgroup label="Racks">{racks.map(option)}</optgroup>}
-        {others.length > 0 && <optgroup label="Already used">{others.map(option)}</optgroup>}
-        <option value={otherPlace}>Somewhere else…</option>
+        <option value="">{mounted ? tr("Where it's mounted ({location})", { location: mounted }) : tr("Not set")}</option>
+        {racks.length > 0 && <optgroup label={tr("Racks")}>{racks.map(option)}</optgroup>}
+        {others.length > 0 && <optgroup label={tr("Already used")}>{others.map(option)}</optgroup>}
+        <option value={otherPlace}>{tr("Somewhere else…")}</option>
       </select>
       {typing && input}
     </>
@@ -233,8 +239,8 @@ function AssetForm({
   );
   const close = async () => {
     await saver.flush();
-    if (saver.state === "error" && !window.confirm(`The last change wasn't saved (${saver.error}). Close anyway?`)) return;
-    if (saver.invalid && saver.changed && idRef.current && !window.confirm("It has no name or a price that isn't a number, so the last change isn't saved. Close anyway?"))
+    if (saver.state === "error" && !window.confirm(tr("The last change wasn't saved ({error}). Close anyway?", { error: saver.error }))) return;
+    if (saver.invalid && saver.changed && idRef.current && !window.confirm(tr("It has no name or a price that isn't a number, so the last change isn't saved. Close anyway?")))
       return;
     onDone(changed.current);
   };
@@ -257,21 +263,21 @@ function AssetForm({
     onDone(changed.current);
   };
   const remove = async () => {
-    if (!asset || !window.confirm(`Remove the record of ${asset.name}? The device itself stays in the inventory.`)) return;
+    if (!asset || !window.confirm(tr("Remove the record of {name}? The device itself stays in the inventory.", { name: asset.name }))) return;
     await saver.drop();
     try {
       await api.removeAsset(asset.id);
       onDone(true);
     } catch (x) {
       saver.queue(); // it stays, so what was changed in it does too
-      setErr(x instanceof HttpError ? x.message : "Could not remove it.");
+      setErr(x instanceof HttpError ? x.message : tr("Could not remove it."));
     }
   };
 
   return (
     <div className="modal-back" onClick={() => void close()}>
-      <section className="card modal as-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Asset">
-        <h3>{asset || createdId ? `Edit ${f.name || "the asset"}` : "Add an asset"}</h3>
+      <section className="card modal as-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={tr("Asset")}>
+        <h3>{asset || createdId ? (f.name ? tr("Edit {name}", { name: f.name }) : tr("Edit the asset")) : tr("Add an asset")}</h3>
         {draft.restored && (
           <DraftNote
             onDiscard={() => {
@@ -283,24 +289,24 @@ function AssetForm({
         )}
         <form className="form-grid" onSubmit={submit}>
           <label className="wide">
-            Device
+            {tr("Device")}
             <select value={f.device_id} onChange={(e) => pickDevice(e.target.value)}>
-              <option value="">Not in the inventory (a spare part, a cable box, a rack…)</option>
+              <option value="">{tr("Not in the inventory (a spare part, a cable box, a rack…)")}</option>
               {devices.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
-                  {d.present ? "" : " (gone)"}
+                  {d.present ? "" : " " + tr("(gone)")}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            Name
+            {tr("Name")}
             <input value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={200} required autoFocus={!asset} />
           </label>
           <label>
-            Status
-            <span className="seg" role="group" aria-label="Status">
+            {tr("Status")}
+            <span className="seg" role="group" aria-label={tr("Status")}>
               {(["in_use", "spare", "retired"] as const).map((s) => (
                 <button key={s} type="button" aria-pressed={f.status === s} onClick={() => set("status", s)}>
                   {statusText[s]}
@@ -309,19 +315,19 @@ function AssetForm({
             </span>
           </label>
           <label>
-            Vendor
+            {tr("Vendor")}
             <input value={f.vendor} onChange={(e) => set("vendor", e.target.value)} maxLength={200} placeholder={dev?.vendor} />
           </label>
           <label>
-            Model
+            {tr("Model")}
             <input value={f.model} onChange={(e) => set("model", e.target.value)} maxLength={200} placeholder={dev?.model} />
           </label>
           <label>
-            Serial number
+            {tr("Serial number")}
             <input value={f.serial} onChange={(e) => set("serial", e.target.value)} maxLength={200} placeholder={dev?.serial} />
           </label>
           <label>
-            Quantity
+            {tr("Quantity")}
             <input
               type="number"
               min={1}
@@ -332,29 +338,29 @@ function AssetForm({
             />
           </label>
           <label>
-            Purchased
+            {tr("Purchased")}
             <input type="date" value={f.purchased} onChange={(e) => set("purchased", e.target.value)} />
           </label>
           <label>
             <span>
-              Price {currency && <span className="muted">({currency}, each)</span>}
+              {tr("Price")} {currency && <span className="muted">{tr("({currency}, each)", { currency })}</span>}
             </span>
             <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="459.90" />
           </label>
           <label>
-            Bought from
+            {tr("Bought from")}
             <input value={f.seller} onChange={(e) => set("seller", e.target.value)} maxLength={200} />
           </label>
           <label>
             <span>
-              Warranty until <span className="muted">(the last day covered)</span>
+              {tr("Warranty until")} <span className="muted">{tr("(the last day covered)")}</span>
             </span>
             <input type="date" value={f.warranty_until} onChange={(e) => set("warranty_until", e.target.value)} />
             {f.purchased && (
               <span className="as-quick small">
                 {[1, 2, 3, 5].map((y) => (
                   <button key={y} type="button" className="linklike small" onClick={() => set("warranty_until", addYears(f.purchased, y))}>
-                    +{y} yr
+                    +{tn(y, "{n} yr", "{n} yr")}
                   </button>
                 ))}
               </span>
@@ -362,42 +368,42 @@ function AssetForm({
           </label>
           <label>
             <span>
-              End of life <span className="muted">(no more updates or support)</span>
+              {tr("End of life")} <span className="muted">{tr("(no more updates or support)")}</span>
             </span>
             <input type="date" value={f.eol} onChange={(e) => set("eol", e.target.value)} />
           </label>
           <label>
-            Location
+            {tr("Location")}
             <LocationField value={f.location} used={places} mounted={dev?.location} onChange={(v) => set("location", v)} />
           </label>
           <label>
-            Spare-parts bin
-            <input value={f.bin} onChange={(e) => set("bin", e.target.value)} maxLength={200} placeholder="Drawer A" />
+            {tr("Spare-parts bin")}
+            <input value={f.bin} onChange={(e) => set("bin", e.target.value)} maxLength={200} placeholder={tr("Drawer A")} />
           </label>
           <label className="wide">
-            Note
-            <textarea value={f.note} onChange={(e) => set("note", e.target.value)} maxLength={2000} rows={2} placeholder="Order number, RMA, what it was bought for…" />
+            {tr("Note")}
+            <textarea value={f.note} onChange={(e) => set("note", e.target.value)} maxLength={2000} rows={2} placeholder={tr("Order number, RMA, what it was bought for…")} />
           </label>
           {err && <p className="error wide">{err}</p>}
           <div className="form-actions wide">
             <button className="primary" type="submit">
-              Done
+              {tr("Done")}
             </button>
             {!asset && (
-              <button type="button" onClick={() => void discard()} title="Close without keeping it, and forget what was typed">
-                Discard
+              <button type="button" onClick={() => void discard()} title={tr("Close without keeping it, and forget what was typed")}>
+                {tr("Discard")}
               </button>
             )}
             <SaveStatus state={saver.state} error={saver.error} />
             {Number.isNaN(cents) ? (
-              <span className="warn-text small">The price is a number, like 459 or 459.90; not saved until it is.</span>
+              <span className="warn-text small">{tr("The price is a number, like 459 or 459.90; not saved until it is.")}</span>
             ) : (
-              !f.name.trim() && <span className="muted small">{asset ? "Not saved until it has a name." : "Added by itself once it has a name."}</span>
+              !f.name.trim() && <span className="muted small">{asset ? tr("Not saved until it has a name.") : tr("Added by itself once it has a name.")}</span>
             )}
             <span className="spacer" />
             {asset && (
               <button type="button" className="danger" onClick={remove}>
-                <Icon name="trash" size={15} /> Remove
+                <Icon name="trash" size={15} /> {tr("Remove")}
               </button>
             )}
           </div>
@@ -421,7 +427,7 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
       .then((r) => (setRep(r), setErr("")))
       .catch((x: unknown) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not load the assets.");
+        else setErr(x instanceof HttpError ? x.message : tr("Could not load the assets."));
       });
   }, [onLoggedOut]);
   useEffect(load, [load]);
@@ -456,58 +462,62 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
       <PageBar current="assets" />
       <main className="page-body">
         <PageHeader
-          title="Assets"
+          title={tr("Assets")}
           sub={
             rep
-              ? `${rep.items.length} records · ${tot!.owned.units} things owned · warnings ${rep.warranty_window_days} days before a warranty ends`
-              : "Purchases, warranties, end of life, where things are and what's in the spare-parts bins."
+              ? tr("{records} · {owned} · warnings {days} before a warranty ends", {
+                  records: tn(rep.items.length, "{n} record", "{n} records"),
+                  owned: tn(tot!.owned.units, "{n} thing owned", "{n} things owned"),
+                  days: tn(rep.warranty_window_days, "{n} day", "{n} days"),
+                })
+              : tr("Purchases, warranties, end of life, where things are and what's in the spare-parts bins.")
           }
         >
           {edits && (
             <>
               <a className="button" href={href({ page: "labels" })}>
-                <Icon name="tag" size={16} /> Labels
+                <Icon name="tag" size={16} /> {tr("Labels")}
               </a>
               <button className="primary" onClick={() => navigate({ page: "assets", device: "" })}>
-                <Icon name="plus" size={16} /> Add asset
+                <Icon name="plus" size={16} /> {tr("Add asset")}
               </button>
             </>
           )}
         </PageHeader>
         {err && <p className="error">{err}</p>}
-        {!rep && !err && <p className="muted">Loading…</p>}
+        {!rep && !err && <p className="muted">{tr("Loading…")}</p>}
         {rep && tot && (
           <>
             <div className="pw-figs">
               <div className="pw-fig">
                 <span className="pw-fig-v">{money(tot.owned.cents, cur)}</span>
                 <span className="pw-fig-l">
-                  the lab: in use + spares{tot.owned.unpriced > 0 && ` · ${tot.owned.unpriced} without a price`}
+                  {tr("the lab: in use + spares")}{tot.owned.unpriced > 0 && " · " + tr("{n} without a price", { n: tot.owned.unpriced })}
                 </span>
               </div>
               <div className="pw-fig">
                 <span className="pw-fig-v">{money(tot.in_use.cents, cur)}</span>
-                <span className="pw-fig-l">in use · {tot.in_use.count} records</span>
+                <span className="pw-fig-l">{tr("in use ·")} {tn(tot.in_use.count, "{n} record", "{n} records")}</span>
               </div>
               <div className="pw-fig">
                 <span className="pw-fig-v">{money(tot.spare.cents, cur)}</span>
-                <span className="pw-fig-l">spares · {tot.spare.units} parts</span>
+                <span className="pw-fig-l">{tr("spares ·")} {tn(tot.spare.units, "{n} part", "{n} parts")}</span>
               </div>
               <div className="pw-fig">
                 <span className="pw-fig-v">{money(tot.retired.cents, cur)}</span>
-                <span className="pw-fig-l">retired · {tot.retired.count}</span>
+                <span className="pw-fig-l">{tr("retired ·")} {tot.retired.count}</span>
               </div>
               <div className="pw-fig">
                 <span className={`pw-fig-v ${rep.counts.warranty_ending ? "warn-text" : ""}`}>{rep.counts.warranty_ending}</span>
                 <span className="pw-fig-l">
-                  warranties ending · {rep.counts.warranty_active} active, {rep.counts.warranty_ended} ended
+                  {tr("warranties ending ·")} {tn(rep.counts.warranty_active, "{n} active warranty", "{n} active warranties")}, {tn(rep.counts.warranty_ended, "{n} ended warranty", "{n} ended warranties")}
                 </span>
               </div>
               <div className="pw-fig">
                 <span className={`pw-fig-v ${rep.counts.eol_past ? "bad" : ""}`}>{rep.counts.eol_soon + rep.counts.eol_past}</span>
                 <span className="pw-fig-l">
-                  end of life · {rep.counts.eol_past} past, {rep.counts.eol_soon} within 6 months
-                  {rep.counts.eol_accepted > 0 && `, ${rep.counts.eol_accepted} accepted`}
+                  {tr("end of life ·")} {tr("{past} past, {soon} within 6 months", { past: rep.counts.eol_past, soon: rep.counts.eol_soon })}
+                  {rep.counts.eol_accepted > 0 && ", " + tn(rep.counts.eol_accepted, "{n} accepted end date", "{n} accepted end dates")}
                 </span>
               </div>
             </div>
@@ -517,25 +527,26 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
                 <Icon name="box" />
                 <div>
                   <p>
-                    <strong>Nothing recorded yet.</strong>{edits && <> Add what you paid, when, and until when it's under warranty: Rackward adds up the lab's
-                    cost and tells you (<code>warranty_ending</code>) {rep.warranty_window_days} days before a warranty ends.</>}
+                    <strong>{tr("Nothing recorded yet.")}</strong>{edits && <> {rich("Add what you paid, when, and until when it's under warranty: Rackward adds up the lab's cost and tells you ({event}) {days} before a warranty ends.", {
+                      event: <code>warranty_ending</code>, days: tn(rep.warranty_window_days, "{n} day", "{n} days"),
+                    })}</>}
                   </p>
-                  {edits && <p className="small muted">Devices found by discovery are listed below, ready to fill in.</p>}
+                  {edits && <p className="small muted">{tr("Devices found by discovery are listed below, ready to fill in.")}</p>}
                 </div>
               </div>
             )}
 
             {rep.warranties.length > 0 && (
               <section className="card ip-card">
-                <h3>Warranties</h3>
-                <p className="small muted">Soonest end first. Retired things are left out.</p>
+                <h3>{tr("Warranties")}</h3>
+                <p className="small muted">{tr("Soonest end first. Retired things are left out.")}</p>
                 <table className="tbl">
                   <thead>
                     <tr>
-                      <th>Asset</th>
-                      <th>Warranty</th>
-                      <th>Until</th>
-                      <th>End of life</th>
+                      <th>{tr("Asset")}</th>
+                      <th>{tr("Warranty")}</th>
+                      <th>{tr("Until")}</th>
+                      <th>{tr("End of life")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -562,16 +573,16 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
             <EndOfLifeCard items={rep.end_of_life.map((id) => byId.get(id)!)} name={(a) => <AssetName a={a} />} onChanged={load} />
 
             <section className="card ip-card">
-              <h3>Everything</h3>
+              <h3>{tr("Everything")}</h3>
               <div className="as-tools">
-                <span className="seg" role="group" aria-label="Show">
+                <span className="seg" role="group" aria-label={tr("Show")}>
                   {(
                     [
-                      ["owned", "Owned"],
-                      ["in_use", "In use"],
-                      ["spare", "Spares"],
-                      ["retired", "Retired"],
-                      ["all", "All"],
+                      ["owned", tr("Owned")],
+                      ["in_use", tc("asset", "In use")],
+                      ["spare", tr("Spares")],
+                      ["retired", tr("Retired")],
+                      ["all", tr("All")],
                     ] as const
                   ).map(([k, t]) => (
                     <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>
@@ -581,22 +592,22 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
                 </span>
                 <label className="search-box">
                   <Icon name="search" size={15} />
-                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, model, serial, location, bin…" aria-label="Search" />
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Name, model, serial, location, bin…")} aria-label={tr("Search")} />
                 </label>
               </div>
               {shown.length === 0 ? (
-                <p className="muted small as-none">Nothing here.</p>
+                <p className="muted small as-none">{tr("Nothing here.")}</p>
               ) : (
                 <div className="as-scroll">
                   <table className="tbl">
                     <thead>
                       <tr>
-                        <th>Asset</th>
-                        <th>Status</th>
-                        <th>Purchased</th>
-                        <th className="num">Price</th>
-                        <th>Warranty</th>
-                        <th>Where</th>
+                        <th>{tr("Asset")}</th>
+                        <th>{tr("Status")}</th>
+                        <th>{tr("Purchased")}</th>
+                        <th className="num">{tr("Price")}</th>
+                        <th>{tr("Warranty")}</th>
+                        <th>{tr("Where")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -624,7 +635,7 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
                           </td>
                           <td className="small">
                             {a.location || a.rack || <span className="muted">—</span>}
-                            {a.bin && <div className="muted">bin {a.bin}</div>}
+                            {a.bin && <div className="muted">{tr("bin {bin}", { bin: a.bin })}</div>}
                           </td>
                         </tr>
                       ))}
@@ -637,11 +648,11 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
             <div className="as-cols">
               {rep.bins.length > 0 && (
                 <section className="card">
-                  <h3>Spare-parts bins</h3>
+                  <h3>{tr("Spare-parts bins")}</h3>
                   <ul className="plain as-groups">
                     {rep.bins.map((g) => (
                       <li key={g.name || "-"}>
-                        <strong>{g.name || <span className="muted">No bin</span>}</strong>
+                        <strong>{g.name || <span className="muted">{tr("No bin")}</span>}</strong>
                         <ul className="plain small">
                           {g.items.map((i) => {
                             const a = byId.get(i)!;
@@ -660,12 +671,12 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
               )}
               {rep.locations.length > 0 && (
                 <section className="card">
-                  <h3>By location</h3>
+                  <h3>{tr("By location")}</h3>
                   <table className="tbl">
                     <tbody>
                       {rep.locations.map((g) => (
                         <tr key={g.name || "-"}>
-                          <td>{g.name || <span className="muted">not recorded</span>}</td>
+                          <td>{g.name || <span className="muted">{tr("not recorded")}</span>}</td>
                           <td className="num small">{g.cost.units}</td>
                           <td className="num">{money(g.cost.cents, cur)}</td>
                         </tr>
@@ -678,8 +689,8 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
 
             {rep.untracked.length > 0 && (
               <section className="card">
-                <h3>Not recorded yet</h3>
-                <p className="small muted">Devices found by discovery with no purchase or warranty recorded.</p>
+                <h3>{tr("Not recorded yet")}</h3>
+                <p className="small muted">{tr("Devices found by discovery with no purchase or warranty recorded.")}</p>
                 <ul className="plain as-untracked">
                   {rep.untracked.map((d) => (
                     <li key={d.id}>
@@ -687,7 +698,7 @@ export function AssetsPage({ id, device, onLoggedOut }: { id?: number; device?: 
                       <span className="small muted">{[d.kind, d.model].filter(Boolean).join(" · ")}</span>
                       {edits && (
                         <button className="linklike small" onClick={() => navigate({ page: "assets", device: d.id })}>
-                          Add
+                          {tr("Add")}
                         </button>
                       )}
                     </li>
@@ -719,7 +730,7 @@ function AssetName({ a }: { a: Asset }) {
   return (
     <>
       {a.device_id && !a.device_gone ? <a href={href({ page: "device", id: a.device_id })}>{a.name}</a> : <span>{a.name}</span>}
-      {a.device_gone && <span className="badge as-badge">gone</span>}
+      {a.device_gone && <span className="badge as-badge">{tr("gone")}</span>}
       {a.quantity > 1 && <span className="muted small"> × {a.quantity}</span>}
     </>
   );
@@ -744,22 +755,21 @@ function MoneyAndReminders({ rep, onSaved }: { rep: AssetsReport; onSaved: () =>
   };
   return (
     <section className="card">
-      <h3>Settings</h3>
+      <h3>{tr("Settings")}</h3>
       <form className="as-settings" onSubmit={save}>
         <label>
-          Currency <span className="muted small">(shared with Power)</span>
+          {tr("Currency")} <span className="muted small">{tr("(shared with Power)")}</span>
           <input value={cur} onChange={(e) => setCur(e.target.value)} maxLength={8} placeholder="EUR" />
         </label>
         <label>
-          Warn before a warranty ends <span className="muted small">(days)</span>
+          {tr("Warn before a warranty ends")} <span className="muted small">{tr("(days)")}</span>
           <input type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} className="num" />
         </label>
         <SaveStatus state={saver.state} error={saver.error} />
-        {saver.invalid && <span className="warn-text small">Not saved until there's a currency and 1 to 365 days.</span>}
+        {saver.invalid && <span className="warn-text small">{tr("Not saved until there's a currency and 1 to 365 days.")}</span>}
       </form>
       <p className="small muted">
-        A warranty inside this window raises <code>warranty_ending</code> once per date: it shows in Logs and can be sent by an alert rule
-        (Alerts › Set up).
+        {rich("A warranty inside this window raises {event} once per date: it shows in Logs and can be sent by an alert rule (Alerts › Set up).", { event: <code>warranty_ending</code> })}
       </p>
     </section>
   );

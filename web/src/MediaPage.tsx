@@ -2,6 +2,7 @@
 // is on its way, the diagram where it is and which app is in trouble, the list what to do about each. Refetches
 // after every media round (SSE "media"). A second view, #/media/library, counts, sizes and compares what the apps
 // hold (decision 0046, MediaLibrary.tsx).
+import { tr } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, HttpError, type HomeTile, type MediaDTO, type MediaLibraryDTO } from "./api";
 import { AppPanel } from "./MediaApp";
@@ -77,35 +78,35 @@ export function MediaPage({ open, add, url, setup, demo, onLoggedOut }: {
       <PageBar stream={stream} current="media" />
       <main className="page-body">
         <PageHeader
-          title="Media"
+          title={tr("Media")}
           sub={
             m && apps.length > 0 ? (
               <>
                 {plural(apps.length, "app")}
                 {" · "}
-                {down.length > 0 ? <span className="bad">{down.map((a) => nameIn(apps, a.name)).join(", ")} down</span> : apps.some((a) => a.kind === "custom") ? "none down" : "all answering"}
+                {down.length > 0 ? <span className="bad">{tr("{value} down", { value: down.map((a) => nameIn(apps, a.name)).join(", ") })}</span> : apps.some((a) => a.kind === "custom") ? tr("none down") : tr("all answering")}
                 {m.at && <ReadAgo at={m.at} every={m.every_s ?? 60} />}
               </>
             ) : (
-              "Follow a request from your request app to the screen."
+              tr("Follow a request from your request app to the screen.")
             )
           }
         >
           {edits && <button onClick={() => (setup ? closeTo({ page: "media", id: open }) : navigate({ page: "media", id: open, setup: true }))} aria-expanded={setup}>
-            {setup ? "Close setup" : "Set up apps"}
+            {setup ? tr("Close setup") : tr("Set up apps")}
           </button>}
         </PageHeader>
-        {!edits && m !== null && apps.length === 0 && <p className="muted">No media apps are set up yet.</p>}
+        {!edits && m !== null && apps.length === 0 && <p className="muted">{tr("No media apps are set up yet.")}</p>}
         {edits && (setup || (m !== null && apps.length === 0)) && <MediaSetup demo={demo} prefill={add ? { kind: add, url: url ?? "" } : undefined} onChanged={again} />}
         {err && <p className="error">{err}</p>}
-        {!m && !err && <p className="muted">Loading…</p>}
+        {!m && !err && <p className="muted">{tr("Loading…")}</p>}
         {apps.length > 0 && (
-          <span className="seg ml-views" role="group" aria-label="Which view">
+          <span className="seg ml-views" role="group" aria-label={tr("Which view")}>
             <button aria-pressed={!library} onClick={() => navigate({ page: "media", setup })}>
-              Requests
+              {tr("Requests")}
             </button>
             <button aria-pressed={library} onClick={() => navigate({ page: "media", id: "library", setup })}>
-              Library &amp; storage
+              {tr("Library & storage")}
             </button>
           </span>
         )}
@@ -128,7 +129,7 @@ function ReadAgo({ at, every }: { at: string; every: number }) {
   return (
     <>
       {" · "}
-      <span className={old ? "bad" : undefined}>{old ? `not read since ${sinceText(at)}, so this may be out of date` : `read ${timeAgo(at, now)}`}</span>
+      <span className={old ? "bad" : undefined}>{old ? tr("not read since {sinceText}, so this may be out of date", { sinceText: sinceText(at) }) : tr("read {timeAgo}", { timeAgo: timeAgo(at, now) })}</span>
     </>
   );
 }

@@ -1,6 +1,7 @@
 // The Media page's flow diagram as data (decisions 0086, 0087, 0094, 0098, 0100, 0127, 0134, 0153): which cards there are, what each one says, and
 // how one request lights up its route. Where they sit and how the lines run is in mediaLayout.ts. Pure: MediaFlowView.tsx
 // draws it, mediaFlow.test.ts checks it.
+import { language, tc, tr } from "./i18n";
 import type { MediaAppDTO, MediaDTO, MediaLibraryDTO, MediaRequestDTO } from "./api";
 import { ago, appName, bytes, DOWNLOADERS, downloaderName, initials, isDownloader, isPlayer, isWhole, KINDS, nameIn, PLAYERS, plural, scanning, sentence, serverName, sumSpeeds, takesRequests } from "./mediaNames";
 import { cableDots, cables, type CableDots, type Cables } from "./mediaCables";
@@ -14,11 +15,11 @@ export type Trace = "done" | "now" | "stuck" | "todo" | "off";
 
 /** The same cards as steps, for a screen too narrow for the diagram. */
 export const STEPS: { title: string; nodes: NodeId[] }[] = [
-  { title: "Ask", nodes: ["ask", "seerr"] },
-  { title: "Find", nodes: ["radarr", "sonarr", "lidarr", "chaptarr", "prowlarr"] },
-  { title: "Download", nodes: ["qbit", "dl"] },
-  { title: "Store", nodes: ["movies", "tv", "music", "books", "ff", "subs"] },
-  { title: "Play", nodes: ["plex", "navi", "abs"] },
+  { title: tr("Ask"), nodes: ["ask", "seerr"] },
+  { title: tr("Find"), nodes: ["radarr", "sonarr", "lidarr", "chaptarr", "prowlarr"] },
+  { title: tr("Download"), nodes: ["qbit", "dl"] },
+  { title: tc("media action", "Store"), nodes: ["movies", "tv", "music", "books", "ff", "subs"] },
+  { title: tr("Play"), nodes: ["plex", "navi", "abs"] },
 ];
 
 /** The app kind behind a card (the folders have none: they're read from the apps that name them). */
@@ -56,16 +57,16 @@ const MANAGE: NodeId[] = Object.values(ARR);
 export function cardName(id: NodeId, apps: Pick<MediaAppDTO, "name" | "kind" | "takes_requests" | "music">[]): string {
   if (id === "seerr") {
     const asked = [...new Set(appsAt(id, apps).map((a) => a.kind))];
-    if (asked.length > 0) return asked.length > 1 ? "Requests" : KINDS[asked[0]!]!.name;
+    if (asked.length > 0) return asked.length > 1 ? tr("Requests") : KINDS[asked[0]!]!.name;
   }
   if (MANAGE.includes(id)) {
     const kinds = [...new Set(appsAt(id, apps).map((a) => KINDS[a.kind]!.name))];
-    if (kinds.length > 0) return kinds.join(" and ");
+    if (kinds.length > 0) return kinds.join(tr(" and "));
   }
-  if (id === "ask" && apps.filter((a) => a.kind === "custom").length > 1) return "Custom apps";
-  if (id === "qbit" && apps.filter((a) => isDownloader(a.kind)).length > 1) return "Downloaders";
+  if (id === "ask" && apps.filter((a) => a.kind === "custom").length > 1) return tr("Custom apps");
+  if (id === "qbit" && apps.filter((a) => isDownloader(a.kind)).length > 1) return tr("Downloaders");
   const servers = new Set(apps.filter((a) => isPlayer(a.kind)).map((a) => a.kind)).size;
-  if (id === "plex" && servers > 0) return servers > 2 ? "Media servers" : serverName(apps);
+  if (id === "plex" && servers > 0) return servers > 2 ? tr("Media servers") : serverName(apps);
   return BRAND[id].name;
 }
 
@@ -78,15 +79,15 @@ export const BRAND: Record<NodeId, { color: string; mark: string; name: string }
   lidarr: app("lidarr"),
   chaptarr: app("chaptarr"),
   prowlarr: app("prowlarr"),
-  qbit: { color: app("qbit").color, mark: "↓", name: "Download client" },
-  dl: { color: "#7d8fb8", mark: "DL", name: "Downloads" },
-  movies: { color: "#f5b544", mark: "MV", name: "Movies" },
-  tv: { color: "#38bdf8", mark: "TV", name: "TV shows" },
-  music: { color: "#2dd4bf", mark: "MU", name: "Music" },
-  books: { color: "#fb7185", mark: "BK", name: "Books" },
+  qbit: { color: app("qbit").color, mark: "↓", name: tr("Download client") },
+  dl: { color: "#7d8fb8", mark: "DL", name: tr("Downloads") },
+  movies: { color: "#f5b544", mark: "MV", name: tr("Movies") },
+  tv: { color: "#38bdf8", mark: "TV", name: tr("TV shows") },
+  music: { color: "#2dd4bf", mark: "MU", name: tr("Music") },
+  books: { color: "#fb7185", mark: "BK", name: tr("Books") },
   ff: app("ff"),
   subs: app("subs"),
-  plex: { color: "#e5a00d", mark: "▶", name: "Media server" },
+  plex: { color: "#e5a00d", mark: "▶", name: tr("Media server") },
   navi: app("navi"),
   abs: app("abs"),
 };
@@ -254,7 +255,7 @@ export function liveDots(reqs: MediaRequestDTO[], edges: Edge[] = FULL.edges): D
 
 /** What an app does with what these clients downloaded: a torrent's files stay in Downloads, Usenet's don't. */
 const puts = (clients: MediaAppDTO[]) =>
-  clients.length === 0 ? "adds" : clients.every((c) => c.kind === "sabnzbd") ? "moves" : clients.every((c) => c.kind !== "sabnzbd") ? "copies" : "copies or moves";
+  clients.length === 0 ? tr("adds") : clients.every((c) => c.kind === "sabnzbd") ? tr("moves") : clients.every((c) => c.kind !== "sabnzbd") ? tr("copies") : tr("copies or moves");
 
 /** What isn't connected, as far as the apps say so (decision 0098). Only what is certain: an app whose link couldn't be
  * worked out (another address for the same app) still has its line. */
@@ -303,7 +304,7 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
     })),
     names: Object.fromEntries(LANES.filter((l) => on.has(ARR[l])).map((l) => [l, cardName(ARR[l], m.apps)])),
     playsMusic: players.some((a) => a.music),
-    scan: names.length === 1 ? `${names[0]} scans` : "they scan",
+    scan: names.length === 1 ? tr("{value} scans", { value: names[0]! }) : tr("they scan"),
     lacks: lacking(m, lib),
   });
   const here = (id: NodeId) => live.filter((r) => at(r, on) === id);
@@ -318,29 +319,29 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
     const name = apps.length === 1 ? appName(apps[0]!.name, apps[0]!.kind) : cardName(id, missing ? [] : apps);
     const same = (id === "seerr" || MANAGE.includes(id)) && new Set(apps.map((a) => a.kind)).size === 1;
     const b = ((id === "plex" || id === "qbit" || same) && KINDS[apps[0]?.kind ?? ""]) || BRAND[id];
-    const x: Says = missing ? { stat: "not set up", tone: "quiet" } : down ? { stat: "down", tone: "bad" } : f(apps);
+    const x: Says = missing ? { stat: tr("not set up"), tone: "quiet" } : down ? { stat: tr("down"), tone: "bad" } : f(apps);
     const badge = x.bad ? { text: x.bad, tone: "bad" as Tone } : x.warn ? { text: x.warn, tone: "warn" as Tone } : undefined;
     const says = [x.role ?? role, x.stat, badge?.text].filter(Boolean).join(" · ");
     nodes[id] = { id, name, color: b.color, mark: b.mark, role: x.role ?? role, stat: x.stat, tone: x.tone, badge, title: `${name}: ${says}`, apps, missing, down };
   };
 
-  mk("ask", "Sends requests", (a) => ({
-    stat: a.every((x) => x.unchecked) ? "not checked" : "up",
+  mk("ask", tr("Sends requests"), (a) => ({
+    stat: a.every((x) => x.unchecked) ? tr("not checked") : tr("up"),
     tone: a.every((x) => x.unchecked) ? "quiet" : "ok",
-    warn: !asks ? "not connected" : a.some((x) => x.issues.some((i) => i.level === "warning")) ? "needs a look" : "",
+    warn: !asks ? tr("not connected") : a.some((x) => x.issues.some((i) => i.level === "warning")) ? tr("needs a look") : "",
   }));
   if (nodes.ask.apps.length === 1) nodes.ask.mark = initials(nodes.ask.name);
   else if (nodes.ask.apps.length > 1) {
     const off = nodes.ask.apps.filter((a) => a.status === "down").length;
-    if (off > 0 && off < nodes.ask.apps.length) nodes.ask.stat = `${off} of ${nodes.ask.apps.length} down`;
-    nodes.ask.title += ` (${nodes.ask.apps.map((a) => a.name + (a.status === "down" ? ": down" : "")).join(", ")})`;
+    if (off > 0 && off < nodes.ask.apps.length) nodes.ask.stat = tr("{off} of {apps} down", { off, apps: nodes.ask.apps.length });
+    nodes.ask.title += ` (${nodes.ask.apps.map((a) => a.name + (a.status === "down" ? tr(": down") : "")).join(", ")})`;
   }
   const askers = appsAt("seerr", m.apps);
   const askedIn = [...new Set(askers.map((a) => KINDS[a.kind]!.name))];
-  mk("seerr", askedIn.length > 1 ? askedIn.join(" and ") : "Requests", (a) => {
+  mk("seerr", askedIn.length > 1 ? askedIn.join(tr(" and ")) : tr("Requests"), (a) => {
     const open = live.filter((r) => !r.monitored).length; // the rest were found by Radarr / Sonarr, not asked for
     const waiting = stat(a, "waiting for approval") ?? 0;
-    return { stat: open > 0 ? `${open} open` : "nothing open", tone: open > 0 ? "info" : "quiet", warn: waiting > 0 ? `${waiting} to approve` : "" };
+    return { stat: open > 0 ? tr("{open} open", { open }) : tc("requests", "nothing open"), tone: open > 0 ? "info" : "quiet", warn: waiting > 0 ? tr("{waiting} to approve", { waiting }) : "" };
   });
   const arr = (id: (typeof ARR)[Lane], role: string, titles = "") =>
     mk(id, role, (a) => {
@@ -349,33 +350,33 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
       const q = (stat(a, "queue") ?? 0) + (stat(a, `${titles} in queue`) ?? 0);
       const decide = stat(a, `${titles} needing a decision`) ?? 0;
       const st = stuckAt(id);
-      const says: Says = errs > 0 ? { stat: plural(errs, "queue error"), tone: "bad" } : { stat: q > 0 ? `${q} in queue` : "idle", tone: q > 0 ? "info" : "quiet" };
+      const says: Says = errs > 0 ? { stat: plural(errs, "queue error"), tone: "bad" } : { stat: q > 0 ? tr("{value} in queue", { value: q }) : tr("idle"), tone: q > 0 ? "info" : "quiet" };
       const errors = a.flatMap((x) => x.issues).filter((x) => x.level === "error").length; // its own health page; its warnings are in its details
-      return { ...says, bad: st > 0 ? `${st} stuck` : "", warn: errors > 0 ? plural(errors, "problem") : decide > 0 ? `${decide} to decide` : "" };
+      return { ...says, bad: st > 0 ? tr("{st} stuck", { st }) : "", warn: errors > 0 ? plural(errors, "problem") : decide > 0 ? tr("{decide} to decide", { decide }) : "" };
     });
-  arr("radarr", "Finds movies", "movies");
-  arr("sonarr", "Finds TV", "shows");
-  arr("lidarr", "Finds music", "music");
-  arr("chaptarr", "Finds books");
+  arr("radarr", tr("Finds movies"), "movies");
+  arr("sonarr", tr("Finds TV"), "shows");
+  arr("lidarr", tr("Finds music"), "music");
+  arr("chaptarr", tr("Finds books"));
   const flare = of("flaresolverr");
-  mk("prowlarr", flare.length > 0 ? "+ FlareSolverr" : "Searches", (a) => {
+  mk("prowlarr", flare.length > 0 ? "+ FlareSolverr" : tr("Searches"), (a) => {
     const on = stat(a, "indexers") ?? 0;
     const bad = stat(a, "indexers failing") ?? 0;
     const flareDown = flare.some((f) => f.status === "down");
     return {
-      stat: bad > 0 ? `${on - bad} of ${on} work` : plural(on, "indexer"),
+      stat: bad > 0 ? tr("{value} of {on} work", { value: on - bad, on }) : plural(on, "indexer"),
       tone: bad > 0 ? "warn" : "ok",
-      bad: flareDown ? "FlareSolverr down" : bad > 0 ? `${bad} failing` : "",
+      bad: flareDown ? tr("FlareSolverr down") : bad > 0 ? tr("{bad} failing", { bad }) : "",
     };
   });
   if (flare.length > 0 && !nodes.prowlarr.missing) nodes.prowlarr.apps = [...nodes.prowlarr.apps, ...flare]; // its card shows both
   else if (flare.length > 0) {
     const down = flare.some((f) => f.status === "down");
     const b = KINDS.flaresolverr!;
-    const says = { role: "Helps the indexers", stat: down ? "down" : "running", tone: (down ? "bad" : "ok") as Tone };
+    const says = { role: tr("Helps the indexers"), stat: down ? tr("down") : tr("running"), tone: (down ? "bad" : "ok") as Tone };
     nodes.prowlarr = { ...nodes.prowlarr, ...b, ...says, title: `${b.name}: ${says.role} · ${says.stat}`, apps: flare, missing: false, down };
   }
-  mk("qbit", "Downloads them", (a) => {
+  mk("qbit", tr("Downloads them"), (a) => {
     const stalled = stat(a, "stalled") ?? 0;
     const errored = stat(a, "errored") ?? 0;
     const dl = stat(a, "downloading") ?? 0;
@@ -385,26 +386,26 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
     const queue = stat(a, "queue") ?? 0;
     const paused = a.some((x) => x.stats.some((s) => s.label === "state" && s.value === "paused"));
     return {
-      role: dl > 0 ? `${dl} downloading` : undefined,
-      stat: dl > 0 ? `↓ ${speeds.length ? sumSpeeds(speeds) : "active"}` : unpacking > 0 ? `${unpacking} unpacking` : queue > 0 ? `${queue} in queue` : "idle",
+      role: dl > 0 ? tr("{dl} downloading", { dl }) : undefined,
+      stat: dl > 0 ? `↓ ${speeds.length ? sumSpeeds(speeds) : tr("active")}` : unpacking > 0 ? tr("{unpacking} unpacking", { unpacking }) : queue > 0 ? tr("{queue} in queue", { queue }) : tr("idle"),
       tone: dl > 0 || unpacking > 0 || queue > 0 ? "info" : "quiet",
-      warn: paused ? "paused" : "",
-      bad: [stalled > 0 && `${stalled} stalled`, errored > 0 && plural(errored, "error")].filter(Boolean).join(" · "),
+      warn: paused ? tr("paused") : "",
+      bad: [stalled > 0 && tr("{stalled} stalled", { stalled }), errored > 0 && plural(errored, "error")].filter(Boolean).join(" · "),
     };
   });
   const nasUsed = of(...DOWNLOADERS).find((a) => a.nas)?.nas?.used ?? 0;
   const toMove = here("dl").length;
   mk(
     "dl",
-    "Download folder",
+    tr("Download folder"),
     () => ({
-      stat: nasUsed > 0 ? bytes(nasUsed) : toMove > 0 ? `${toMove} to pick up` : "nothing waiting",
+      stat: nasUsed > 0 ? bytes(nasUsed) : toMove > 0 ? tr("{toMove} to pick up", { toMove }) : tr("nothing waiting"),
       tone: nasUsed > 0 || toMove > 0 ? "info" : "quiet",
-      [stuckAt("dl") > 0 ? "bad" : "warn"]: toMove > 0 ? `${toMove} waiting` : "",
+      [stuckAt("dl") > 0 ? "bad" : "warn"]: toMove > 0 ? tr("{toMove} waiting", { toMove }) : "",
     }),
     true,
   );
-  const folder = (id: Exclude<Lane, "books">, kind: "movies" | "shows" | "music", noun: string, where = `${noun}s folder`) =>
+  const folder = (id: Exclude<Lane, "books">, kind: "movies" | "shows" | "music", noun: "movie" | "show" | "artist", where: string) =>
     mk(
       id,
       where,
@@ -415,24 +416,24 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
         const titles = Math.max(0, ...counts(true)) || counts(false).reduce((n, x) => n + x, 0);
         return {
           role: titles > 0 ? plural(titles, noun) : undefined,
-          stat: used > 0 ? bytes(used) : "library",
+          stat: used > 0 ? bytes(used) : tr("library"),
           tone: used > 0 ? "info" : "quiet",
         };
       },
       true,
     );
-  folder("movies", "movies", "movie");
-  folder("tv", "shows", "show");
-  folder("music", "music", "artist", "music folder");
+  folder("movies", "movies", "movie", tr("movies folder"));
+  folder("tv", "shows", "show", tr("shows folder"));
+  folder("music", "music", "artist", tr("music folder"));
   mk(
     "books",
-    "books folder",
+    tr("books folder"),
     () => {
       const used = lib?.storage.books?.used ?? 0;
       // Audiobookshelf counts what is there; without it, the books Chaptarr has a file of.
       const all = (kind: string, what: "titles" | "episodes") => (lib?.apps ?? []).reduce((n, a) => n + (a.kind === kind ? (a.books?.[what] ?? 0) : 0), 0);
       const books = all("audiobookshelf", "titles") || all("chaptarr", "episodes");
-      return { role: books > 0 ? plural(books, "book") : undefined, stat: used > 0 ? bytes(used) : "library", tone: used > 0 ? "info" : "quiet" };
+      return { role: books > 0 ? plural(books, "book") : undefined, stat: used > 0 ? bytes(used) : tr("library"), tone: used > 0 ? "info" : "quiet" };
     },
     true,
   );
@@ -440,57 +441,57 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
   for (const id of LANES) {
     const p = lib?.storage[id]?.picks.find((x) => x.counted);
     const area = p ? lib?.areas.find((a) => a.key === p.key) : undefined;
-    if (area) nodes[id].title = `${nodes[id].title} · ${area.name}${area.device_name ? ` on ${area.device_name}` : ""}`;
+    if (area) nodes[id].title = `${nodes[id].title} · ${area.name}${area.device_name ? tr(" on {deviceName}", { deviceName: area.device_name }) : ""}`;
   }
   const ffApps = of("fileflows");
   const processing = stat(ffApps, "processing"); // undefined: its API can't be read
-  mk("ff", on.has("movies") && on.has("tv") ? "Watches both" : "Processes files", (a) => {
+  mk("ff", on.has("movies") && on.has("tv") ? tr("Watches both") : tr("Processes files"), (a) => {
     const queue = stat(a, "queue") ?? 0;
     const failed = stat(a, "failed") ?? 0;
     if (processing === undefined) return { stat: "running", tone: "ok" };
     return {
-      stat: processing > 0 ? `${processing} processing` : queue > 0 ? `${queue} waiting` : "idle",
+      stat: processing > 0 ? tr("{processing} processing", { processing }) : queue > 0 ? tr("{queue} waiting", { queue }) : tr("idle"),
       tone: processing > 0 || queue > 0 ? "info" : "quiet",
-      bad: failed > 0 ? `${failed} failed` : "",
+      bad: failed > 0 ? tr("{failed} failed", { failed }) : "",
     };
   });
-  mk("subs", "Finds subtitles", (a) => {
+  mk("subs", tr("Finds subtitles"), (a) => {
     const missing = (stat(a, "movies missing subtitles") ?? 0) + (stat(a, "episodes missing subtitles") ?? 0);
     const trouble = a.flatMap((x) => x.issues).filter((x) => x.level === "warning" || x.level === "error").length;
     // Nothing is missing, says one that can't look yet.
-    const idle = stat(a, "movies missing subtitles") === undefined && stat(a, "episodes missing subtitles") === undefined ? "no counts yet" : stat(a, "providers") === 0 ? "no providers" : "";
+    const idle = stat(a, "movies missing subtitles") === undefined && stat(a, "episodes missing subtitles") === undefined ? tr("no counts yet") : stat(a, "providers") === 0 ? tr("no providers") : "";
     if (idle) return { stat: idle, tone: "warn", warn: trouble > 0 ? plural(trouble, "problem") : "" };
-    return { stat: missing > 0 ? `${missing.toLocaleString()} missing` : "none missing", tone: missing > 0 ? "info" : "ok", warn: trouble > 0 ? plural(trouble, "problem") : "" };
+    return { stat: missing > 0 ? tr("{missing} missing", { missing: missing.toLocaleString(language) }) : tr("none missing"), tone: missing > 0 ? "info" : "ok", warn: trouble > 0 ? plural(trouble, "problem") : "" };
   });
   const playing = stat(players, "playing") ?? 0;
-  mk("plex", "Plays them", () => {
+  mk("plex", tr("Plays them"), () => {
     const st = stuckAt("plex");
     const scans = players.map((a) => scanning(a.scan)).filter(Boolean);
-    const scan = scans.length > 1 ? `${scans.length} scanning` : scans[0];
+    const scan = scans.length > 1 ? tr("{length} scanning", { length: scans.length }) : scans[0];
     // It takes the requests itself, on this one card.
     const itself = !on.has("seerr") && askers.length > 0;
     const waiting = itself ? (stat(askers, "waiting for approval") ?? 0) : 0;
     return {
-      stat: playing > 0 ? `${playing} streaming` : scan || "idle",
+      stat: playing > 0 ? tr("{playing} streaming", { playing }) : scan || tr("idle"),
       tone: playing > 0 ? "ok" : scan ? "info" : "quiet",
-      bad: st > 0 ? `${st} ${itself ? "stuck" : "not showing"}` : "",
-      warn: waiting > 0 ? `${waiting} to approve` : "",
+      bad: st > 0 ? `${st} ${itself ? tr("stuck") : tr("not showing")}` : "",
+      warn: waiting > 0 ? tr("{waiting} to approve", { waiting }) : "",
     };
   });
-  mk("navi", "Plays music", (a) => {
+  mk("navi", tr("Plays music"), (a) => {
     const songs = stat(a, "songs");
     const n = stat(a, "playing") ?? 0;
     const scan = a.map((x) => scanning(x.scan)).find(Boolean);
     const trouble = a.flatMap((x) => x.issues).filter((x) => x.level === "warning" || x.level === "error").length;
     return {
       role: songs ? plural(songs, "song") : undefined,
-      stat: n > 0 ? `${n} playing` : scan || (songs === 0 ? "no songs yet" : "idle"),
+      stat: n > 0 ? tr("{n} playing", { n }) : scan || (songs === 0 ? tr("no songs yet") : tr("idle")),
       tone: n > 0 ? "ok" : scan ? "info" : songs === 0 ? "warn" : "quiet",
       warn: trouble > 0 ? plural(trouble, "problem") : "",
     };
   });
 
-  mk("abs", "Plays books", (a) => {
+  mk("abs", tr("Plays books"), (a) => {
     const books = stat(a, "books");
     const podcasts = stat(a, "podcasts") ?? 0;
     const n = stat(a, "playing") ?? 0;
@@ -499,7 +500,7 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
     const empty = !books && !podcasts;
     return {
       role: books ? plural(books, "book") : podcasts > 0 ? plural(podcasts, "podcast") : undefined,
-      stat: n > 0 ? `${n} listening` : scan || (empty ? "no books yet" : "idle"),
+      stat: n > 0 ? tr("{n} listening", { n }) : scan || (empty ? tr("no books yet") : tr("idle")),
       tone: n > 0 ? "ok" : scan ? "info" : empty ? "warn" : "quiet",
       warn: trouble > 0 ? plural(trouble, "problem") : "",
     };
@@ -515,23 +516,23 @@ export function buildFlow(m: MediaDTO, lib: FlowLibrary, now = Date.now()): Flow
   const week = done.filter((r) => r.steps.length > 1 && r.available_at && now - new Date(r.available_at).getTime() < 7 * 86400000).length;
   const tiles: Tile[] = [
     {
-      label: "In flight",
+      label: tr("In flight"),
       value: live.length,
-      sub: live.length ? [plural(movies, "movie"), `${live.length - movies - albums - books} TV`, albums > 0 && plural(albums, "album"), books > 0 && plural(books, "book")].filter(Boolean).join(" · ") : "nothing on its way",
+      sub: live.length ? [plural(movies, "movie"), tr("{live} TV", { live: live.length - movies - albums - books }), albums > 0 && plural(albums, "album"), books > 0 && plural(books, "book")].filter(Boolean).join(" · ") : tr("nothing on its way"),
       tone: live.length ? "info" : "quiet",
       show: "open",
     },
     {
-      label: "Stuck",
+      label: tr("Stuck"),
       value: stuck.length,
-      sub: blockers.length ? `${blockers.join(", ")} down` : stuck.length ? `oldest ${ago(oldest?.since, now)}` : "nothing stuck",
+      sub: blockers.length ? tr("{value} down", { value: blockers.join(", ") }) : stuck.length ? tr("oldest {ago}", { ago: ago(oldest?.since, now) }) : tr("nothing stuck"),
       tone: stuck.length ? "bad" : "ok",
       show: "stuck",
     },
-    { label: "Ready to watch", value: done.length, sub: week > 0 ? `${week} arrived this week` : "of the latest requests", tone: done.length ? "ok" : "quiet", show: "done" },
+    { label: tr("Ready to watch"), value: done.length, sub: week > 0 ? tr("{week} arrived this week", { week }) : tr("of the latest requests"), tone: done.length ? "ok" : "quiet", show: "done" },
   ];
-  if (processing !== undefined) tiles.push({ label: "FileFlows", value: processing, sub: "processing now", tone: processing > 0 ? "info" : "quiet", node: "ff" });
-  if (players.length > 0) tiles.push({ label: new Set(players.map((a) => a.kind)).size > 1 ? "Streaming" : serverName(players), value: playing, sub: players.length > 1 ? "playing now" : "streaming now", tone: playing > 0 ? "ok" : "quiet", node: "plex" });
+  if (processing !== undefined) tiles.push({ label: "FileFlows", value: processing, sub: tr("processing now"), tone: processing > 0 ? "info" : "quiet", node: "ff" });
+  if (players.length > 0) tiles.push({ label: new Set(players.map((a) => a.kind)).size > 1 ? tr("Streaming") : serverName(players), value: playing, sub: players.length > 1 ? tr("playing now") : tr("streaming now"), tone: playing > 0 ? "ok" : "quiet", node: "plex" });
   const dots = liveDots(m.requests, plan.edges);
   const drawn = cables(plan);
   return { tiles, nodes, layout: plan, dots, cables: drawn, moving: cableDots(dots, drawn), tracks: tracks(plan), inFlight: live.length };
@@ -595,25 +596,25 @@ interface Says {
   next: string;
 }
 const SAYS: Record<string, (arr: string, server: string, client: string, indexer: string, asked: string) => Says> = {
-  pending: (_, __, ___, ____, asked) => ({ app: asked, done: "Approved", now: "Waiting for your approval", next: "" }),
-  declined: (_, __, ___, ____, asked) => ({ app: asked, done: "Declined", now: "Declined", next: "" }),
-  sending: (a, _, __, ___, asked) => ({ app: `${asked} → ${a}`, done: `Sent to ${a}`, now: `Sending it to ${a}`, next: `Send it to ${a}` }),
-  unreleased: (a) => ({ app: a, done: "Released", now: "Waiting for its release", next: "" }),
-  searching: (a, _, __, indexer) => ({ app: indexer ? `${a} → ${indexer}` : a, done: "Found a release", now: "Searching the indexers", next: "Search the indexers for a release" }),
-  downloading: (_, __, client) => ({ app: client, done: "Downloaded", now: "Downloading", next: "Download it" }),
-  importing: (a) => ({ app: a, done: "Put it in the library folder", now: "Putting it in the library folder", next: "Put it in the library folder" }),
-  processing: () => ({ app: "FileFlows", done: "Processed and replaced the file", now: "Processing the file", next: "Process the file and replace it" }),
-  adding: (_, server) => ({ app: server, done: "Found it in the folder", now: "Scanning the folder for it", next: "Find it in the folder" }),
-  available: (_, server) => ({ app: server, done: "Ready to watch", now: "Ready to watch", next: "Ready to watch" }),
+  pending: (_, __, ___, ____, asked) => ({ app: asked, done: tr("Approved"), now: tr("Waiting for your approval"), next: "" }),
+  declined: (_, __, ___, ____, asked) => ({ app: asked, done: tr("Declined"), now: tr("Declined"), next: "" }),
+  sending: (a, _, __, ___, asked) => ({ app: `${asked} → ${a}`, done: tr("Sent to {link}", { link: a }), now: tr("Sending it to {link}", { link: a }), next: tr("Send it to {link}", { link: a }) }),
+  unreleased: (a) => ({ app: a, done: tr("Released"), now: tr("Waiting for its release"), next: "" }),
+  searching: (a, _, __, indexer) => ({ app: indexer ? `${a} → ${indexer}` : a, done: tr("Found a release"), now: tr("Searching the indexers"), next: tr("Search the indexers for a release") }),
+  downloading: (_, __, client) => ({ app: client, done: tr("Downloaded"), now: tr("Downloading"), next: tr("Download it") }),
+  importing: (a) => ({ app: a, done: tr("Put it in the library folder"), now: tr("Putting it in the library folder"), next: tr("Put it in the library folder") }),
+  processing: () => ({ app: "FileFlows", done: tr("Processed and replaced the file"), now: tr("Processing the file"), next: tr("Process the file and replace it") }),
+  adding: (_, server) => ({ app: server, done: tr("Found it in the folder"), now: tr("Scanning the folder for it"), next: tr("Find it in the folder") }),
+  available: (_, server) => ({ app: server, done: tr("Ready to watch"), now: tr("Ready to watch"), next: tr("Ready to watch") }),
 };
 
 // A step's time; with its day unless it is the day of the step before.
 const clock = (iso: string, before?: string) => {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "";
-  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const hm = d.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hour12: false });
   const same = before && new Date(before).toDateString() === d.toDateString();
-  return same ? hm : `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${hm}`;
+  return same ? hm : `${d.toLocaleDateString(language, { month: "short", day: "numeric" })} ${hm}`;
 };
 
 /** The route as a timeline: what happened, what is happening, what comes next. apps names the app behind each step. */
@@ -631,9 +632,9 @@ export function traceSteps(r: MediaRequestDTO, apps: Pick<MediaAppDTO, "name" | 
   const byHand = !!r.waits || (itself && !apps.some((a) => a.kind === kind)); // no Radarr or Sonarr looks for it
   const server = player ? appName(player.name, player.kind) : sentence(serverName(apps, itself ? r.app : r.stage_app));
   const say = (stage: string): Says =>
-    stage === "sending" && whole && r.waits ? { app: asked, done: "Approved", now: "Approved, but nothing looks for it", next: "" }
-    : stage === "sending" && byHand ? { app: asked, done: "Added", now: "Approved, waiting to be added", next: "Wait until someone adds it" }
-    : stage === "sending" && whole ? { app: asked, done: "Added to its library", now: "Adding it to its library", next: "Add it to its library" } : (SAYS[stage] ?? (() => ({ app: stage, done: stage, now: stage, next: stage })))(arr, server, client, indexer, asked);
+    stage === "sending" && whole && r.waits ? { app: asked, done: tr("Approved"), now: tr("Approved, but nothing looks for it"), next: "" }
+    : stage === "sending" && byHand ? { app: asked, done: tr("Added"), now: tr("Approved, waiting to be added"), next: tr("Wait until someone adds it") }
+    : stage === "sending" && whole ? { app: asked, done: tr("Added to its library"), now: tr("Adding it to its library"), next: tr("Add it to its library") } : (SAYS[stage] ?? (() => ({ app: stage, done: stage, now: stage, next: stage })))(arr, server, client, indexer, asked);
   const out: TraceStep[] = [];
   let before: string | undefined;
   // How it began: asked for in Seerr, or found by the app. Not when the first stage seen says the same.
@@ -641,7 +642,7 @@ export function traceSteps(r: MediaRequestDTO, apps: Pick<MediaAppDTO, "name" | 
     out.push({
       t: clock(r.requested_at),
       app: r.monitored ? arr : asked,
-      text: r.monitored ? "Found by itself: nobody asked for it" : "Requested",
+      text: r.monitored ? tr("Found by itself: nobody asked for it") : tr("Requested"),
       state: "done",
     });
     before = r.requested_at;
@@ -654,7 +655,7 @@ export function traceSteps(r: MediaRequestDTO, apps: Pick<MediaAppDTO, "name" | 
       before = s.at;
       return;
     }
-    const said = r.blocked ? `${nameIn(apps, r.blocked)} is down, so it can't move` : why(r);
+    const said = r.blocked ? tr("{nameIn} is down, so it can't move", { nameIn: nameIn(apps, r.blocked) }) : why(r);
     const pct = r.stage === "downloading" && r.progress !== undefined ? ` · ${Math.round(r.progress * 100)}%` : "";
     out.push({ t: "now", app: base.app, text: base.now + pct + (said ? `. ${said}` : ""), state: isStuck(r) ? "stuck" : "now" });
   });
@@ -666,35 +667,35 @@ export function traceSteps(r: MediaRequestDTO, apps: Pick<MediaAppDTO, "name" | 
     for (const stage of ORDER.slice(k < 0 ? ORDER.indexOf("searching") : k + 1)) {
       if (skip.includes(stage)) continue;
       const b = say(stage);
-      out.push({ t: "next", app: b.app, text: own && stage === "available" ? "Ready to play" : b.next, state: "todo" });
+      out.push({ t: "next", app: b.app, text: own && stage === "available" ? tr("Ready to play") : b.next, state: "todo" });
     }
   }
   return out;
 }
 
 const SHORT: Record<string, string> = {
-  pending: "Waiting for approval",
-  declined: "Declined",
-  sending: "On its way to Sonarr or Radarr",
-  unreleased: "Not released yet",
-  searching: "Being searched for",
-  downloading: "Downloading",
-  importing: "Being put in the library",
-  processing: "In FileFlows",
-  adding: "Being added to the media server",
+  pending: tr("Waiting for approval"),
+  declined: tr("Declined"),
+  sending: tr("On its way to Sonarr or Radarr"),
+  unreleased: tr("Not released yet"),
+  searching: tr("Being searched for"),
+  downloading: tr("Downloading"),
+  importing: tr("Being put in the library"),
+  processing: tr("In FileFlows"),
+  adding: tr("Being added to the media server"),
 };
 
 /** Where a request is, in a few words. */
 export function traceStatus(r: MediaRequestDTO, now = Date.now()): { text: string; tone: Tone } {
   const since = ago(r.since, now);
   const during = since ? ` · ${since}` : "";
-  if (r.stage === "available") return { text: "Ready to watch", tone: "ok" };
-  if (r.stage === "declined") return { text: "Declined", tone: "quiet" };
-  if (r.blocked) return { text: `Held up${during}`, tone: "bad" };
-  if (isStuck(r)) return { text: `Stuck${during}`, tone: "bad" };
-  if (r.held) return { text: `Held up${during}`, tone: "warn" };
+  if (r.stage === "available") return { text: tr("Ready to watch"), tone: "ok" };
+  if (r.stage === "declined") return { text: tr("Declined"), tone: "quiet" };
+  if (r.blocked) return { text: tr("Held up{during}", { during }), tone: "bad" };
+  if (isStuck(r)) return { text: tr("Stuck{during}", { during }), tone: "bad" };
+  if (r.held) return { text: tr("Held up{during}", { during }), tone: "warn" };
   const whole = r.manager === r.app; // it was asked for in the app that does the rest too (HolyArrs)
-  if (r.waits) return { text: (whole ? "Not looked for" : "Waiting to be added") + during, tone: "warn" };
-  if (r.stage === "sending" && whole) return { text: `Being added to the library${during}`, tone: "info" };
+  if (r.waits) return { text: (whole ? tr("Not looked for") : tr("Waiting to be added")) + during, tone: "warn" };
+  if (r.stage === "sending" && whole) return { text: tr("Being added to the library{during}", { during }), tone: "info" };
   return { text: (SHORT[r.stage] ?? r.stage) + during, tone: r.stage === "pending" ? "warn" : "info" };
 }

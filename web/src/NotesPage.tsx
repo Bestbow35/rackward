@@ -3,6 +3,8 @@
 // invoices). Searchable. The recovery plan includes them. Since M29 (decision
 // 0057) notes link to each other, to devices and to services; each shows what
 // links to it; and a note can ask to be read again every few months.
+import { language, tc, tn, tr } from "./i18n";
+import { rich } from "./rich";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   api,
@@ -28,7 +30,7 @@ import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { revealOnPhone } from "./usePhone";
 
-export const kindLabel: Record<NoteKind, string> = { note: "Note", runbook: "Runbook" };
+export const kindLabel: Record<NoteKind, string> = { note: tr("Note"), runbook: tr("Runbook") };
 
 export function fileSize(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -41,21 +43,21 @@ function errText(x: unknown, fallback: string): string {
   return x instanceof HttpError ? x.message : fallback;
 }
 
-const reviewLabel: Record<number, string> = { 0: "Never", 3: "Every 3 months", 6: "Every 6 months", 12: "Every 12 months" };
+const reviewLabel: Record<number, string> = { 0: tr("Never"), 3: tr("Every 3 months"), 6: tr("Every 6 months"), 12: tr("Every 12 months") };
 
-const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : "");
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(language) : "");
 
-const categoryWord: Record<string, [string, string]> = {
-  config: ["config change", "config changes"],
-  version: ["update", "updates"],
-  link: ["cable change", "cable changes"],
-  address: ["address change", "address changes"],
-  guest: ["guest added or removed", "guests added or removed"],
+const categoryWord: Record<string, (n: number) => string> = {
+  config: (n) => tn(n, "{n} config change", "{n} config changes"),
+  version: (n) => tn(n, "{n} update", "{n} updates"),
+  link: (n) => tn(n, "{n} cable change", "{n} cable changes"),
+  address: (n) => tn(n, "{n} address change", "{n} address changes"),
+  guest: (n) => tn(n, "{n} guest added or removed", "{n} guests added or removed"),
 };
 
 /** What a note is about, as a link. */
 function About({ n, lower }: { n: Note; lower?: boolean }) {
-  if (!n.subject) return <span className="muted">{lower ? "the whole lab" : "Whole lab"}</span>;
+  if (!n.subject) return <span className="muted">{lower ? tr("the whole lab") : tr("Whole lab")}</span>;
   if (n.device_id && !n.subject_gone)
     return (
       <a href={href({ page: "device", id: n.device_id })} onClick={(e) => e.stopPropagation()}>
@@ -63,8 +65,8 @@ function About({ n, lower }: { n: Note; lower?: boolean }) {
       </a>
     );
   return (
-    <span className="muted" title="Not in the inventory now">
-      {n.subject_name} (gone)
+    <span className="muted" title={tr("Not in the inventory now")}>
+      {n.subject_name} {tr("(gone)")}
     </span>
   );
 }
@@ -99,7 +101,7 @@ export function NotesPage({
       .then((r) => (setNotes(r.notes ?? []), setMaxFile(r.max_attachment), setDueCount(r.due_count), setErr("")))
       .catch((x: unknown) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(errText(x, "Could not load the notes."));
+        else setErr(errText(x, tr("Could not load the notes.")));
       });
   }, [query, filter, onLoggedOut]);
   useEffect(() => {
@@ -114,19 +116,20 @@ export function NotesPage({
       <PageBar current="notes" />
       <main className="page-body">
         <PageHeader
-          title="Notes and runbooks"
+          title={tr("Notes and runbooks")}
           sub={
             <>
-              Markdown about a device, a service or the whole lab. Every save is kept; the{" "}
-              <a href={href({ page: "recovery" })}>recovery plan</a> includes them all.
+              {rich("Markdown about a device, a service or the whole lab. Every save is kept; the {plan} includes them all.", {
+                plan: <a href={href({ page: "recovery" })}>{tr("recovery plan")}</a>,
+              })}
             </>
           }
         >
-          <a className="button" href={notesExportURL} download title="Every note as Markdown files in a zip, with their attachments: readable without Rackward">
-            <Icon name="download" size={16} /> Export
+          <a className="button" href={notesExportURL} download title={tr("Every note as Markdown files in a zip, with their attachments: readable without Rackward")}>
+            <Icon name="download" size={16} /> {tr("Export")}
           </a>
           <button className="primary" onClick={() => navigate({ page: "notes", subject: "" })}>
-            New note
+            {tr("New note")}
           </button>
         </PageHeader>
         {err && <p className="error">{err}</p>}
@@ -137,31 +140,31 @@ export function NotesPage({
                 <Icon name="search" size={16} />
                 <input
                   type="search"
-                  placeholder="Search notes, runbooks and file names"
-                  aria-label="Search notes"
+                  placeholder={tr("Search notes, runbooks and file names")}
+                  aria-label={tr("Search notes")}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
               </label>
-              <span className="seg" role="group" aria-label="Show">
+              <span className="seg" role="group" aria-label={tr("Show")}>
                 <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
-                  All
+                  {tc("notes", "All")}
                 </button>
                 <button aria-pressed={filter === "runbook"} onClick={() => setFilter("runbook")}>
-                  Runbooks
+                  {tr("Runbooks")}
                 </button>
                 <button aria-pressed={filter === "lab"} onClick={() => setFilter("lab")}>
-                  Whole lab
+                  {tr("Whole lab")}
                 </button>
-                <button aria-pressed={filter === "due"} onClick={() => setFilter("due")} title="Notes due for review: their review date has passed">
-                  Due{dueCount > 0 && filter !== "due" ? ` (${dueCount})` : ""}
+                <button aria-pressed={filter === "due"} onClick={() => setFilter("due")} title={tr("Notes due for review: their review date has passed")}>
+                  {tr("Due")}{dueCount > 0 && filter !== "due" ? ` (${dueCount})` : ""}
                 </button>
               </span>
             </div>
-            {notes === null && <p className="muted">Loading…</p>}
+            {notes === null && <p className="muted">{tr("Loading…")}</p>}
             {notes?.length === 0 && (
               <p className="muted">
-                {query ? "Nothing matches." : filter === "due" ? "Nothing is due for review." : "No notes yet. Write one here, or from a device's page: how to rebuild it, where its manual is, what to do when it fails."}
+                {query ? tr("Nothing matches.") : filter === "due" ? tr("Nothing is due for review.") : tr("No notes yet. Write one here, or from a device's page: how to rebuild it, where its manual is, what to do when it fails.")}
               </p>
             )}
             <ul className="plain note-items">
@@ -171,11 +174,11 @@ export function NotesPage({
                     <span className="note-item-head">
                       <span className={`badge ${n.kind === "runbook" ? "badge-runbook" : ""}`}>{kindLabel[n.kind]}</span>
                       <strong>{n.title}</strong>
-                      {n.due && <span className="badge badge-due">Due for review</span>}
+                      {n.due && <span className="badge badge-due">{tr("Due for review")}</span>}
                     </span>
                     <span className="small muted">
                       <About n={n} /> · {timeAgo(n.updated_at)}
-                      {n.attachments.length > 0 && ` · ${n.attachments.length} file${n.attachments.length === 1 ? "" : "s"}`}
+                      {n.attachments.length > 0 && " · " + tn(n.attachments.length, "{n} file", "{n} files")}
                     </span>
                     {n.snippet && <span className="small note-snippet">{n.snippet}</span>}
                   </a>
@@ -224,17 +227,17 @@ function SubjectPicker({ value, onChange }: { value: string; onChange: (s: strin
     const guests = devs.filter((d) => d.guest_kind);
     const clients = devs.filter((d) => !d.guest_kind && d.kind === "client");
     return [
-      ["Infrastructure", infra],
-      ["Guests and containers", guests],
-      ["Clients", clients],
+      [tr("Infrastructure"), infra],
+      [tr("Guests and containers"), guests],
+      [tr("Clients"), clients],
     ] as const;
   }, [devs]);
   const known = value === "" || value.startsWith("service:") || devs.some((d) => `device:${d.id}` === value);
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="About">
-      <option value="">The whole lab</option>
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={tr("About")}>
+      <option value="">{tr("The whole lab")}</option>
       {!known && <option value={value}>{value}</option>}
-      {value.startsWith("service:") && <option value={value}>This service</option>}
+      {value.startsWith("service:") && <option value={value}>{tr("This service")}</option>}
       {groups.map(
         ([label, list]) =>
           list.length > 0 && (
@@ -242,7 +245,7 @@ function SubjectPicker({ value, onChange }: { value: string; onChange: (s: strin
               {list.map((d) => (
                 <option key={d.id} value={`device:${d.id}`}>
                   {d.name}
-                  {d.present ? "" : " (gone)"}
+                  {d.present ? "" : " " + tr("(gone)")}
                 </option>
               ))}
             </optgroup>
@@ -325,7 +328,7 @@ function NoteEditor({
     const t = all.find((x) => x.id === tid);
     const prev = all.find((x) => x.id === tpl);
     const untouched = body.trim() === "" || (prev !== undefined && body === prev.body);
-    if (!untouched && !window.confirm("Replace what you've written with this template?")) return;
+    if (!untouched && !window.confirm(tr("Replace what you've written with this template?"))) return;
     setTpl(tid);
     if (!t) {
       setBody("");
@@ -340,7 +343,7 @@ function NoteEditor({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setErr("A note needs a title. What you wrote is kept.");
+      setErr(tr("A note needs a title. What you wrote is kept."));
       return;
     }
     setErr("");
@@ -351,7 +354,7 @@ function NoteEditor({
   };
   const discard = () => {
     const changed = json !== first.current;
-    if (changed && !window.confirm(note ? "Forget the changes you made?" : "Forget this note?")) return;
+    if (changed && !window.confirm(note ? tr("Forget the changes you made?") : tr("Forget this note?"))) return;
     discarded.current = true;
     draft.clear();
     onCancel();
@@ -359,7 +362,7 @@ function NoteEditor({
 
   return (
     <form ref={revealOnPhone} className="card note-editor" onSubmit={submit}>
-      <h3>{note ? "Edit" : "New note"}</h3>
+      <h3>{note ? tr("Edit") : tr("New note")}</h3>
       {draft.restored && (
         <DraftNote
           onDiscard={() => {
@@ -370,28 +373,28 @@ function NoteEditor({
             setBody(note?.body ?? "");
             setReview(note?.review_every ?? 0);
           }}>
-          Put back what you wrote last time and didn't save.
+          {tr("Put back what you wrote last time and didn't save.")}
         </DraftNote>
       )}
       <div className="note-meta-row">
         <label>
-          About
+          {tr("About")}
           <SubjectPicker value={subj} onChange={setSubj} />
         </label>
-        <span className="seg" role="group" aria-label="Kind">
+        <span className="seg" role="group" aria-label={tr("Kind")}>
           <button type="button" aria-pressed={kind === "note"} onClick={() => setKind("note")}>
-            Note
+            {tr("Note")}
           </button>
           <button type="button" aria-pressed={kind === "runbook"} onClick={() => setKind("runbook")}>
-            Runbook
+            {tr("Runbook")}
           </button>
         </span>
       </div>
       {!note && (
         <label>
-          Start from
-          <select value={tpl} onChange={(e) => applyTemplate(e.target.value)} aria-label="Start from a template">
-            <option value="">A blank note</option>
+          {tr("Start from")}
+          <select value={tpl} onChange={(e) => applyTemplate(e.target.value)} aria-label={tr("Start from a template")}>
+            <option value="">{tr("A blank note")}</option>
             {noteTemplates("").map((t) => (
               <option key={t.id} value={t.id}>
                 {t.label}
@@ -401,15 +404,15 @@ function NoteEditor({
         </label>
       )}
       <label>
-        Title
-        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required placeholder={kind === "runbook" ? "Replace a failed disk" : "Where the manual is"} />
+        {tr("Title")}
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required placeholder={kind === "runbook" ? tr("Replace a failed disk") : tr("Where the manual is")} />
       </label>
-      <div className="seg note-tabs" role="tablist" aria-label="Editor">
+      <div className="seg note-tabs" role="tablist" aria-label={tr("Editor")}>
         <button type="button" role="tab" aria-selected={tab === "write"} aria-pressed={tab === "write"} onClick={() => setTab("write")}>
-          Write
+          {tr("Write")}
         </button>
         <button type="button" role="tab" aria-selected={tab === "preview"} aria-pressed={tab === "preview"} onClick={() => setTab("preview")}>
-          Preview
+          {tr("Preview")}
         </button>
       </div>
       {tab === "write" ? (
@@ -417,36 +420,36 @@ function NoteEditor({
           value={body}
           onChange={setBody}
           targets={targets}
-          label="Text (Markdown)"
-          placeholder={"Markdown: # headings, **bold**, - lists, 1. steps, - [ ] checklists, `code`, ```blocks```, | tables |, [[links]]"}
+          label={tr("Text (Markdown)")}
+          placeholder={tr("Markdown: # headings, **bold**, - lists, 1. steps, - [ ] checklists, `code`, ```blocks```, | tables |, [[links]]")}
         />
       ) : (
-        <div className="note-preview">{body.trim() ? <Markdown text={body} links={links} /> : <p className="muted">Nothing to preview.</p>}</div>
+        <div className="note-preview">{body.trim() ? <Markdown text={body} links={links} /> : <p className="muted">{tr("Nothing to preview.")}</p>}</div>
       )}
       <label className="note-review-pick">
-        Read it again
-        <select value={review} onChange={(e) => setReview(Number(e.target.value))} aria-label="How often to review this note">
+        {tr("Read it again")}
+        <select value={review} onChange={(e) => setReview(Number(e.target.value))} aria-label={tr("How often to review this note")}>
           {[0, 3, 6, 12].map((m) => (
             <option key={m} value={m}>
               {reviewLabel[m]}
             </option>
           ))}
         </select>
-        <span className="small muted">{review ? "It's flagged when that long has passed since it was last changed or reviewed." : "No reminder."}</span>
+        <span className="small muted">{review ? tr("It's flagged when that long has passed since it was last changed or reviewed.") : tr("No reminder.")}</span>
       </label>
       <p className="small muted">
-        <Icon name="lock" size={14} /> Never write passwords or keys here: write where they're kept (a password manager entry).
+        <Icon name="lock" size={14} /> {tr("Never write passwords or keys here: write where they're kept (a password manager entry).")}
       </p>
       {err && <p className="error">{err}</p>}
       <div className="row-actions">
         <button className="primary" type="submit" disabled={saver.state === "saving"}>
-          Done
+          {tr("Done")}
         </button>
-        <button type="button" onClick={discard} title={note ? "Close without saving the changes" : "Close without keeping this note"}>
-          {note ? "Discard changes" : "Discard"}
+        <button type="button" onClick={discard} title={note ? tr("Close without saving the changes") : tr("Close without keeping this note")}>
+          {note ? tr("Discard changes") : tr("Discard")}
         </button>
         <SaveStatus state={saver.state} error={saver.error} />
-        <span className="muted small">{title.trim() ? "Saved when you leave it, as a new version" : "Kept here until it has a title"}</span>
+        <span className="muted small">{title.trim() ? tr("Saved when you leave it, as a new version") : tr("Kept here until it has a title")}</span>
       </div>
     </form>
   );
@@ -482,7 +485,7 @@ function NoteView({
       .then((x) => (setN(x), setErr("")))
       .catch((x: unknown) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(errText(x, "Could not load the note."));
+        else setErr(errText(x, tr("Could not load the note.")));
       });
   }, [id, onLoggedOut]);
   useEffect(() => {
@@ -509,7 +512,7 @@ function NoteView({
   }, [changeKey]);
 
   if (err) return <section className="card">{<p className="error">{err}</p>}</section>;
-  if (!n) return <section className="card muted">Loading…</section>;
+  if (!n) return <section className="card muted">{tr("Loading…")}</section>;
   if (editing)
     return (
       <NoteEditor
@@ -526,14 +529,14 @@ function NoteView({
     api
       .noteVersions(id)
       .then(setVersions)
-      .catch((x: unknown) => setErr(errText(x, "Could not load the versions.")));
+      .catch((x: unknown) => setErr(errText(x, tr("Could not load the versions."))));
   };
   const openVersion = (v: number) => {
     if (v === n.version) return setOld(null);
     api
       .noteVersion(id, v)
       .then(setOld)
-      .catch((x: unknown) => setErr(errText(x, "Could not load that version.")));
+      .catch((x: unknown) => setErr(errText(x, tr("Could not load that version."))));
   };
   const restore = async () => {
     if (!old) return;
@@ -544,7 +547,7 @@ function NoteView({
       setVersions(null);
       onChanged();
     } catch (e) {
-      setErr(errText(e, "Could not restore it."));
+      setErr(errText(e, tr("Could not restore it.")));
     }
   };
   const markReviewed = async () => {
@@ -552,41 +555,41 @@ function NoteView({
       setN(await api.noteReviewed(id));
       onChanged();
     } catch (e) {
-      setErr(errText(e, "Could not mark it reviewed."));
+      setErr(errText(e, tr("Could not mark it reviewed.")));
     }
   };
   const remove = async () => {
-    if (!window.confirm(`Delete “${n.title}”, its ${n.version} version${n.version === 1 ? "" : "s"} and its files? This can't be undone.`)) return;
+    if (!window.confirm(tn(n.version, "Delete “{title}”, its {n} version and its files? This can't be undone.", "Delete “{title}”, its {n} versions and its files? This can't be undone.", { title: n.title }))) return;
     try {
       await api.removeNote(id);
       onChanged();
       closeTo({ page: "notes" });
     } catch (e) {
-      setErr(errText(e, "Could not delete it."));
+      setErr(errText(e, tr("Could not delete it.")));
     }
   };
   const onFile = async (f: File | undefined) => {
     if (!f) return;
-    if (f.size > maxFile) return setUpload(`${f.name} is ${fileSize(f.size)}: files can be up to ${fileSize(maxFile)}.`);
-    setUpload(`Uploading ${f.name}…`);
+    if (f.size > maxFile) return setUpload(tr("{name} is {size}: files can be up to {max}.", { name: f.name, size: fileSize(f.size), max: fileSize(maxFile) }));
+    setUpload(tr("Uploading {name}…", { name: f.name }));
     try {
       await uploadAttachment(id, f);
       setUpload("");
       load();
       onChanged();
     } catch (e) {
-      setUpload(errText(e, "Could not upload it."));
+      setUpload(errText(e, tr("Could not upload it.")));
     } finally {
       if (fileRef.current) fileRef.current.value = "";
     }
   };
   const removeFile = async (aid: number, name: string) => {
-    if (!window.confirm(`Remove ${name} from this note?`)) return;
+    if (!window.confirm(tr("Remove {name} from this note?", { name }))) return;
     try {
       await api.removeAttachment(aid);
       load();
     } catch (e) {
-      setErr(errText(e, "Could not remove it."));
+      setErr(errText(e, tr("Could not remove it.")));
     }
   };
 
@@ -598,21 +601,25 @@ function NoteView({
           <span className={`badge ${shown.kind === "runbook" ? "badge-runbook" : ""}`}>{kindLabel[shown.kind]}</span>
           <h2>{shown.title}</h2>
           <p className="small muted">
-            About <About n={n} lower /> · version {old ? `${old.version} of ${n.version}` : n.version}, {timeAgo(old?.at ?? n.updated_at)}
-            {(old?.author ?? n.updated_by) ? ` by ${old?.author ?? n.updated_by}` : ""}
+            {rich("About {subject} · version {version}, {when}", {
+              subject: <About n={n} lower />,
+              version: old ? tr("{version} of {total}", { version: old.version, total: n.version }) : n.version,
+              when: timeAgo(old?.at ?? n.updated_at),
+            })}
+            {(old?.author ?? n.updated_by) ? " " + tr("by {author}", { author: old?.author ?? n.updated_by ?? "" }) : ""}
           </p>
         </div>
         <div className="row-actions">
           {!old && (
             <button onClick={() => setEditing(true)}>
-              <Icon name="edit" size={16} /> Edit
+              <Icon name="edit" size={16} /> {tr("Edit")}
             </button>
           )}
           <button onClick={showVersions} aria-pressed={!!versions}>
-            History
+            {tr("History")}
           </button>
           {!old && (
-            <button className="danger" onClick={() => void remove()} title="Delete this note">
+            <button className="danger" onClick={() => void remove()} title={tr("Delete this note")}>
               <Icon name="trash" size={16} />
             </button>
           )}
@@ -620,30 +627,28 @@ function NoteView({
       </div>
       {!old && n.review_every > 0 && (
         <p className={`small note-review ${n.due ? "due" : "muted"}`}>
-          {n.due && <span className="badge badge-due">Due for review</span>} Read again {reviewLabel[n.review_every]?.toLowerCase()}: last changed or reviewed{" "}
-          {timeAgo(n.reviewed_at)}, {n.due ? "was due" : "due"} {day(n.due_at)}.{" "}
-          <button className={n.due ? "primary" : ""} onClick={() => void markReviewed()} title="You read it again and it's still right">
-            Mark reviewed
+          {n.due && <span className="badge badge-due">{tr("Due for review")}</span>} {tr("Read again {interval}: last changed or reviewed {when}, {due}.", {
+            interval: reviewLabel[n.review_every]?.toLowerCase() ?? "", when: timeAgo(n.reviewed_at),
+            due: n.due ? tr("was due {date}", { date: day(n.due_at) }) : tr("due {date}", { date: day(n.due_at) }),
+          })}{" "}
+          <button className={n.due ? "primary" : ""} onClick={() => void markReviewed()} title={tr("You read it again and it's still right")}>
+            {tr("Mark reviewed")}
           </button>
         </p>
       )}
       {!old && changes && <ChangesSince c={changes} />}
       {n.secret_warning && !old && (
         <p className="callout callout-warn small">
-          This note looks like it holds a password or key. Rackward keeps every version, so remove it, save, and write where the secret is kept instead.
+          {tr("This note looks like it holds a password or key. Rackward keeps every version, so remove it, save, and write where the secret is kept instead.")}
         </p>
       )}
       {old && (
         <p className="callout small">
-          You're looking at version {old.version}.{" "}
-          <button className="linklike" onClick={() => void restore()}>
-            Restore it
-          </button>{" "}
-          (saved as version {n.version + 1}) or{" "}
-          <button className="linklike" onClick={() => setOld(null)}>
-            back to the latest
-          </button>
-          .
+          {rich("You're looking at version {version}. {restore} (saved as version {next}) or {back}.", {
+            version: old.version, next: n.version + 1,
+            restore: <button className="linklike" onClick={() => void restore()}>{tr("Restore it")}</button>,
+            back: <button className="linklike" onClick={() => setOld(null)}>{tr("back to the latest")}</button>,
+          })}
         </p>
       )}
       {versions && (
@@ -651,10 +656,10 @@ function NoteView({
           {versions.map((v) => (
             <li key={v.version}>
               <button className="linklike" aria-current={(old ? old.version : n.version) === v.version} onClick={() => openVersion(v.version)}>
-                Version {v.version}
+                {tr("Version {version}", { version: v.version })}
               </button>{" "}
               <span className="muted">
-                {new Date(v.at).toLocaleString()}
+                {new Date(v.at).toLocaleString(language)}
                 {v.author ? ` · ${v.author}` : ""} · {fileSize(v.size)}
                 {v.title !== n.title ? ` · “${v.title}”` : ""}
               </span>
@@ -662,13 +667,13 @@ function NoteView({
           ))}
         </ol>
       )}
-      {shown.body?.trim() ? <Markdown text={shown.body} links={links} /> : <p className="muted">No text.</p>}
+      {shown.body?.trim() ? <Markdown text={shown.body} links={links} /> : <p className="muted">{tr("No text.")}</p>}
 
       {!old && (
         <section className="note-linked">
-          <h4>Linked from</h4>
+          <h4>{tr("Linked from")}</h4>
           {!n.linked_from?.length ? (
-            <p className="small muted">No other note links here. Link to it from another with [[ in the editor.</p>
+            <p className="small muted">{tr("No other note links here. Link to it from another with [[ in the editor.")}</p>
           ) : (
             <ul className="plain">
               {n.linked_from.map((f) => (
@@ -688,8 +693,8 @@ function NoteView({
 
       {!old && (
         <section className="note-files">
-          <h4>Files</h4>
-          {n.attachments.length === 0 && <p className="small muted">Manuals, invoices, photos of the label: anything you'd want next to this note.</p>}
+          <h4>{tr("Files")}</h4>
+          {n.attachments.length === 0 && <p className="small muted">{tr("Manuals, invoices, photos of the label: anything you'd want next to this note.")}</p>}
           <ul className="plain">
             {n.attachments.map((a) => (
               <li key={a.id} className="note-file">
@@ -701,20 +706,20 @@ function NoteView({
                 </span>
                 {/^(application\/pdf|image\/(png|jpeg|gif|webp))$/.test(a.type) && (
                   <a className="small" href={attachmentURL(a.id, true)} target="_blank" rel="noopener noreferrer">
-                    Open
+                    {tr("Open")}
                   </a>
                 )}
                 <button className="linklike small" onClick={() => void removeFile(a.id, a.name)}>
-                  Remove
+                  {tr("Remove")}
                 </button>
               </li>
             ))}
           </ul>
           <label className="button file-pick">
-            Attach a file…
+            {tr("Attach a file…")}
             <input ref={fileRef} type="file" onChange={(e) => void onFile(e.target.files?.[0])} />
           </label>
-          <span className="small muted"> up to {fileSize(maxFile)}</span>
+          <span className="small muted"> {tr("up to {size}", { size: fileSize(maxFile) })}</span>
           {upload && <p className="small">{upload}</p>}
         </section>
       )}
@@ -728,20 +733,20 @@ export function ChangesSince({ c }: { c: NoteChanges }) {
   if (c.total === 0)
     return (
       <p className="small muted note-changes">
-        Nothing has changed on {c.device_name} since this note was last edited or reviewed ({since}).
+        {tr("Nothing has changed on {device} since this note was last edited or reviewed ({since}).", { device: c.device_name, since })}
       </p>
     );
   const parts = Object.entries(c.counts)
     .filter(([, n]) => (n ?? 0) > 0)
-    .map(([k, n]) => `${n} ${categoryWord[k]?.[n === 1 ? 0 : 1] ?? k}`);
+    .map(([k, n]) => categoryWord[k]?.(n ?? 0) ?? `${n} ${k}`);
   const to = new Date(Date.now() + 864e5).toISOString();
   return (
     <div className="callout callout-warn small note-changes">
       <p>
-        <strong>
-          {c.total} {c.total === 1 ? "change" : "changes"}
-        </strong>{" "}
-        on {c.device_name} since this note was last edited or reviewed ({since}): {parts.join(", ")}. Is it still right?
+        {rich("{changes} on {device} since this note was last edited or reviewed ({since}): {parts}. Is it still right?", {
+          changes: <strong>{tn(c.total, "{n} change", "{n} changes")}</strong>,
+          device: c.device_name, since, parts: parts.join(", "),
+        })}
       </p>
       <ul className="plain">
         {c.items.map((e, i) => (
@@ -751,8 +756,8 @@ export function ChangesSince({ c }: { c: NoteChanges }) {
           </li>
         ))}
       </ul>
-      {c.total > c.items.length && <p className="muted">…and {c.total - c.items.length} more.</p>}
-      <a href={href({ page: "logs", q: new URLSearchParams({ device: c.device_id, from: c.since, to }).toString() })}>All changes to {c.device_name}</a>
+      {c.total > c.items.length && <p className="muted">{tn(c.total - c.items.length, "…and {n} more.", "…and {n} more.")}</p>}
+      <a href={href({ page: "logs", q: new URLSearchParams({ device: c.device_id, from: c.since, to }).toString() })}>{tr("All changes to {device}", { device: c.device_name })}</a>
     </div>
   );
 }

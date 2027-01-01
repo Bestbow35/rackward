@@ -1,5 +1,6 @@
 // What the three drawings of the Media diagram share (decision 0102): a card, the dots on a line, where a request is
 // listed and what an app does with it, in words.
+import { tr } from "./i18n";
 import type { MediaRequestDTO } from "./api";
 import { iconVars, type AppIcon } from "./mediaIcons";
 import { at, inFlight, type FlowView, type NodeId, type NodeView } from "./mediaFlow";
@@ -24,15 +25,15 @@ export const PLAYERS: NodeId[] = ["plex", "navi", "abs"];
 export function saysAt(view: FlowView, id: NodeId, l: Lane): string {
   const arr = view.nodes[ARR[l]].name;
   const line = (eid: string) => view.layout.edges.find((e) => e.id === eid && !e.off)?.label;
-  if (id === "seerr") return `asks ${arr}`;
-  if (id === "prowlarr") return `${arr} searches`;
-  if (id === "qbit") return `${arr} sends it`;
+  if (id === "seerr") return tr("asks {arr}", { arr });
+  if (id === "prowlarr") return tr("{arr} searches", { arr });
+  if (id === "qbit") return tr("{arr} sends it", { arr });
   if (id === "dl") {
     const verb = line(`${ARR[l]}-${l}`);
-    return verb ? `${arr} ${verb} it` : "";
+    return verb ? tr("{arr} {verb} it", { arr, verb }) : "";
   }
-  if (id === "ff") return "processes it";
-  if (id === "subs") return "adds subtitles";
+  if (id === "ff") return tr("processes it");
+  if (id === "subs") return tr("adds subtitles");
   if (PLAYERS.includes(id)) return line(`${l}-${id}`) ?? "";
   return "";
 }

@@ -9,7 +9,7 @@ import { api, type HomeInfo, type HomeTile, type InfoKind, type WidgetConfig, ty
 import { IconPicker, WidgetEditor, WidgetList } from "./HomeWidgets";
 import { Choice, Drawer, errText, SaveStatus, Toggle, useAutosave } from "./HomeDrawer";
 import { arrange, arrowStep, dndItem, dndList, type DragKind, type DragState } from "./homeDrag";
-import { t } from "./i18n";
+import { language, t } from "./i18n";
 import { Menu } from "./Menu";
 import { Icon, Logo } from "./Icons";
 
@@ -38,9 +38,9 @@ function parseFormat(s?: string): Intl.DateTimeFormatOptions {
 
 function formatNow(now: Date, locale: string | undefined, f: Intl.DateTimeFormatOptions): string {
   try {
-    return new Intl.DateTimeFormat(locale || undefined, f).format(now);
+    return new Intl.DateTimeFormat(locale || language, f).format(now);
   } catch {
-    return now.toLocaleString(); // a format the browser refuses
+    return now.toLocaleString(language); // a format the browser refuses
   }
 }
 

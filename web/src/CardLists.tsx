@@ -1,6 +1,7 @@
 // The lists under a map card's summary: a NAS's pools and drives, what is running on a device. Each folds away, the
 // running ones are listed in full when asked, and the card is made any size by its corner (decision 0123).
 
+import { healthText } from "./healthText";
 import { createContext, useContext, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import type { MapCard } from "./api";
 import { CARD_MAX_W, CARD_MIN_H, has, listColumns, listed, listedGuests, MAX_SERVICES, type CardDetails, type PoolBlock } from "./cardDetails";
@@ -47,7 +48,7 @@ function Pool({ pool, drives }: { pool: PoolBlock; drives: boolean }) {
       )}
       {pool.fullIn && (
         <div className="nd-space">
-          <span>{pool.fullIn}</span>
+          <span>{healthText(pool.fullIn)}</span>
         </div>
       )}
       {drives && pool.drives.length > 0 && (

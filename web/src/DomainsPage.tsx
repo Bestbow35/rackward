@@ -2,10 +2,12 @@
 // for, its certificate, and the chain from the name to the switch port:
 // domain → proxy → service → guest → host → port. RouteChain and RoutesCard
 // are also used on the device and service pages.
+import { healthText } from "./healthText";
+import { t, tn } from "./i18n";
+import { rich } from "./rich";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type RouteCert, type RouteDTO, type RouteStep } from "./api";
 import { Icon } from "./Icons";
-import { tn, tr } from "./i18n";
 import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
@@ -20,16 +22,16 @@ function stepHref(s: RouteStep): string | undefined {
 }
 
 const stepWord: Record<RouteStep["kind"], string> = {
-  domain: tr("Domain"),
-  proxy: tr("Proxy"),
-  tunnel: tr("Tunnel"),
-  service: tr("Service"),
-  backend: tr("Backend"),
-  guest: tr("Runs on"),
-  host: tr("Host"),
-  device: tr("Device"),
-  port: tr("Cabled to"),
-  forward: tr("Port forward"),
+  domain: t("Domain"),
+  proxy: t("Proxy"),
+  tunnel: t("Tunnel"),
+  service: t("Service"),
+  backend: t("Backend"),
+  guest: t("Runs on"),
+  host: t("Host"),
+  device: t("Device"),
+  port: t("Cabled to"),
+  forward: t("Port forward"),
   upnp: "UPnP",
   vpn: "VPN",
 };
@@ -80,13 +82,13 @@ export function CertBadge({ c }: { c?: RouteCert }) {
   if (!c) return <span className="muted small">—</span>;
   const when =
     c.days_left === undefined
-      ? c.summary
+      ? healthText(c.summary)
       : c.days_left < 0
-        ? tr("expired")
+        ? t("expired")
         : c.days_left < 2
-          ? tr("{n} h left", { n: Math.max(0, Math.round(c.days_left * 24)) })
+          ? t("{n} h left", { n: Math.max(0, Math.round(c.days_left * 24)) })
           : tn(Math.floor(c.days_left), "{n} day left", "{n} days left");
-  const title = [c.summary, c.issuer, c.trusted ? tr("publicly trusted") : tr("not publicly trusted"), c.read_at ? tr("checked {when}", { when: timeAgo(c.read_at) }) : ""]
+  const title = [healthText(c.summary), c.issuer, c.trusted ? t("publicly trusted") : t("not publicly trusted"), c.read_at ? t("checked {when}", { when: timeAgo(c.read_at) }) : ""]
     .filter(Boolean)
     .join("\n");
   return (
@@ -114,7 +116,7 @@ export function RoutesCard({ deviceId, serviceId }: { deviceId?: string; service
   const asProxy = deviceId && mine.every((r) => r.proxy_id === deviceId);
   return (
     <section className="card routes-card">
-      <h3>{asProxy ? tr("Names it serves") : tr("Reached through")}</h3>
+      <h3>{asProxy ? t("Names it serves") : t("Reached through")}</h3>
       <ul className="routes-list">
         {mine.map((r) => (
           <li key={r.source + r.host + (r.path ?? "") + r.backend}>
@@ -124,7 +126,7 @@ export function RoutesCard({ deviceId, serviceId }: { deviceId?: string; service
                 {r.path}
               </a>
               <CertBadge c={r.cert} />
-              {!r.enabled && <span className="badge">{tr("off")}</span>}
+              {!r.enabled && <span className="badge">{t("off")}</span>}
             </div>
             <RouteChain chain={r.chain.slice(1)} compact />
           </li>
@@ -146,7 +148,7 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       .then((r) => (setRoutes(r), setErr("")))
       .catch((x) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not load the domains.");
+        else setErr(x instanceof HttpError ? x.message : t("Could not load the domains."));
       });
   }, [onLoggedOut]);
   useEffect(reload, [reload]);
@@ -168,16 +170,16 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       <PageBar stream={stream} current="domains" />
       <main className="page-body">
         <PageHeader
-          title="Domains"
+          title={t("Domains")}
           sub={
             routes && (
               <>
-                {routes.length} names on {proxies} {proxies === 1 ? "proxy" : "proxies"}
+                {t("{names} on {proxies}", { names: tn(routes.length, "{n} name", "{n} names"), proxies: tn(proxies, "{n} proxy", "{n} proxies") })}
                 {expiring > 0 && (
                   <>
                     {" · "}
                     <span className="bad">
-                      {expiring} certificate{expiring === 1 ? "" : "s"} need{expiring === 1 ? "s" : ""} a look
+                      {tn(expiring, "{n} certificate needs a look", "{n} certificates need a look")}
                     </span>
                   </>
                 )}
@@ -187,18 +189,18 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
         >
           <label className="home-search">
             <Icon name="search" size={16} />
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search names, apps, hosts" aria-label="Search" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search names, apps, hosts")} aria-label={t("Search")} />
           </label>
         </PageHeader>
         {err && <p className="error">{err}</p>}
 
         {routes && routes.length === 0 && (
           <section className="card">
-            <h3>No proxies or tunnels yet</h3>
+            <h3>{t("No proxies or tunnels yet")}</h3>
             <p className="muted">
-              Add your reverse proxy (Caddy, Nginx Proxy Manager, Traefik), Cloudflare Tunnel or Pangolin on the{" "}
-              <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page. Rackward then shows every name it serves, the
-              certificate behind it, and the path from the name to the switch port.
+              {rich("Add your reverse proxy (Caddy, Nginx Proxy Manager, Traefik), Cloudflare Tunnel or Pangolin on the {sources} page. Rackward then shows every name it serves, the certificate behind it, and the path from the name to the switch port.", {
+                sources: <AdminLink to={{ page: "sources" }}>{t("Sources")}</AdminLink>,
+              })}
             </p>
           </section>
         )}
@@ -208,10 +210,10 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <table className="tbl dom-tbl no-stack">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Proxy</th>
-                  <th>Goes to</th>
-                  <th>Certificate</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Proxy")}</th>
+                  <th>{t("Goes to")}</th>
+                  <th>{t("Certificate")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -227,10 +229,10 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                             {r.host}
                             {r.path}
                           </a>
-                          {!r.enabled && <span className="badge">off</span>}
+                          {!r.enabled && <span className="badge">{t("off")}</span>}
                           {r.enabled && r.login && (
                             <div className={`small ${r.login === "none" ? "warn-text" : "muted"}`}>
-                              {r.login === "none" ? "open to everyone: no sign-in in front" : `asks for ${r.login} first`}
+                              {r.login === "none" ? t("open to everyone: no sign-in in front") : t("asks for {login} first", { login: r.login })}
                             </div>
                           )}
                           {r.cert && r.tls && (
@@ -255,21 +257,21 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                               : r.resolved
                                 ? ""
                                 : !target
-                                  ? "no target yet"
+                                  ? t("no target yet")
                                   : target.detail?.startsWith("on the ")
                                     ? target.detail
-                                    : "not a device Rackward knows"}
+                                    : t("not a device Rackward knows")}
                           </div>
                         </td>
                         <td>
                           {r.tls ? (
                             tunnel(r) ? (
-                              <span className="muted small">{r.proxy === "cloudflare" ? "Cloudflare's edge" : "looked after by Pangolin"}</span>
+                              <span className="muted small">{r.proxy === "cloudflare" ? t("Cloudflare's edge") : t("looked after by Pangolin")}</span>
                             ) : (
                               <CertBadge c={r.cert} />
                             )
                           ) : (
-                            <span className="muted small">plain HTTP</span>
+                            <span className="muted small">{t("plain HTTP")}</span>
                           )}
                         </td>
                       </tr>
@@ -277,7 +279,7 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                         <tr className="dom-chain-row">
                           <td colSpan={4}>
                             <RouteChain chain={r.chain} />
-                            {r.cert?.summary && r.cert.status !== "ok" && <p className={`small ${certClass(r.cert)}`}>{r.cert.summary}</p>}
+                            {r.cert?.summary && r.cert.status !== "ok" && <p className={`small ${certClass(r.cert)}`}>{healthText(r.cert.summary)}</p>}
                           </td>
                         </tr>
                       )}
@@ -288,7 +290,7 @@ export function DomainsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             </table>
           </section>
         )}
-        {routes && routes.length > 0 && shown.length === 0 && <p className="muted">Nothing matches “{q}”.</p>}
+        {routes && routes.length > 0 && shown.length === 0 && <p className="muted">{t("Nothing matches “{query}”.", { query: q })}</p>}
       </main>
     </div>
   );

@@ -1,4 +1,5 @@
 // Updating Rackward from the app (decision 0164): what the top of every page says about it.
+import { t } from "./i18n";
 import type { AboutReport } from "./api";
 
 /** An update asked for on this page. The server restarts on the way, so the page remembers it. */
@@ -27,6 +28,6 @@ export function failedUpdate(a: Pick<AboutReport, "version" | "one_click" | "lat
   if (o?.state !== "failed" || !o.to) return null;
   if (a.latest?.version && bare(a.latest.version) !== bare(o.to)) return null;
   // The installer's own words for this one name files and builds; they're in the log.
-  const reason = (o.reason ?? "").replace(/^the upgrade failed and was rolled back\b.*$/s, "it didn't start, so the version before was put back");
+  const reason = (o.reason ?? "").replace(/^the upgrade failed and was rolled back\b.*$/s, t("it didn't start, so the version before was put back"));
   return { to: o.to, reason: reason.replace(/\.$/, "") };
 }

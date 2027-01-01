@@ -224,7 +224,7 @@ function SyntheticPorts({ rj, sfp, ctx, mainW, mainH }: { rj: number; sfp: numbe
             const row = sfpRows === 2 ? i % 2 : 0;
             const col = sfpRows === 2 ? Math.floor(i / 2) : i;
             return (
-              <Jack key={i} ctx={ctx} k={`s${i + 1}`} kind="sfp+" flip={row === 1} title={`SFP ${i + 1} (port ${rj + i + 1})`} at={{ row: row + 1, col: col + 1 }} num={String(rj + i + 1)} />
+              <Jack key={i} ctx={ctx} k={`s${i + 1}`} kind="sfp+" flip={row === 1} title={tr("SFP {n} (port {port})", { n: i + 1, port: rj + i + 1 })} at={{ row: row + 1, col: col + 1 }} num={String(rj + i + 1)} />
             );
           })}
         </span>

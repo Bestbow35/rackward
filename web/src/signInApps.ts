@@ -1,5 +1,6 @@
 // The sign-in apps the setup knows (decision 0146): what to enter there, and what each one is particular about. The steps are
 // from the apps' own guides; docs/setup-guide.md has the same ones.
+import { t } from "./i18n";
 export type SignInAppId = "pocket-id" | "authentik" | "authelia" | "other";
 
 export interface SignInAppKind {
@@ -13,10 +14,10 @@ export interface SignInAppKind {
 }
 
 export const signInApps: SignInAppKind[] = [
-  { id: "pocket-id", label: "Pocket ID", about: "Passkeys instead of passwords", issuer: "https://id.example.com", group: "The group's name in Pocket ID, not its friendly name." },
-  { id: "authentik", label: "authentik", about: "Users, groups and many ways to sign in", issuer: "https://auth.example.com/application/o/rackward/", group: "The group's name in authentik." },
-  { id: "authelia", label: "Authelia", about: "Set up in its configuration file", issuer: "https://auth.example.com", group: "The group's name in Authelia. The client needs the groups scope." },
-  { id: "other", label: "Another app", about: "Anything with OpenID Connect", issuer: "https://login.example.com", group: "The group's name, as the app sends it." },
+  { id: "pocket-id", label: "Pocket ID", about: t("Passkeys instead of passwords"), issuer: "https://id.example.com", group: t("The group's name in Pocket ID, not its friendly name.") },
+  { id: "authentik", label: "authentik", about: t("Users, groups and many ways to sign in"), issuer: "https://auth.example.com/application/o/rackward/", group: t("The group's name in authentik.") },
+  { id: "authelia", label: "Authelia", about: t("Set up in its configuration file"), issuer: "https://auth.example.com", group: t("The group's name in Authelia. The client needs the groups scope.") },
+  { id: "other", label: t("Another app"), about: t("Anything with OpenID Connect"), issuer: "https://login.example.com", group: t("The group's name, as the app sends it.") },
 ];
 
 /** Where the app sends people back to; "" = not an address. */

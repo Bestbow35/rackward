@@ -2,6 +2,8 @@
 // the newer version known (the system's own update check, or with online
 // lookups on: release feeds, image registries), known CVEs for that version,
 // and the latest version changes.
+import { tr, tc, tn } from "./i18n";
+import { rich } from "./rich";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type UpdateIgnore, type UpdateItem, type UpdateStatus, type UpdatesReport, type Vuln } from "./api";
 import { FixSteps, ONLY_SHOWN } from "./HowToFix";
@@ -13,20 +15,28 @@ import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 import { AdminLink, forAdmins, useCanEdit } from "./role";
 
-const statusText: Record<UpdateStatus, string> = { outdated: "Update available", current: "Up to date", unknown: "Not known" };
+const statusText: Record<UpdateStatus, string> = { outdated: tr("Update available"), current: tr("Up to date"), unknown: tr("Not known") };
 const statusLevel: Record<UpdateStatus, "ok" | "warning" | "danger"> = { outdated: "warning", current: "ok", unknown: "warning" };
 const fromText: Record<string, string> = {
-  device: "its own update check",
-  release: "the release feed",
-  registry: "the image's registry",
+  device: tr("its own update check"),
+  release: tr("the release feed"),
+  registry: tr("the image's registry"),
 };
 const kindText: Record<string, string> = {
-  os: "OS",
-  firmware: "firmware",
-  container: "container",
-  app: "app",
-  media: "app",
+  os: tr("OS"),
+  firmware: tr("firmware"),
+  container: tr("container"),
+  app: tr("app"),
+  media: tr("app"),
 };
+
+const severities: Record<string, string> = {
+  critical: tc("severity", "critical"), high: tc("severity", "high"), medium: tc("severity", "medium"), low: tc("severity", "low"), none: tc("severity", "none"),
+};
+function severity(v: Vuln) {
+  const level = v.severity?.toLowerCase();
+  return level && (severities[level] ?? level);
+}
 
 function sevLevel(v: Vuln): "danger" | "warning" | "ok" {
   const s = (v.severity ?? "").toUpperCase();
@@ -45,45 +55,47 @@ function where(x: UpdateItem) {
       ) : (
         name
       )}
-      {x.host_name && <span className="muted"> on {x.host_name}</span>}
+      {x.host_name && <span className="muted"> {tr("on {host}", { host: x.host_name })}</span>}
     </>
   );
 }
+
+const updateName = (x: UpdateItem) => x.device_name ? tr("{name} on {device}", { name: x.name, device: x.device_name }) : x.name;
 
 /** Ignore asks for how long; an ignored one says so and can be shown again (decision 0135). */
 const IgnoreUpdate = forAdmins(Ignore);
 function Ignore({ x, onIgnore }: { x: UpdateItem; onIgnore: (how: UpdateIgnore | "") => void }) {
   const [asking, setAsking] = useState(false);
-  const name = [x.name, x.device_name].filter(Boolean).join(" on ");
+  const name = updateName(x);
   const pick = (how: UpdateIgnore | "") => (setAsking(false), onIgnore(how));
   if (x.ignored) {
     return (
       <>
-        <button type="button" className="linklike small" aria-label={`Show updates of ${name} again`} onClick={() => pick("")}>
-          Show again
+        <button type="button" className="linklike small" aria-label={tr("Show updates of {name} again", { name })} onClick={() => pick("")}>
+          {tr("Show again")}
         </button>
-        <div className="muted small">{x.ignored === "always" ? "always ignored" : "until something newer"}</div>
+        <div className="muted small">{x.ignored === "always" ? tr("always ignored") : tr("until something newer")}</div>
       </>
     );
   }
   if (x.status !== "outdated" && !x.cves?.length) return null;
   if (!asking) {
     return (
-      <button type="button" className="linklike small" aria-label={`Ignore updates of ${name}`} onClick={() => setAsking(true)}>
-        Ignore
+      <button type="button" className="linklike small" aria-label={tr("Ignore updates of {name}", { name })} onClick={() => setAsking(true)}>
+        {tr("Ignore")}
       </button>
     );
   }
   return (
-    <span className="up-ask" role="group" aria-label={`Ignore updates of ${name}`} onKeyDown={(e) => e.key === "Escape" && setAsking(false)}>
-      <button type="button" className="linklike small" autoFocus title="It shows again when a newer version or another CVE is known" onClick={() => pick("version")}>
-        Until something newer
+    <span className="up-ask" role="group" aria-label={tr("Ignore updates of {name}", { name })} onKeyDown={(e) => e.key === "Escape" && setAsking(false)}>
+      <button type="button" className="linklike small" autoFocus title={tr("It shows again when a newer version or another CVE is known")} onClick={() => pick("version")}>
+        {tr("Until something newer")}
       </button>
-      <button type="button" className="linklike small" title="No updates, CVEs or alerts for this one, whatever comes" onClick={() => pick("always")}>
-        Always
+      <button type="button" className="linklike small" title={tr("No updates, CVEs or alerts for this one, whatever comes")} onClick={() => pick("always")}>
+        {tr("Always")}
       </button>
       <button type="button" className="linklike small muted" onClick={() => setAsking(false)}>
-        Cancel
+        {tr("Cancel")}
       </button>
     </span>
   );
@@ -96,12 +108,13 @@ function Unread({ apps }: { apps: UpdatesReport["unread"] }) {
   return (
     <details className="card up-errors">
       <summary>
-        {apps.length === 1 ? "1 app doesn't" : `${apps.length} apps don't`} say {apps.length === 1 ? "its" : "their"} version
+        {tn(apps.length, "{n} app doesn't say its version", "{n} apps don't say their version")}
       </summary>
       {login.length > 0 && (
         <p className="muted small">
-          An app that wants a login can still be read: give its card on <a href={href({ page: "home" })}>Home</a> its widget
-          {edits ? "" : " (an admin can)"}, and Rackward uses that login.
+          {rich("An app that wants a login can still be read: give its card on {home} its widget{admin}, and Rackward uses that login.", {
+            home: <a href={href({ page: "home" })}>{tr("Home")}</a>, admin: edits ? "" : tr(" (an admin can)"),
+          })}
         </p>
       )}
       <ul className="small">
@@ -110,11 +123,11 @@ function Unread({ apps }: { apps: UpdatesReport["unread"] }) {
             {a.name}
             {a.device_name && (
               <>
-                {" on "}
+                {" "}{tc("host", "on")}{" "}
                 {a.device_id ? <a href={href({ page: "device", id: a.device_id })}>{a.device_name}</a> : a.device_name}
               </>
             )}
-            <span className="muted">: {a.login ? "wants a login, add its widget on Home" : a.error}</span>
+            <span className="muted">: {a.login ? tr("wants a login, add its widget on Home") : a.error}</span>
           </li>
         ))}
       </ul>
@@ -140,7 +153,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     api
       .updates()
       .then((r) => (setRep(r), setErr("")))
-      .catch((x) => fail(x, "Could not load the versions."));
+      .catch((x) => fail(x, tr("Could not load the versions.")));
   }, [fail]);
   useEffect(load, [load]);
   const stream = useStream({ onEvents: load, onCycle: load, onUpdates: load, onError: () => undefined });
@@ -162,14 +175,14 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     api
       .ignoreUpdate(x.key, how)
       .then(load)
-      .catch((e) => fail(e, "Could not save that."));
+      .catch((e) => fail(e, tr("Could not save that.")));
   };
   const setOnline = (on: boolean) => {
     setBusy(true);
     api
       .updateSettings({ online: on })
       .then(load)
-      .catch((x) => fail(x, "Could not save the setting."))
+      .catch((x) => fail(x, tr("Could not save the setting.")))
       .finally(() => setBusy(false));
   };
   const checkNow = () => {
@@ -177,7 +190,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     api
       .checkUpdates()
       .then(() => setTimeout(load, 1500))
-      .catch((x) => fail(x, "Could not start the lookup."))
+      .catch((x) => fail(x, tr("Could not start the lookup.")))
       .finally(() => setBusy(false));
   };
 
@@ -186,33 +199,33 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       <PageBar stream={stream} current="updates" />
       <main className="page-body">
         <PageHeader
-          title="Updates"
+          title={tr("Updates")}
           sub={
             rep && rep.items.length > 0 && (
               <>
                 {rep.summary.outdated > 0 ? (
                   <span className="warn-text">
-                    {rep.summary.outdated} need{rep.summary.outdated === 1 ? "s" : ""} updating
+                    {tn(rep.summary.outdated, "{n} needs updating", "{n} need updating")}
                   </span>
                 ) : (
-                  "Nothing known to need updating"
+                  tr("Nothing known to need updating")
                 )}
                 {rep.summary.vulnerable > 0 && (
                   <>
                     {" · "}
-                    <span className="bad">{rep.summary.vulnerable} with known CVEs</span>
+                    <span className="bad">{tr("{n} with known CVEs", { n: rep.summary.vulnerable })}</span>
                   </>
                 )}
-                {rep.summary.unknown > 0 && <> · {rep.summary.unknown} not known</>}
-                {rep.summary.ignored > 0 && <> · {rep.summary.ignored} ignored</>}
-                {rep.online && rep.last_checked && <> · looked up {timeAgo(rep.last_checked)}</>}
+                {rep.summary.unknown > 0 && <> · {tn(rep.summary.unknown, "{n} not known", "{n} not known")}</>}
+                {rep.summary.ignored > 0 && <> · {tn(rep.summary.ignored, "{n} ignored", "{n} ignored")}</>}
+                {rep.online && rep.last_checked && <> · {tr("looked up {when}", { when: timeAgo(rep.last_checked) })}</>}
               </>
             )
           }
         >
           {edits && rep?.can_check && (
             <button onClick={checkNow} disabled={busy || rep.checking}>
-              {rep.checking ? "Looking up…" : "Check now"}
+              {rep.checking ? tr("Looking up…") : tr("Check now")}
             </button>
           )}
           <ShowSeg show={show} setShow={setShow} ignored={rep?.summary.ignored ?? 0} />
@@ -224,20 +237,19 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <label className="ab-switch">
               <input type="checkbox" checked={rep.online} disabled={busy} onChange={(e) => setOnline(e.target.checked)} />
               <span>
-                <strong>Look up newer versions online</strong>
+                <strong>{tr("Look up newer versions online")}</strong>
                 <span className="muted small">
                   {" "}
-                  — once a day, Rackward asks GitHub, Codeberg, MikroTik, OpenWrt, Plex, the registries your container images come from
-                  {rep.cves ? " and NVD (known CVEs)" : ""}. It sends the product and image names (and the image tags) it looks up,
-                  never the versions you run or anything else about your lab. Proxmox, TrueNAS, UniFi and RouterOS report their own
-                  updates without this.
+                  {tr("— once a day, Rackward asks GitHub, Codeberg, MikroTik, OpenWrt, Plex, the registries your container images come from{nvd}. It sends the product and image names (and the image tags) it looks up, never the versions you run or anything else about your lab. Proxmox, TrueNAS, UniFi and RouterOS report their own updates without this.", {
+                    nvd: rep.cves ? tr(" and NVD (known CVEs)") : "",
+                  })}
                 </span>
               </span>
             </label>
             {rep.online && rep.errors.length > 0 && (
               <details className="small up-errors">
                 <summary className="bad">
-                  {rep.errors.length} lookup{rep.errors.length === 1 ? "" : "s"} failed
+                  {tn(rep.errors.length, "{n} lookup failed", "{n} lookups failed")}
                 </summary>
                 <ul>
                   {rep.errors.map((e) => (
@@ -253,31 +265,30 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {rep && rep.items.length === 0 && (
           <section className="card">
-            <h3>No versions read yet</h3>
+            <h3>{tr("No versions read yet")}</h3>
             <p className="muted">
-              Versions come from your sources: each device's OS or firmware, containers' images, media apps, DNS servers and the web apps Rackward
-              finds. Add sources on the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page.
+              {rich("Versions come from your sources: each device's OS or firmware, containers' images, media apps, DNS servers and the web apps Rackward finds. Add sources on the {sources} page.", { sources: <AdminLink to={{ page: "sources" }}>{tr("Sources")}</AdminLink> })}
             </p>
           </section>
         )}
 
         {rep && rep.items.length > 0 && (
           <section className="card ip-card">
-            <h3>Devices, containers and apps</h3>
+            <h3>{tr("Devices, containers and apps")}</h3>
             {items.length === 0 ? (
               <p className="muted bk-empty">
-                {show === "ignored" ? "Nothing is ignored." : "Nothing known to need updating."}{" "}
-                {show !== "ignored" && rep.summary.unknown > 0 && !rep.online && edits && "Turn on online lookups to compare the rest with their newest releases."}
+                {show === "ignored" ? tr("Nothing is ignored.") : tr("Nothing known to need updating.")}{" "}
+                {show !== "ignored" && rep.summary.unknown > 0 && !rep.online && edits && tr("Turn on online lookups to compare the rest with their newest releases.")}
               </p>
             ) : (
               <table className="tbl ex-tbl">
                 <thead>
                   <tr>
                     <th></th>
-                    <th>What</th>
-                    <th>Runs</th>
-                    <th>Newest</th>
-                    <th>CVEs</th>
+                    <th>{tc("software", "What")}</th>
+                    <th>{tc("installed version", "Runs")}</th>
+                    <th>{tr("Newest")}</th>
+                    <th>{tr("CVEs")}</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -296,7 +307,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                         >
                           <td>
                             {x.ignored ? (
-                              <span className="ex-level muted">Ignored</span>
+                              <span className="ex-level muted">{tr("Ignored")}</span>
                             ) : (
                               <span className={`ex-level ex-${statusLevel[x.status]}`}>{statusText[x.status]}</span>
                             )}
@@ -309,27 +320,27 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                           </td>
                           <td>
                             <span className="mono">{x.kind === "container" ? x.version.replace(/^.*:/, "") : x.version}</span>
-                            {x.since && <div className="muted small">since {timeAgo(x.since)}</div>}
+                            {x.since && <div className="muted small">{tc("software version", "since {when}", { when: timeAgo(x.since) })}</div>}
                           </td>
                           <td>
                             {x.latest ? (
                               <span className="mono up-latest">{x.latest}</span>
                             ) : x.status === "current" ? (
-                              <span className="muted">same</span>
+                              <span className="muted">{tc("version", "same")}</span>
                             ) : (
                               <span className="muted">—</span>
                             )}
                             {x.from && (
                               <div className="muted small">
-                                from {fromText[x.from] ?? x.from}
-                                {(x.packages ?? 0) > 0 && ` · ${x.packages} packages waiting`}
+                                {tr("from {source}", { source: fromText[x.from] ?? x.from })}
+                                {!!x.packages && x.packages > 0 && <> · {tn(x.packages, "{n} package waiting", "{n} packages waiting")}</>}
                               </div>
                             )}
                           </td>
                           <td>
                             {worst ? (
                               <span className={`ex-level ex-${sevLevel(worst)}`}>
-                                {cves.length} · {worst.severity?.toLowerCase() || worst.score}
+                                {cves.length} · {severity(worst) || worst.score}
                               </span>
                             ) : (
                               <span className="muted">—</span>
@@ -341,10 +352,10 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                                 type="button"
                                 className="linklike small"
                                 aria-expanded={open === x.key}
-                                aria-label={`How to update ${[x.name, x.device_name].filter(Boolean).join(" on ")}`}
+                                aria-label={tr("How to update {name}", { name: updateName(x) })}
                                 onClick={() => setOpen(open === x.key ? null : x.key)}
                               >
-                                {open === x.key ? "Close" : "How to update"}
+                                {open === x.key ? tr("Close") : tr("How to update")}
                               </button>
                             )}
                             <IgnoreUpdate x={x} onIgnore={(how) => ignore(x, how)} />
@@ -356,15 +367,15 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                               {x.notes && <p className="small">{x.notes}</p>}
                               {steps.length > 0 && (
                                 <div className="up-do">
-                                  <h4>How to update</h4>
+                                  <h4>{tr("How to update")}</h4>
                                   <FixSteps steps={steps} />
-                                  <p className="muted small">{ONLY_SHOWN} The row goes away once Rackward has read the new version.</p>
+                                  <p className="muted small">{ONLY_SHOWN} {tr("The row goes away once Rackward has read the new version.")}</p>
                                 </div>
                               )}
                               {x.url && steps.length === 0 && (
                                 <p className="small">
                                   <a href={x.url} target="_blank" rel="noreferrer">
-                                    Release notes
+                                    {tr("Release notes")}
                                   </a>
                                 </p>
                               )}
@@ -373,9 +384,9 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                                   <thead>
                                     <tr>
                                       <th>CVE</th>
-                                      <th>Score</th>
-                                      <th>Fixed in</th>
-                                      <th>What</th>
+                                      <th>{tr("Score")}</th>
+                                      <th>{tr("Fixed in")}</th>
+                                      <th>{tc("vulnerability", "What")}</th>
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -388,7 +399,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                                         </td>
                                         <td>
                                           <span className={`ex-level ex-${sevLevel(v)}`}>
-                                            {v.score ?? ""} {v.severity?.toLowerCase()}
+                                            {v.score ?? ""} {severity(v)}
                                           </span>
                                         </td>
                                         <td className="mono">{v.fixed || "—"}</td>
@@ -400,7 +411,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                               )}
                               {cves.length > 0 && (
                                 <p className="muted small">
-                                  From NVD, matched on the version that runs. NVD lists versions loosely; check the vendor's advisory.
+                                  {tr("From NVD, matched on the version that runs. NVD lists versions loosely; check the vendor's advisory.")}
                                 </p>
                               )}
                             </td>
@@ -419,7 +430,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {rep && rep.recent.length > 0 && (
           <section className="card ip-card">
-            <h3>Latest version changes</h3>
+            <h3>{tr("Latest version changes")}</h3>
             <table className="tbl">
               <tbody>
                 {rep.recent.map((e) => (
