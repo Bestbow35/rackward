@@ -21,39 +21,6 @@ const bondList = `{"success":true,"data":[
 		{"ifname":"eth0","type":"lan","status":"connected","speed":1000,"max_supported_speed":1000},
 		{"ifname":"eth1","type":"lan","status":"connected","speed":1000,"max_supported_speed":1000}]}]}`
 
-// Open vSwitch changes the parent's name and type, but lists plain ethN members.
-const ovsBondNetwork = `{"success":true,"data":{"interfaces":[
-	{"id":"ovs_bond0","type":"ovsbond","mac":"02:00:00:00:22:01","ip":[{"address":"10.0.0.22","netmask":"255.255.255.0"}]}]}}`
-
-func ovsBondList() []byte {
-	return []byte(strings.NewReplacer(`"bond0"`, `"ovs_bond0"`, `"bond"`, `"ovsbond"`).Replace(bondList))
-}
-
-func TestOVSBond(t *testing.T) {
-	raw := load(t)
-	raw[FileNetwork] = []byte(ovsBondNetwork)
-	raw[FileSystemNetwork] = []byte(`{"success":true,"data":{"nif":[{"id":"ovs_bond0","type":"ovsbond","status":"connected"}]}}`)
-	raw[FileBonds] = ovsBondList()
-	s, err := Parse("nas-02", raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(s.Interfaces) != 3 || len(s.Addresses) != 1 || s.Addresses[0].Interface != "ovs_bond0" ||
-		strings.Contains(strings.Join(s.Warnings, " "), "no unique physical port MAC") {
-		t.Fatalf("ports %+v, addresses %+v, warnings %v", s.Interfaces, s.Addresses, s.Warnings)
-	}
-	for i, p := range s.Interfaces[1:] {
-		if p.Name != fmt.Sprintf("eth%d", i) || p.Kind != model.IfEthernet || p.BondParent != "ovs_bond0" ||
-			p.PortIndex != i+1 || p.MAC != "" || !p.OperUp || p.SpeedMbps != 1000 {
-			t.Errorf("member %+v", p)
-		}
-	}
-	if p := s.Interfaces[0]; p.Name != "ovs_bond0" || p.Kind != model.IfBond || p.MAC != "" ||
-		p.PortIndex != 0 || !p.OperUp || p.SpeedMbps != 2000 {
-		t.Errorf("parent %+v", p)
-	}
-}
-
 func TestBondFetch(t *testing.T) {
 	const api = "SYNO.Core.Network.Bond"
 	for _, tc := range []struct {
@@ -61,9 +28,6 @@ func TestBondFetch(t *testing.T) {
 		listed, denied, wantRead bool
 	}{
 		{"bond only", bondOnlyNetwork, true, false, true},
-		{"Open vSwitch bond", ovsBondNetwork, true, false, true},
-		{"unrelated bridge", strings.Replace(ovsBondNetwork, "ovsbond", "bridge", 1), true, false, false},
-		{"VLAN on a bond", strings.Replace(ovsBondNetwork, "ovs_bond0", "ovs_bond0.10", 1), true, false, false},
 		{"ordinary LAN", "", true, false, false},
 		{"no ports", `{"success":true,"data":{"interfaces":[]}}`, true, false, false},
 		{"unlisted", bondOnlyNetwork, false, false, false},
@@ -83,9 +47,6 @@ func TestBondFetch(t *testing.T) {
 				raw[FileNetwork] = []byte(tc.network)
 			}
 			raw[FileBonds] = []byte(bondList)
-			if tc.network == ovsBondNetwork {
-				raw[FileBonds] = ovsBondList()
-			}
 			f := &fake{loginOK: true, raw: raw}
 			if tc.denied {
 				f.deny = map[string]int{api: 105}

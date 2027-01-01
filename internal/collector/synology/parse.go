@@ -145,19 +145,12 @@ func isBond(id string) bool {
 	return ok && err == nil
 }
 
-// Under Open vSwitch the logical interface keeps its DSM name. A bridge
-// name by itself does not establish that it is a bond.
-func isOVSBond(id, kind string) bool {
-	name, ok := strings.CutPrefix(id, "ovs_")
-	return ok && kind == "ovsbond" && isBond(name)
-}
-
 func (n *Network) hasBond() bool {
 	if n == nil {
 		return false
 	}
 	for _, i := range n.Interfaces {
-		if isBond(i.ID) || isOVSBond(i.ID, i.Type) {
+		if isBond(i.ID) {
 			return true
 		}
 	}
@@ -177,8 +170,7 @@ func usableIP(s string) (netip.Addr, bool) {
 
 func parseNetwork(snap *collector.Snapshot, n *Network) {
 	for _, i := range n.Interfaces {
-		bond := isBond(i.ID) || isOVSBond(i.ID, i.Type)
-		if !isLAN(i.Type) && !bond {
+		if !isLAN(i.Type) && !isBond(i.ID) {
 			continue // pppoe, VPN tunnels
 		}
 		x := model.Interface{DeviceKey: devKey, Name: i.ID, Source: Kind}
@@ -188,10 +180,10 @@ func parseNetwork(snap *collector.Snapshot, n *Network) {
 			}
 		}
 		switch {
-		case bond:
-			x.Kind = model.IfBond
 		case strings.HasPrefix(i.ID, "ovs_"):
 			x.Kind = model.IfBridge // Open vSwitch (Virtual Machine Manager): carries its port's MAC
+		case strings.HasPrefix(i.ID, "bond"):
+			x.Kind = model.IfBond
 		case strings.Contains(i.ID, "."):
 			x.Kind = model.IfVLAN
 			_, tag, _ := strings.Cut(i.ID, ".")
