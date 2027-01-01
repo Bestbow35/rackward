@@ -1,0 +1,16 @@
+brand: SFR
+model: Box 7 Fibre
+category: network
+kind: router
+match: [SFR Box 7 Fibre]
+look: black desk center
+u: 0
+mm: [35, 202, 244]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 4, rows: 4, names: "LAN{n}"}
+    - {type: dc, label: POWER, below: true}
+source: https://assistance.sfr.fr/internet-tel-fixe/box-7-fibre/caracteristiques-techniques-box-7-fibre-de-sfr.html
+seen: page

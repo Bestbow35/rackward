@@ -1,0 +1,21 @@
+brand: Freebox
+model: Server Révolution
+name: Freebox Server Révolution
+category: network
+kind: router
+match: [Freebox Révolution, Freebox Revolution, Freebox Server Revolution, Freebox Server Révolution]
+look: black desk center
+u: 0
+mm: [310, 220, 70]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: sfp, start: 5, titles: [Fibre], names: Fibre}
+    - {type: rj45, speed: 1G, count: 4, names: "Port{n}"}
+    - {type: audio, count: 2, rows: 2, labels: [OUT, IN]}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2}
+    - {type: esata, below: true}
+    - {type: dc, label: 12V, gap: 1}
+source: https://assistance.cdn.scw.iliad.fr/Guide_Freebox_Revolution_Server_cbb5c0122e.pdf
+seen: manual

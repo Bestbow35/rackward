@@ -1,0 +1,19 @@
+brand: RAD
+model: ETX-203AX/ME/GE30/2SFP/4UTP/X
+name: RAD ETX-203AX ME · 2 SFP + 4 RJ45
+category: network
+kind: switch
+look: white desk
+u: 0
+mm: [215.5, 152.5, 43.7]
+mount: desk
+front:
+  checked: true
+  groups:
+    - {type: c14, label: POWER}
+    - {type: console-rj45, label: CONTROL}
+    - {type: rj45, speed: 100M, role: mgmt, label: MNG-ETH, names: MNG-ETH, below: true}
+    - {type: sfp, speed: 1G, count: 2, start: 1, titles: [NET, NET/USER]}
+    - {type: rj45, speed: 1G, count: 4, start: 3, titles: [USER, USER, USER, USER]}
+source: https://www.rad.com/wp-content/uploads/2026/01/ETX-2_Carrier_Ethernet_Demarcation_EAD_NID_Data_Sheet.pdf
+seen: manual

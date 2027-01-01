@@ -438,3 +438,141 @@ func TestGearRejectsUnknownLook(t *testing.T) {
 		t.Error("accepted an unknown look on a gear model")
 	}
 }
+
+// A speed legend (2.5G, 10G) must not put that jack ahead of LAN 1.
+// With no media hints a manual device numbers copper first, then cages.
+func TestGatewaySockets(t *testing.T) {
+	l, err := Load(files.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := faceplate.New(faceplate.Options{Gear: l})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		id            string
+		copper, cages int
+	}{
+		{"orange-livebox-5", 4, 0}, {"orange-livebox-6-fr", 5, 0}, {"orange-livebox-7-fr", 5, 0}, {"orange-livebox-s", 4, 0},
+		{"free-freebox-ultra", 4, 2}, {"free-freebox-delta", 4, 1}, {"free-freebox-revolution", 4, 1},
+		{"sfr-box-7-fibre", 4, 0}, {"sfr-box-8-fibre", 4, 0}, {"sfr-box-8x", 4, 1}, {"sfr-box-10-plus", 4, 0},
+		{"bouygues-f5688b", 5, 1}, {"bouygues-f5696b", 3, 0},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			r.Overrides = override{&faceplate.Override{Model: tc.id}}
+			keys := append(ports(1, tc.copper, "p%d"), ports(1, tc.cages, "s%d")...)
+			for _, pattern := range []string{"Port%d", "Port %d", "LAN%d", "eth%d"} {
+				names := ports(1, len(keys), pattern)
+				fp := r.Resolve(t.Context(), faceplate.Device{ID: "router"}, live(names...), false)
+				if fp.Gear != tc.id || len(fp.Extra) > 0 {
+					t.Fatalf("gear %s, extra %v", fp.Gear, fp.Extra)
+				}
+				got := map[string]string{}
+				for _, b := range fp.Groups {
+					for _, s := range b.Ports {
+						got[s.Socket] = s.Interface
+					}
+				}
+				for i, k := range keys {
+					if got[k] != names[i] {
+						t.Errorf("%s expects %s, got %v", k, names[i], got)
+						break
+					}
+				}
+			}
+		})
+	}
+}
+
+// NetBox counts two telephone jacks ahead of the fast LAN. A previously saved
+// NetBox slug must keep that order even after installing the French models.
+func TestLiveboxCatalogCompatibility(t *testing.T) {
+	l, err := Load(files.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := faceplate.New(faceplate.Options{Gear: l})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for version, fast := range map[string]string{"6": "LAN 2.5G", "7": "10G"} {
+		id := "orange-livebox-" + version
+		r.Overrides = override{&faceplate.Override{Model: id}}
+		inputs := live(ports(1, 7, "Port%d")...)
+		for i := range inputs {
+			inputs[i].Source = model.SourceManual
+		}
+		d := faceplate.Device{ID: "router", Vendor: "Orange", Model: "Livebox " + version}
+		legacy := r.Resolve(t.Context(), d, inputs, false)
+		if legacy.Gear != "" || len(legacy.Extra) != 0 {
+			t.Fatalf("%s unexpectedly remapped to %q, extra %v", id, legacy.Gear, legacy.Extra)
+		}
+		r.Overrides = override{&faceplate.Override{Model: id + "-fr"}}
+		mapped := r.Resolve(t.Context(), d, live("1", "2", "3", "4", "Tel.1", "Tel.2", fast), false)
+		if !slices.Equal(mapped.Extra, []string{"Tel.1", "Tel.2"}) {
+			t.Errorf("%s unexpected extras %v", id, mapped.Extra)
+		}
+		for _, b := range mapped.Groups {
+			for _, s := range b.Ports {
+				if s.Socket == "p5" && s.Interface != fast {
+					t.Errorf("%s p5 mapped to %q", id, s.Interface)
+				}
+			}
+		}
+	}
+}
+
+func TestCarrierAccessSockets(t *testing.T) {
+	l, err := Load(files.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := faceplate.New(faceplate.Options{Gear: l})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(id string, keys, names []string) {
+		t.Helper()
+		r.Overrides = override{&faceplate.Override{Model: id}}
+		plate := l.ByID(id, nil)
+		if plate == nil || len(plate.Kinds) != len(keys) {
+			t.Fatalf("%s: wrong logical port count", id)
+		}
+		fp := r.Resolve(t.Context(), faceplate.Device{ID: "edge"}, live(names...), false)
+		if fp.Gear != id || len(fp.Extra) > 0 {
+			t.Fatalf("gear %s, extra %v", fp.Gear, fp.Extra)
+		}
+		got := map[string]string{}
+		for _, b := range fp.Groups {
+			for _, s := range b.Ports {
+				if s.Interface != "" {
+					got[s.Socket] = s.Interface
+				}
+			}
+		}
+		for i, k := range keys {
+			if got[k] != names[i] {
+				t.Errorf("%s: want %s on %s, got %v", id, names[i], k, got)
+			}
+		}
+		if len(got) != len(keys) {
+			t.Errorf("%s: extra mappings %v", id, got)
+		}
+	}
+	for _, v := range []string{"132", "140", "150"} {
+		id := "orange-livebox-business-" + v
+		check(id, ports(1, 5, "p%d"), ports(1, 5, "Port%d"))
+		check(id, []string{"p5", "p4", "p3", "p2", "p1"}, []string{"1/0", "0/3", "0/2", "0/1", "0/0"})
+		check(id, []string{"p1", "p2", "p3", "p4", "s1"}, []string{"0/0", "0/1", "0/2", "0/3", "SFP"})
+	}
+	for id, keys := range map[string][]string{
+		"rad-etx-203ax-2sfp-4utp":           {"s1", "s2", "p1", "p2", "p3", "p4", "m1"},
+		"rad-etx-203ax-2sfp-2sfp2utp":       {"s1", "s2", "p1", "p2", "s3", "s4", "m1"},
+		"rad-etx-203ax-me-2sfp-4utp":        {"s1", "s2", "p1", "p2", "p3", "p4", "m1"},
+		"rad-etx-203ax-n-1sfp1utp-2utp2sfp": {"s1", "p1", "p2", "p3", "s2", "s3", "m1"},
+		"rad-etx-205a-acr-19":               {"p1", "p2", "p3", "p4", "p5", "p6", "m1"},
+	} {
+		check(id, keys, ports(1, 7, "Port%d"))
+	}
+}

@@ -1,0 +1,16 @@
+brand: Orange
+model: Livebox 5
+category: network
+kind: router
+look: black desk center
+u: 0
+mm: [230, 185, 45]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 4, names: "Port{n}"}
+    - {type: usb-a, speed: 480M, gap: 1}
+    - {type: dc, label: Alim., gap: 2}
+source: https://cdn.woopic.com/c10f167280f2414abb346a5347e1ecd9/prod/binaries/files/973420_28437076_1_Guide_Livebox_5_Ed1_5b.pdf
+seen: manual

@@ -1,0 +1,21 @@
+brand: Orange
+model: Livebox Business 140
+category: network
+kind: router
+match: [LBB140, LBB 140]
+look: black desk center
+u: 0
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: rj45, titles: [LAN 0/0], names: "0/0"}
+    - {type: rj45, titles: [LAN 0/1], names: "0/1"}
+    - {type: rj45, titles: [LAN 0/2], names: "0/2"}
+    - {type: rj45, titles: [LAN 0/3], names: "0/3"}
+    - {type: rj45, shared: true, titles: [WAN 1/0], names: "1/0"}
+    - {type: sfp, start: 5, shared: true, titles: [WAN 1/0 SFP], names: SFP}
+    - {type: console-rj45}
+    - {type: dc, label: 12V, gap: 3}
+source: https://assistance.orange-business.com/assets/media/pdf/Guide-Client-Restitution_materiels_offres_managees_OB_Externe-22-05-2025.pdf
+seen: photo
