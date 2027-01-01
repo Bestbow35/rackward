@@ -28,6 +28,7 @@ func TestSystemNetworkFetch(t *testing.T) {
 		{"normal", "", false, false, false, 2},
 		{"case", `{"success":true,"data":{"interfaces":[{"id":"eth1","type":" LAN ","mac":"02-00-00-00-22-03"}]}}`, false, false, false, 1},
 		{"bond", `{"success":true,"data":{"interfaces":[{"id":"bond0","type":"bond"},{"id":"eth1","type":"lan","mac":"02-00-00-00-22-02"}]}}`, false, false, true, 3},
+		{"Open vSwitch bond", `{"success":true,"data":{"interfaces":[{"id":"ovs_bond0","type":"ovsbond"},{"id":"eth1","type":"lan","mac":"02-00-00-00-22-02"}]}}`, false, false, true, 3},
 		{"empty", empty, false, false, true, 2},
 		{"malformed", `{"success":true,"data":{"interfaces":{}}}`, false, false, true, 2},
 		{"not advertised", empty, true, false, false, 0},
