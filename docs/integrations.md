@@ -291,7 +291,9 @@ in" from the lab as Rackward sees it.
 
 **What the assistant reads goes to its AI provider:** device names, addresses, MACs, cabling, alerts, notes and the
 recovery plan. Make an MCP token only if you're fine with that, and revoke it when you stop using it. Notes that Rackward
-flags as possibly holding a password or key are withheld (the assistant is told to read them in Rackward).
+flags as possibly holding a password or key are withheld everywhere, in searches and the recovery plan too (the assistant is
+told to read them in Rackward). They are flagged by pattern, like `password: …`: one written in an ordinary sentence isn't
+recognised, so keep passwords in a password manager.
 
 - Make a token with the **MCP (AI assistants)** scope on **Users and access**, belonging to the admin. It opens `/mcp` and nothing else; a
   `read` or `metrics` token doesn't open `/mcp`. A view-only user's token can't have it: assistants also read notes and

@@ -73,7 +73,7 @@ export function RecoveryPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 export: <strong>{t("Export this plan and keep a copy elsewhere")}</strong>, command: <code>rackward dr -pdf -o plan.pdf</code>,
               })}
             </p>
-            <p className="small muted">{t("It never holds a password: credentials are listed by where they're kept.")}</p>
+            <p className="small muted">{t("Credentials are listed by where they're kept, never with a password. Notes are as you wrote them.")}</p>
           </div>
         </div>
         {gaps.length > 0 && (

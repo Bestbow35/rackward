@@ -8,6 +8,9 @@ source carries; set it to the new number with the release's section.
 
 ## Unreleased
 
+- **Security: passwords in notes could reach AI assistants.** Rackward flags a note that looks like it holds a password or key, and promises not to show it to an assistant connected over MCP.
+  Searches, lists and the recovery plan still showed it. Now it's withheld everywhere. If you connected an assistant, or run Rackward without a login, and had a password in a note: change that password.
+  Logins you gave Rackward for your sources were never shown. (Reported by Yusufbek10 and zjean.)
 - **24-hour or 12-hour time, as you like.** *Settings → Time*, next to *Size* and *Language*. *Auto* leaves it to your browser. Kept in each browser. (Contributed by magicdude4eva.)
 - **Fixed: dates and times in English follow your browser again.** Since v1.40.0 they were always written the American way, like 1/31/2027, 3:05 PM.
 

@@ -57,6 +57,11 @@ opt-in, shown with a warning on the token page. One guard is added: a note the a
 it holds a password or key) has its text **withheld**, and the answer says to read it in Rackward. The DR document
 already holds no secret (M22's check). The M27 secret scan now also runs over every tool's answer.
 
+*Corrected 2027-01-01 (GHSA-hcqj-52x5-c5ch, GHSA-rqxx-8cc7-8m5r):* only a note opened by its ID was withheld. Searches, lists
+and the DR document, which holds notes in full, gave the flagged text. Now `internal/api/withhold.go` takes it out of whatever
+an MCP tool reads, before a snippet or the document is made, flagged titles too; a search finds such a note only by what is
+still shown of it. What the owner reads or downloads is unchanged.
+
 **Who may call `/mcp`.** With a login (`password`, `proxy`): a token with the `mcp` scope, as a Bearer header, and nothing
 else. `POST /mcp` is the one route a token may POST to; an `mcp` token reads no `/api` route and no other token opens
 `/mcp`. A browser session is refused: an assistant should have a key of its own, revocable on its own. With

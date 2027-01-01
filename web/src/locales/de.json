@@ -4732,7 +4732,7 @@
   "It isn't counted any more, here and on Home. The date stays, and if you change it, it comes back.": "Der Eintrag zählt hier und auf der Startseite nicht mehr mit. Das Datum bleibt gespeichert. Änderst du es, erscheint der Eintrag wieder.",
   "It may belong to a device that was removed. {link}": "Sie gehört möglicherweise zu einem entfernten Gerät. {link}",
   "It needs no backup: it isn't counted, and there are no alerts about it": "Kein Backup nötig. Dieser Eintrag wird weder gezählt noch bei Warnungen berücksichtigt.",
-  "It never holds a password: credentials are listed by where they're kept.": "Der Plan enthält keine Passwörter. Er nennt nur den Aufbewahrungsort der Zugangsdaten.",
+  "Credentials are listed by where they're kept, never with a password. Notes are as you wrote them.": "Von den Zugangsdaten nennt der Plan nur den Aufbewahrungsort, nie das Passwort. Notizen stehen so darin, wie du sie geschrieben hast.",
   "It probably restarts.": "Ein Neustart ist wahrscheinlich.",
   "It reports no problems.": "Keine Probleme gemeldet.",
   "It reports problems of its own; they'll show in its details.": "Die App meldet eigene Probleme. Du findest sie in den Details.",

@@ -261,6 +261,111 @@ func TestMCPToolsOnDemo(t *testing.T) {
 	}
 }
 
+// Advisories GHSA-hcqj-52x5-c5ch and GHSA-rqxx-8cc7-8m5r: what Rackward flags
+// in a note reaches no MCP tool, and the owner still sees all of it.
+func TestMCPWithholdsFlaggedNotes(t *testing.T) {
+	st := demoStore(t)
+	u := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}, Build: BuildInfo{Version: "v-test"},
+		Updates: UpdatesSetup{Store: st, Settings: &feeds.Settings{Store: st}}}).URL
+	_, b := do(t, nil, "GET", u+"/api/devices", "")
+	var devs []struct{ ID, Name string }
+	if err := json.Unmarshal([]byte(b), &devs); err != nil {
+		var in struct{ Devices []struct{ ID, Name string } }
+		if err := json.Unmarshal([]byte(b), &in); err != nil {
+			t.Fatal(err)
+		}
+		devs = in.Devices
+	}
+	pve := ""
+	for _, d := range devs {
+		if d.Name == "pve-01" {
+			pve = d.ID
+		}
+	}
+	if pve == "" {
+		t.Fatal("no pve-01")
+	}
+	add := func(subject, title, body string) string {
+		t.Helper()
+		resp, b := do(t, nil, "POST", u+"/api/notes", mustJSON(map[string]any{"subject": subject, "kind": "note", "title": title, "body": body}), "Content-Type", "application/json")
+		if resp.StatusCode/100 != 2 {
+			t.Fatalf("add a note: %d %s", resp.StatusCode, b)
+		}
+		return strconv.FormatInt(decode[NoteDTO](t, b).ID, 10)
+	}
+	const inText, inTitle, inGone = "PLANTED-text-81c2", "PLANTED-title-4471", "PLANTED-gone-9d03"
+	var ids []string
+	ids = append(ids, add("", "Router login", "the quokka way in\npassword: "+inText))
+	ids = append(ids, add("device:"+pve, "Console token="+inTitle, "ask for quokka"))
+	ids = append(ids, add("device:"+pve, "Spare login", "password: "+inGone+" quokka"))
+	plain := add("", "Quokka plan", "see [[note:"+ids[1]+"]] and [[device:"+pve+"]]")
+	ids = append(ids, plain)
+
+	// Every tool there is, so a new one is covered too.
+	_, out := mcpPost(t, u, "tools/list", nil)
+	args := map[string][]map[string]any{
+		"search": {{"query": "quokka"}, {"query": "login"}, {"query": "planted"}}, "device": {{"device": "pve-01"}}, "impact": {{"device": "pve-01"}},
+		"find": {{"address": "10.10.0.10"}}, "notes": {{}, {"query": "quokka"}, {"query": "planted"}, {"device": "pve-01"}},
+	}
+	for _, id := range ids {
+		args["notes"] = append(args["notes"], map[string]any{"id": id})
+	}
+	read := func(tool string, a map[string]any) string {
+		t.Helper()
+		all := ""
+		for range 20 {
+			r := callTool(t, u, tool, a)
+			all += mustJSON(r)
+			next, _ := r["next_cursor"].(string)
+			if next == "" {
+				break
+			}
+			a["cursor"] = next
+		}
+		return all
+	}
+	for _, x := range out["result"].(map[string]any)["tools"].([]any) {
+		name := x.(map[string]any)["name"].(string)
+		if args[name] == nil {
+			args[name] = []map[string]any{{}}
+		}
+		for _, a := range args[name] {
+			asked := mustJSON(a)
+			if got := read(name, a); strings.Contains(strings.ToUpper(got), "PLANTED-") {
+				t.Errorf("%s %s holds a flagged password", name, asked)
+			}
+		}
+	}
+
+	// A flagged note is still listed and found by its title, but not by its text.
+	if got := read("notes", map[string]any{"query": "router login"}); !strings.Contains(got, "Router login") {
+		t.Errorf("not found by its title: %s", got)
+	}
+	got := read("notes", map[string]any{"query": "quokka"})
+	if !strings.Contains(got, "Quokka plan") || strings.Contains(got, "Router login") || strings.Contains(got, withheldTitle) {
+		t.Errorf("a search by a flagged note's text: %s", got)
+	}
+	if got := read("notes", map[string]any{"query": "withheld"}); strings.Contains(got, withheldTitle) {
+		t.Errorf("found by the words that stand for a title: %s", got)
+	}
+	if got := read("notes", map[string]any{"id": plain}); !strings.Contains(got, "see [[note:") {
+		t.Errorf("a note without a secret: %s", got)
+	}
+	dr := read("dr_document", map[string]any{})
+	if strings.Count(dr, "*Withheld: ") != 3 || !strings.Contains(dr, "Quokka plan") {
+		t.Errorf("the recovery document: %d withheld", strings.Count(dr, "*Withheld: "))
+	}
+
+	// In Rackward itself nothing is taken out.
+	_, list := do(t, nil, "GET", u+"/api/notes?q=quokka", "")
+	_, doc := do(t, nil, "GET", u+"/api/dr.md", "")
+	for _, s := range []string{inText, inTitle, inGone} {
+		if !strings.Contains(list, s) || !strings.Contains(doc, s) {
+			t.Errorf("the owner no longer sees %s", s)
+		}
+	}
+}
+
 // M31: an mcp token, as a Bearer header, opens /mcp and nothing else; no
 // other token or a browser session does.
 func TestMCPAuth(t *testing.T) {
