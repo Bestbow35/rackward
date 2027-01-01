@@ -7,7 +7,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BaseEdge, EdgeLabelRenderer, useInternalNode, useStore, type EdgeProps, type InternalNode } from "@xyflow/react";
-import { tc, tr } from "./i18n";
+import { tc, tn, tr } from "./i18n";
 import { noDataText } from "./status";
 import { cablePorts, formatSpeed, midText, portText, type BundleEdge, type LinkEdge, type LinkEdgeData, type MgmtEdge, type UsbEdge, type WifiEdge } from "./edges";
 import { bandText, originText, qualityText, rateText, signalColor, signalText } from "./wifi";
@@ -198,7 +198,7 @@ export function BundleEdgeView({ data }: EdgeProps<BundleEdge>) {
       <EdgeLabelRenderer>
         {route.chip && !rows && !faint && lit.length === 0 && (
           <div className="edge-chip" style={{ transform: `translate(-50%, -50%) translate(${route.chip.x}px, ${route.chip.y}px)` }}>
-            {tr("{n} cables", { n: route.ids.length })}
+            {tn(route.ids.length, "{n} cable", "{n} cables")}
           </div>
         )}
         {rows && route.at && (
