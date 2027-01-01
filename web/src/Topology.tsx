@@ -2555,7 +2555,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   </span>
                 )}
                 <span className="stat stat-more">
-                    {rich("{n} cables", { n: <strong>{topo?.links.length ?? 0}</strong> })}
+                    {rich("Cables: {n}", { n: <strong>{topo?.links.length ?? 0}</strong> })}
                 </span>
                   <span className="stat stat-more muted">{topo?.last_cycle ? tr("scanned {when}", { when: timeAgo(topo.last_cycle) }) : tr("no scan yet")}</span>
               </div>

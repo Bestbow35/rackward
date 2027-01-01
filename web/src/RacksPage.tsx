@@ -1116,7 +1116,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
                 <form className="rk-search rk-findbox" role="search" onSubmit={(e) => (e.preventDefault(), goHit())}>
                   <Icon name="search" size={15} />
                   <input type="search" placeholder={tr("Find in the racks")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Find in the racks")} title={tr("Name, model, address or rack. Enter goes to the next one.")} />
-                  {q.trim() && <span className="muted small">{hits.length ? tr("{n} found", { n: hits.length }) : "none"}</span>}
+                  {q.trim() && <span className="muted small">{hits.length ? tr("{n} found", { n: hits.length }) : tc("rack search", "none")}</span>}
                 </form>
               </>
             )}

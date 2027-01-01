@@ -107,7 +107,7 @@ export function ZoneNodeView({ data }: NodeProps<ZoneNode>) {
           </div>
           <div>
             <Icon name="cable" size={14} />{tn(links, "{n} external link", "{n} external links")}
-            {cables > links && <span>{t("{n} cables", { n: cables })}</span>}
+            {cables > links && <span>{tn(cables, "{n} cable", "{n} cables")}</span>}
           </div>
         </div>
       ) : edits && !z.locked && grip(true)}

@@ -7,7 +7,7 @@ import { api, type Asset, type AssetsReport, type DeviceDTO, type InterfaceDTO, 
 import { DraftNote, errText, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { daysText } from "./AssetsPage";
 import { kindLabel } from "./DeviceNodeView";
-import { t, tn } from "./i18n";
+import { t, tc, tn } from "./i18n";
 import { Icon } from "./Icons";
 import { allRows, fixFor, handedOut, isByHand, isFound, isPlanned, isToCheck, keeps, missing, noteOn, parseIP, search, subnetAt, thereNow, type AddressNote, type Filter, type FormStart } from "./ipRows";
 import { rich } from "./rich";
@@ -220,7 +220,7 @@ function AssetCell({ a }: { a: Asset | undefined }) {
 }
 
 const filters: [Filter, string][] = [
-  ["all", t("All")],
+  ["all", tc("IP addresses", "All")],
   ["found", t("Discovered")],
   ["hand", t("By hand")],
   ["planned", t("Planned")],
@@ -301,7 +301,7 @@ export function AllAddresses({ rep, q, filter, onFilter, cidr, onSubnet, assets,
                 <th>{t("Address")}</th>
                 <th>{t("Name")}</th>
                 <th>{t("Description")}</th>
-                <th>{t("Use")}</th>
+                <th>{tc("IP address", "Use")}</th>
                 <th>{t("Subnet")}</th>
                 {assets && <th>{t("Asset record")}</th>}
                 <th>{t("Known from")}</th>
@@ -599,7 +599,7 @@ export function AddressForm({ rep, start, row, devices, onOpen, onDone }: {
               <span className="seg" role="group" aria-label={t("Status")}>
                 {(["in_use", "planned"] as const).map((s) => (
                   <button key={s} type="button" aria-pressed={f.status === s} onClick={() => set("status", s)}>
-                    {s === "in_use" ? t("In use") : t("Planned")}
+                    {s === "in_use" ? t("In use") : tc("IP address status", "Planned")}
                   </button>
                 ))}
               </span>
