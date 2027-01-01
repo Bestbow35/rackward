@@ -6,7 +6,7 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.40.0 — 2027-01-01
 
 - **German and French on every page,** with the setup guides of all sources and the usual error messages. What your devices write, logs and the recovery document stay as they are. (Contributed by Eltarius.)
 - **Racks: lay a device on a shelf flat or upright.** Pick *Horizontal* or *Vertical* in the item's form; the picture follows, for this place only. (Contributed by Eltarius.)
