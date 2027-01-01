@@ -11,6 +11,7 @@ Fixtures: `testdata/synology/7.2/` (synthetic, shaped after py-synologydsm-api's
 | `SYNO.DSM.Info` getinfo | `dsm-info.json` | model, serial, DSM version (required) | every run |
 | `SYNO.DSM.Network` list | `network.json` | hostname, NICs (MAC), addresses | every run |
 | `SYNO.Core.System` info (`type="network"`) | `system-network.json` | physical NICs from `nif` | only when advertised, and the first read yields no usable Ethernet port MAC or lists a bond (it leaves out the ports in it) |
+| `SYNO.Core.Network.Bond` list (v1) | `bonds.json` | members of each bond, link state and speed | only when advertised and `SYNO.DSM.Network` lists a bond |
 | `SYNO.Core.Package` list | `packages.json` | installed packages → guests of kind `app` (DSM's own left out) | every run |
 | `SYNO.Docker.Container` list | `containers.json` | containers → guests; published TCP host ports → service hints | every run, if installed |
 | `SYNO.Virtualization.Guest` list | `vms.json` | VMM guests → guests | every run, if installed |
@@ -19,6 +20,10 @@ Fixtures: `testdata/synology/7.2/` (synthetic, shaped after py-synologydsm-api's
 | `SYNO.Backup.Task` list / status | `backup-tasks.json`, `backup-status-<id>.json` | Hyper Backup tasks: last result and time; also a `BackupInfo` with one job per task (M18) | health due, if installed |
 
 ## Notes
+- Both network views may show only `bond0`. The [DS1019+ example](https://github.com/Bestbow35/rackward/issues/147#issuecomment-8291552666)
+  shows how the optional bond list identifies physical ports in `slaves`. Match each unambiguous `ethN`
+  to its reported bond by name. Keep any physical MAC read separately. Never copy a bond's MAC to a member
+  or guess which switch port it uses. If this read is unavailable, the other network views still apply.
 - A name in the HTTPS URL may point to a proxy. The collector reports interface identities from DSM and leaves
   cable matching to `internal/correlate`. The optional system view can supply a unique physical `ethN`.
   On DSM with Open vSwitch, both network views must agree on type `ovseth`, ID `ovs_ethN` and a unique

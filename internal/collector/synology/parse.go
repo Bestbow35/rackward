@@ -61,10 +61,7 @@ func parse(name string, raw collector.Raw, host string) (*collector.Snapshot, er
 		parseNetwork(snap, net)
 	}
 	if net.needsSystemView() {
-		if net != nil && !net.hasPortMAC() && raw[FileSystemNetwork] == nil {
-			snap.Warnf("SYNO.DSM.Network: no physical port MAC (%d interfaces reported, %d retained)", len(net.Interfaces), len(snap.Interfaces))
-		}
-		parseSystemNetwork(snap, raw, net)
+		parsePortDetails(snap, raw, net)
 	}
 	if dev.Name == "" {
 		dev.Name = dev.Model
@@ -212,17 +209,29 @@ func parseNetwork(snap *collector.Snapshot, n *Network) {
 	}
 }
 
-// If Network only reports the host name or a virtual bridge, the system view
-// may still identify the physical NICs. Keep storage even if this read fails.
-func parseSystemNetwork(snap *collector.Snapshot, raw collector.Raw, primary *Network) {
+// Either optional view may supply the ports missing from Network (issue 147).
+func parsePortDetails(snap *collector.Snapshot, raw collector.Raw, primary *Network) {
+	added := 0
 	n, err := decode[SystemNetwork](raw, FileSystemNetwork)
 	if err != nil {
 		snap.Warnf("SYNO.Core.System: unreadable network information")
+	} else if n != nil {
+		added = parseSystemNetwork(snap, n, primary)
+	}
+	if primary.hasBond() {
+		added += parseBonds(snap, raw)
+	}
+	if added != 0 {
 		return
 	}
-	if n == nil {
-		return
+	if n != nil {
+		snap.Warnf("SYNO.Core.System: no unique physical port MAC among %d interfaces", len(n.Interfaces))
+	} else if primary != nil && !primary.hasPortMAC() && raw[FileSystemNetwork] == nil {
+		snap.Warnf("SYNO.DSM.Network: no physical port MAC (%d interfaces reported, %d retained)", len(primary.Interfaces), len(snap.Interfaces))
 	}
+}
+
+func parseSystemNetwork(snap *collector.Snapshot, n *SystemNetwork, primary *Network) int {
 	// A repeated ID or a shared MAC cannot identify a single socket.
 	ids, macs := map[string]int{}, map[string]int{}
 	for _, i := range n.Interfaces {
@@ -263,9 +272,7 @@ func parseSystemNetwork(snap *collector.Snapshot, raw collector.Raw, primary *Ne
 			})
 		}
 	}
-	if added == 0 {
-		snap.Warnf("SYNO.Core.System: no unique physical port MAC among %d interfaces", len(n.Interfaces))
-	}
+	return added
 }
 
 // With Open vSwitch enabled, DSM can expose only ovs_ethN, of type ovseth.
@@ -293,8 +300,8 @@ func parseOVSPorts(snap *collector.Snapshot, primary *Network, system *SystemNet
 			DeviceKey: devKey, Name: name, Aliases: []string{i.ID}, Kind: model.IfEthernet,
 			Source: Kind, MAC: mac, PortIndex: port, Label: fmt.Sprintf("LAN %d", port), OperUp: up,
 		}
-		if up && i.Speed.ok && i.Speed.v > 0 && i.Speed.v <= 1000000 && float64(int(i.Speed.v)) == i.Speed.v {
-			nic.SpeedMbps = int(i.Speed.v)
+		if up {
+			nic.SpeedMbps = linkSpeed(i.Speed)
 		}
 		snap.Interfaces = append(snap.Interfaces, nic)
 		added++

@@ -21,16 +21,20 @@ func TestBond(t *testing.T) {
 		{"id":"eth1","mac":"%s","addr":"10.0.0.22","status":"connected"},
 		{"id":"eth2","mac":"02:00:00:00:22:03","status":"disconnected"},
 		{"id":"eth3","mac":"02:00:00:00:22:04","status":"disconnected"}]}}`
-	for name, tc := range map[string]struct{ system, want string }{
-		"own MACs":       {fmt.Sprintf(system, "02:00:00:00:22:02"), "bond0 bond up|eth0 ethernet up 01|eth1 ethernet up 02|eth2 ethernet down 03|eth3 ethernet down 04"},
-		"the bond's MAC": {fmt.Sprintf(system, "02:00:00:00:22:01"), "bond0 bond up|eth0 ethernet up|eth1 ethernet up|eth2 ethernet down 03|eth3 ethernet down 04"},
-		"no system view": {"", "bond0 bond up|eth2 ethernet down 03|eth3 ethernet down 04"},
+	for name, tc := range map[string]struct{ system, bonds, want string }{
+		"own MACs":               {fmt.Sprintf(system, "02:00:00:00:22:02"), "", "bond0 bond up|eth0 ethernet up 01|eth1 ethernet up 02|eth2 ethernet down 03|eth3 ethernet down 04"},
+		"the bond's MAC":         {fmt.Sprintf(system, "02:00:00:00:22:01"), "", "bond0 bond up|eth0 ethernet up|eth1 ethernet up|eth2 ethernet down 03|eth3 ethernet down 04"},
+		"no system view":         {"", "", "bond0 bond up|eth2 ethernet down 03|eth3 ethernet down 04"},
+		"members from bond list": {bondOnlySystem, bondList, "bond0 bond up|eth0 ethernet up|eth1 ethernet up|eth2 ethernet down 03|eth3 ethernet down 04"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			raw := load(t)
 			raw[FileNetwork] = []byte(network)
 			if tc.system != "" {
 				raw[FileSystemNetwork] = []byte(tc.system)
+			}
+			if tc.bonds != "" {
+				raw[FileBonds] = []byte(tc.bonds)
 			}
 			s, err := Parse("nas-02", raw)
 			if err != nil {
