@@ -130,7 +130,7 @@ export function useSavedValue<T>(value: T, save: (v: T) => Promise<void>, opts: 
   const reset = useCallback((v: T) => {
     saved.current = JSON.stringify(v);
   }, []);
-  return { state: a.state, error: a.error, flush: a.flush, drop: a.drop, reset, changed: json !== saved.current, invalid: !ok };
+  return { state: a.state, error: a.error, flush: a.flush, drop: a.drop, queue, reset, changed: json !== saved.current, invalid: !ok };
 }
 
 const DRAFT = "rackward.draft.";

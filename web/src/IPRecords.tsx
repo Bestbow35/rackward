@@ -439,6 +439,7 @@ export function AddressForm({ rep, start, row, devices, onOpen, onDone }: {
       if (idRef.current) await api.removeIPRecord(idRef.current);
       onDone(changed.current || idRef.current !== 0);
     } catch (x) {
+      saver.queue(); // it stays, so what was changed in it does too
       setErr(errText(x, t("Could not remove it.")));
     }
   };

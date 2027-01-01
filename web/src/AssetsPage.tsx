@@ -254,10 +254,12 @@ function AssetForm({
   };
   const remove = async () => {
     if (!asset || !window.confirm(`Remove the record of ${asset.name}? The device itself stays in the inventory.`)) return;
+    await saver.drop();
     try {
       await api.removeAsset(asset.id);
       onDone(true);
     } catch (x) {
+      saver.queue(); // it stays, so what was changed in it does too
       setErr(x instanceof HttpError ? x.message : "Could not remove it.");
     }
   };
