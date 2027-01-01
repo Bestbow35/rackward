@@ -13,7 +13,7 @@ import { gearLibrary, gearOf, gearPortText } from "./gear";
 import { presetFor } from "./hardware";
 import { tc, tn, tr } from "./i18n";
 import { RunCard, type RunNames } from "./RackRoute";
-import { runOf } from "./rackView";
+import { panelName, runOf } from "./rackView";
 import { spot, type Edge } from "./boxView";
 import { betweenRacks, CHANNEL, exitPath, exitY, inRack, leavesUp, type Box, type End, type P } from "./rackPaths";
 import { Icon } from "./Icons";
@@ -49,11 +49,11 @@ const isRear = (port: string) => /^r\d+$/.test(port);
 export const sourceName: Record<string, string> = { lldp: tr("found by LLDP"), lacp: tr("found by LACP"), fdb: tr("found by MAC table"), manual: tr("added by hand") };
 
 /** A port's name for people: "port 7", "SFP 2", "back of 12", or the interface name. */
-export function portName(port: string): string {
+export function portName(port: string, panelID = ""): string {
   if (port === "nic") return tr("network port");
   if (port === "bmc") return tr("management port (iLO / iDRAC)");
-  if (/^\d+$/.test(port)) return tr("port {n}", { n: port });
-  if (/^r\d+$/.test(port)) return tr("back of port {n}", { n: port.slice(1) });
+  if (/^\d+$/.test(port)) return tr("port {n}", { n: panelID + port });
+  if (/^r\d+$/.test(port)) return tr("back of port {n}", { n: panelID + port.slice(1) });
   if (/^p\d+$/.test(port)) return tr("port {n}", { n: port.slice(1) });
   if (/^s\d+$/.test(port)) return `SFP ${port.slice(1)}`;
   return port;
@@ -62,7 +62,7 @@ export function portName(port: string): string {
 export function itemName(it: RackItem | undefined, byId: Map<string, TopoNode>): string {
   if (!it) return "?";
   const n = it.device_id ? byId.get(it.device_id) : undefined;
-  return it.label || n?.name || it.model || presetFor(it.kind, it.preset, it.height).name;
+  return panelName(it, it.label || n?.name || it.model || presetFor(it.kind, it.preset, it.height).name);
 }
 
 const natural = (x: string, y: string) => x.localeCompare(y, undefined, { numeric: true });
@@ -128,7 +128,7 @@ export function buildWires(opts: {
     return it && gearPortText(gearOf(it, it.device_id ? live.get(it.device_id) : undefined, gearLibrary()), e.port);
   };
   // The port's own name, with its faceplate position's ("Port7 (1gb 1)", decision 0083).
-  const name = (e: WireEnd) => `${itemName(items.get(e.item), byId)} ${livePort(e)?.display ?? gearText(e) ?? portName(e.port)}`;
+  const name = (e: WireEnd) => `${itemName(items.get(e.item), byId)} ${livePort(e)?.display ?? gearText(e) ?? portName(e.port, items.get(e.item)?.panel_id)}`;
 
   const out: Wire[] = [];
   const used = new Set<string>();
@@ -981,11 +981,15 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
               {panelItem && (
                 <select value={port} onChange={(e) => setPort(Number(e.target.value))} aria-label={tr("Patch panel port")}>
                   {free.length === 0 && <option value={0}>{tr("No free port")}</option>}
-                  {free.map((n) => (
-                    <option key={n} value={n}>
-                      {behindPort(panelItem, n) ? tr("port {n} (runs to {port})", { n, port: behindPort(panelItem, n) }) : tr("port {n}", { n })}
-                    </option>
-                  ))}
+                  {free.map((n) => {
+                    const number = (panelItem.panel_id ?? "") + n;
+                    const dest = behindPort(panelItem, n);
+                    return (
+                      <option key={n} value={n}>
+                        {dest ? tr("port {n} (runs to {port})", { n: number, port: dest }) : tr("port {n}", { n: number })}
+                      </option>
+                    );
+                  })}
                 </select>
               )}
             </span>
@@ -1297,10 +1301,11 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
                 {itemSelect(h.panel, (id) => setHop(i, { panel: id }), (it) => it.kind === "patch", tr("Patch panel"))}
                 <select value={h.port} onChange={(e) => setHop(i, { port: Number(e.target.value) })} aria-label={tr("Patch panel port")}>
                   {Array.from({ length: portsOf(byItem.get(h.panel)?.it ?? ({ kind: "patch", ports: 24, height: 1 } as RackItem)) }, (_, k) => k + 1).map((n) => {
+                    const number = (byItem.get(h.panel)?.it.panel_id ?? "") + n;
                     const busyHere = taken.has(`${h.panel}:${n}`) || taken.has(`${h.panel}:r${n}`);
                     return (
                       <option key={n} value={n} disabled={busyHere}>
-                        {busyHere ? tr("port {n} — has a cable", { n }) : tr("port {n}", { n })}
+                        {busyHere ? tr("port {n} — has a cable", { n: number }) : tr("port {n}", { n: number })}
                       </option>
                     );
                   })}

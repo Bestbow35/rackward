@@ -2444,6 +2444,15 @@ onto the map:
   It stays on that access point until you change it, and shows no signal, because nothing measures it. If a source
   sees the device on Wi-Fi, the map shows what the source says.
 
+**Patch panels.** In *Racks → Arrange hardware*, click a patch panel and set *Panel ID* to the letters
+on the panel. For two 24-port panels, use A and B to see A1–A24 and B1–B24. New panels start with the
+first available ID in that rack. Clear it to keep plain numbers. Changing an ID leaves the cables in place.
+
+On *Floor plans*, choose *Place… → Wall jack*, give it a name and click its location. For each port,
+choose *Into a rack*, the panel and the back of the port. The plan shows the patch point under the name,
+for example **Rack 01-B7**. Select the jack and follow that link to find the panel, even before you
+connect the front to a switch.
+
 **Your own names.** *Rename* on a device's page or in the map's side panel works for every device, also the
 ones a source found. Rackward shows your name everywhere; the device and its source aren't touched. What refers
 to the old name (a service, an alert rule or an action in `config.yaml`, a log's sender) keeps working, and

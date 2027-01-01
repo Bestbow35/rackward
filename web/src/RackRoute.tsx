@@ -8,6 +8,7 @@ import { farEnd, linkOfRun, type Run, type Stop } from "./rackView";
 export interface RunNames {
   name: (item: number) => string;
   port: (item: number, port: string) => string;
+  panelID: (item: number) => string;
   where: (item: number) => string; // "rack-01 · U9"
   device: (item: number) => string | undefined;
   byId: Map<string, TopoNode>;
@@ -41,8 +42,8 @@ function endName(run: Run, s: Stop, n: RunNames): string {
 /** The run in one line: "sw-01 port 3 → patch-01 port 3 → office wall jack 12". */
 export const runText = (run: Run, n: RunNames) => run.stops.map((s) => endName(run, s, n)).join(" → ");
 
-function through(s: Stop): string {
-  const num = (s.in ?? s.out)!.replace(/^r/, "");
+function through(s: Stop, panelID: string): string {
+  const num = panelID + (s.in ?? s.out)!.replace(/^r/, "");
   if (s.in && s.out) return back(s.in) ? t("in at the back of port {n}, out at the front", { n: num }) : t("in at the front of port {n}, out at the back", { n: num });
   return back(s.in ?? s.out) ? t("back of port {n} · nothing on the other side yet", { n: num }) : t("front of port {n} · nothing on the other side yet", { n: num });
 }
@@ -89,7 +90,7 @@ export function RunCard({ run, names: n, panels, more, note, hint }: {
                 <strong>{out ? out.name : n.name(s.item!)}</strong>
                 <span className="muted">{out ? t("outside the rack") : n.where(s.item!)}</span>
               </span>
-              {(!out || out.port) && <span className="rr-port">{out ? out.port : panels.has(s.item!) ? through(s) : n.port(s.item!, (s.in ?? s.out)!)}</span>}
+              {(!out || out.port) && <span className="rr-port">{out ? out.port : panels.has(s.item!) ? through(s, n.panelID(s.item!)) : n.port(s.item!, (s.in ?? s.out)!)}</span>}
               {leg && (
                 <span className={`rr-leg ${leg.cable ? "" : "found"}`} style={{ ["--cc" as string]: leg.physical }}>
                   {legText(leg)}

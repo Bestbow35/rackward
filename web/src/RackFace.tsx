@@ -48,7 +48,8 @@ const quiet = new Set(["blank", "brush", "dring", "fan", "shelf", "drawer", "pi"
 const DEFAULT_PLUG = "#5d6b80";
 
 /** How wide the mounting ears are drawn, by the width of the face. */
-export const earWidth = (f: Pick<FaceProps, "narrow" | "thumb" | "ears">) => (f.ears === false ? 0 : f.thumb ? 5 : f.narrow ? 8 : 11);
+export const earWidth = (f: Pick<FaceProps, "narrow" | "thumb" | "ears">, panelID?: string) =>
+  f.ears === false ? 0 : f.thumb ? 5 : panelID ? 20 : f.narrow ? 8 : 11;
 
 function range(n: number) {
   return Array.from({ length: Math.max(0, n) }, (_, i) => i);
@@ -233,25 +234,37 @@ function SyntheticPorts({ rj, sfp, ctx, mainW, mainH }: { rj: number; sfp: numbe
   );
 }
 
-/** Keystones with their numbers printed above. */
-function PatchPorts({ n, rows, fiber, rear, ctx, mainW, mainH }: { n: number; rows: number; fiber?: boolean; rear?: boolean; // seen from behind: mirrored, each jack the back of its port
-  ctx: PortCtx; mainW: number; mainH: number }) {
+function PanelBadge({ item }: { item: RackItem }) {
+  return item.kind === "patch" && item.panel_id ? <b className="hw-panel-id">{item.panel_id}</b> : null;
+}
+
+/** Mirror the jacks at the back. Both faces print the same ID, but cables still use "7" and "r7". */
+function PatchPorts({ panelID = "", n, rows, fiber, rear, ctx, mainW, mainH }: {
+  panelID?: string;
+  n: number;
+  rows: number;
+  fiber?: boolean;
+  rear?: boolean;
+  ctx: PortCtx;
+  mainW: number;
+  mainH: number;
+}) {
   const cols = Math.ceil(n / rows);
   const groups = Math.floor((cols - 1) / 6);
-  const numbers = true;
   const { vars, tiny } = sizeVars(mainW, mainH, cols, rows, groups * 4);
   return (
-    <span className={`hw-patch ${fiber ? "fiber" : ""} ${tiny ? "tiny" : ""}`} style={vars}>
+    <span className={`hw-patch ${fiber ? "fiber" : ""} ${tiny ? "tiny" : ""}`} data-id-length={panelID.length || undefined} style={vars}>
       {range(rows).map((r) => (
         <span key={r} className="row">
           {range(cols).map((at) => {
             const c = rear ? cols - 1 - at : at;
             const num = r * cols + c + 1;
             if (num > n) return rear ? <span key={c} className="kp" /> : null;
+            const label = panelID + num;
             return (
               <span key={c} className={`kp ${at > 0 && (rear ? (c + 1) % 6 === 0 : c % 6 === 0) ? "gap" : ""}`}>
-                {numbers && <small>{num}</small>}
-                <Jack ctx={ctx} k={rear ? `r${num}` : String(num)} kind={fiber ? "lc" : "rj45"} title={rear ? tr("Back of port {n}", { n: num }) : tr("Port {n}", { n: num })} keystone />
+                <small>{label}</small>
+                <Jack ctx={ctx} k={rear ? `r${num}` : String(num)} kind={fiber ? "lc" : "rj45"} title={rear ? tr("Back of port {n}", { n: label }) : tr("Port {n}", { n: label })} keystone />
               </span>
             );
           })}
@@ -429,7 +442,7 @@ function Main({ look, item, preset, node, live, on, ups, ctx, narrow, mainW, mai
     case "patch": {
       const n = ports || 24;
       const rows = Math.max(item.height === 1 && n > 24 ? 2 : 1, Math.ceil(n / (narrow ? 12 : 24)));
-      return <PatchPorts n={n} rows={rows} fiber={look.fiber} ctx={ctx} mainW={mainW} mainH={mainH} />;
+      return <PatchPorts panelID={item.panel_id} n={n} rows={rows} fiber={look.fiber} ctx={ctx} mainW={mainW} mainH={mainH} />;
     }
     case "ups":
       return (
@@ -706,6 +719,7 @@ export function BoxFace({ item, preset, node, live, widthPx, heightPx, plugs, se
       </span>
       <span className="box-text">
         <span className="hw-name">
+          <PanelBadge item={item} />
           {node && <Led lamp={lampOf(node, ups)} />}
           <span>{name}</span>
         </span>
@@ -720,7 +734,7 @@ export function RackBack(props: FaceProps) {
   const detail = detailedChassis(props, true) ?? rackDrawing(props, "rear");
   if (detail) return detail;
   const { item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, mgmt, ups } = props;
-  const ear = earWidth({ narrow });
+  const ear = earWidth({ narrow }, item.panel_id);
   const look = preset.look;
   const ctx: PortCtx = { itemId: item.id, plugs, selected, onPort };
   const name = item.label || node?.name || item.model || preset.name;
@@ -730,7 +744,7 @@ export function RackBack(props: FaceProps) {
   const n = item.ports || preset.ports || 24;
   return (
     <span className={`hw back t-${look.t} s-${"style" in look ? look.style : "generic"} h${Math.min(item.height, 4)} ${narrow ? "narrow" : ""}`}>
-      <span className="hw-ear l" style={{ width: ear }} />
+      <span className="hw-ear l" style={{ width: ear }}><PanelBadge item={item} /></span>
       <span className="hw-plate" style={{ flexBasis: `${plate * 100}%` }}>
         <span className="hw-name">
           {node && <Led lamp={lampOf(node, ups)} />}
@@ -740,7 +754,7 @@ export function RackBack(props: FaceProps) {
       </span>
       <span className="hw-main">
         {look.t === "patch" ? (
-          <PatchPorts n={n} rows={Math.max(item.height === 1 && n > 24 ? 2 : 1, Math.ceil(n / (narrow ? 12 : 24)))} fiber={look.fiber} rear ctx={ctx} mainW={Math.max(20, (widthPx - 2 * ear) * (1 - plate) - 10)} mainH={Math.max(8, heightPx - 4)} />
+          <PatchPorts panelID={item.panel_id} n={n} rows={Math.max(item.height === 1 && n > 24 ? 2 : 1, Math.ceil(n / (narrow ? 12 : 24)))} fiber={look.fiber} rear ctx={ctx} mainW={Math.max(20, (widthPx - 2 * ear) * (1 - plate) - 10)} mainH={Math.max(8, heightPx - 4)} />
         ) : isGear(preset) && preset.faces.rear ? (
           <GearFace gear={preset.gear} side={preset.faces.rear} lib={gearLibrary()} parts={preset.parts} live={live} itemId={item.id} plugs={plugs} selected={selected} onPort={onPort} w={Math.max(20, (widthPx - 2 * ear) * (1 - plate) - 10)} h={Math.max(8, heightPx - 4)} />
         ) : (
@@ -774,7 +788,7 @@ export function RackFace(props: FaceProps) {
   const detail = detailedChassis(props, false) ?? rackDrawing(props, "front");
   if (detail) return detail;
   const { item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, thumb, mgmt: mgmtIn, ups, slim, ears } = props;
-  const ear = earWidth({ narrow, thumb, ears });
+  const ear = earWidth({ narrow, thumb, ears }, item.panel_id);
   const look = preset.look;
   const st = node ? statusOf(node) : "";
   const on = st === "up";
@@ -797,10 +811,11 @@ export function RackFace(props: FaceProps) {
   const finish = front ? `f-${front.finish} ${front.light ? "f-light" : "f-dark"} ${front.desk && !narrow && !isServer ? "desk" : ""}` : "";
   return (
     <span className={`hw t-${look.t} s-${style} ${finish} h${Math.min(item.height, 4)} ${narrow ? "narrow" : ""} ${thumb ? "thumb" : ""}`}>
-      {ear > 0 && <span className="hw-ear l" style={{ width: ear }} />}
+      {ear > 0 && <span className="hw-ear l" style={{ width: ear }}>{!thumb && <PanelBadge item={item} />}</span>}
       {showPlate && (
         <span className="hw-plate" style={{ flexBasis: `${plateFrac * 100}%` }}>
           <span className="hw-name">
+            {!ear && <PanelBadge item={item} />}
             {node && <Led lamp={lampOf(node, ups)} />}
             <span>{name}</span>
           </span>

@@ -145,6 +145,7 @@ type RackItem struct {
 	Kind     string `json:"kind"`
 	DeviceID string `json:"device_id,omitempty"`
 	Label    string `json:"label,omitempty"`
+	PanelID  string `json:"panel_id,omitempty"` // printed before each patch panel port number
 	Model    string `json:"model,omitempty"`
 	Preset   string `json:"preset,omitempty"`
 	Ports    int    `json:"ports,omitempty"`
@@ -213,11 +214,11 @@ func (s *Store) Racks(ctx context.Context) ([]Rack, error) {
 		return nil, err
 	}
 	err = s.each(ctx, "rack_item", `SELECT id, rack_id, kind, coalesce(device_id, ''), label, model, preset, ports, position, height,
-		coalesce(shelf_id, 0), slot, side, depth, gear, parts, mount, across, cols, edge, orientation FROM rack_item ORDER BY rack_id, position, shelf_id IS NOT NULL, shelf_id, slot, id`, func(rows *sql.Rows) error {
+		coalesce(shelf_id, 0), slot, side, depth, gear, parts, mount, across, cols, edge, orientation, panel_id FROM rack_item ORDER BY rack_id, position, shelf_id IS NOT NULL, shelf_id, slot, id`, func(rows *sql.Rows) error {
 		var it RackItem
 		var parts string
 		if err := rows.Scan(&it.ID, &it.RackID, &it.Kind, &it.DeviceID, &it.Label, &it.Model, &it.Preset, &it.Ports, &it.Position, &it.Height,
-			&it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Gear, &parts, &it.Mount, &it.Across, &it.Cols, &it.Edge, &it.Orientation); err != nil {
+			&it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Gear, &parts, &it.Mount, &it.Across, &it.Cols, &it.Edge, &it.Orientation, &it.PanelID); err != nil {
 			return err
 		}
 		it.Parts = readParts(parts)
@@ -502,9 +503,13 @@ func settleShelf(ctx context.Context, tx *sql.Tx, shelf, id int64) error {
 	return err
 }
 
-var presetSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+var (
+	presetSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+	panelID    = regexp.MustCompile(`^[A-Za-z]{1,2}$`)
+)
 
 func cleanItem(it *RackItem) error {
+	it.PanelID = strings.TrimSpace(it.PanelID)
 	it.Label = strings.TrimSpace(it.Label)
 	it.Model = strings.TrimSpace(it.Model)
 	switch {
@@ -514,6 +519,10 @@ func cleanItem(it *RackItem) error {
 		return fmt.Errorf("%w: model: at most 120 characters", ErrInvalid)
 	case !slices.Contains(RackItemKinds, it.Kind):
 		return fmt.Errorf("%w: kind must be one of %s", ErrInvalid, strings.Join(RackItemKinds, ", "))
+	case it.PanelID != "" && it.Kind != "patch":
+		return fmt.Errorf("%w: only patch panels can have a panel ID", ErrInvalid)
+	case it.PanelID != "" && !panelID.MatchString(it.PanelID):
+		return fmt.Errorf("%w: panel ID must be one or two letters (A-Z)", ErrInvalid)
 	case it.Preset != "" && !presetSlug.MatchString(it.Preset):
 		return fmt.Errorf("%w: preset: lowercase letters, digits and dashes", ErrInvalid)
 	case it.Ports < 0 || it.Ports > 96:
@@ -535,6 +544,7 @@ func cleanItem(it *RackItem) error {
 	case it.ShelfID < 0 || it.Slot < 0 || it.Slot > MaxOnShelf:
 		return fmt.Errorf("%w: no such place on a shelf", ErrInvalid)
 	}
+	it.PanelID = strings.ToUpper(it.PanelID)
 	it.Side = cmp.Or(it.Side, "front")
 	return cleanGear(it.Gear, it.Parts)
 }
@@ -611,9 +621,9 @@ func (s *Store) AddRackItem(ctx context.Context, it RackItem) (int64, error) {
 		if err := place(ctx, tx, 0, &it); err != nil {
 			return "", "", err
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO rack_item (rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge, orientation)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
-			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge, it.Orientation)
+		res, err := tx.ExecContext(ctx, `INSERT INTO rack_item (rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge, orientation, panel_id)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
+			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge, it.Orientation, it.PanelID)
 		if err != nil {
 			return "", "", fmt.Errorf("store: add rack item: %w", err)
 		}
@@ -660,9 +670,9 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 			return "", "", fmt.Errorf("%w: take what stands on it off first", ErrConflict)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, kind = ?, device_id = ?, label = ?, model = ?, preset = ?,
-			ports = ?, position = ?, height = ?, shelf_id = ?, slot = ?, side = ?, depth = ?, gear = ?, parts = ?, mount = ?, across = ?, cols = ?, edge = ?, orientation = ? WHERE id = ?`,
+			ports = ?, position = ?, height = ?, shelf_id = ?, slot = ?, side = ?, depth = ?, gear = ?, parts = ?, mount = ?, across = ?, cols = ?, edge = ?, orientation = ?, panel_id = ? WHERE id = ?`,
 			it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
-			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge, it.Orientation, id); err != nil {
+			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge, it.Orientation, it.PanelID, id); err != nil {
 			return "", "", err
 		}
 		if err := carryShelf(ctx, tx, id, it); err != nil {

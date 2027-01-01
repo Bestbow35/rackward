@@ -26,3 +26,40 @@ it("keeps every port of a 48-port switch beside the ears, also at one unit in th
   const ptw = Number(/--ptw:(\d+)px/.exec(html)![1]);
   expect(24 * (ptw + 2)).toBeLessThan((486 - 2 * earWidth({ narrow: false })) * 0.75);
 });
+
+const panel = {
+  ...face, heightPx: 44,
+  item: { ...item, kind: "patch", preset: "patch-24", label: "Offices", ports: 24 } satisfies RackItem,
+  preset: presets.find((p) => p.id === "patch-24")!,
+};
+const numbers = Array.from({ length: 24 }, (_, i) => String(i + 1));
+
+it.each(["A", "AA"])("prints panel %s on both faces without renaming or moving its cable targets", (panel_id) => {
+  const props = { ...panel, item: { ...panel.item, panel_id }, plugs: new Map([["7", "cyan"], ["r7", "orange"]]) };
+  const front = renderToStaticMarkup(<RackFace {...props} />);
+  const back = renderToStaticMarkup(<RackBack {...props} />);
+  const labels = (html: string) => [...html.matchAll(/<small>([^<]+)<\/small>/g)].map((m) => m[1]);
+  const keys = (html: string) => [...html.matchAll(/data-pk="1:([^"]+)"/g)].map((m) => m[1]);
+  expect(labels(front)).toEqual(numbers.map((n) => panel_id + n));
+  expect(labels(back)).toEqual(labels(front).reverse());
+  expect(keys(front)).toEqual(numbers);
+  expect(keys(back)).toEqual(numbers.map((n) => "r" + n).reverse());
+  for (const html of [front, back]) {
+    expect(html).toContain(`class="hw-panel-id">${panel_id}</b>`);
+    expect(html).toContain(">Offices</span>");
+  }
+  expect(front).toContain(`title="Port ${panel_id}7"`);
+  expect(back).toContain(`title="Back of port ${panel_id}7"`);
+  expect(front).toContain("--cc:cyan");
+  expect(back).toContain("--cc:orange");
+});
+
+it("keeps a plain panel's original numbers and size when the ID is cleared", () => {
+  const original = renderToStaticMarkup(<RackFace {...panel} />);
+  const draw = (panel_id: string) => renderToStaticMarkup(<RackFace {...panel} item={{ ...panel.item, panel_id }} />);
+  expect(draw("")).toBe(original);
+  expect(original).toContain("<small>24</small>");
+  expect(original).not.toContain("hw-panel-id");
+  const width = (html: string) => /--ptw:\d+px/.exec(html)![0];
+  expect(width(draw("AA"))).toBe(width(original));
+});

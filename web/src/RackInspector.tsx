@@ -7,7 +7,7 @@ import { hypervisorRole } from "./hostRoles";
 import { statusOf } from "./DeviceNodeView";
 import { speedText } from "./cables";
 import { t, tc, tr } from "./i18n";
-import { modelText, onShelf, sideOf, troubleOf, usedUnits } from "./rackView";
+import { modelText, onShelf, panelName, sideOf, troubleOf, usedUnits } from "./rackView";
 import type { Preset } from "./hardware";
 import { isDin, rails, thingsOn } from "./boxView";
 import { Icon } from "./Icons";
@@ -85,7 +85,7 @@ export function RackInspector({ scan, item, rack, node, preset, wires, routeText
   const [all, setAll] = useState(false);
   const edits = useCanEdit();
   const hardware = node?.kind === "server" && (item.model || node.model_name || node.model);
-  const name = item.label || hardware || node?.name || item.model || preset.name;
+  const name = panelName(item, item.label || hardware || node?.name || item.model || preset.name);
   const st = node ? statusOf(node) : undefined;
   const trouble = node ? troubleOf(node, ups) : "";
   const model = modelText(item, preset, node);

@@ -17,6 +17,6 @@ export interface Plan {
   holes: Hole[];
   stale?: boolean; // keep the last socket mapping, hide old traffic and link lights
 }
-export type Designer = (preset: GearPreset, face: FaceName, compact: boolean) => Plan | undefined;
+export type Designer = (preset: GearPreset, face: FaceName, compact: boolean, panelID?: string) => Plan | undefined;
 export const onFace = (p: GearPreset, face: FaceName): Socket[] =>
   p.faces[face]?.lines.flatMap(line => line.flatMap(b => b.ports)) ?? [];

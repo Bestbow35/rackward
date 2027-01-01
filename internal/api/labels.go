@@ -264,11 +264,8 @@ func (s *server) rackLabelCables(ctx context.Context, src *labelSource, ix *inde
 		}
 		shown := port
 		if it.Kind == "patch" {
-			if n, ok := strings.CutPrefix(port, "r"); ok {
-				shown = "back " + n
-			} else {
-				shown = "front " + port
-			}
+			number, side := panelPort(it, port)
+			shown = side + " " + number
 		} else if it.DeviceID != "" {
 			if x := ix.portByLabel(it.DeviceID, port); x != nil {
 				shown = x.Display()

@@ -7687,6 +7687,42 @@ h3 .health-sum {
 }
 
 /* patch panels */
+.hw.t-patch:not(.thumb) .hw-ear {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--hw-ear) 80%, #8b99ad);
+}
+.hw.t-patch:not(.thumb) .hw-ear::before,
+.hw.t-patch:not(.thumb) .hw-ear::after {
+  content: "";
+  position: absolute;
+  top: 15%;
+  transform: translateY(-50%);
+  height: min(5px, 20%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    linear-gradient(#1b2330 0 0) center / 65% 0.7px no-repeat,
+    linear-gradient(#1b2330 0 0) center / 0.7px 65% no-repeat,
+    radial-gradient(#687685 50%, #141a22 54%);
+}
+.hw.t-patch:not(.thumb) .hw-ear::after {
+  top: 85%;
+}
+.hw-panel-id {
+  flex: none;
+  min-width: 14px;
+  padding: 1px;
+  line-height: 1;
+  text-align: center;
+  border-radius: 2px;
+  font-size: 10px;
+  background: #93e9d8;
+  color: #0b262c;
+}
+.hw-ear .hw-panel-id {
+  font-size: 9px;
+}
 .hw-patch {
   display: flex;
   flex-direction: column;
@@ -7715,6 +7751,18 @@ h3 .health-sum {
   font: 700 var(--pnf, 6.5px) / 1 var(--font);
   color: #cfd5dc;
   font-variant-numeric: tabular-nums;
+}
+/* Fit three or four monospace characters without moving the cable anchors. */
+.hw-patch[data-id-length] .kp small {
+  width: var(--ptw);
+  text-align: center;
+  font-family: monospace;
+  font-size: min(var(--pnf), calc(var(--ptw) / 1.9));
+  line-height: var(--pnf);
+  color: #f8fafc;
+}
+.hw-patch[data-id-length="2"] .kp small {
+  font-size: min(var(--pnf), calc(var(--ptw) / 2.45));
 }
 /* A port with its number printed above it (below it on a bottom row). */
 .pn {
@@ -8603,6 +8651,24 @@ label.radio {
 .lib-thumb .hw {
   --pt: 3px;
   --ptw: 3px;
+}
+.rk-panel-id {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.rk-panel-id label {
+  flex: 1 1 145px;
+}
+.rk-panel-id > div {
+  flex: 2 1 220px;
+  display: grid;
+  gap: 4px;
 }
 .item-preview {
   background: var(--rack-frame);
@@ -12375,6 +12441,10 @@ button.ip-edit:hover {
   stroke: var(--panel);
   stroke-width: 0.06;
   pointer-events: none;
+}
+.fl-patch {
+  fill: var(--accent);
+  font-weight: 700;
 }
 .fl-sig {
   text-anchor: middle;

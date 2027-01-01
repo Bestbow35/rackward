@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type TouchEvent } from "react";
 import { api, HttpError, type Asset, type BMC, type CableEnd, type Ports, type PowerMeter, type PowerReport, type Rack, type RackCable, type RackItem, type RackItemInput, type RackItemKind, type RackUndo, type TopoLink, type TopoNode } from "./api";
 import { bmcKind, controllerCandidates, hasMgmtPort } from "./bmc";
-import { placementMessage } from "./RackPlacement";
+import { panelConflict, placementMessage } from "./RackPlacement";
 import { awaitingFace, useRackPorts } from "./rackFaces";
 import { kindLabel, statusOf } from "./DeviceNodeView";
 import { DeviceIcon } from "./DevicePictureView";
@@ -33,7 +33,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { BoxFace, DinFace, RackBack, RackFace, SHELF_PLATE, ShelfThing } from "./RackFace";
 import { RackInspector, RackOverview } from "./RackInspector";
 import {
-  canShelve, canSwap, copyLabel, deviceFrom, findItems, freeStarts, fullDepth, handPort, interfaceAt, isShelf, knownLink, MAX_ON_SHELF, modelText, nudge, onShelf, originOf, placeAt, plugIntoLink, portOn, rackSize, removeItemQuestion, removeRackQuestion,
+  canShelve, canSwap, copyLabel, deviceFrom, findItems, freeStarts, fullDepth, handPort, interfaceAt, isShelf, knownLink, MAX_ON_SHELF, modelText, nextPanelID, nudge, onShelf, originOf, panelName, placeAt, plugIntoLink, portOn, rackSize, removeItemQuestion, removeRackQuestion,
   runOf, sideOf, tintsFor, troubleOf, unitAt, unitPitch, upsByDevice, usedUnits, wiresOf, type Face, type Tint, type Tinting,
 } from "./rackView";
 import { runText, type RunNames } from "./RackRoute";
@@ -455,12 +455,13 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   const portText = (item: number, key: string) => {
     const it = allItems.get(item);
     const lv = it?.device_id ? live.get(it.device_id) : undefined;
-    return lv?.ports.find((p) => p.name === key)?.display || (it && gearPortText(gearOf(it, lv, lib), key)) || portName(key);
+    return lv?.ports.find((p) => p.name === key)?.display || (it && gearPortText(gearOf(it, lv, lib), key)) || portName(key, it?.panel_id);
   };
   /** Names for a cable's run, step by step. */
   const runNames: RunNames = {
     name: (item) => itemName(allItems.get(item), byId),
     port: portText,
+    panelID: (item) => allItems.get(item)?.panel_id ?? "",
     where: (item) => {
       const it = allItems.get(item);
       const rack = racks?.find((r) => r.id === it?.rack_id);
@@ -602,8 +603,8 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     if (it.device_id && pr.look.t !== "switch" && pr.look.t !== "patch") out.push({ name: "nic", label: tr("Network port (which one isn't known)") });
     if (pr.look.t === "patch") {
       const n = it.ports || pr.ports || 24;
-      for (let i = 1; i <= n; i++) out.push({ name: String(i), label: tr("Front {n}", { n: i }) });
-      for (let i = 1; i <= n; i++) out.push({ name: `r${i}`, label: tr("Back of {n}", { n: i }) });
+      for (let i = 1; i <= n; i++) out.push({ name: String(i), label: tr("Front {n}", { n: (it.panel_id ?? "") + i }) });
+      for (let i = 1; i <= n; i++) out.push({ name: `r${i}`, label: tr("Back of {n}", { n: (it.panel_id ?? "") + i }) });
     }
     const phys = (lv?.ports ?? []).filter((x) => x.physical);
     for (const x of phys)
@@ -747,6 +748,11 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
   };
   /** The height of something taken off a shelf: its look's, else 1U. */
   const offShelf = (it: RackItem) => presetById.get(it.preset ?? "")?.height ?? 1;
+  // Dropping from the library and duplicating both bypass the item form.
+  const mountNew = (it: RackItemInput) => {
+    const rack = racks?.find((r) => r.id === it.rack_id);
+    return api.mount(it.kind === "patch" && rack ? { ...it, panel_id: nextPanelID(rack.items) } : it);
+  };
   const drop = (d: Drag, t: Aim, r: Rack) => {
     if (!t.ok) return;
     const where = `${r.name}, ${spot(r, t.position, t.height, t)}`;
@@ -763,7 +769,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
       if (d.item.rack_id === r.id && (d.item.shelf_id ?? 0) === (at.shelf_id ?? 0) && (t.shelf ? d.item.slot === t.slot : d.item.position === t.position && (d.item.across ?? "") === (t.across ?? ""))) return;
       const { id, ...rest } = at as RackItem;
       void act(() => api.editItem(id, rest), t.shelf ? tr("Put on {name}.", { name }) : tr("Moved to {place}.", { place: name }));
-    } else void act(() => api.mount(at), t.shelf ? tr("Put on {name}.", { name }) : tr("Mounted in {place}.", { place: name }));
+    } else void act(() => mountNew(at), t.shelf ? tr("Put on {name}.", { name }) : tr("Mounted in {place}.", { place: name }));
   };
   const show = (t: Aim | null) =>
     setHover((h) => (h && t && h.rack === t.rack && h.position === t.position && h.ok === t.ok && h.height === t.height && h.shelf?.id === t.shelf?.id && h.slot === t.slot && h.swap?.id === t.swap?.id && h.across === t.across ? h : t));
@@ -812,12 +818,14 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
     const node = it.device_id ? byId.get(it.device_id) : undefined;
     // Only a model somebody typed or the device reports is stored: a drawing's name is in this user's language.
     const reported = node?.model_name || node?.model || "";
-    const copy = { ...rest, preset: it.preset || (it.shelf_id && !reported ? "" : lookFor(it, node).id), model: it.model || reported, label: copyLabel(it.label || node?.name || "", new Set([...allItems.values()].map((x) => itemName(x, byId)))) };
-    if (it.shelf_id) return void act(() => api.mount({ ...copy, slot: (it.slot ?? 0) + 1 }), isDin(racks?.find((r) => r.id === it.rack_id) ?? {}) ? tr("Duplicated on the same rail.") : tr("Duplicated on the same shelf."));
+    // A catalogue model already carries its gear ID. Its synthetic "gear:…" key isn't a preset.
+    const preset = it.preset || (it.gear || (it.shelf_id && !reported) ? "" : lookFor(it, node).id);
+    const copy = { ...rest, preset, model: it.model || reported, label: copyLabel(it.label || node?.name || "", new Set([...allItems.values()].map((x) => itemName(x, byId)))) };
+    if (it.shelf_id) return void act(() => mountNew({ ...copy, slot: (it.slot ?? 0) + 1 }), isDin(racks?.find((r) => r.id === it.rack_id) ?? {}) ? tr("Duplicated on the same rail.") : tr("Duplicated on the same shelf."));
     const boxed = boxes.has(it.rack_id); // holes and U differ: a copy stays in its own kind
     for (const r of (racks ?? []).filter((x) => isBox(x) === boxed && !isDin(x)).sort((a, b) => Number(b.id === it.rack_id) - Number(a.id === it.rack_id))) {
       const at = freeStarts(r, it).sort((a, b) => Math.abs(a - it.position) - Math.abs(b - it.position))[0];
-      if (at) return void act(() => api.mount({ ...copy, rack_id: r.id, position: at }), tr("Duplicated in {place}.", { place: `${r.name}, ${spot(r, at, it.height, it)}` }));
+      if (at) return void act(() => mountNew({ ...copy, rack_id: r.id, position: at }), tr("Duplicated in {place}.", { place: `${r.name}, ${spot(r, at, it.height, it)}` }));
     }
     setErr(boxed ? tr("No media box has {n} holes free for a copy of {name}.", { n: it.height, name: itemName(it, byId) }) : tr("No rack has {n}U free for a copy of {name}.", { n: it.height, name: itemName(it, byId) }));
   };
@@ -1698,7 +1706,7 @@ function RackView({ r, byId, live, waiting, ups, mmOf, dinOf, compact, plugs, lo
     const node = it.device_id ? byId.get(it.device_id) : undefined;
     const st = node ? statusOf(node) : "";
     const trouble = node && troubleOf(node, ups.get(node.id));
-    const name = it.label || node?.name || modelText(it, lookOf(it));
+    const name = panelName(it, it.label || node?.name || modelText(it, lookOf(it)));
     const tint = tints?.get(it.id);
     return (
       <div
@@ -2059,6 +2067,8 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
   const [picking, setPicking] = useState(false);
   const { lib } = useGear();
   const [label, setLabel] = useState(i.label ?? "");
+  // An empty string is intentional. Only a new panel follows the destination rack's suggestion.
+  const [panelChoice, setPanelChoice] = useState(draft.id ? i.panel_id ?? "" : undefined);
   const [model, setModel] = useState(i.model ?? "");
   const [ports, setPorts] = useState(i.ports ?? 0);
   const [height, setHeight] = useState(i.height ?? 1);
@@ -2173,9 +2183,12 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
     }
   };
 
+  const panelID = kind === "patch" ? panelChoice ?? nextPanelID(rack.items) : "";
+  const panelError = !/^[A-Z]{0,2}$/.test(panelID) ? tr("Use one or two letters (A–Z) or leave the panel ID blank.")
+    : panelID && rack.items.some((it) => it.id !== draft.id && it.panel_id === panelID) ? panelConflict(panelID) : "";
   const placed = !!shelf || (!!position && starts.includes(position));
   const input: RackItemInput = {
-    rack_id: rackId, kind, preset, device_id: deviceId || undefined, label: label.trim(), model: model.trim(), ports, height, depth, gear: gearId || undefined, parts: gearId ? parts : undefined,
+    rack_id: rackId, kind, panel_id: panelID || undefined, preset, device_id: deviceId || undefined, label: label.trim(), model: model.trim(), ports, height, depth, gear: gearId || undefined, parts: gearId ? parts : undefined,
     ...(shelf ? { position: shelf.position, shelf_id: shelf.id, slot: shelf.id === i.shelf_id ? i.slot : onShelf(rack, shelf.id).length } : { position, side: mountSide }),
     orientation: shelf && !boxed && !din ? orientation || undefined : undefined,
     mount: shelf ? "" : upright, across: shelf ? "" : side, cols: boxed && !shelf ? cols || colsFor(mm, upright, kind) : 0, edge: boxed && !shelf && (edge === "" || edgesFor(upright).includes(edge)) ? edge : "",
@@ -2189,7 +2202,7 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
       await onStore(v.input, v.ctl !== was ? v.ctl : undefined, was || undefined);
       ctlNow.current = v.ctl;
     },
-    { delay: 800, enabled: !!draft.id, valid: () => placed && !full },
+    { delay: 800, enabled: !!draft.id, valid: () => placed && !full && !panelError },
   );
   const close = () => {
     if (draft.id) void saver.flush();
@@ -2197,6 +2210,7 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (panelError) return;
     if (draft.id) {
       await saver.flush();
       if (saver.state !== "error") onClose();
@@ -2217,7 +2231,7 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
   const onRackShelf = shelf && !boxed && !din;
   const caseHeight = input.orientation && mm ? (orientation === "vertical" ? Math.max(mm[0], mm[2]) : Math.min(mm[0], mm[2])) : undefined;
   const previewH = Math.min(onRackShelf ? shelf.height : height, 6) * unitPitch(rack.width, previewW, compact) - (onRackShelf ? 7 : 2);
-  const preview: RackItem = { id: draft.id ?? 0, rack_id: rackId, kind, preset, device_id: deviceId || undefined, label, model, ports, position: 1, height: onRackShelf ? shelf.height : height, shelf_id: shelf?.id, orientation: input.orientation, mount: upright, across: side, cols: input.cols, edge: input.edge };
+  const preview: RackItem = { id: draft.id ?? 0, panel_id: panelError ? undefined : input.panel_id, rack_id: rackId, kind, preset, device_id: deviceId || undefined, label, model, ports, position: 1, height: onRackShelf ? shelf.height : height, shelf_id: shelf?.id, orientation: input.orientation, mount: upright, across: side, cols: input.cols, edge: input.edge };
   const drawn = boxDraw(preview, mm);
   const clip = dinDraw([onRail({ ...preview, gear: gearId || undefined, parts }, mm, live.get(deviceId))], 1000)[0]!;
   const tall = Math.min(height, 20) * HOLE_PX - 2;
@@ -2260,6 +2274,23 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
         </div>
         )}
         <div className="form-grid">
+          {kind === "patch" && (
+            <div className="wide rk-panel-id">
+              <label>
+                <span>{tr("Panel ID")} <span className="muted">{tr("(optional)")}</span></span>
+                <input value={panelID} autoCapitalize="characters" spellCheck={false} aria-describedby="panel-id-help"
+                  aria-invalid={!!panelError} onChange={(e) => setPanelChoice(e.target.value.trim().replace(/[a-z]/g, (c) => c.toUpperCase()))} />
+              </label>
+              <div id="panel-id-help">
+                {panelError ? <span className="bad small" role="alert">{panelError}</span> : (
+                  <>
+                    <strong>{panelID}1 – {panelID}{ports || p.ports || 24}</strong>
+                    <span className="muted small">{tr("Use one or two letters from the panel, or leave this blank for numbers only.")}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
           <div className="wide gear-model">
             {exact ? (
               <p>
@@ -2572,10 +2603,10 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
           {draft.id ? (
             <>
               <SaveStatus state={saver.state} error={placementMessage(saver.error)} />
-              <button type="button" onClick={() => void saver.flush().then(() => onDuplicate({ ...input, id: draft.id! }))} title={tr("Another one like it, not linked to a device")}>
+              <button type="button" disabled={!!panelError} onClick={() => void saver.flush().then(() => onDuplicate({ ...input, id: draft.id! }))} title={tr("Another one like it, not linked to a device")}>
                 {tr("Duplicate")}
               </button>
-              <button type="submit" className="primary">
+              <button type="submit" className="primary" disabled={!!panelError}>
                 {tc("button", "Done")}
               </button>
             </>
@@ -2584,7 +2615,7 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
               <button type="button" onClick={onClose}>
                 {tr("Cancel")}
               </button>
-              <button type="submit" className="primary" disabled={busy || !placed || !!full}>
+              <button type="submit" className="primary" disabled={busy || !placed || !!full || !!panelError}>
                 {busy ? tr("Saving…") : tr("Mount")}
               </button>
             </>

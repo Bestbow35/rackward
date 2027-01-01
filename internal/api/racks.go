@@ -69,6 +69,7 @@ type rackItemBody struct {
 	Kind     string `json:"kind"`
 	DeviceID string `json:"device_id"`
 	Label    string `json:"label"`
+	PanelID  string `json:"panel_id"`
 	Model    string `json:"model"`
 	Preset   string `json:"preset"`
 	Ports    int    `json:"ports"`
@@ -90,7 +91,7 @@ type rackItemBody struct {
 }
 
 func (b rackItemBody) item() store.RackItem {
-	return store.RackItem{RackID: b.RackID, Kind: b.Kind, DeviceID: b.DeviceID, Label: b.Label, Model: b.Model,
+	return store.RackItem{RackID: b.RackID, Kind: b.Kind, DeviceID: b.DeviceID, Label: b.Label, PanelID: b.PanelID, Model: b.Model,
 		Preset: b.Preset, Ports: b.Ports, Position: b.Position, Height: b.Height,
 		ShelfID: b.ShelfID, Slot: b.Slot, Side: b.Side, Depth: b.Depth, Orientation: b.Orientation,
 		Mount: b.Mount, Across: b.Across, Cols: b.Cols, Edge: b.Edge, Gear: b.Gear, Parts: b.Parts}
@@ -197,7 +198,7 @@ func (s *server) deleteRack(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// POST /api/rack-items {rack_id, kind, device_id?, label, model, preset, ports, position, height}
+// POST /api/rack-items {rack_id, kind, device_id?, label, panel_id?, model, preset, ports, position, height}
 func (s *server) addRackItem(w http.ResponseWriter, r *http.Request) {
 	rd, ok := s.racks(w)
 	if !ok {

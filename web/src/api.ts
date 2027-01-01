@@ -503,6 +503,7 @@ export interface RackItem {
   id: number;
   rack_id: number;
   kind: RackItemKind; // the hardware type
+  panel_id?: string; // optional patch panel ID, e.g. A for ports A1, A2, …
   device_id?: string; // linked inventory device: live status and ports
   label?: string;
   model?: string;

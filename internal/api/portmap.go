@@ -96,6 +96,24 @@ func (b *pmBuild) linkSide(e model.Endpoint) pmSide {
 	return s
 }
 
+// panelPort names a socket on labels and in the port map. Only the printed
+// number carries the panel ID. Cables and passThrough still use "7" and "r7".
+func panelPort(it store.RackItem, key string) (number, side string) {
+	if n, ok := strings.CutPrefix(key, "r"); ok {
+		return it.PanelID + n, "back"
+	}
+	return it.PanelID + key, "front"
+}
+
+// A linked device keeps its own socket names unless its panel has a printed ID.
+func (b *pmBuild) portName(it store.RackItem, key string) string {
+	if it.Kind == "patch" && (it.PanelID != "" || b.ix.devices[it.DeviceID] == nil) {
+		number, side := panelPort(it, key)
+		return number + " " + side
+	}
+	return cmp.Or(b.socket(it, key), key)
+}
+
 // itemSide is one end of a cable drawn in a rack.
 func (b *pmBuild) itemSide(id int64, port string) pmSide {
 	it := b.items[id]
@@ -106,21 +124,13 @@ func (b *pmBuild) itemSide(id int64, port string) pmSide {
 			if x := b.ix.portByLabel(d.ID, port); x != nil {
 				s.key.port, s.end.Port = x.Name, x.Display()
 			} else {
-				s.end.Port = cmp.Or(b.socket(it, port), port)
+				s.end.Port = b.portName(it, port)
 			}
 			return s
 		}
 	}
-	shown := cmp.Or(b.socket(it, port), port)
-	if it.Kind == "patch" {
-		if n, ok := strings.CutPrefix(port, "r"); ok {
-			shown = n + " back"
-		} else {
-			shown = port + " front"
-		}
-	}
 	return pmSide{key: pmKey{item: id, port: port}, kind: it.Kind,
-		end: portmap.End{Device: cmp.Or(it.Label, it.Model, it.Kind), Port: shown, Where: b.racks[id]}}
+		end: portmap.End{Device: cmp.Or(it.Label, it.Model, it.Kind), Port: b.portName(it, port), Where: b.racks[id]}}
 }
 
 func sameEnds(c *pmCable, x, y pmKey) bool {
@@ -289,7 +299,8 @@ func (b *pmBuild) number() {
 		} else if n, err := strconv.Atoi(strings.TrimPrefix(s.key.port, "r")); err == nil {
 			idx = n
 		}
-		return strings.ToLower(s.end.Device), idx, s.end.Port
+		// Editing a panel ID must not renumber the cable references.
+		return strings.ToLower(s.end.Device), idx, strings.TrimPrefix(s.end.Port, b.items[s.key.item].PanelID)
 	}
 	compare := func(x, y pmSide) int {
 		xd, xi, xp := order(x)
@@ -542,7 +553,7 @@ func (s *server) buildPortMap(ctx context.Context, only string) (*portmap.Map, e
 			p := portmap.Port{Name: k.port}
 			for _, it := range b.items {
 				if it.DeviceID == d.ID {
-					p.Name = cmp.Or(b.socket(it, k.port), k.port)
+					p.Name = b.portName(it, k.port)
 				}
 			}
 			p.Cables, p.Connected = b.plugs(k)

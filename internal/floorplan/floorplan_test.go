@@ -107,6 +107,25 @@ func TestTraces(t *testing.T) {
 	}
 }
 
+func TestPanelIDInTraces(t *testing.T) {
+	in := lab()
+	in.Racks[0].Items[0].PanelID = "A"
+	in.Racks[0].Items[1].PanelID = "B"
+	traces := Traces(in)
+	tr := traces[0]
+	if tr.End == nil || tr.End.Iface != "ge-0/0/7" || len(tr.Hops) != 7 {
+		t.Fatalf("run through two panels: %+v", tr)
+	}
+	for i, want := range map[int]string{2: "pp-a (R1, U5) port A1 (front)", 4: "pp-b (R1, U4) port B1 (front)"} {
+		if h := tr.Hops[i]; h.Port != "1" || h.Text != want {
+			t.Errorf("hop %d = %+v, want %q at key 1", i, h, want)
+		}
+	}
+	if got := traces[1].Problem; got != "nothing is plugged into pp-a's front port A2" {
+		t.Errorf("loose end: %q", got)
+	}
+}
+
 func TestTraceLoop(t *testing.T) {
 	in := lab()
 	// pp-a front 1 ↔ pp-a back 1 is the run itself; make front 1 go to back 4 and front 4 back to back 1.

@@ -8,6 +8,7 @@ import { t, tc, tn } from "./i18n";
 import { rich } from "./rich";
 import { kindLabel } from "./DeviceNodeView";
 import { kindNames } from "./hardware";
+import { panelName } from "./rackView";
 import { qualityText } from "./wifi";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -65,7 +66,7 @@ function errText(x: unknown, fallback: string): string {
 
 /** What a rack item is called: its device, label or model. */
 function rackItemName(it: RackItem, devs: Map<string, DeviceDTO>): string {
-  return (it.device_id && devs.get(it.device_id)?.name) || it.label || it.model || kindNames[it.kind] || it.kind;
+  return panelName(it, (it.device_id && devs.get(it.device_id)?.name) || it.label || it.model || kindNames[it.kind] || it.kind);
 }
 
 /** The ports a jack can be wired to on a rack item ("r7" is a patch panel's back). */
@@ -74,8 +75,8 @@ function rackPorts(it: RackItem | undefined, live?: Ports): { key: string; text:
   if (it.kind === "patch") {
     const n = it.ports || 24;
     const out: { key: string; text: string }[] = [];
-    for (let i = 1; i <= n; i++) out.push({ key: `r${i}`, text: t("back {n}", { n: i }) });
-    for (let i = 1; i <= n; i++) out.push({ key: `${i}`, text: t("front {n}", { n: i }) });
+    for (let i = 1; i <= n; i++) out.push({ key: `r${i}`, text: t("back {n}", { n: (it.panel_id ?? "") + i }) });
+    for (let i = 1; i <= n; i++) out.push({ key: `${i}`, text: t("front {n}", { n: (it.panel_id ?? "") + i }) });
     return out;
   }
   const exact = gearOf(it, live, gearLibrary());
@@ -84,6 +85,18 @@ function rackPorts(it: RackItem | undefined, live?: Ports): { key: string; text:
   const out = [];
   for (let i = 1; i <= (it.ports || 0); i++) out.push({ key: `p${i}`, text: t("port {n}", { n: i }) });
   return out;
+}
+
+/** The in-wall end, even if there is no patch cord yet. Never infer a panel from a switch port. */
+export function jackPatch(jp: JackPort, racks: Map<number, Rack>, items: Map<number, RackItem>): string {
+  const panel = items.get(jp.rack_item ?? 0);
+  const number = /^r?([1-9]\d*)$/.exec(jp.rack_port ?? "")?.[1];
+  if (panel?.kind !== "patch" || !number || (panel.ports && Number(number) > panel.ports)) return "";
+  const rack = racks.get(panel.rack_id);
+  if (!rack) return "";
+  // A bare number would be ambiguous on two unmarked panels in the same rack.
+  if (!panel.panel_id && rack.items.some((i) => i.id !== panel.id && i.kind === "patch" && !i.panel_id)) return "";
+  return `${rack.name}-${panel.panel_id ?? ""}${number}`;
 }
 
 function itemTitle(it: FloorItem, devs: Map<string, DeviceDTO>, racks: Map<number, Rack>, rackItems: Map<number, RackItem>): string {
@@ -709,6 +722,11 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
                 const d = it.device_id ? devs.get(it.device_id) : undefined;
                 const down = d ? d.status !== "up" : ap ? !ap.up : false;
                 const s = 0.32 * Math.min(1.8, sizeU);
+                const name = itemTitle(it, devs, rackMap, rackItems);
+                const patch = (it.jack_ports ?? []).flatMap((jp) => {
+                  const ref = jackPatch(jp, rackMap, rackItems);
+                  return ref && ref !== name ? [(it.ports ?? 1) > 1 ? `${jp.port} · ${ref}` : ref] : [];
+                });
                 return (
                   <g
                     key={it.id}
@@ -718,6 +736,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
                     onPointerDown={(e) => startDrag(e, it)}
                     onClick={(e) => mode === "select" && (e.stopPropagation(), setSel({ t: "item", id: it.id }))}
                   >
+                    {patch.length > 0 && <title>{[name, ...patch].join("\n")}</title>}
                     {it.kind === "jack" ? (
                       <rect x={-s * 0.8} y={-s * 0.8} width={s * 1.6} height={s * 1.6} rx={s * 0.2} className="fl-mark" />
                     ) : it.kind === "rack" || it.kind === "panel" ? (
@@ -729,7 +748,12 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
                       {it.kind === "jack" ? String(it.ports ?? 1) : (glyph[kind] ?? "●")}
                     </text>
                     <text y={s * 2.3} fontSize={s * 0.85} className="fl-label">
-                      {itemTitle(it, devs, rackMap, rackItems)}
+                      {name}
+                      {patch.slice(0, 2).map((ref, i) => (
+                        <tspan key={ref} x={0} dy="1.25em" className="fl-patch">
+                          {ref}{i === 1 && patch.length > 2 ? ` +${patch.length - 2}` : ""}
+                        </tspan>
+                      ))}
                     </text>
                     {sig && (
                       <text y={-s * 1.4} fontSize={s * 0.8} className={`fl-sig l${levelOf(sig.signal_dbm, rep.levels)}`}>
@@ -779,6 +803,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
               devs={devs}
               racks={racks}
               rackItems={rackItems}
+              rackMap={rackMap}
               traces={traces}
               ap={apItems.get(selItem.id)}
               reload={reload}
@@ -1170,7 +1195,7 @@ function PlacePanel({
                   return (
                     <li key={`p${i.id}`}>
                       <button className={placing?.rack_item_id === i.id ? "sel" : ""} onClick={() => onPick(it)}>
-                        {i.label || i.model || t("Patch panel")} <span className="muted small">{t("in {rack} (if it's somewhere else)", { rack: r.name })}</span>
+                        {panelName(i, i.label || i.model || t("Patch panel"))} <span className="muted small">{t("in {rack} (if it's somewhere else)", { rack: r.name })}</span>
                       </button>
                     </li>
                   );
@@ -1212,6 +1237,7 @@ interface ItemPanelProps {
   devs: Map<string, DeviceDTO>;
   racks: Rack[];
   rackItems: Map<number, RackItem>;
+  rackMap: Map<number, Rack>;
   traces: Map<string, Trace>;
   ap?: APCoverage;
   reload: () => void;
@@ -1222,7 +1248,7 @@ function ItemPanel(p: ItemPanelProps) {
   const { item, devs } = p;
   const edits = useCanEdit();
   const d = item.device_id ? devs.get(item.device_id) : undefined;
-  const title = itemTitle(item, devs, new Map(p.racks.map((r) => [r.id, r])), p.rackItems);
+  const title = itemTitle(item, devs, p.rackMap, p.rackItems);
   return (
     <div className="fl-panel">
       <h3>
@@ -1314,6 +1340,7 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
   const [editing, setEditing] = useState(!jp.cable_id && !jp.device_id);
   const [to, setTo] = useState<"rack" | "device">(jp.device_id ? "device" : "rack");
   const [rackItem, setRackItem] = useState<number>(jp.rack_item ?? 0);
+  const patch = jackPatch(jp, p.rackMap, rackItems);
   const [rackPort, setRackPort] = useState(jp.rack_port ?? "");
   const [dev, setDev] = useState(jp.device_id ?? "");
   const [iface, setIface] = useState(jp.iface ?? "");
@@ -1332,7 +1359,7 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
   }, [liveDev]);
   const { lib } = useGear();
   const it = to === "rack" ? rackItems.get(rackItem) : undefined;
-  const exact = !!it && it.kind !== "patch" && !!gearOf(it, live, lib); // its ports are picked by name, never typed
+  const exact = !!it && (it.kind === "patch" ? !!it.panel_id : !!gearOf(it, live, lib)); // its ports are picked by name, never typed
   const options = to === "rack" ? rackPorts(rackItems.get(rackItem), live) : (live?.ports ?? []).filter((x) => x.physical).map((x) => ({ key: x.name, text: x.label ? `${x.name} (${x.label})` : x.name }));
   // Where a cable goes is saved when the form is left (a click elsewhere, Done, another item), not while a port
   // name is half typed (decision 0075).
@@ -1367,6 +1394,7 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
       <h4>
         {item.ports && item.ports > 1 ? t("Port {n}", { n: jp.port }) : t("Cable")}
         {jp.label && <span className="muted small"> · {jp.label}</span>}
+        {patch && <> · <a href={href({ page: "racks", item: jp.rack_item })}>{patch}</a></>}
       </h4>
       {trace && <TraceView trace={trace} />}
       {!edits ? null : !editing ? (
@@ -1421,7 +1449,7 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
                 </label>
               )}
               {racks.length > 0 && rackItems.get(rackItem)?.kind === "patch" && (
-                <p className="muted small">{t("An in-wall run usually ends on the panel's back (r1, r2…). Its front is cabled to the switch on the Racks page.")}</p>
+                <p className="muted small">{it?.panel_id ? t("Choose a port on the back of the panel. Connect its front to the switch on the Racks page.") : t("An in-wall run usually ends on the panel's back (r1, r2…). Its front is cabled to the switch on the Racks page.")}</p>
               )}
             </>
           ) : (
@@ -1483,7 +1511,7 @@ const panelSide = (side: string) => side === "front" ? tc("patch panel", "front"
 function traceProblem(text: string): string {
   const unlinked = /^(.+) isn't linked to a device, so its port's state isn't known$/.exec(text);
   if (unlinked) return t("{item} isn't linked to a device, so its port's state isn't known", { item: unlinked[1]! });
-  const loose = /^nothing is plugged into (.+)'s (front|back) port (\d+)$/.exec(text);
+  const loose = /^nothing is plugged into (.+)'s (front|back) port ([A-Z]{0,2}\d+)$/.exec(text);
   if (loose) return t("nothing is plugged into {item}'s {side} port {port}", { item: loose[1]!, side: panelSide(loose[2]!), port: loose[3]! });
   const exit = /^the cable leaves the rack again \((.+)\)$/.exec(text);
   return exit ? t("the cable leaves the rack again ({exit})", { exit: exit[1]! }) : (traceProblems.get(text) ?? text);
@@ -1493,7 +1521,7 @@ function hopText(h: Trace["hops"][number], trace: Trace): string {
   if (h.kind === "jack" && h.text === `Wall jack ${trace.jack} (${trace.floor})`) return t("Wall jack {jack} ({floor})", { jack: trace.jack, floor: trace.floor });
   if (h.kind === "run" && h.text === "In-wall cable") return t("In-wall cable");
   if (h.kind === "panel") {
-    const m = /^(.+) port (\d+) \((front|back)\)$/.exec(h.text);
+    const m = /^(.+) port ([A-Z]{0,2}\d+) \((front|back)\)$/.exec(h.text);
     if (m) return t("{panel} port {port} ({side})", { panel: m[1]!, port: m[2]!, side: panelSide(m[3]!) });
   }
   if (h.kind === "cord") {
@@ -1519,7 +1547,7 @@ export function TraceView({ trace }: { trace: Trace }) {
             {h.kind === "port" && h.device_id ? (
               <a href={href({ page: "device", id: h.device_id, port: h.iface || undefined })}>{hopText(h, trace)}</a>
             ) : h.kind === "panel" || (h.kind === "port" && h.rack_id) ? (
-              <a href={href({ page: "racks", rack: h.rack_id })}>{hopText(h, trace)}</a>
+              <a href={href(h.kind === "panel" && h.item_id ? { page: "racks", item: h.item_id } : { page: "racks", rack: h.rack_id })}>{hopText(h, trace)}</a>
             ) : (
               hopText(h, trace)
             )}
