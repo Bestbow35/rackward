@@ -60,7 +60,11 @@ func parseBonds(snap *collector.Snapshot, raw collector.Raw) int {
 	members := 0
 	for _, b := range *bonds {
 		parent, ok := ports[b.Name]
-		if !ok || parent < 0 || !isBond(b.Name) || b.Type != "bond" || count[b.Name] != 1 || snap.Interfaces[parent].Kind != model.IfBond {
+		if !ok || parent < 0 || count[b.Name] != 1 || snap.Interfaces[parent].Kind != model.IfBond {
+			continue
+		}
+		native := b.Type == "bond" && isBond(b.Name)
+		if !native && !isOVSBond(b.Name, b.Type) {
 			continue
 		}
 		b.apply(&snap.Interfaces[parent])

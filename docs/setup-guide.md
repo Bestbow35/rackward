@@ -1694,6 +1694,7 @@ on the NAS. A switch or controller still has to report where it sees the device.
 
 If you grouped LAN ports in DSM, open the NAS's device page and look under **Cabling per NIC**.
 When DSM reports the members, each port shows its group, for example **eth0 (LAN 1) ∈ bond0**.
+With Open vSwitch the group may appear as **ovs_bond0**.
 The switch end can stay blank even when both ports are up. The bond list alone gives no cable mapping.
 
 If the cable ends at a separate client and DSM cannot identify the card, open the NAS's device page and
