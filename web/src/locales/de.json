@@ -1036,8 +1036,6 @@
   "Not a controller": "Kein Controller",
   "Not a switch (e.g. a device with two MACs): don't suggest this port again": "Kein Switch (z. B. ein Gerät mit zwei MACs): diesen Port nicht mehr vorschlagen",
   "Not an address Rackward can open.": "Diese Adresse kann Rackward nicht öffnen.",
-  "Not in a rack": "In keinem Rack",
-  "Not in a rack — mount it": "In keinem Rack – jetzt einbauen",
   "Not in the list?": "Nicht in der Liste?",
   "Not in {zone}": "Nicht in {zone}",
   "Not known": "Nicht bekannt",
