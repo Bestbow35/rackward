@@ -1071,6 +1071,10 @@ button.side-pin:hover:not(:disabled) {
   color: var(--line-strong);
   margin-bottom: 8px;
 }
+.empty button .icon {
+  color: inherit;
+  margin-bottom: 0;
+}
 .empty h3 {
   color: var(--ink);
   margin: 4px 0 6px;
@@ -8216,9 +8220,11 @@ button.room-gear {
   align-items: center;
   gap: 4px;
 }
-.room-card h3 {
+.room-card header h3 {
   flex: 1;
   margin: 0;
+  font-size: 15px;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .room-card h4 {
@@ -8354,8 +8360,10 @@ button.room-gear {
   .rk-layout.has-sel .rk-side {
     display: contents; /* so the details can stick to the bottom of the whole page */
   }
-  .rk-layout.has-sel .rooms {
-    margin-top: 14px;
+  .rk-layout.has-sel .rk-side > .rk-insp.sel {
+    position: sticky;
+    max-height: 50vh;
+    overflow-y: auto;
   }
   .rk-insp.sel {
     top: auto;

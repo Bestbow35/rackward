@@ -50,6 +50,8 @@ describe("modelText", () => {
     expect(modelText({ ports: 48, height: 1 }, sw)).toBe("Switch, 48 ports");
     expect(modelText({ height: 2 }, { ...sw, name: "Shelf, 1U" })).toBe("Shelf, 2U");
     expect(modelText({ height: 6, cols: 3 }, { ...sw, name: "Shelf, 1U" })).toBe("Shelf"); // six holes aren't six units
+    expect(modelText({ height: 1, room_id: 2, preset: "sw" }, { ...sw, name: "Small server, 1U" })).toBe("Small server"); // nothing has units in a room
+    expect(modelText({ height: 1, room_id: 2, kind: "other" }, { ...sw, name: "Other device, 1U" })).toBe("Other");
     expect(modelText({ height: 6, shelf_id: 9, preset: "sw" }, { ...sw, name: "Small server, 1U" })).toBe("Small server, 1U"); // the shelf's height
   });
 });

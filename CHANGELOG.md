@@ -6,6 +6,12 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Rooms, for what isn't in a rack.** Add the living room or the terrace next to your racks, and put the TV, a speaker or the switch on the desk in it, linked to a device or not.
+  End a cable at a room or at something in it, and the room shows how each thing is wired, all the way back to the rack. A rack or media box can stand in a room too. Works without any rack.
+  (Contributed by dvanvolk.)
+
 ## v1.39.0 — 2027-01-01
 
 - **Gear stays in the rack when its device leaves the inventory,** whether you removed the device or its source no longer lists it. It keeps its place, name and model, the cables on it,

@@ -1994,8 +1994,6 @@
   "Also those you plug in later. Only clients with a cable straight to a switch, and a zone you choose for a device always wins.": "Y compris ceux que vous brancherez plus tard. Uniquement les clients reliés directement à un commutateur. La zone que vous choisissez pour un appareil l’emporte toujours.",
   "Cables to it are drawn into this server's {name} port, even while the server itself is off.": "Les câbles reliés à cet appareil aboutissent au port {name} de ce serveur, même quand celui-ci est éteint.",
   "Details of {name}": "Détails de {name}",
-  "Drag onto a rack": "Faire glisser dans une baie",
-  "Every device is in a rack.": "Tous les appareils sont installés en baie.",
   "Filter by name, model or IP": "Filtrer par nom, modèle ou IP",
   "Filter devices": "Filtrer les appareils",
   "Find a device": "Rechercher un appareil",

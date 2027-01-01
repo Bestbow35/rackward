@@ -13,7 +13,7 @@ import { gearLibrary, gearOf, gearPortText } from "./gear";
 import { presetFor } from "./hardware";
 import { tc, tn, tr } from "./i18n";
 import { RunCard, type RunNames } from "./RackRoute";
-import { runOf } from "./rackView";
+import { modelText, runOf } from "./rackView";
 import { allGear, holderOf, holders, placeIn, roomLabel, roomNamed } from "./rooms";
 import { spot, type Edge } from "./boxView";
 import { betweenRacks, CHANNEL, exitPath, exitY, inRack, leavesUp, type Box, type End, type P } from "./rackPaths";
@@ -64,7 +64,8 @@ export function portName(port: string): string {
 export function itemName(it: RackItem | undefined, byId: Map<string, TopoNode>): string {
   if (!it) return "?";
   const n = it.device_id ? byId.get(it.device_id) : undefined;
-  return it.label || n?.name || it.model || presetFor(it.kind, it.preset, it.height).name;
+  const look = presetFor(it.kind, it.preset, it.height);
+  return it.label || n?.name || it.model || (it.room_id ? modelText(it, look) : look.name);
 }
 
 const natural = (x: string, y: string) => x.localeCompare(y, undefined, { numeric: true });

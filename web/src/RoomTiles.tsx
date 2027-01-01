@@ -126,6 +126,7 @@ export function RoomCables({ wires, layoutKey }: { wires: RoomWire[]; layoutKey:
       const cabs = new Map([...root.querySelectorAll<HTMLElement>("[data-rack]")].map((el) => [Number(el.dataset.rack), rel(el.querySelector(".rk-cab") ?? el)]));
       const pane = root.querySelector(".rk-side");
       const seen = pane && rel(pane); // a tile scrolled out of it: the cable goes to the pane's edge
+      const left = Math.min(...[...root.querySelectorAll("[data-room]")].map((el) => rel(el).l));
       const at = (k: string) => root.querySelector(`[data-pk="${CSS.escape(k)}"]`);
       const into = new Map<number, number>();
       const out: { w: RoomWire; d: string }[] = [];
@@ -149,7 +150,7 @@ export function RoomCables({ wires, layoutKey }: { wires: RoomWire[]; layoutKey:
         const between = [...cabs.values()].filter((c) => c.l >= cab.r && c.l < tile.l);
         const top = between.length ? Math.min(cab.t, ...between.map((c) => c.t)) - 8 : undefined;
         const edge = (itemEl as HTMLElement).dataset.edge as "top" | undefined;
-        out.push({ w, d: toRoomPath({ p, box, rear, edge }, cab, end, (i % 7) * 3, top) });
+        out.push({ w, d: toRoomPath({ p, box, rear, edge }, cab, end, left, (i % 7) * 3, top) });
       });
       setLines(out);
     };

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { HomeRoom, Rack, RackCable, RackItem } from "./api";
+import type { DeviceDTO, HomeRoom, Rack, RackCable, RackItem, TopoNode } from "./api";
 import { buildWires } from "./RackCables";
 import { toRoomPath } from "./rackPaths";
-import { findInRooms, holderOf, holders, intoRoom, placeOf, removeRoomQuestion, roomGroups, roomLabel, roomNamed, roomsOfWires, runsOfRoom, textCables, wiresOfRoom } from "./rooms";
+import { findInRooms, holderOf, holders, intoRoom, offMap, placeOf, removeRoomQuestion, roomGroups, roomLabel, roomNamed, roomsOfWires, runsOfRoom, textCables, wiresOfRoom } from "./rooms";
 
 const gear = (id: number, x: Partial<RackItem> = {}): RackItem => ({ id, rack_id: 1, position: id, height: 1, kind: "other", label: `g${id}`, ...x });
 const inRoom = (id: number, room: number, x: Partial<RackItem> = {}) => gear(id, { rack_id: 0, room_id: room, position: 0, ...x });
@@ -109,19 +109,27 @@ describe("finding and moving", () => {
   });
 });
 
+describe("devices the map leaves out", () => {
+  it("adds the TV on Wi-Fi, and no guest", () => {
+    const d = (id: string, x = {}) => ({ id, name: id, kind: "client", status: "up", present: true, source: "", sources: [], manual_fields: [], first_seen: "", last_seen: "", ...x }) as DeviceDTO;
+    const nodes = offMap([d("sw"), d("tv"), d("vm", { parent_id: "host" }), d("lxc", { guest_kind: "lxc" })], [{ id: "sw" } as TopoNode]);
+    expect(nodes.map((n) => [n.id, n.ports])).toEqual([["tv", 0]]);
+  });
+});
+
 describe("the line to a room", () => {
   const port = { p: { x: 100, y: 200 }, box: { l: 20, r: 500, t: 180, b: 220 }, rear: false };
   const bay = { l: 20, r: 500, t: 50, b: 600 };
   const nums = (d: string) => [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
   it("ends at the tile and turns only in the gap before it", () => {
-    const pts = nums(toRoomPath(port, bay, { x: 600, y: 400 }, 3));
+    const pts = nums(toRoomPath(port, bay, { x: 760, y: 400 }, 600, 3));
     expect(pts[0]).toEqual([100, 200]);
-    expect(pts[pts.length - 1]).toEqual([600, 400]);
+    expect(pts[pts.length - 1]).toEqual([760, 400]);
     expect(pts.some(([x]) => x === 585)).toBe(true); // down the gap
-    expect(Math.max(...pts.slice(0, -1).map(([x]) => x))).toBeLessThan(600); // never under the tile
+    expect(pts.filter(([x]) => x >= 600).every(([, y]) => y === 400)).toBe(true); // straight from there, behind the other tiles
   });
   it("goes over the racks in between", () => {
-    const pts = nums(toRoomPath(port, bay, { x: 1200, y: 400 }, 0, 30));
+    const pts = nums(toRoomPath(port, bay, { x: 1200, y: 400 }, 1200, 0, 30));
     expect(Math.min(...pts.map(([, y]) => y))).toBe(30);
   });
 });

@@ -146,6 +146,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   exit?, color, label, media, speed_mbps, link_id}`; no b_item = leaves the rack, exit required; a port takes one cable
   → else 409), `PUT /api/rack-cables/{id}` (`{color, label, media, speed_mbps, exit, a_port?, b_port?, b_item? |
   leaves?}`: replug an end, move the far end to any item's port, or make it leave the rack), `DELETE`.
+  Rooms (decision 0210): `GET /api/racks` adds `rooms` (`[{id, name, group?, items}]`); `POST /api/rooms`, `PUT` and `DELETE /api/rooms/{id}` (`{name, group}`; a name taken in
+  its group → 409). Items take `room_id` + `spot` instead of a rack, racks take `room_id` (left out = as it was), cables `b_room` (ends at the room alone).
   Management controllers (`bmc.go`): `GET /api/bmcs`, `PUT /api/bmcs/{device}` (`{host_device_id}` or
   `{host_item_id}`), `DELETE /api/bmcs/{device}`. `/api/topology` nodes and `/api/devices/{id}` carry `bmc` (on a
   host: its controller's id, name, IP, status) and `bmc_of` (on a controller: its host, a device or a rack item). Routes: `POST /api/rack-routes` (`{cables: [...]}`, all or none), `DELETE /api/rack-routes/{link}`.

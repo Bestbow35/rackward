@@ -1,5 +1,5 @@
 // Rooms (decision 0210): gear outside the racks, and the cables that go there. Pure: no React, no I/O.
-import type { HomeRoom, Rack, RackCable, RackItem, RackItemInput } from "./api";
+import type { DeviceDTO, HomeRoom, Rack, RackCable, RackItem, RackItemInput, TopoNode } from "./api";
 import { spot } from "./boxView";
 import { t, tn } from "./i18n";
 import type { Wire } from "./RackCables";
@@ -148,6 +148,12 @@ export function findInRooms(q: string, rooms: HomeRoom[], textOf: (it: RackItem)
       return [...(has(own) ? [-r.id] : []), ...r.items.filter((it) => has(`${textOf(it)} ${it.spot ?? ""} ${own}`)).map((it) => it.id)];
     }),
   );
+}
+
+/** Devices the map leaves out, as it would have them. Guests stay out: they aren't placed anywhere. */
+export function offMap(devices: DeviceDTO[], nodes: TopoNode[]): TopoNode[] {
+  const there = new Set(nodes.map((n) => n.id));
+  return devices.filter((d) => !there.has(d.id) && !d.parent_id && !d.guest_kind).map((d) => ({ ...d, position: null, ports: 0 }));
 }
 
 /** Gear as it goes into a room: nothing of a rack's place is kept. Its height stays, for when it goes back in a rack. */

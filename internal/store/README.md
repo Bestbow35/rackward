@@ -87,6 +87,10 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   width, 1–3) and `edge` (where the ports face). Items share holes when their thirds differ.
 - DIN rails (migration `00091`, decision 0195): a `rack` with `form = 'din'`, whose units are the rails (at most `MaxRails`). Each rail is a `rack_item` of the
   kind `shelf` with the preset `din-rail`, made and removed with the rack's size only; what is clipped on it has it as `shelf_id`.
+- Rooms (`room.go`, migration `00098`, decision 0210): `room(id, name, grp)`, a name once per group. A `rack_item` is in a rack or in a room (`room_id` + `spot`), exactly
+  one of them; a `rack` can stand in one (`rack.room_id`). `Racks` returns only what is in racks, `Rooms` the gear in rooms: a reader that looks gear up needs both. A
+  `rack_cable` can end at a room alone (`b_room`), whose name is then also its `exit`; `UpdateRoom` keeps them in step. `DeleteRoom` takes the gear along and lets cables
+  from elsewhere leave to the old name. The kinds of gear and of cables are checked in Go, not in the database.
 - Racks (`rack.go`, migrations `00012` + `00013`, decision 0019): `rack(id, name, units, width 19|10)` and
   `rack_item(rack_id, kind, device_id NULL, label, model, preset, ports, position, height)`, written **only** by the API
   (`AddRack`, `UpdateRack`, `DeleteRack`, `AddRackItem`, `UpdateRackItem`, `DeleteRackItem`). Discovery never

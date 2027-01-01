@@ -15,6 +15,7 @@ import { duration, watts } from "./PowerPage";
 import type { Wire, WireEnd } from "./RackCables";
 import { href, navigate } from "./route";
 import { HardwareViews } from "./HardwareViews";
+import { isGear } from "./gear";
 import { useCanEdit } from "./role";
 
 const statusText = { up: tc("status", "Up"), down: tc("status", "Down"), unknown: tr("Status unknown"), nodata: tr("No data"), gone: tr("Not seen any more") };
@@ -127,8 +128,9 @@ export function RackInspector({ scan, item, rack, node, preset, wires, routeText
         <p className="muted small">{tr("Not linked to a device, so it isn't on the map and there is no live status.")}
           {edits && ` ${onMap ? tr("Edit it to link one, or add it to the map.") : tr("Edit it to link one.")}`}</p>
       )}
-      <HardwareViews item={item} node={node} preset={preset} live={live} mgmt={mgmt} ups={ups}
-        onSelect={node ? (port) => navigate({ page: "device", id: node.id, port }) : undefined} />
+      {/* A plain drawing looks like something in a rack: in a room only a chosen look or model is shown. */}
+      {(!item.room_id || item.preset || item.gear || isGear(preset)) && <HardwareViews item={item} node={node} preset={preset} live={live} mgmt={mgmt} ups={ups}
+        onSelect={node ? (port) => navigate({ page: "device", id: node.id, port }) : undefined} />}
       <dl className="rk-insp-tiles">
         <div>
           <dd>{place || rack.name}</dd>

@@ -32,13 +32,13 @@ const unitsInName = `\\b${tr("{n}U", { n: "\\d+" })}\\b`;
 
 /** The model printed on a front: what the user typed, else what the device reports, else the drawing's name with
  * the item's own port count and height ("Switch, 24 ports" drawn with 48 is "Switch, 48 ports"). */
-export function modelText(it: Pick<RackItem, "model" | "ports" | "height"> & Partial<Pick<RackItem, "shelf_id" | "preset" | "kind" | "cols">>, preset: Preset, node?: TopoNode): string {
+export function modelText(it: Pick<RackItem, "model" | "ports" | "height"> & Partial<Pick<RackItem, "shelf_id" | "room_id" | "preset" | "kind" | "cols">>, preset: Preset, node?: TopoNode): string {
   if (it.model) return it.model;
   const reported = node?.model_name || node?.model;
   if (reported) return reported;
-  if (it.shelf_id && !it.preset && it.kind) return kindNames[it.kind]; // not the default drawing, itself a shelf with a PC
+  if ((it.shelf_id || (it.room_id && !isGear(preset))) && !it.preset && it.kind) return kindNames[it.kind]; // not the default drawing, itself a shelf with a PC
   let name = it.ports ? preset.name.replace(portsInName, String(it.ports)) : preset.name;
-  if (it.cols) name = name.replace(new RegExp(`,? ${unitsInName}`), ""); // in a media box: its height is holes
+  if (it.cols || it.room_id) name = name.replace(new RegExp(`,? ${unitsInName}`), ""); // in a media box its height is holes, in a room it has none
   else if (it.height !== preset.height && !it.shelf_id) name = name.replace(new RegExp(unitsInName), tr("{n}U", { n: it.height }));
   return preset.vendor ? `${preset.vendor} ${name}` : name;
 }
