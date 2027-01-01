@@ -17,7 +17,6 @@ import (
 	"time"
 
 	rackward "github.com/Bestbow35/rackward"
-	gearfiles "github.com/Bestbow35/rackward/gear"
 	"github.com/Bestbow35/rackward/internal/actions"
 	"github.com/Bestbow35/rackward/internal/alert"
 	"github.com/Bestbow35/rackward/internal/api"
@@ -29,7 +28,6 @@ import (
 	"github.com/Bestbow35/rackward/internal/container"
 	"github.com/Bestbow35/rackward/internal/demo"
 	"github.com/Bestbow35/rackward/internal/feeds"
-	"github.com/Bestbow35/rackward/internal/gear"
 	"github.com/Bestbow35/rackward/internal/home"
 	"github.com/Bestbow35/rackward/internal/logs"
 	"github.com/Bestbow35/rackward/internal/model"
@@ -406,6 +404,10 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 	if err := alerts.Begin(ctx); err != nil { // before anything saves an event
 		log.Warn("alerts: where they stopped isn't known yet; trying again", "err", err)
 	}
+	lib, fp, err := loadGear(ctx, cfg, st, log) // before a scan can drop a device: its gear stays, with its model
+	if err != nil {
+		return err
+	}
 	bg.run("discovery", sched.Run)
 
 	if cfg.Services.ChecksOn() {
@@ -543,21 +545,6 @@ func runServer(ctx context.Context, cfg *config.Config, lab *demo.Lab, log *slog
 			where = "http://" + cfg.Server.Listen
 		}
 		log.Warn("no admin account yet: open the web page and create it (the first visitor does)", "url", where)
-	}
-	lib, err := gear.Load(gearfiles.FS)
-	if err != nil {
-		return fmt.Errorf("gear library: %w", err)
-	}
-	if err := api.LoadOwnGear(ctx, st, lib); err != nil {
-		log.Warn("your own gear could not be read", "err", err)
-	}
-	fp, err := newResolver(cfg, st, lib, log)
-	if err != nil {
-		return fmt.Errorf("faceplates: %w", err)
-	}
-	lib.NetBox = func(slug string) *gear.Gear {
-		g, _ := gear.FromCatalog(fp.Catalog.BySlug(slug)) // nil when there is none
-		return g
 	}
 	// Opt-in actions (M26, decision 0023): off unless config.yaml turns them
 	// on, and updating Rackward itself unless its helper is installed (0164);

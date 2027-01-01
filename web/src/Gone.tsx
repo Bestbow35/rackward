@@ -6,7 +6,7 @@ import { api, HttpError, type AlertDTO, type DeviceDTO } from "./api";
 import { Confirm } from "./ManualTools";
 import { forAdmins } from "./role";
 
-const GOES = t("Its services with their checks, its cables and its place in a rack go too. Its history, notes and asset record stay. If a source sees it again, it comes back.");
+const GOES = t("Its services with their checks and its cables on the map go too. If it is in a rack, its gear stays there, with the cables on it. Its history, notes and asset record stay. If a source sees it again, it comes back.");
 
 /** The devices an open alert says are gone. */
 export function goneDevices(alerts: AlertDTO[]): string[] {
@@ -66,7 +66,7 @@ export const GoneButton = forAdmins(function GoneButton({ alerts, devices }: { a
       {asking && (
         <Confirm
           title={one ? t("Remove {name}?", { name: names }) : t("Remove {n} devices?", { n: gone.length })}
-          text={one ? GOES : t("{names}. Their services with their checks, their cables and their place in a rack go too. Their history, notes and asset record stay. If a source sees one again, it comes back.", { names })}
+          text={one ? GOES : t("{names}. Their services with their checks and their cables on the map go too. Gear in a rack stays there, with the cables on it. Their history, notes and asset record stay. If a source sees one again, it comes back.", { names })}
           action={t("Remove")}
           onYes={removeAll}
           onClose={() => setAsking(false)}

@@ -340,7 +340,7 @@ func (s *Store) UpdateManualDevice(ctx context.Context, id string, in ManualDevi
 	})
 }
 
-// DeleteManualDevice removes a device added by hand, with its ports and cables.
+// DeleteManualDevice removes a device added by hand, with its ports and its cables on the map. Its gear stays in the rack.
 func (s *Store) DeleteManualDevice(ctx context.Context, id string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		old, err := manualDevice(ctx, tx, id)
@@ -349,6 +349,9 @@ func (s *Store) DeleteManualDevice(ctx context.Context, id string) error {
 		}
 		if _, err := insertEvents(ctx, tx, []model.Event{{TS: time.Now(), Kind: model.EventDeviceRemoved, DeviceID: id,
 			Summary: "removed by hand: " + old.Name, Before: map[string]any{"name": old.Name, "kind": old.Kind}}}); err != nil {
+			return err
+		}
+		if err := s.keepGear(ctx, tx, id); err != nil {
 			return err
 		}
 		// Links cascade (manual ones and those inferred behind it).

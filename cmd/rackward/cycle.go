@@ -55,6 +55,10 @@ func cycle(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "rackward cycle: %v\n", err)
 		return 1
 	}
+	if _, _, err := loadGear(ctx, cfg, st, log); err != nil {
+		fmt.Fprintf(stderr, "rackward cycle: %v\n", err)
+		return 1
+	}
 	sched := newScheduler(cfg, st, nil, log)
 	sched.Sources = srcs.Collectors // config.yaml + sources added in the app
 	c, err := sched.RunCycle(ctx)

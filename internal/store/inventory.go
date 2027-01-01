@@ -502,7 +502,7 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 	}
 	// Gone devices stay in the state (and keep their history); one dropped from
 	// it on purpose, a deleted guest, app or UniFi device (decisions 0048, 0124, 0128), is removed.
-	if err := dropDevices(ctx, tx, known); err != nil {
+	if err := s.dropDevices(ctx, tx, known); err != nil {
 		return nil, err
 	}
 	if err := saveRemovedMACs(ctx, tx, next.Removed); err != nil {

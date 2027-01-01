@@ -18,21 +18,24 @@ import (
 // their services: the foreign keys remove a device's rows, but not its checks
 // or what's keyed by a service's number (which SQLite may hand out again).
 // Services from the config stay, without a device.
-func dropDevices(ctx context.Context, tx *sql.Tx, keep map[string]bool) error {
+func (s *Store) dropDevices(ctx context.Context, tx *sql.Tx, keep map[string]bool) error {
 	drop, err := missingIDs(ctx, tx, "device", keep)
 	if err != nil {
 		return err
 	}
 	for _, id := range drop {
-		if err := dropDevice(ctx, tx, id); err != nil {
+		if err := s.dropDevice(ctx, tx, id); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// dropDevice deletes one device with its services, their checks and cards, and everything that hangs on it.
-func dropDevice(ctx context.Context, tx *sql.Tx, id string) error {
+// dropDevice deletes one device with its services, their checks and cards, and everything that hangs on it. Its gear stays in the rack.
+func (s *Store) dropDevice(ctx context.Context, tx *sql.Tx, id string) error {
+	if err := s.keepGear(ctx, tx, id); err != nil {
+		return err
+	}
 	for _, q := range []string{
 		`UPDATE service SET device_id = NULL WHERE device_id = ? AND source = 'manual'`,
 		`DELETE FROM home_tile WHERE key IN (SELECT 'service:' || id FROM service WHERE device_id = ?)`,
@@ -76,7 +79,7 @@ func (s *Store) RemoveDevice(ctx context.Context, id string) error {
 			Summary: "removed by hand: " + name, Before: map[string]any{"name": name, "kind": kind}}}); err != nil {
 			return err
 		}
-		return dropDevice(ctx, tx, id)
+		return s.dropDevice(ctx, tx, id)
 	})
 }
 
