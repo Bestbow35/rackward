@@ -17,6 +17,9 @@ source carries; set it to the new number with the release's section.
   fingerprint, to compare with your browser's, and from then on accepts only that one: no password or key is sent to a server that presents another. Sources you already have work
   as before; open one and press *Check the certificate* to remember its certificate. In `config.yaml` it is `cert_sha256`, for actions too. (Contributed by pepo72.)
 - **Put many devices in a zone at once:** in *View → Devices not in a zone*, **Add 8 to Rack 01** takes in every device that already stands on that zone. Anywhere on the map, select devices and choose **Add to zone**. One *Undo* takes it all back. (Contributed by dsmitty166.)
+- **A host is no longer blamed while something on it still answers:** containers inside a VM count too before Rackward says that a host isn't answering.
+- **Discard means discard:** an IP address note or asset record you discard right after typing is no longer added.
+- **No more doubles when something fails halfway:** if a device you add by hand is saved but its cable isn't, *Try again* keeps the same device. The same goes for a Home card and its widget.
 
 ## v1.37.0 — 2026-12-31
 
