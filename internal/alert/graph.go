@@ -551,36 +551,53 @@ func (g *Graph) cutoff(id string) ([]string, string) {
 	return ids, "its links to " + strings.Join(parts, "; ") + " are down"
 }
 
-// dark: every check on the device (and on its guests that aren't stopped) is
-// failing. It needs at least two checks; a host needs them on at least two
-// devices, so one guest's failure is blamed on that guest, not its host.
+// dark: every check on the device, on its guests that aren't stopped and on
+// theirs (containers in a VM) is failing. It needs at least two checks. A host
+// needs them in at least two places, itself or a guest with all that runs in
+// it, so one guest's failure is blamed on that guest, not its host.
 func (g *Graph) dark(id string) (int, bool) {
-	n, with := 0, 0
-	for _, did := range g.withGuests(id) {
-		failing, up := g.tally(did)
-		if up {
-			return 0, false
+	n, up := g.tally(id)
+	if up {
+		return 0, false
+	}
+	places := min(n, 1)
+	for _, gid := range g.guests[id] {
+		failing := 0
+		for _, did := range g.inside(gid, true) {
+			f, up := g.tally(did)
+			if up {
+				return 0, false
+			}
+			failing += f
 		}
 		n += failing
-		if failing > 0 {
-			with++
-		}
+		places += min(failing, 1)
 	}
-	if n < 2 || (len(g.guests[id]) > 0 && with < 2) {
+	if n < 2 || (len(g.guests[id]) > 0 && places < 2) {
 		return 0, false
 	}
 	return n, true
 }
 
-// withGuests is the device and its guests that aren't stopped.
-func (g *Graph) withGuests(id string) []string {
-	devs := []string{id}
-	for _, gid := range g.guests[id] {
-		if gd := g.dev[gid]; gd != nil && gd.Present && gd.Status != model.StatusDown {
-			devs = append(devs, gid)
+// inside is the device, its guests and theirs, each once. With running those
+// that are stopped or gone are left out, with everything in them.
+func (g *Graph) inside(id string, running bool) []string {
+	var out []string
+	seen := map[string]bool{}
+	var add func(id string)
+	add = func(id string) {
+		d := g.dev[id]
+		if d == nil || seen[id] || (running && (!d.Present || d.Status == model.StatusDown)) {
+			return
+		}
+		seen[id] = true
+		out = append(out, id)
+		for _, gid := range g.guests[id] {
+			add(gid)
 		}
 	}
-	return devs
+	add(id)
+	return out
 }
 
 // tally counts the failing checks on one device; up = one of them answers.
@@ -1024,13 +1041,25 @@ func (g *Graph) GroupOf(key string) string {
 	return ""
 }
 
+// hostOf is the machine a guest runs on in the end: for a container in a VM
+// the VM's host. Anything else is its own.
+func (g *Graph) hostOf(id string) string {
+	for seen := map[string]bool{}; !seen[id]; {
+		seen[id] = true
+		if d := g.dev[id]; d != nil && d.IsGuest() && g.dev[d.ParentID] != nil {
+			id = d.ParentID
+		}
+	}
+	return id
+}
+
 // besideChecks: how many checks beside a device added by hand are run again.
 // One that answers is enough; the rest is for one that just stopped by itself.
 const besideChecks = 5
 
 // related lists the checks to re-run before deciding a problem's root cause:
-// every check on the host the subject runs on (or the subject's device) and
-// on that host's guests. Behind a device added by hand: on everything behind
+// every check on the host the subject runs on (or the subject's device), on
+// that host's guests and on theirs. Behind a device added by hand: on everything behind
 // the topmost one, and a few beside it, because only those can tell whether it
 // works (darkBehind).
 func (g *Graph) related(key string) (host string, ids []int64) {
@@ -1056,12 +1085,12 @@ func (g *Graph) related(key string) (host string, ids []int64) {
 	if d == nil {
 		return "", nil
 	}
-	if d.IsGuest() && d.ParentID != "" {
-		dev = d.ParentID
+	if h := g.hostOf(dev); h != dev {
+		dev = h
 	} else if h := g.attachedTo(dev); h != "" {
 		dev = h
 	}
-	devs := append([]string{dev}, g.guests[dev]...)
+	devs := g.inside(dev, false)
 	top := ""
 	for id := dev; len(g.parents[id]) == 1; id = g.parents[id][0] {
 		if g.dev[id].Source == model.SourceManual {

@@ -778,6 +778,58 @@ func TestDark(t *testing.T) {
 	}
 }
 
+// Containers in a VM count for the host too, as one place with their VM.
+func TestDarkNestedGuests(t *testing.T) {
+	now := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+	dev := func(id, parent string, k model.GuestKind) diff.Device {
+		return diff.Device{Device: model.Device{ID: id, Name: id, ParentID: parent, GuestKind: k, Status: model.StatusUp, Source: "proxmox"}, Present: true}
+	}
+	devs := []diff.Device{dev("pve", "", ""), dev("vm1", "pve", model.GuestVM), dev("vm2", "pve", model.GuestVM),
+		dev("ctr1", "vm1", model.GuestContainer), dev("ctr2", "vm1", model.GuestContainer)}
+	for _, c := range []struct {
+		name string
+		up   map[string]bool // the devices with a check, and whether it answers
+		off  string          // a stopped guest
+		down []string
+	}{
+		{"a container in one VM answers", map[string]bool{"vm1": false, "vm2": false, "ctr1": true}, "", nil},
+		{"the host and both containers fail", map[string]bool{"pve": false, "ctr1": false, "ctr2": false}, "", []string{"pve", "vm1"}},
+		{"only one VM's containers fail", map[string]bool{"ctr1": false, "ctr2": false}, "", []string{"vm1"}},
+		{"both VMs fail", map[string]bool{"vm2": false, "ctr1": false}, "", []string{"pve"}},
+		{"the one that answers is in a stopped VM", map[string]bool{"pve": false, "vm2": false, "ctr1": true}, "vm1", []string{"pve", "vm1"}},
+	} {
+		st := &diff.State{Devices: slices.Clone(devs)}
+		for i := range st.Devices {
+			if st.Devices[i].ID == c.off {
+				st.Devices[i].Status = model.StatusDown
+			}
+		}
+		var svcs []store.Service
+		for _, d := range devs {
+			ok, has := c.up[d.ID]
+			if !has {
+				continue
+			}
+			v := store.Service{ID: int64(len(svcs) + 1), DeviceID: d.ID, Name: d.ID, Port: 80, DevicePresent: true}
+			v.Check.ID, v.Check.Enabled, v.Check.LastTS, v.Check.LastOK, v.Check.Status = v.ID, true, now, ok, checks.StatusUp
+			if !ok {
+				v.Check.Status = checks.StatusDown
+			}
+			svcs = append(svcs, v)
+		}
+		g := NewGraph(st, svcs, nil, now)
+		for _, d := range []string{"pve", "vm1"} {
+			if got, want := g.Check(DeviceKey(d)).Down, slices.Contains(c.down, d); got != want {
+				t.Errorf("%s: %s down = %v, want %v", c.name, d, got, want)
+			}
+		}
+		// What decides is asked again first: everything on the host, from any of its guests.
+		if host, ids := g.related(DeviceKey("ctr1")); host != "pve" || len(ids) != len(svcs) {
+			t.Errorf("%s: checked again: %s %v, want all %d", c.name, host, ids, len(svcs))
+		}
+	}
+}
+
 func TestRedact(t *testing.T) {
 	url := "telegram://123456:SECRETTOKEN@telegram?chats=42"
 	msg := `failed to send: Post "https://api.telegram.org/bot123456:SECRETTOKEN/sendMessage": dial tcp: timeout; ` + url

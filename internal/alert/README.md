@@ -8,8 +8,8 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
 - `Graph` (`graph.go`): the stored inventory as dependencies. `chain` = subject → device → (guest) host, or (USB device, `attachedTo`) its machine →
   uplink towards the router (BFS from routers, single parent only) → … `Check(key)` says whether a thing is
   down now: service check down; device gone / reported down / **cut off** (every link to its parent down,
-  debounced or a port reported down now) / **not answering** (all its and its running guests' checks
-  failing, ≥ 2 checks, a host ≥ 2 devices) / **probably down** (`darkBehind`); link down. Ports added by hand have no state and never count as down. `Root(key)` = topmost down thing in the chain.
+  debounced or a port reported down now) / **not answering** (all its and its running guests' checks, and those of what runs in them,
+  failing, ≥ 2 checks, a host in ≥ 2 places: itself or a guest with all that runs in it) / **probably down** (`darkBehind`); link down. Ports added by hand have no state and never count as down. `Root(key)` = topmost down thing in the chain.
 - Events come from the store, not from the `Publish` call (that only wakes the loop): `Begin` sets the cursor (setting
   `alerts.last_event`) before discovery starts, `AddAlertsThrough` saves the alerts and the cursor in one transaction. An
   event survives a failed write or a restart; events older than a day are skipped (decision 0131).
