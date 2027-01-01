@@ -162,6 +162,7 @@ func build(d Deps) (http.Handler, []string) {
 	if d.Web == nil {
 		d.Web = fstest.MapFS{} // serves the fallback page
 	}
+	d.Log = quietGone(d.Log)
 	s := &server{log: d.Log, data: d.Data, auth: newAuth(d.Auth), broker: d.Broker, trigger: d.Trigger, scanNow: d.Scan,
 		collectorList: d.Collectors, fp: d.Faceplates, gear: d.Gear, alerter: d.Alerts, alertSettings: d.AlertSettings, mediaSet: d.Media, sources: d.Sources,
 		logs: d.Logs, logSetup: d.LogSetup, homeSet: d.Home, widgets: d.Widgets, resolver: newResolver(), rules: d.Health,

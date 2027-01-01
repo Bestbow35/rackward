@@ -45,6 +45,8 @@ export function readShowing(path: string, search: string): Showing | null {
 export function showPath(s: Showing, method: string, path: string): string | null {
   if (method !== "GET" && method !== "HEAD") return null;
   if (path === "/api/about" || path.startsWith("/api/stream") || path.startsWith("/api/showcase")) return null;
+  // Home's line about other pages isn't part of the showcase.
+  if (!s.real && path === "/api/summary") return null;
   // Real names: the same pages, still without what a picture has no use for.
   if (s.real && !/^\/api\/(session|sources|suggestions|notes)\b/.test(path)) return path;
   return "/api/showcase/data/" + path.slice("/api/".length);
