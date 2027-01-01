@@ -343,6 +343,23 @@ var specs = []KindSpec{
 			insecureField,
 			certField,
 		}},
+	{Kind: "zerobyte", Label: "Zerobyte",
+		Help: "Zerobyte: every backup with its last run, and its copies to other repositories (setup guide §14d). GET only.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "http://10.0.0.21:4096"},
+			{Name: "api_key", Label: "API key", Type: "password", Secret: true, Required: true, Help: "From the account that made the backups."},
+			insecureField,
+			certField,
+		}},
+	{Kind: "healthchecks", Label: "Healthchecks",
+		Help: "A Healthchecks project, hosted or your own: every job that calls it, and which one failed or didn't call (setup guide §14d). GET only.",
+		Fields: []Field{
+			{Name: "url", Label: "Address", Type: "text", Required: true, Placeholder: "https://healthchecks.io"},
+			{Name: "api_key", Label: "Read-only API key", Type: "password", Secret: true, Required: true},
+			{Name: "tag", Label: "Only with this tag", Type: "text", Placeholder: "backup", Help: "Everything read here is shown as a backup. If the project watches other jobs too, give the backups a tag and write it here. Empty: every check."},
+			insecureField,
+			certField,
+		}},
 	{Kind: "node_exporter", Label: "Linux host (node_exporter)",
 		Help: "Any Linux machine, through Prometheus's node_exporter: disks, temperatures, processor and memory, waiting updates and whether a restart is needed (setup guide §7a). GET only.",
 		Fields: []Field{
@@ -808,6 +825,8 @@ func (c *Catalog) configEntries() []struct {
 	add("kopia", cc.Kopia)
 	add("backrest", cc.Backrest)
 	add("urbackup", cc.UrBackup)
+	add("zerobyte", cc.Zerobyte)
+	add("healthchecks", cc.Healthchecks)
 	add("node_exporter", cc.NodeExporter)
 	add("nut", cc.NUT)
 	add("cups", cc.CUPS)

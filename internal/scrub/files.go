@@ -112,6 +112,9 @@ var wireTypes = map[string]func(file string) any{
 	backupapps.KindKopia:     backupapps.WireType,
 	backupapps.KindBackrest:  backupapps.WireType,
 	backupapps.KindUrBackup:  backupapps.WireType,
+	backupapps.KindZerobyte:  backupapps.WireType,
+
+	backupapps.KindHealthchecks: backupapps.WireType,
 }
 
 // Files scrubs one collector's raw capture. Files the parser does not read

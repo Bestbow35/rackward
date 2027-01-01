@@ -2215,7 +2215,7 @@
   "{add} makes a second card for it.": "{add} legt eine zweite Karte dafür an.",
   "{all} ports, {n} tagged": "{all} Ports, {n} getaggt",
   "{a} and {b}": "{a} und {b}",
-  "{backups}: see what has no recent copy. Proxmox and TrueNAS backups show up by themselves; add Proxmox Backup Server, Duplicati, Kopia, Backrest or UrBackup if you use them.": "{backups}: Sieh, wovon es keine aktuelle Kopie gibt. Backups von Proxmox und TrueNAS erscheinen von selbst. Füge Proxmox Backup Server, Duplicati, Kopia, Backrest oder UrBackup hinzu, wenn du sie nutzt.",
+  "{backups}: see what has no recent copy. Proxmox and TrueNAS backups show up by themselves; add Proxmox Backup Server, Duplicati, Kopia, Backrest, UrBackup, Zerobyte or Healthchecks if you use them.": "{backups}: Sieh, wovon es keine aktuelle Kopie gibt. Backups von Proxmox und TrueNAS erscheinen von selbst. Füge Proxmox Backup Server, Duplicati, Kopia, Backrest, UrBackup, Zerobyte oder Healthchecks hinzu, wenn du sie nutzt.",
   "{color} DAC cable": "DAC-Kabel, {color}",
   "{color} cable": "Kabel, {color}",
   "{color} copper cable": "Kupferkabel, {color}",

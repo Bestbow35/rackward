@@ -358,6 +358,17 @@ collectors:
       url: "http://10.0.0.21:55414"
       username: rackward                    # a user that may only see the status
       password: ${RACKWARD_URBACKUP_PASSWORD}
+  zerobyte:                                 # Zerobyte 0.40 or newer: every backup and its mirrors
+    - name: zerobyte
+      enabled: false
+      url: "http://10.0.0.21:4096"
+      api_key: ${RACKWARD_ZEROBYTE_API_KEY} # of the account that made the backups
+  healthchecks:                             # Healthchecks: the jobs that call it
+    - name: healthchecks
+      enabled: false
+      url: "https://healthchecks.io"        # or your own server
+      api_key: ${RACKWARD_HEALTHCHECKS_API_KEY} # the project's read-only key
+      tag: backup                           # only checks with this tag; leave out for all
   backup_status:
     - name: restic-web
       enabled: false

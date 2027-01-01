@@ -1,5 +1,6 @@
 // Package backupapps reads backup programs that keep their own list of runs
-// (decision 0157): Duplicati, a Kopia server, Backrest and an UrBackup server.
+// (decisions 0157, 0212): Duplicati, a Kopia server, Backrest, an UrBackup
+// server, Zerobyte, and Healthchecks, which other jobs report to.
 // Each reports its jobs, the newest copy each one made, and that each should
 // have one, so an old copy is told like a guest's.
 //
@@ -33,33 +34,42 @@ const (
 	KindKopia     = "kopia"
 	KindBackrest  = "backrest"
 	KindUrBackup  = "urbackup"
+	KindZerobyte  = "zerobyte"
+
+	KindHealthchecks = "healthchecks"
 )
 
 const callTimeout = 20 * time.Second
 
-func init() {
-	reg := func(kind string, entries func(*config.Config) []config.BackupApp, build func(config.BackupApp, *slog.Logger) (*Collector, error),
-		parse collector.ParseFunc) {
-		collector.RegisterParser(kind, parse)
-		collector.Register(kind, func(cfg *config.Config, log *slog.Logger) ([]collector.Collector, error) {
-			var out []collector.Collector
-			for _, c := range entries(cfg) {
-				if !c.Enabled {
-					continue
-				}
-				x, err := build(c, log)
-				if err != nil {
-					return nil, fmt.Errorf("%s: %w", c.Name, err)
-				}
-				out = append(out, x)
+func register[C any](kind string, entries func(*config.Config) []C, common func(C) config.Common, build func(C, *slog.Logger) (*Collector, error),
+	parse collector.ParseFunc) {
+	collector.RegisterParser(kind, parse)
+	collector.Register(kind, func(cfg *config.Config, log *slog.Logger) ([]collector.Collector, error) {
+		var out []collector.Collector
+		for _, c := range entries(cfg) {
+			if !common(c).Enabled {
+				continue
 			}
-			return out, nil
-		})
-	}
-	reg(KindDuplicati, func(c *config.Config) []config.BackupApp { return c.Collectors.Duplicati }, NewDuplicati, ParseDuplicati)
-	reg(KindKopia, func(c *config.Config) []config.BackupApp { return c.Collectors.Kopia }, NewKopia, ParseKopia)
-	reg(KindBackrest, func(c *config.Config) []config.BackupApp { return c.Collectors.Backrest }, NewBackrest, ParseBackrest)
-	reg(KindUrBackup, func(c *config.Config) []config.BackupApp { return c.Collectors.UrBackup }, NewUrBackup, ParseUrBackup)
+			x, err := build(c, log)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", common(c).Name, err)
+			}
+			out = append(out, x)
+		}
+		return out, nil
+	})
+}
+
+func init() {
+	app := func(c config.BackupApp) config.Common { return c.Common }
+	register(KindDuplicati, func(c *config.Config) []config.BackupApp { return c.Collectors.Duplicati }, app, NewDuplicati, ParseDuplicati)
+	register(KindKopia, func(c *config.Config) []config.BackupApp { return c.Collectors.Kopia }, app, NewKopia, ParseKopia)
+	register(KindBackrest, func(c *config.Config) []config.BackupApp { return c.Collectors.Backrest }, app, NewBackrest, ParseBackrest)
+	register(KindUrBackup, func(c *config.Config) []config.BackupApp { return c.Collectors.UrBackup }, app, NewUrBackup, ParseUrBackup)
+	register(KindZerobyte, func(c *config.Config) []config.Zerobyte { return c.Collectors.Zerobyte },
+		func(c config.Zerobyte) config.Common { return c.Common }, NewZerobyte, ParseZerobyte)
+	register(KindHealthchecks, func(c *config.Config) []config.Healthchecks { return c.Collectors.Healthchecks },
+		func(c config.Healthchecks) config.Common { return c.Common }, NewHealthchecks, ParseHealthchecks)
 }
 
 // Collector reads one backup program.
@@ -112,7 +122,7 @@ func (c *Collector) Parse(raw collector.Raw) (*collector.Snapshot, error) {
 }
 
 // Fetch reads the program when health is due (schedule.health): backups run
-// a few times a day, and three of the four need a login for each read. In
+// a few times a day, and most need a login for each read. In
 // the scans between it reads nothing, and the last report is kept.
 func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 	if collector.HealthSkipped(ctx, c.name) {
@@ -259,6 +269,10 @@ func WireType(file string) any {
 		return &BackrestSummary{}
 	case FileUrBackup:
 		return &UrBackupStatus{}
+	case FileZerobyte:
+		return &[]ZerobyteJob{}
+	case FileHealthchecks:
+		return &HealthchecksList{}
 	}
 	return nil
 }

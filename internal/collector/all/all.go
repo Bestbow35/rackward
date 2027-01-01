@@ -3,7 +3,7 @@
 package all
 
 import (
-	_ "github.com/Bestbow35/rackward/internal/collector/backupapps"   // Duplicati, Kopia, Backrest, UrBackup (decision 0157)
+	_ "github.com/Bestbow35/rackward/internal/collector/backupapps"   // Duplicati, Kopia, Backrest, UrBackup (decision 0157), Zerobyte, Healthchecks (decision 0212)
 	_ "github.com/Bestbow35/rackward/internal/collector/backupfile"   // restic / Borg / Rackward status files (M18)
 	_ "github.com/Bestbow35/rackward/internal/collector/crowdsec"     // CrowdSec (decision 0211)
 	_ "github.com/Bestbow35/rackward/internal/collector/cups"         // CUPS print servers (decision 0202)

@@ -103,6 +103,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Backups: restic and Borg files (§14d) | restic and Borg as Debian 13 ships them | ✅ `restic snapshots --json` and `borg info --json --last 10`: hosts, times, sizes, joined to their machine (2026-12-28) |
 | Backups: TrueNAS replication / cloud sync (§14d) | — | ⚠️ written from TrueNAS 25.10 API reference (synthetic fixtures); none in the lab |
 | Backups: Duplicati, Kopia, Backrest, UrBackup (§14d) | Duplicati 2.4.1, Kopia 0.23.1, Backrest 1.15.1, UrBackup 2.5.39 on Debian 13 | ✅ good, failed, partly failed and never run jobs, times, sizes and reasons the same as each program says; wrong passwords; an UrBackup user that sees only Status; a script's check-in; the Home widgets (2026-12-28). Rackward v1.26.0 can't read Kopia; newer ones can. ⚠️ UrBackup images: from its source |
+| Backups: Zerobyte, Healthchecks (§14d) | Zerobyte 0.47.1, Healthchecks 5.1 in Docker on Debian 13 | ✅ good, failed, switched off and never run jobs, a mirror, a good backup that then failed → 1 `backup_failed` with its last good copy; wrong keys, Healthchecks' writing key refused, an unknown tag (2027-01-01). ⚠️ a failed mirror: from Zerobyte's API description; healthchecks.io itself |
 | Check-in links and restore reminders (§14d) | — | ⚠️ called over HTTP on a test instance (2026-12-27); no real script yet |
 | TrueNAS apps (§6) | TrueNAS 25.10 API reference; the lab's 25.10.8 answered `app.query` with no apps installed (2026-11-28) | ⚠️ synthetic fixture for the details; live: the lab's only app was read, and removed after it was deleted (`docker.network.query` works with the read-only role, 2026-12-23) |
 | Updates: what systems report themselves (§14e) | PVE 9.2 (PVEAuditor token: `/nodes/<n>/apt/update`, 38 pending, pve-manager 9.2.32 → 9.3.1), TrueNAS 25.10.3 (Read-only Administrator key: `update.status` → 25.10.8), UniFi OS console (7 devices' firmware, all current) | ✅ read live; a Proxmox upgrade 9.2.32 → 9.3.1 and a TrueNAS one 25.10.3 → 25.10.8 → 1 `version_changed` each (2026-11-27) |
@@ -3724,7 +3725,8 @@ nothing else claims (M18, decision 0033). Read every `schedule.health`.
 | Proxmox Backup Server | datastores, usage and when it reckons they will be full, the newest backup of every guest and host, verify / prune / sync / garbage-collection jobs, failed backups | a `pbs` source, below |
 | NAS datasets | TrueNAS: replication, cloud sync and rsync tasks, snapshot tasks | nothing more (§6) |
 | Synology Hyper Backup | its tasks | nothing more (§6b) |
-| Duplicati, Kopia, Backrest, UrBackup | every job, folder, plan or computer with its last runs | a source each, below |
+| Duplicati, Kopia, Backrest, UrBackup, Zerobyte | every job, folder, plan or computer with its last runs | a source each, below |
+| Healthchecks | every job that calls it | a source per project, below |
 | Your own script, whatever it uses | a link it calls when it finishes | *Add a script* on the Backups page, below |
 | restic, Borg | a status file the script writes | a `backup_status` source, below |
 
@@ -3790,7 +3792,7 @@ Read (GET only): `/version`, `/admin/datastore`, `/status/datastore-usage`, each
 `groups` and `snapshots` (only each group's newest is kept), `/admin/verify|prune|sync|gc` (sync jobs that pull and that push), and
 `/nodes/localhost/tasks?typefilter=backup` (a backup that failed after a group's last good one).
 
-### Duplicati, Kopia, Backrest, UrBackup
+### Duplicati, Kopia, Backrest, UrBackup, Zerobyte, Healthchecks
 
 Each is a source with its address and login (Sources → Add). They are read every `schedule.health`, and what each lists
 (a job, a folder, a plan, a computer) is judged like a guest: *Too old* after `backup_max_age`, *Failed*, *Not yet*.
@@ -3802,9 +3804,11 @@ One you gave up on purpose: *Ignore* it.
 | Kopia server | the `--server-username` and `--server-password` it was started with | `GET /` (its web page, for the token it wants) and `GET /api/v1/sources` |
 | Backrest 1.6 or newer | one of its users, if it asks for a login | `POST /v1.Backrest/GetSummaryDashboard` with an empty body: it only reads |
 | UrBackup server | a user whose only right is *status* | `POST /x?a=salt`, `login`, `status` |
+| Zerobyte 0.40 or newer | an API key of the account that made the backups (*Settings → API keys*); other accounts don't see them | `GET /api/v1/backups`, a backup's `/mirrors`, and a repository's `/snapshots` after a run that wasn't good |
+| Healthchecks 2.10 or newer, or healthchecks.io | the project's **read-only** key (*Settings → API Access*) | `GET /api/v3/checks/`, and `/flips/` of a check that is down |
 
-Only UrBackup has a login that can do no more than look. With the others Rackward's HTTP client refuses every call that isn't in
-the table. Duplicati's answer holds each destination's login and each job's settings: neither is kept.
+Only UrBackup and Healthchecks have a login that can do no more than look. With the others Rackward's HTTP client refuses every call that isn't in
+the table. Duplicati's answer holds each destination's login and each job's settings: neither is kept, nor is what Zerobyte says of its volumes and repositories.
 ```yaml
 collectors:
   duplicati:
@@ -3823,9 +3827,19 @@ collectors:
     - {name: backrest, enabled: true, url: "http://10.0.0.21:9898", username: rackward, password: "${RACKWARD_BACKREST_PASSWORD}"}
   urbackup:
     - {name: urbackup, enabled: true, url: "http://10.0.0.21:55414", username: rackward, password: "${RACKWARD_URBACKUP_PASSWORD}"}
+  zerobyte:
+    - {name: zerobyte, enabled: true, url: "http://10.0.0.21:4096", api_key: "${RACKWARD_ZEROBYTE_API_KEY}"}
+  healthchecks:
+    - {name: healthchecks, enabled: true, url: "https://healthchecks.io", api_key: "${RACKWARD_HEALTHCHECKS_API_KEY}", tag: backup}
 ```
 What they don't say: Kopia keeps nothing of a run that failed altogether (you are told when the last snapshot gets too old), and
 Backrest's summary has no reason for a failure.
+
+- **Zerobyte** sends copies on to other repositories (*mirrors*): each is listed on its own, as `documents → offsite`, because it can
+  fail while the backup itself is fine.
+- **Healthchecks** watches more than backups: with `tag`, only the checks that have it are read. A check that is down is *Failed*, with
+  the reason: the job said so, or it didn't call in time. Healthchecks itself never tells you about a check that was not called even
+  once; here it turns to *No backup* after `backup_max_age`. Paused checks don't count.
 
 ### Your own scripts: a check-in link
 

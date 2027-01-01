@@ -436,6 +436,20 @@ func (c *Config) validateCollectors(v *validator) {
 	backupApp("kopia", c.Collectors.Kopia, both)
 	backupApp("backrest", c.Collectors.Backrest, both)
 	backupApp("urbackup", c.Collectors.UrBackup, both)
+	for i, x := range c.Collectors.Zerobyte {
+		p := fmt.Sprintf("collectors.zerobyte[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".api_key", x.APIKey)
+		}
+	}
+	for i, x := range c.Collectors.Healthchecks {
+		p := fmt.Sprintf("collectors.healthchecks[%d]", i)
+		checkHTTP(p, x.Common)
+		if x.Enabled {
+			v.required(p+".api_key", x.APIKey)
+		}
+	}
 	for i, x := range c.Collectors.BackupStatus {
 		p := fmt.Sprintf("collectors.backup_status[%d]", i)
 		checkName(p, x.Name)

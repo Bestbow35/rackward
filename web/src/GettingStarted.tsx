@@ -347,7 +347,7 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
             </li>
             <li>
               <span className={`dot dot-${has("backups") ? "up" : "gone"}`} />{" "}
-              {rich("{backups}: see what has no recent copy. Proxmox and TrueNAS backups show up by themselves; add Proxmox Backup Server, Duplicati, Kopia, Backrest or UrBackup if you use them.", { backups: <a href={href({ page: "sources", add: "backups" })}>{tr("Backups")}</a> })}
+              {rich("{backups}: see what has no recent copy. Proxmox and TrueNAS backups show up by themselves; add Proxmox Backup Server, Duplicati, Kopia, Backrest, UrBackup, Zerobyte or Healthchecks if you use them.", { backups: <a href={href({ page: "sources", add: "backups" })}>{tr("Backups")}</a> })}
             </li>
             <li>
               <span className={`dot dot-${has("power") ? "up" : "gone"}`} />{" "}

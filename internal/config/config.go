@@ -338,6 +338,9 @@ type Collectors struct {
 	Kopia     []BackupApp `yaml:"kopia"`
 	Backrest  []BackupApp `yaml:"backrest"`
 	UrBackup  []BackupApp `yaml:"urbackup"`
+	// Decision 0212.
+	Zerobyte     []Zerobyte     `yaml:"zerobyte"`
+	Healthchecks []Healthchecks `yaml:"healthchecks"`
 	// Power (M21, decision 0036). UPSes and PDUs over SNMP are SNMP sources.
 	NUT       []NUT       `yaml:"nut"`
 	SmartPlug []SmartPlug `yaml:"smartplug"`
@@ -429,6 +432,21 @@ type BackupApp struct {
 	Common   `yaml:",inline"`
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
+}
+
+// Zerobyte is a Zerobyte server (decision 0212), read with an API key of the
+// user who made the backups: others don't see them.
+type Zerobyte struct {
+	Common `yaml:",inline"`
+	APIKey string `yaml:"api_key"`
+}
+
+// Healthchecks is a Healthchecks project, hosted or on an own server
+// (decision 0212), read with its read-only key. Tag: only the checks with it.
+type Healthchecks struct {
+	Common `yaml:",inline"`
+	APIKey string `yaml:"api_key"`
+	Tag    string `yaml:"tag"`
 }
 
 // OpenWrt is an OpenWrt router read over ubus (rpcd's JSON-RPC at /ubus) as

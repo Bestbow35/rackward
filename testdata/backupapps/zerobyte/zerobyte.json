@@ -1,0 +1,12 @@
+[
+  {"shortId":"aaaa1111","name":"documents","enabled":true,"cronExpression":"0 3 * * *","lastBackupAt":1796785502000,"lastBackupStatus":"success","lastBackupError":"","nextBackupAt":1796871600000,
+   "repository":{"shortId":"repo0001","name":"usb disk"},
+   "mirrors":[{"repositoryId":"repo0002","name":"offsite","known":true,"enabled":true,"status":"failed","error":"connection refused","at":1796785600000},
+              {"repositoryId":"repo0003","name":"older version"}]},
+  {"shortId":"bbbb2222","name":"photos","enabled":true,"cronExpression":"0 */6 * * *","lastBackupAt":1796785502000,"lastBackupStatus":"error","lastBackupError":"no such directory","nextBackupAt":1796796000000,"lastGood":1796763600000,
+   "repository":{"shortId":"repo0001","name":"usb disk"},"mirrors":[]},
+  {"shortId":"cccc3333","name":"archive","enabled":true,"cronExpression":"0 2 1 * *","lastBackupAt":1796090400000,"lastBackupStatus":"in_progress","lastBackupError":"","nextBackupAt":1798768800000,
+   "repository":{"shortId":"repo0001","name":"usb disk"},"mirrors":[]},
+  {"shortId":"dddd4444","name":"old laptop","enabled":false,"cronExpression":"0 4 * * 0","lastBackupAt":0,"lastBackupStatus":"","lastBackupError":"","nextBackupAt":1796875200000,
+   "repository":{"shortId":"repo0001","name":"usb disk"},"mirrors":[]}
+]

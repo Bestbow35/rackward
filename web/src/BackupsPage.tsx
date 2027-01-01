@@ -57,6 +57,8 @@ const systemText: Record<string, string> = {
   kopia: "Kopia",
   backrest: "Backrest",
   urbackup: "UrBackup",
+  zerobyte: "Zerobyte",
+  healthchecks: "Healthchecks",
   checkin: tr("your script"),
 };
 
@@ -159,7 +161,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           <section className="card">
             <h3>{tr("Rackward doesn't read any backups yet")}</h3>
             <p className="muted">
-              {rich("Proxmox VE backups (vzdump) and TrueNAS replication and cloud sync are read with those sources; Synology Hyper Backup with the Synology source. Add a Proxmox Backup Server, Duplicati, Kopia, Backrest or UrBackup on the {link} page. Anything else: give your script a link to call.", { link: <AdminLink to={{ page: "sources" }}>{tr("Sources")}</AdminLink> })}
+              {rich("Proxmox VE backups (vzdump) and TrueNAS replication and cloud sync are read with those sources; Synology Hyper Backup with the Synology source. Add a Proxmox Backup Server, Duplicati, Kopia, Backrest, UrBackup, Zerobyte or Healthchecks on the {link} page. Anything else: give your script a link to call.", { link: <AdminLink to={{ page: "sources" }}>{tr("Sources")}</AdminLink> })}
             </p>
           </section>
         )}

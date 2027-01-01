@@ -1238,7 +1238,7 @@
   "with the time zone": "avec le fuseau horaire",
   "yes": "oui",
   "{add} makes a second card for it.": "Choisir « {add} » crée une deuxième tuile pour la même adresse.",
-  "{backups}: see what has no recent copy. Proxmox and TrueNAS backups show up by themselves; add Proxmox Backup Server, Duplicati, Kopia, Backrest or UrBackup if you use them.": "Dans {backups}, repérez ce qui n’a pas de copie récente. Les sauvegardes de Proxmox et de TrueNAS apparaissent d’elles-mêmes. Ajoutez Proxmox Backup Server, Duplicati, Kopia, Backrest ou UrBackup si vous les utilisez.",
+  "{backups}: see what has no recent copy. Proxmox and TrueNAS backups show up by themselves; add Proxmox Backup Server, Duplicati, Kopia, Backrest, UrBackup, Zerobyte or Healthchecks if you use them.": "Dans {backups}, repérez ce qui n’a pas de copie récente. Les sauvegardes de Proxmox et de TrueNAS apparaissent d’elles-mêmes. Ajoutez Proxmox Backup Server, Duplicati, Kopia, Backrest, UrBackup, Zerobyte ou Healthchecks si vous les utilisez.",
   "{day}: nothing": "{day} — rien de prévu",
   "{day}: {n} events": {
     "one": "{day} — {n} événement",

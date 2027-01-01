@@ -221,6 +221,8 @@ func only(cfg *config.Config, target string) *config.Config {
 	}
 	cs.Duplicati, cs.Kopia = filter(cs.Duplicati, app("duplicati")), filter(cs.Kopia, app("kopia"))
 	cs.Backrest, cs.UrBackup = filter(cs.Backrest, app("backrest")), filter(cs.UrBackup, app("urbackup"))
+	cs.Zerobyte = filter(cs.Zerobyte, func(x config.Zerobyte) bool { return keep("zerobyte", x.Name) })
+	cs.Healthchecks = filter(cs.Healthchecks, func(x config.Healthchecks) bool { return keep("healthchecks", x.Name) })
 	return &c
 }
 
