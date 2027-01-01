@@ -15,8 +15,9 @@ docs/setup-guide.md §3 for setting up access.
 | `GET /proxy/network/api/s/<site>/rest/portconf` | `rest/portconf.json` | M16: port profiles' VLAN settings |
 | `GET /proxy/network/api/s/<site>/rest/user` | `rest/user.json` | M16: known clients' fixed IPs (reservations of offline clients) |
 | `GET /proxy/network/api/s/<site>/rest/portforward` | `rest/portforward.json` | M16: the gateway's port forwards |
+| `GET /api/system` (the console itself, optional) | `system.json`, reduced to `System` | the console's applications, their versions and offered updates (0210) |
 | `POST /api/auth/logout` (CSRF header) | — | end of each cycle |
-| `GET /proxy/network/integration/v1/…` | — | not used: needs an API key (401 with a session login) |
+| `GET /proxy/network/integration/v1/info` | `info.json` | only with an API key (401 with a session login): the Network version (0210) |
 (Self-hosted controllers: the same paths without the `/proxy/network` prefix.) The shared client
 allow-lists only the login/logout POSTs.
 
@@ -56,6 +57,12 @@ allow-lists only the login/logout POSTs.
 ## Firmware updates (M19, decision 0034)
 Each device's `upgradable` / `upgrade_to_firmware` (stat/device) → an `UpdateInfo` ("UniFi firmware", its version,
 the newer one when the controller offers it). The fixture marks one switch upgradable (7.5.15 → 7.6.11).
+
+## Applications (decision 0210)
+`apps.go`: each of `/api/system`'s `apps.controllers` that is in `appNames` → an `UpdateInfo` with `App`, on the console's
+device (by MAC, else the gateway when the model code is the same; otherwise nothing). `updateAvailable`: a version = offered,
+`null` = up to date, missing = `NotSaid`. Only applications the account has a role in are listed. A timeout, 429 or 5xx
+keeps the last answer, a refusal drops it. Answers from a UDM Pro, UniFi OS 6.2.7 (discussion 96).
 
 ## Config history (M20, decision 0035)
 `config.go`: per device *UniFi device settings* (the setting fields of `stat/device`: `[settings]`, one `[port N]`

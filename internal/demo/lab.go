@@ -326,6 +326,10 @@ func buildUniFi(s *collector.Snapshot, st state, _ bool) {
 		}
 		s.Updates = append(s.Updates, u)
 	}
+	// The applications on the gateway's console (decision 0210).
+	s.Updates = append(s.Updates,
+		model.UpdateInfo{DeviceKey: "gw", Source: s.Collector, Product: "UniFi Network", App: true, Current: "10.0.156", Latest: "10.0.162"},
+		model.UpdateInfo{DeviceKey: "gw", Source: s.Collector, Product: "UniFi Protect", App: true, Current: "6.1.79"})
 
 	// Gateway: 8 LAN, WAN, SFP+ WAN 2, SFP+ LAN.
 	for p := 1; p <= 11; p++ {

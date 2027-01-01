@@ -241,3 +241,35 @@ func TestIgnored(t *testing.T) {
 		t.Errorf("summary %+v", s)
 	}
 }
+
+// Applications on a console (decision 0210): rows of their own, also when the
+// console doesn't say what runs, and never mistaken for its firmware.
+func TestAssessConsoleApps(t *testing.T) {
+	running := []Running{{Key: "os:gw", DeviceID: "gw", Kind: "os", Name: "firmware", Version: "6.2.7"}}
+	app := func(name, current, latest string, notSaid bool) model.UpdateInfo {
+		return model.UpdateInfo{DeviceID: "gw", Source: "u", Product: name, App: true, Current: current, Latest: latest, NotSaid: notSaid}
+	}
+	by := map[string]Item{}
+	for _, it := range Assess(running, []model.UpdateInfo{
+		app("UniFi Talk", "6.2.7", "", false), // the firmware's version by chance
+		app("UniFi Protect", "", "7.4.120", false),
+		app("UniFi Access", "4.4.18", "", true),
+		app("UniFi Connect", "", "", false),
+		{DeviceID: "gw", Source: "u", Product: "UniFi firmware", Current: "6.2.7"},
+	}, Known{}) {
+		by[it.Name] = it
+	}
+	for name, want := range map[string][3]string{
+		"UniFi firmware": {"firmware", Current, ""},
+		"UniFi Talk":     {"app", Current, ""},
+		"UniFi Protect":  {"app", Outdated, "7.4.120"},
+		"UniFi Access":   {"app", Unknown, ""},
+	} {
+		if it := by[name]; [3]string{it.Kind, it.Status, it.Latest} != want {
+			t.Errorf("%s = %+v", name, it)
+		}
+	}
+	if len(by) != 4 {
+		t.Errorf("rows: %+v", by)
+	}
+}

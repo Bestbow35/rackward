@@ -319,7 +319,7 @@ export function UpdatesPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                             <div className="small">{where(x)}</div>
                           </td>
                           <td>
-                            <span className="mono">{x.kind === "container" ? x.version.replace(/^.*:/, "") : x.version}</span>
+                            {x.version ? <span className="mono">{x.kind === "container" ? x.version.replace(/^.*:/, "") : x.version}</span> : <span className="muted">{tr("not said")}</span>}
                             {x.since && <div className="muted small">{tc("software version", "since {when}", { when: timeAgo(x.since) })}</div>}
                           </td>
                           <td>

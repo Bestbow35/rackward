@@ -13,6 +13,8 @@ source carries; set it to the new number with the release's section.
 - **Pick a subnet's VLAN from the ones Rackward found,** or type any number. A number that a source reports links the subnet to that VLAN: its name shows in the list, and a click opens it.
 - **A gateway or Linux machine read over SNMP shows only its real ports.** Its bridges, VLANs and dummy interfaces no longer count as ports, so a UniFi Cloud Gateway Fiber has 7 instead of 13.
 - **A Synology's bond shows up, with the ports in it,** and a port with nothing plugged in no longer shows as up. Which ports belong to the bond isn't read yet.
+- **Updates lists the applications on your UniFi console,** not only the firmware: UniFi Network with the version it runs and the one the console offers. Protect, Access and Talk show too once
+  Rackward's account may view them; the guide says what each of those roles opens. Nothing to set up for Network. (Asked for by magicdude4eva, worked out on a real console by Eltarius.)
 
 ## v1.39.0 — 2027-01-01
 

@@ -348,7 +348,7 @@ var guides = map[string]kindInfo{
 		}},
 	"unifi": {Category: "network",
 		Short: "Switches, access points, ports, clients, networks",
-		Adds:  "Every UniFi switch, access point and gateway, their ports, PoE and VLANs, the cables between them (LLDP), every client and the port it's on, and the site's networks: subnets, VLANs, DHCP ranges, reservations and port forwards. Each device's firmware, and newer firmware the controller offers. Each access point's radios and how well it hears each wireless client, for the floor plans' Wi-Fi coverage.",
+		Adds:  "Every UniFi switch, access point and gateway, their ports, PoE and VLANs, the cables between them (LLDP), every client and the port it's on, and the site's networks: subnets, VLANs, DHCP ranges, reservations and port forwards. Each device's firmware, and newer firmware the controller offers; updates of the console's apps, like UniFi Network. Each access point's radios and how well it hears each wireless client, for the floor plans' Wi-Fi coverage.",
 		Guide: Guide{
 			Needs: []string{
 				"The address of your UniFi OS console (UDM, UCG, Cloud Key), UniFi OS Server, or self-hosted Network application.",
@@ -359,6 +359,7 @@ var guides = map[string]kindInfo{
 				{Text: "In the UniFi console open Admins & Users → Add Admin."},
 				{Text: "Tick \"Restrict to local access only\", set the username (e.g. rackward) and a strong password."},
 				{Text: "Set the Network role to View Only. No other app needs access."},
+				{Text: "Optional: to see updates of Protect, Access or Talk too, set their role to View Only as well. That role also opens Protect's live video and recordings, Access's visitors or Talk's call log to this account. Rackward doesn't read them."},
 				{Text: "Leave MFA off for this account: an API login can't answer a one-time code."},
 				{Text: "In Rackward: the address is https://<console-ip> (UniFi OS Server: https://<host>:11443; self-hosted Network application: https://<host>:8443). Type is unifi-os for a console and UniFi OS Server, controller for a self-hosted Network application. Fill in the username and password and leave API key empty."},
 				{Text: "Site stays \"default\" for the first site. For another one, open it in the browser and copy the code after /network/ or /site/ in the address bar (not the name you gave the site)."},
@@ -373,6 +374,7 @@ var guides = map[string]kindInfo{
 				"\"is_super=true\" in the Test result: the account is a super admin. Set its Network role to View Only.",
 				"The API key field is an alternative to the password that hasn't been tried on a real console: use the account.",
 				"401 / \"login failed\": wrong password, or MFA is on for the account.",
+				"Protect, Access or Talk isn't on Updates: the account has no role in it. The console only names the apps an account may open.",
 				"Self-signed certificate (the default): Rackward remembers it once you've typed the address, and accepts no other.",
 				"No networks or port VLANs on the IP addresses page: the account can't read the network settings (rest/networkconf). View Only can; a custom role may not.",
 			},

@@ -240,5 +240,8 @@ export function updateSteps(x: UpdateItem): FixStep[] {
   if (how) return [...steps, ...how(x, name)];
   if (x.kind === "os" && x.packages) return [...steps, { title: t("Install the waiting packages"), text: t("In the shell of {name}, on Debian, Ubuntu and their relatives:", { name }), code: "sudo apt update\nsudo apt upgrade" }];
   if (x.kind === "os" || x.kind === "firmware") return [...steps, { title: t("Update it"), text: t("On {name}'s own page or app, usually under System, Administration or Firmware. Save its settings first.", { name }), warn: t("It probably restarts.") }];
+  // An application of a UniFi console (decision 0210): the console updates it.
+  if (x.kind === "app" && x.from === "device" && x.name.startsWith("UniFi "))
+    return [...steps, { title: t("Update it"), text: t("In UniFi on {name}: Settings → Control Plane → Updates, then Update beside {app}. Download a backup under Control Plane → Backups first.", { name, app: x.name.slice(6) }), warn: t("The app is away for some minutes. Your network keeps running.") }];
   return [...steps, ...app(x, name)];
 }

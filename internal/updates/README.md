@@ -17,4 +17,5 @@ Pure: model + its own types, no network, no store.
 - `Assess(running, reports, known)`: one `Item` per running version; the system's own report
   (`model.UpdateInfo`) wins, else a feed / registry answer from `Known` (the online cache, empty when off).
   Outdated / current / unknown; reports nothing running claims (RouterBOOT) become items of their own.
+  `UpdateInfo.App` makes that an app, also without a running version; `NotSaid` keeps it unknown (decision 0210).
   `Summarize` counts them.

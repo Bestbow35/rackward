@@ -498,6 +498,10 @@ Only account doesn't get them, and the config history (§14f) masks any it finds
 UniFi OS console → *Admins & Users → Add Admin*:
 - **Restrict to local access only**, username `rackward`, strong password
 - Network role: **View Only** (no access to other apps is needed)
+- Optional: **View Only** for Protect, Access or Talk as well, to see their updates (§14e). A console only names the
+  apps the account has a role in. Such a role opens more than versions: Protect's includes live video and recordings,
+  Access's the visitors, Talk's the call log. Rackward reads none of that, but whoever has the password could. Connect
+  and InnerSpace only offer *Full*: leave them on *None*
 - MFA **off** for this account (API logins can't answer MFA)
 
 Copy the password to `RACKWARD_UNIFI_PASSWORD`.
@@ -516,6 +520,7 @@ curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/portconf    | head -c 30
 curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/user -o /dev/null -w '%{http_code}\n'        # 200 (M16)
 curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/portforward | head -c 300; echo # forwards (M16)
 curl -sk -b /tmp/uc $B/proxy/network/api/s/default/rest/setting | grep -o '"upnp_enabled":[a-z]*'      # UPnP (M17)
+curl -sk -b /tmp/uc $B/api/system | grep -o '"updateAvailable":[^,}]*'                    # the apps' updates (0210)
 rm /tmp/u.json /tmp/uc
 ```
 **Read-only proof:** `is_super` must be `false` **and** `stat/admin` must return `403`.
@@ -3845,7 +3850,7 @@ the marks of Helm, Argo CD, Flux and k3s on a workload, and the tag `community-s
 |---|---|---|
 | Proxmox VE | pending package updates, Proxmox VE's newer version (`pve-manager`) — §2 | health (`schedule.health`) |
 | TrueNAS | the NAS's own last update check (`update.status`) and, for each app, the version it offers — §6 | health |
-| UniFi | each device's firmware the controller offers (`upgradable`) — §3 | every cycle |
+| UniFi | each device's firmware the controller offers (`upgradable`), and the console's applications with the version it offers (`/api/system`): Network, and Protect, Access and Talk when the account may view them — §3 | every cycle |
 | RouterOS | `/system/package/update` (the result of the last *Check for updates*; Rackward never starts one) and RouterBOOT's `upgrade-firmware` — §4 | every cycle |
 | Media apps, DNS servers, containers | the version they report (their image and digest for containers) | every round |
 | Web apps in containers, VMs and other machines | the version the app itself says, see below | every hour |

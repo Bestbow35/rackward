@@ -39,7 +39,7 @@ export function VersionsCard({ deviceId, refresh }: { deviceId: string; refresh?
             {items.map((x) => (
               <tr key={x.key} className={x.status === "outdated" ? "row-warn" : ""}>
                 <td>{x.name}</td>
-                <td className="mono">{x.kind === "container" ? x.version.replace(/^.*:/, "") : x.version}</td>
+                {x.version ? <td className="mono">{x.kind === "container" ? x.version.replace(/^.*:/, "") : x.version}</td> : <td className="muted">{t("not said")}</td>}
                 <td>
                   {x.status === "outdated" ? (
                     <a className="warn-text" href={href({ page: "updates" })}>
