@@ -6,6 +6,10 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Floor plans: uploading a plan image works again.** Every picture was refused with *That file isn't an image the browser can read*, because the browser was not allowed to open it to read its size.
+
 ## v1.40.0 — 2027-01-01
 
 - **German and French on every page,** with the setup guides of all sources and the usual error messages. What your devices write, logs and the recovery document stay as they are. (Contributed by Eltarius.)
