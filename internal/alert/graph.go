@@ -1041,6 +1041,18 @@ func (g *Graph) GroupOf(key string) string {
 	return ""
 }
 
+// under: the problem is on that device or on something that runs on it.
+func (g *Graph) under(key, device string) bool {
+	seen := map[string]bool{}
+	for key = g.GroupOf(key); key != "" && !seen[key]; key = g.GroupOf(key) {
+		if key == device {
+			return true
+		}
+		seen[key] = true
+	}
+	return false
+}
+
 // hostOf is the machine a guest runs on in the end: for a container in a VM
 // the VM's host. Anything else is its own.
 func (g *Graph) hostOf(id string) string {

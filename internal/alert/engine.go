@@ -592,8 +592,9 @@ func (l *Loop) place(w *working, g *Graph, a *store.Alert) (*store.Incident, err
 		covered := slices.Contains(in.Covers, root.Key) || slices.Contains(in.Covers, a.Subject)
 		recent := w.now.Sub(in.OpenedAt) < groupWindow
 		// The root is the device this incident's problems are grouped under,
-		// soon after it opened (a host whose guests alerted is now unreachable).
-		parent := recent && g.GroupOf(in.Key) == root.Key
+		// soon after it opened (a host whose guests alerted is now unreachable),
+		// or one above that (the alert was about a container in a VM).
+		parent := recent && g.under(in.Key, root.Key)
 		// A sibling under the same host or device, soon after it opened.
 		sibling := recent && grp != "" && (in.Key == grp || g.GroupOf(in.Key) == grp)
 		if !covered && !parent && !sibling {

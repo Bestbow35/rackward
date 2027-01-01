@@ -830,6 +830,37 @@ func TestDarkNestedGuests(t *testing.T) {
 	}
 }
 
+// A guest alerts, and then its whole host fails: one incident, one message,
+// also when the guest is a container in a VM.
+func TestHostFailsAfterItsGuest(t *testing.T) {
+	for _, nested := range []bool{false, true} {
+		l := newLab(t)
+		if nested { // web and db are containers in the VM app
+			for i := range l.state.Devices {
+				switch d := &l.state.Devices[i]; d.ID {
+				case "app":
+					d.GuestKind = model.GuestVM
+				case "web", "db":
+					d.GuestKind, d.ParentID = model.GuestContainer, "app"
+				}
+			}
+			l.cycle()
+		}
+		l.down("web/HTTP :80", "web/SSH")
+		l.wait(40 * time.Second)
+		l.down("app/HTTP :80", "app/SSH", "media/HTTP :80", "media/SSH", "db/HTTP :80", "db/SSH", "dns/HTTP :80", "dns/SSH")
+		l.wait(3 * time.Minute)
+		ins, err := l.st.Incidents(l.ctx, store.IncidentQuery{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(ins) != 1 || ins[0].Key != DeviceKey("pve-01") {
+			t.Errorf("nested %v: incidents %+v", nested, ins)
+		}
+		l.wantSent(1, "web not answering")
+	}
+}
+
 func TestRedact(t *testing.T) {
 	url := "telegram://123456:SECRETTOKEN@telegram?chats=42"
 	msg := `failed to send: Post "https://api.telegram.org/bot123456:SECRETTOKEN/sendMessage": dial tcp: timeout; ` + url

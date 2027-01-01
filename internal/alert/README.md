@@ -16,7 +16,7 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
 - `Loop` (`engine.go`), one `Step` per event/cycle/check round and every 5 s:
   1. match → pending `alert` rows; ask for a cycle (`Trigger`) and re-run the host's checks (`Recheck`);
   2. assign (after the fresh cycle + 15 s, at most `CycleWait`): root cause → join an incident that covers
-     it, or one opened < 5 min ago under the same group (service's device / guest's host), or open one;
+     it, or one opened < 5 min ago under the same group (service's device / guest's host) or anywhere below the root, or open one;
      a subject that is healthy again is dropped; one on a guest its system no longer lists (`Graph.Unlisted`, decision 0124)
      waits up to 5 min, asking for cycles, and is dropped once the guest is removed;
   3. track: roots up → `recovering`; everything back (or `RecoveryWait`) → `resolved` + one recovery
