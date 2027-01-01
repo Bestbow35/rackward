@@ -33,7 +33,10 @@ func TestUpgradeFromEveryRelease(t *testing.T) {
 		t.Fatalf("%d release databases in %s, want one for every schema since v1.0.2", len(files), releaseFixtures)
 	}
 	for _, f := range files {
-		t.Run(strings.TrimSuffix(filepath.Base(f), ".db.gz"), func(t *testing.T) { upgradeRelease(t, f) })
+		t.Run(strings.TrimSuffix(filepath.Base(f), ".db.gz"), func(t *testing.T) {
+			t.Parallel()
+			upgradeRelease(t, f)
+		})
 	}
 }
 

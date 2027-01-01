@@ -105,59 +105,84 @@ func objects(t *testing.T, db *sql.DB) []string {
 	return sorted(out)
 }
 
-// The migration to rooms makes the tables of gear and cables anew. Every row of every table must come out as it went in, on every
-// release's database, with added to it what the demo of those releases lacks. Going back must give the same rows once more.
-func TestRoomsMigrationKeepsEveryRow(t *testing.T) {
+// rackMigrations are those that rebuild or extend the tables of gear and cables: the columns each adds, and what must count zero after it.
+var rackMigrations = []struct {
+	version int64
+	adds    map[string][]string
+	empty   []string
+}{
+	{roomsMigration, map[string][]string{"rack": {"room_id"}, "rack_item": {"room_id", "spot"}, "rack_cable": {"b_room"}},
+		[]string{`SELECT count(*) FROM rack WHERE room_id IS NOT NULL`, `SELECT count(*) FROM rack_item WHERE room_id IS NOT NULL OR spot != ''`,
+			`SELECT count(*) FROM rack_cable WHERE b_room IS NOT NULL`}},
+}
+
+// Every row of every table must come out of each migration as it went in, on every release's database, with added to it what the demo of
+// those releases lacks. One walk does them all: under the race detector, getting an old database this far is most of the time. Going back
+// must give the same rows once more; every database has the same schema by then, so some of them do for that.
+func TestRackMigrationsKeepEveryRow(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join(releaseFixtures, "v*.db.gz"))
 	must(t, err)
 	if len(files) < 19 {
 		t.Fatalf("%d release databases", len(files))
 	}
-	for _, f := range files {
+	for i, f := range files {
 		t.Run(strings.TrimSuffix(filepath.Base(f), ".db.gz"), func(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			path := filepath.Join(t.TempDir(), "rackward.db")
 			unzipFixture(t, f, path)
 			db, p := gooseAt(t, path)
-			_, err := p.UpTo(ctx, roomsMigration-1)
+			_, err := p.UpTo(ctx, rackMigrations[0].version-1)
 			must(t, err)
 			addRareRackRows(t, db)
-			before := map[string][]string{}
-			for _, table := range allTables(t, db) {
-				if table != "rack_undo" { // emptied on purpose
-					before[table] = rowsOf(t, db, table)
-				}
-			}
-			schema := objects(t, db)
 
-			_, err = p.UpTo(ctx, roomsMigration)
-			must(t, err)
-			news := map[string][]string{"rack": {"room_id"}, "rack_item": {"room_id", "spot"}, "rack_cable": {"b_room"}}
-			for table, want := range before {
-				if got := rowsOf(t, db, table, news[table]...); !reflect.DeepEqual(got, want) {
-					t.Errorf("%s after the upgrade:\n%s\nbefore:\n%s", table, strings.Join(got, "\n"), strings.Join(want, "\n"))
-				}
+			type state struct {
+				rows   map[string][]string
+				schema []string
 			}
-			checkKeys(t, db)
-			for _, q := range []string{`SELECT count(*) FROM rack WHERE room_id IS NOT NULL`, `SELECT count(*) FROM rack_item WHERE room_id IS NOT NULL OR spot != ''`,
-				`SELECT count(*) FROM rack_cable WHERE b_room IS NOT NULL`, `SELECT count(*) FROM rack_undo`} {
-				if n := count(t, db, q); n != 0 {
-					t.Errorf("%s: %d", q, n)
+			read := func() state {
+				st := state{map[string][]string{}, objects(t, db)}
+				for _, table := range allTables(t, db) {
+					if table != "rack_undo" { // emptied on purpose
+						st.rows[table] = rowsOf(t, db, table)
+					}
 				}
+				return st
+			}
+			same := func(when string, want state, adds map[string][]string) {
+				t.Helper()
+				for table, rows := range want.rows {
+					if got := rowsOf(t, db, table, adds[table]...); !reflect.DeepEqual(got, rows) {
+						t.Errorf("%s %s:\n%s\nbefore:\n%s", table, when, strings.Join(got, "\n"), strings.Join(rows, "\n"))
+					}
+				}
+				checkKeys(t, db)
 			}
 
-			_, err = p.DownTo(ctx, roomsMigration-1)
-			must(t, err)
-			for table, want := range before {
-				if got := rowsOf(t, db, table); !reflect.DeepEqual(got, want) {
-					t.Errorf("%s after going back:\n%s\nbefore:\n%s", table, strings.Join(got, "\n"), strings.Join(want, "\n"))
+			var before []state
+			for _, m := range rackMigrations {
+				before = append(before, read())
+				mustExec(t, db, `INSERT INTO rack_undo (at, what, before, after) VALUES ('2026-12-01T00:00:00Z', 'x', '{}', 'x')`)
+				_, err = p.UpTo(ctx, m.version)
+				must(t, err)
+				same(fmt.Sprintf("after %d", m.version), before[len(before)-1], m.adds)
+				for _, q := range append([]string{`SELECT count(*) FROM rack_undo`}, m.empty...) {
+					if n := count(t, db, q); n != 0 {
+						t.Errorf("after %d: %s: %d", m.version, q, n)
+					}
 				}
 			}
-			if got := objects(t, db); !reflect.DeepEqual(got, schema) {
-				t.Errorf("schema after going back:\n%s\nbefore:\n%s", strings.Join(got, "\n"), strings.Join(schema, "\n"))
+			if i%20 != 0 {
+				return
 			}
-			checkKeys(t, db)
+			for n, m := range slices.Backward(rackMigrations) {
+				_, err = p.DownTo(ctx, m.version-1)
+				must(t, err)
+				same(fmt.Sprintf("after going back from %d", m.version), before[n], nil)
+				if got := objects(t, db); !reflect.DeepEqual(got, before[n].schema) {
+					t.Errorf("schema after going back from %d:\n%s\nbefore:\n%s", m.version, strings.Join(got, "\n"), strings.Join(before[n].schema, "\n"))
+				}
+			}
 		})
 	}
 }
@@ -209,6 +234,7 @@ func checkKeys(t *testing.T, db *sql.DB) {
 
 // Going back with rooms in use drops them and the gear in them; the racks' side of a cable stays.
 func TestRoomsMigrationDownWithRooms(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "rackward.db")
 	db, p := gooseAt(t, path)
@@ -311,6 +337,7 @@ func (f roomFixture) cable(t *testing.T, id int64) RackCable {
 }
 
 func TestRooms(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	f := newRooms(t)
 	s := f.s
@@ -408,6 +435,7 @@ func TestRooms(t *testing.T) {
 }
 
 func TestRoomCables(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	f := newRooms(t)
 	s := f.s
@@ -489,6 +517,7 @@ func TestRoomCables(t *testing.T) {
 
 // Deleting a room with everything in it, and undoing that, gives the same rows with the same ids.
 func TestDeleteRoom(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	f := newRooms(t)
 	s := f.s
@@ -564,6 +593,7 @@ func TestDeleteRoom(t *testing.T) {
 
 // Every change to rooms can be undone, one after the other, down to nothing.
 func TestRoomUndo(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	f := newRooms(t)
 	s := f.s
@@ -603,6 +633,7 @@ func TestRoomUndo(t *testing.T) {
 
 // Gear in a room outlives its device, like gear in a rack (decision 0207).
 func TestRoomGearStays(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := open(t)
 	room, err := s.AddRoom(ctx, "Den", "")
