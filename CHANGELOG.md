@@ -21,6 +21,7 @@ source carries; set it to the new number with the release's section.
 - **Discard means discard:** an IP address note or asset record you discard right after typing is no longer added.
 - **No more doubles when something fails halfway:** if a device you add by hand is saved but its cable isn't, *Try again* keeps the same device. The same goes for a Home card and its widget.
 - **Rackward in other languages:** the Sources page can be translated too, and German has it. Nothing changes for you yet: the choice of language stays hidden. (Contributed by Hellraiser28.)
+- **Do you use Floor plans?** We're thinking about removing that page and would like to hear from you first. Nothing changes in this version. Vote or tell us what you use it for: https://github.com/Bestbow35/rackward/discussions/137
 
 ## v1.37.0 — 2026-12-31
 
