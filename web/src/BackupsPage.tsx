@@ -3,6 +3,7 @@
 // sync, Synology Hyper Backup, restic / Borg status files), the jobs and
 // their last runs, PBS datastores, and copies nothing claims. Backup programs'
 // jobs, scripts with a check-in link and tried restores: decision 0157.
+import { sourceDiagnostic } from "./sourceDiagnostic";
 import { healthText } from "./healthText";
 import { language, tc, tr, tn } from "./i18n";
 import { rich } from "./rich";
@@ -270,7 +271,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                                         </td>
                                         <td>
                                           <span className={`ex-level ex-${runLevel(c.last_status)}`}>{runText[c.last_status ?? ""]}</span> {when(c.last_run)}
-                                          {c.last_error && <div className="small bad">{c.last_error}</div>}
+                                          {c.last_error && <div className="small bad">{sourceDiagnostic(c.last_error)}</div>}
                                         </td>
                                         <td>
                                           {when(c.last_success) || "—"}
@@ -333,7 +334,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     <td className="small mono">{j.schedule ?? ""}</td>
                     <td>
                       {when(j.last_run) || <span className="muted">—</span>}
-                      {j.last_error && <div className="small bad">{j.last_error}</div>}
+                      {j.last_error && <div className="small bad">{sourceDiagnostic(j.last_error)}</div>}
                       {j.failed && j.failed.length > 0 && <div className="small bad">{j.failed.join(", ")}</div>}
                       {j.last_status === "failed" && j.last_success && <div className="small muted">{tr("last OK {when}", { when: when(j.last_success) })}</div>}
                     </td>
@@ -424,7 +425,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     </td>
                     <td>
                       {when(o.last_success) || "—"}
-                      {o.last_status === "failed" && o.last_error && <div className="small bad">{o.last_error}</div>}
+                      {o.last_status === "failed" && o.last_error && <div className="small bad">{sourceDiagnostic(o.last_error)}</div>}
                     </td>
                     <td>{o.count ?? ""}</td>
                   </tr>

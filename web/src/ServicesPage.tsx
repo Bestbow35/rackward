@@ -1,6 +1,7 @@
 // Services page (plan §11 screen 4): every service, its status, uptime bars
 // for 24 h / 7 d / 30 d, and its check. Click a row for recent results and to
 // edit or disable the check. Refetches on every live message (checks, events).
+import { connectionText } from "./sourceDiagnostic";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   api,
@@ -69,9 +70,9 @@ export function checkDetail(detail?: string): string {
   if (http) return tr("{status} (expected {expected})", { status: http[1]!, expected: http[2]! });
   if (detail.startsWith("timeout after ")) return tr("timeout after {time}", { time: detail.slice("timeout after ".length) });
   if (detail.startsWith("no echo reply within ")) return tr("no echo reply within {time}", { time: detail.slice("no echo reply within ".length) });
-  if (detail.startsWith("TLS certificate not trusted: ")) return tr("TLS certificate not trusted: {reason}", { reason: detail.slice("TLS certificate not trusted: ".length) });
+  if (detail.startsWith("TLS certificate not trusted: ")) return tr("TLS certificate not trusted: {reason}", { reason: connectionText(detail.slice("TLS certificate not trusted: ".length)) });
   if (detail.startsWith("bad URL ")) return tr("bad URL {url}", { url: detail.slice("bad URL ".length) });
-  return detail;
+  return connectionText(detail);
 }
 
 export function statusText(c: CheckDTO, present = true): string {

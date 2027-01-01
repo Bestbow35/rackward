@@ -68,6 +68,15 @@ export function exposureReason(reason: string): string {
   }
 }
 
+// Labels produced by internal/exposure/private.go. A machine name can itself contain “through”.
+function privateLabel(label: string): string {
+  const match = /^(the internet|[\da-fA-F:.]+\/\d+) through (.+)$/.exec(label);
+  if (!match) return label;
+  return match[1] === "the internet"
+    ? t("the internet through {name}", { name: match[2]! })
+    : t("{route} through {name}", { route: match[1]!, name: match[2]! });
+}
+
 function where(x: ExposureDTO): string {
   if (x.kind === "vpn") return x.router_name || x.source;
   if (x.service_name && x.device_name) return t("{service} on {device}", { service: x.service_name, device: x.device_name });
@@ -310,7 +319,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             <ul className="plain">
               {rep.private.map((x) => (
                 <li key={x.key}>
-                  <span className="mono">{x.label}</span>
+                  <span className="mono">{privateLabel(x.label)}</span>
                   <span className="muted small">
                     {" · "}
                     {x.source}

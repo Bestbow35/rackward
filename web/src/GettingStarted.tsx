@@ -1,6 +1,7 @@
 // Get started (decision 0027): the setup checklist a new install opens on.
 // Each step ticks itself off from what's really set up (sources, a finished
 // scan, alert targets and rules), so it doubles as "what's left to do".
+import { sourceDiagnostic } from "./sourceDiagnostic";
 import { useEffect, useState } from "react";
 import { api, type GatewaySeen } from "./api";
 import { errText } from "./HomeDrawer";
@@ -142,7 +143,7 @@ function FindRouter() {
           {seen.title && <> {tr("(its page is called “{title}”)", { title: seen.title })}</>}
           {seen.app_name && !seen.kind && <>: {tr("it looks like {app}, which Rackward has no source for", { app: seen.app_name })}</>}
           {seen.app_name && seen.kind && <>: {tr("it may be {app}", { app: seen.app_name })}</>}
-          {seen.error && <>: {seen.error}</>}.{" "}
+          {seen.error && <>: {sourceDiagnostic(seen.error)}</>}.{" "}
           {rich("Pick it from {list}.", { list: <a href={href({ page: "sources", add: "network" })}>{tr("the list of network sources")}</a> })}
         </p>
       )}
@@ -300,7 +301,7 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
                 <ul className="plain small">
                   {failing.map((s) => (
                     <li key={s.name}>
-                      <strong>{s.name}</strong>: <span className="bad">{s.last_run?.error ?? tr("failed")}</span>
+                      <strong>{s.name}</strong>: <span className="bad">{s.last_run?.error ? sourceDiagnostic(s.last_run.error) : tr("failed")}</span>
                     </li>
                   ))}
                 </ul>

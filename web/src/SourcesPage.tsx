@@ -2,6 +2,7 @@
 // reads, its last run, and setup: add one (fields from its kind), test it,
 // save, edit, turn off, remove. Secrets are sent once and never shown again.
 // Sources from config.yaml are listed read-only.
+import { sourceDiagnostic } from "./sourceDiagnostic";
 import { Fragment, useCallback, useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import {
   api,
@@ -14,8 +15,9 @@ import {
   type SourceKind,
   type SourceTestResult,
 } from "./api";
+import { sourceCategory, sourceKind } from "./sourceText";
 import { CodeBlock } from "./CopyButton";
-import { t, tn } from "./i18n";
+import { language, t, tn } from "./i18n";
 import { Icon, type IconName } from "./Icons";
 import { iconVars } from "./mediaIcons";
 import { DraftNote, useDraft } from "./autosave";
@@ -26,7 +28,7 @@ import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 
 function errText(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  return sourceDiagnostic(e instanceof Error ? e.message : String(e));
 }
 
 /** What a source reported, by the names the server counts under. */
@@ -53,7 +55,7 @@ function runOf(s: SourceInfo): { tone: Tone; text: string } {
   const r = s.last_run;
   if (!s.enabled) return { tone: "off", text: t("Turned off") };
   if (!r) return { tone: "wait", text: t("Not read yet") };
-  if (!r.ok) return { tone: "down", text: r.error ?? t("Failed") };
+  if (!r.ok) return { tone: "down", text: r.error ? sourceDiagnostic(r.error) : t("Failed") };
   const c = r.counts ?? {};
   const parts = ["devices", "guests", "neighbors"].filter((k) => c[k]).map((k) => counted(k, c[k]!));
   return { tone: "up", text: [...parts, timeAgo(r.finished)].join(" · ") };
@@ -101,7 +103,7 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
     if (demo) return;
     api
       .sources()
-      .then((r) => (setList(r.sources), setKinds(r.kinds), setCats(r.categories), setErr("")))
+      .then((r) => (setList(r.sources), setKinds(r.kinds.map(sourceKind)), setCats(r.categories.map(sourceCategory)), setErr("")))
       .catch((e: unknown) => {
         if (e instanceof HttpError && e.status === 401) onLoggedOut();
         else setErr(errText(e));
@@ -226,7 +228,7 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
                       <p className={`src-run small ${r.tone === "down" ? "bad" : "muted"}`} title={r.tone === "down" ? r.text : undefined}>
                         {r.text}
                       </p>
-                      {s.secret_error && <p className="small bad">{s.secret_error}</p>}
+                      {s.secret_error && <p className="small bad">{sourceDiagnostic(s.secret_error)}</p>}
                       <div className="src-acts">
                         {s.from === "ui" ? (
                           <>
@@ -353,7 +355,7 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
       const box = await cert.settle(String(d.fields.url ?? ""));
       const r = await api.testSource(input(box));
       setTest(r);
-      setProblems(r.problems ?? []);
+      setProblems((r.problems ?? []).map((p) => ({ ...p, message: sourceDiagnostic(p.message) })));
       const name = r.name;
       if (name && !editing) {
         const auto = autoName.current;
@@ -503,7 +505,7 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
         <div role="status">
         <p className="ok">
           {t("Read it in {time} s: {counts}.", {
-            time: (test.took_ms / 1000).toFixed(1),
+            time: (test.took_ms / 1000).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
             counts:
               Object.entries(test.counts ?? {})
                 .filter(([, n]) => n > 0)
@@ -516,7 +518,7 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
             <p className="small warn-text">{t("It works, with these warnings. The guide says what to change:")}</p>
             <ul className="small sp-warnings">
               {test.warnings.map((w, i) => (
-                <li key={i}>{w}</li>
+                <li key={i}>{sourceDiagnostic(w)}</li>
               ))}
             </ul>
           </>
@@ -525,7 +527,7 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
       )}
       {test && !test.ok && (
         <p className="bad" role="status">
-          {t("Didn't work: {error}", { error: test.error ?? "" })}
+          {t("Didn't work: {error}", { error: sourceDiagnostic(test.error ?? "") })}
         </p>
       )}
       {err && <p className="error">{err}</p>}
@@ -619,7 +621,7 @@ function useCertificate(draft: Draft, kind: SourceKind, setD: Dispatch<SetStateA
     canLook: applies && !checking && /^https:/i.test(state.current.url),
     result,
     checking,
-    message: result?.message ?? (applies && draft.editing === undefined ? t("Set for you once you've typed the address.") : ""),
+    message: result?.message ? sourceDiagnostic(result.message) : (applies && draft.editing === undefined ? t("Set for you once you've typed the address.") : ""),
     tone: checking || !result ? "muted" : result.state === "trusted" ? "ok" : result.state === "none" ? "muted" : "warn-text",
     /** The settings were changed by hand: they're theirs from now on. */
     chose: () => {

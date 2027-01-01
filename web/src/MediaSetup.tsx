@@ -2,6 +2,7 @@
 // on discovered services, and a form to add or edit one with its API key.
 // Keys are sent to the server once and never shown again: the server stores
 // them encrypted and only says "key set".
+import { sourceDiagnostic } from "./sourceDiagnostic";
 import { tr } from "./i18n";
 import { rich } from "./rich";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -540,7 +541,7 @@ function AppRow({
       </td>
       <td className="small">
         {a.key_error ? (
-          <span className="bad">{a.key_error}</span>
+          <span className="bad">{sourceDiagnostic(a.key_error)}</span>
         ) : a.key_set ? (
           tr("set ✓")
         ) : !a.needs_key ? (
@@ -773,7 +774,7 @@ function AppForm({
       </div>
       {test && (
         <p className={test.ok ? "ok" : "bad"} role="status">
-          {test.ok ? custom ? tr("Something answers there.") : tr("Connected{value}.", { value: test.version ? tr(": version {version}", { version: test.version }) : "" }) : tr("Didn't work: {error}", { error: test.error ?? "" })}
+          {test.ok ? custom ? tr("Something answers there.") : tr("Connected{value}.", { value: test.version ? tr(": version {version}", { version: test.version }) : "" }) : tr("Didn't work: {error}", { error: sourceDiagnostic(test.error ?? "") })}
           {test.ok && test.issues && test.issues.filter((i) => i.level === "error").length > 0 && (
             <span className="muted"> {tr("It reports problems of its own; they'll show in its details.")}</span>
           )}
