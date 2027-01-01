@@ -1,0 +1,25 @@
+brand: MikroTik
+# Opt-in. The existing NetBox entry has only the SFP half of combo1.
+model: CCR1009-7G-1C-PC (combo)
+category: network
+kind: router
+look: white
+u: 0
+mm: [272, 190, 44]
+mount: desk
+watts: 30
+front:
+  checked: true
+  groups:
+    - {type: sfp, speed: 1G, start: 8, names: combo1, titles: [Combo SFP], shared: true}
+    - {type: rj45, speed: 1G, start: 8, key: 8, names: combo1-rj45, titles: [Combo ETH], shared: true}
+    - {type: rj45, speed: 1G, count: 6, start: 1, key: 1, names: "ether{n}"}
+    - {type: rj45, speed: 1G, start: 7, key: 7, names: ether7, poe: poe-in, titles: [Passive PoE in / boot]}
+    - {type: console-db9}
+    - {type: usb-micro, speed: 480M}
+rear:
+  checked: true
+  groups:
+    - {type: dc, label: 18-57V}
+source: https://mikrotik.com/product/CCR1009-7G-1C-PC
+seen: photo

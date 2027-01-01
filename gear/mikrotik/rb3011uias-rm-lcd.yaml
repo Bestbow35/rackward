@@ -1,0 +1,26 @@
+brand: MikroTik
+# Keep the built-in NetBox panel and its existing cables intact.
+model: RB3011UiAS-RM (LCD)
+category: network
+kind: router
+u: 1
+mm: [443, 92, 44]
+mount: rack19
+watts: 30
+front:
+  checked: true
+  groups:
+    - {type: usb-a, speed: 5G}
+    # The physical cage is leftmost. Keep sfp1 after ether10 in inventory.
+    - {type: sfp, speed: 1G, start: 11, names: sfp1, titles: [SFP]}
+    - {type: rj45, speed: 1G, start: 1, names: ether1, poe: poe-in, titles: [Passive PoE in]}
+    - {type: rj45, speed: 1G, count: 4, start: 2, names: "ether{n}"}
+    - {type: rj45, speed: 1G, count: 4, start: 6, names: "ether{n}", gap: 2}
+    - {type: rj45, speed: 1G, start: 10, names: ether10, poe: poe, titles: [Passive PoE out]}
+rear:
+  checked: false
+  groups:
+    - {type: console-rj45}
+    - {type: dc, label: 10-30V}
+source: https://mikrotik.com/product/RB3011UiAS-RM
+seen: photo

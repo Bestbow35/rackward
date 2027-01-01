@@ -1,0 +1,26 @@
+brand: Keyyo
+model: RK707lw
+name: Keyyo KROS RK707lw
+category: network
+kind: router
+match: [KROS RK707lw, Bouygues Telecom Pro RK707lw]
+look: black desk center
+u: 0
+mount: desk
+front:
+  checked: true
+  groups:
+    - {type: usb-a, titles: [Keyyo]}
+rear:
+  checked: true
+  groups:
+    - {type: dc, label: 12V}
+    - {type: sfp+, speed: 10G, start: 5, titles: [WAN 1], names: WAN1}
+    - {type: sfp+, speed: 10G, start: 4, titles: [LAN 4], names: LAN4}
+    - {type: rj45, speed: 2.5G, start: 6, key: 4, titles: [WAN 2], names: WAN2, gap: 1}
+    - {type: rj45, speed: 2.5G, start: 3, key: 3, titles: [LAN 3 / TP-WAN], names: LAN3}
+    - {type: rj45, speed: 2.5G, start: 2, key: 2, titles: [LAN 2], names: LAN2}
+    - {type: rj45, speed: 2.5G, start: 1, key: 1, titles: [LAN 1], names: LAN1}
+    - {type: usb-a, titles: [Keyyo]}
+source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-kros-rk707lw/
+seen: manual

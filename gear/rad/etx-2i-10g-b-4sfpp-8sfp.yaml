@@ -1,0 +1,22 @@
+brand: RAD
+model: ETX-2i-10G-B · 4SFPP/8S · dual AC
+name: RAD ETX-2i-10G-B · 4 SFP+ + 8 SFP · 2 AC
+match: [ETX-2i-10G/ACACI/4SFPP/8S ACR]
+category: network
+kind: switch
+look: white
+u: 1
+mm: [440, 240, 43.7]
+mount: rack19
+watts: 90
+front:
+  checked: true
+  groups:
+    - {type: sfp+, speed: 10G, count: 4}
+    - {type: sfp, speed: 1G, count: 4, start: 9, key: 9}
+    - {type: sfp, speed: 1G, count: 4, start: 5, key: 5, below: true}
+    - {type: rj45, speed: 1G, role: mgmt, label: MNG-ETH, names: MNG-ETH}
+    - {type: console-usb, label: CONTROL}
+    - {type: c14, count: 2, labels: [PS1, PS2], gap: 2}
+source: https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/STAS%20Bouygues%20FTTO_FTTE.pdf
+seen: manual

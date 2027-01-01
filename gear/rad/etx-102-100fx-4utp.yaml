@@ -1,0 +1,19 @@
+brand: RAD
+model: ETX-102 (100FX + 5 RJ45)
+name: RAD ETX-102 · 1 SFP 100FX + 5 RJ45
+category: network
+kind: switch
+look: white desk
+u: 0
+mm: [217, 170, 43]
+mount: desk
+watts: 6.1
+rear:
+  checked: true
+  groups:
+    - {type: c14, label: POWER}
+    - {type: console-db9, label: CONTROL}
+    - {type: sfp, speed: 100M, titles: [NET]}
+    - {type: rj45, speed: 100M, count: 5, start: 2, key: 2, titles: [NET/USER, USER, USER, USER, USER]}
+source: https://www.manualzz.com/doc/23655918/rad-etx-102-carrier-ethernet-demarcation-device-user-manual
+seen: manual
