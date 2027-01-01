@@ -69,24 +69,38 @@ func (s *State) SwitchedOff(answers func(device string) (failing, answering bool
 }
 
 // QuietSources are the sources that read one machine only, which may be off (decision 0190): that such a source can't be
-// read is no problem. A source that reads other machines too isn't one of them.
+// read is no problem. A source that reads other machines too isn't one of them. What tells of a USB device reads the
+// machine it is plugged into.
 func (s *State) QuietSources() map[string]bool {
 	out := map[string]bool{}
 	if len(s.FineOff) == 0 {
 		return out
 	}
-	reads := map[string]int{} // source → how many machines it says something about
+	known := map[string]bool{}
+	for i := range s.Devices {
+		known[s.Devices[i].ID] = true
+	}
+	machine := func(d *Device) string {
+		if known[d.AttachedID] {
+			return d.AttachedID
+		}
+		return d.ID
+	}
+	reads := map[string]map[string]bool{} // source → the machines it says something about
 	for i := range s.Devices {
 		if d := &s.Devices[i]; !d.IsGuest() && d.Source != "manual" {
 			for _, src := range d.Sources {
-				reads[src]++
+				if reads[src] == nil {
+					reads[src] = map[string]bool{}
+				}
+				reads[src][machine(d)] = true
 			}
 		}
 	}
 	for i := range s.Devices {
-		if d := &s.Devices[i]; s.FineOff[d.ID] && !d.IsGuest() && !d.Observed {
+		if d := &s.Devices[i]; s.FineOff[machine(d)] && !d.IsGuest() && !d.Observed {
 			for _, src := range d.Sources {
-				if reads[src] == 1 {
+				if len(reads[src]) == 1 {
 					out[src] = true
 				}
 			}

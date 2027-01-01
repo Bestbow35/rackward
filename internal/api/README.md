@@ -21,6 +21,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   Response shapes are the DTOs in `inventory.go`. Change them together with `web/src/api.ts`.
   A link end's `label` is the port as people know it, and empty exactly when the port isn't known (a client
   seen in a MAC table, a cable added by hand without a port); it is never a placeholder like "?".
+  A member port's `bond` names its parent. When the end names the aggregate itself, `is_bond: true`
+  lets the map show the bond without suggesting a particular member port (decision 0185).
   Lists are sent as `[]`, never `null` (e.g. `GET /api/alerts` `targets` with no target set up).
 - Where a request comes from (`origin.go`, decision 0131): `clientAddr` (X-Forwarded-For only from a trusted proxy, read from
   the right) is what the log and the limits use; `hostGuard` refuses names a website could point here, where no login stands in
@@ -58,13 +60,16 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   (`http.CrossOriginProtection`), and the UI gets a strict CSP. `AuthConfig.Demo` (M9, `serve --demo`) adds
   `"demo": true` to `/api/session` (the map shows a badge) and makes `/api/sources` say the sources are built in.
 - Map zones. `GET /api/topology` adds `zones` when the map has any. Each has
-  `{id, name, parent?, color, x, y, w, h, locked, members}`. A parent is another zone ID.
+  `{id, name, parent?, color, x, y, w, h, locked, follow?, members}`. A parent is another zone ID.
   Members are direct device IDs, including those hidden by a filter. `zone_positions` maps absent members
   with a saved position to `{x, y}` so they can move with the zone. Wi-Fi-only clients stay out of this
   field even when hidden. Their pins follow their access point. Devices and links follow the usual map rules.
-  Viewers can read zones. The showcase omits both fields.
+  With `follow` the clients plugged into the zone's switches belong to it too (decision 0205). The map works out who
+  from the links, so they aren't in `members`. `no_zone` lists the devices that don't follow because someone set them to
+  no zone. A following client's `anchor`, on its node or in `zone_positions`, is the zone its place is in.
+  Viewers can read zones. The showcase omits these fields.
   `PUT /api/layout` accepts the whole tree in `zones` alongside `positions`, `clear` and `cards` in one
-  transaction. Omitting `zones` keeps the tree, `[]` removes it. When a zone edit moves a pinned access
+  transaction. Omitting `zones` keeps the tree, `[]` removes it, and `no_zone` works the same way. When a zone edit moves a pinned access
   point, the server moves its pinned Wi-Fi clients by the same amount.
 - Map rules (`onMap`): non-guest devices except clients, plus clients with a cable. Guests are counted on
   their host. Link speed = the slower end (a bond = the sum of its up members).
@@ -104,8 +109,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   A cable added by hand answers `down` when a port it is plugged into has no link; it is stored as up.
 - Sources (decision 0015, `sources.go`): `GET /api/sources` (every source + last run + addable kinds with their
   fields; secrets only as "set"), `POST /api/sources`, `PUT|DELETE /api/sources/{name}` (config sources: 409),
-  `POST /api/sources/test` (one collection; one at a time), `POST /api/sources/certificate {url}` (a TLS handshake:
-  whether the address needs `insecure`, decision 0049). `/api/collectors` lists the live catalog.
+  `POST /api/sources/test` (one collection; one at a time), `POST /api/sources/certificate {kind, url}` (a TLS handshake:
+  the certificate's fingerprint and whether to remember it, decisions 0049, 0204). `/api/collectors` lists the live catalog.
   Targets: `PUT|DELETE /api/alerts/targets/{name}` (`{"url"}`, sealed, never returned; DELETE 409 while an app
   rule sends there); `POST /api/alerts/test` also takes `{"url"}` to test before saving. `GET /api/sources` adds
   `categories`, and each kind its `category`, `adds` and step-by-step `guide` (decision 0027).
@@ -122,7 +127,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `nas_ports` when set. The switch port still comes from discovery.
 - Manual (M8, `manual.go`, decision 0017): `POST /api/devices` (`{name, kind, vendor, model, mgmt_ip, ports}`),
   `PUT /api/devices/{id}` `{"manual": {…}}` (devices added by hand only; `name`, `faceplate` and `manual` are sent
-  separately) or `{"name": "…"}` (any device; `""` takes the source's name back; devices then have `reported_name`, decision 0142), `DELETE /api/devices/{id}`, `POST /api/links` (`{a: {device_id, interface}, b: …}`, interface
+  separately) or `{"name": "…"}` (any device; `""` takes the source's name back; devices then have `reported_name`, decision 0142) or
+  `{"kind": "router"}` (discovered devices that aren't guests; `""` takes the source's back; `reported_kind`, decision 0209), `DELETE /api/devices/{id}`, `POST /api/links` (`{a: {device_id, interface}, b: …}`, interface
   optional), `DELETE /api/links/{id}`. Discovered things answer 409. `GET /api/suggestions[?all=1]`,
   `POST /api/suggestions/{id}/accept` (`{name}` optional) | `/dismiss` | `/restore`. Each manual write queues a cycle.
 - Racks (`racks.go`, decision 0019): `GET /api/racks` (`{racks: [{id, name, units, width, items}], kinds, widths,
@@ -133,6 +139,7 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   Decision 0154: `POST /api/racks` takes `form: "box"` (a media box of `units` holes; fixed afterwards), and its items
   take `mount` (`""` flat | `upright`), `across` (`left` | `""` middle |
   `right`), `cols` (1–3 thirds of the width; 0 = two flat, one upright) and `edge`. A box item's `position` is its lowest hole, `height` the holes it covers.
+  Decision 0195: `form: "din"` is `units` DIN rails (1–12). The rails come as its items; clip something on one with `shelf_id`.
   Decision 0111: items also take `shelf_id`, `slot`, `side`, `depth`; `POST /api/rack-items/{id}/swap` (`{with}`);
   `GET /api/racks` adds `undo` (`{id, what, at}` or null) and `POST /api/racks/undo` (`{id}`, 409 when the racks changed since).
   Cables: `GET /api/racks` adds `cables`, `colors`, `media`; `POST /api/rack-cables` (`{a_item, a_port, b_item?, b_port?,
@@ -230,6 +237,10 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   GIF / WebP by content, ≤ 10 MB; GET checks the bytes again, sandbox CSP, ETag), `POST /api/floor-items`,
   `PUT|DELETE /api/floor-items/{id}`, `PUT /api/floor-items/{id}/ports/{port}` (`store.JackWire` → the port's trace).
   `GET /api/devices/{id}/ports` adds each port's `jacks` (`floorplan.JacksAt`). Writes are in the audit log.
+- Address records (`ipam.go`, decision 0199): `GET /api/ipam` has each address' `record`; a request by a token or MCP (`byProgram`, marked in `tokens.go` and `mcp.go`)
+  gets `Report.Trim`'s: name and status, not where it and the network disagree (`record.check`, decision 0206). `GET /api/ipam.csv` is the page's list for a spreadsheet, for signed-in people only (view-only users too, not tokens), with formulas neutralised.
+  `POST /api/ip-records` (→ `{id}`), `PUT|DELETE /api/ip-records/{id}`; a second record for an address is 409. Writes are in the audit log, without the texts.
+- Subnet names (`ipam.go`, decision 0200): `PUT /api/ip-subnets` `{cidr, name}` (admin; an empty name goes back to the reported one). `GET /api/ipam` then has `named` and `reported` with the subnet, for programs too.
 - Assets and labels (M24, `assets.go`, `labels.go`, decision 0039): `GET /api/assets` (`assets.View` + currency + today:
   items with warranty / end-of-life states, totals, warranties soonest first, locations, bins, untracked devices),
   `POST /api/assets`, `PUT|DELETE /api/assets/{id}`, `PUT /api/assets/settings {currency, warranty_window_days}` (the

@@ -63,7 +63,7 @@ func NewKea(c config.Kea, log *slog.Logger) (*Kea, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: 10 * time.Second,
+	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: 10 * time.Second,
 		AllowWrite: []string{"POST /"}}
 	if c.Username != "" {
 		user, pass := c.Username, c.Password

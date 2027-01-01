@@ -141,7 +141,7 @@ func New(c config.Synology, log *slog.Logger) (*Collector, error) {
 		return nil, fmt.Errorf("url must be http(s)://host[:port], got %q", c.URL)
 	}
 	// The login is the only POST (credentials in the body, not the URL).
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 20 * time.Second, AllowWrite: []string{"POST /webapi/entry.cgi", "POST /webapi/auth.cgi"}})
 	if err != nil {
 		return nil, err

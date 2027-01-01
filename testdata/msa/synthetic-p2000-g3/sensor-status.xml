@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RESPONSE VERSION="L100">
+<OBJECT basetype="sensors" name="sensors" oid="1" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">ctemp_a</PROPERTY>
+  <PROPERTY name="enclosure-id" type="string" size="16" draw="true" sort="nosort" display-name="enclosure-id">1</PROPERTY>
+  <PROPERTY name="sensor-name" type="string" size="16" draw="true" sort="nosort" display-name="sensor-name">On-Board Temperature 1-Ctlr A</PROPERTY>
+  <PROPERTY name="value" type="string" size="16" draw="true" sort="nosort" display-name="value">51 C</PROPERTY>
+  <PROPERTY name="status" type="string" size="16" draw="true" sort="nosort" display-name="status">OK</PROPERTY>
+</OBJECT>
+<OBJECT basetype="sensors" name="sensors" oid="2" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">temp_o</PROPERTY>
+  <PROPERTY name="enclosure-id" type="string" size="16" draw="true" sort="nosort" display-name="enclosure-id">1</PROPERTY>
+  <PROPERTY name="sensor-name" type="string" size="16" draw="true" sort="nosort" display-name="sensor-name">Overall Unit Status</PROPERTY>
+  <PROPERTY name="value" type="string" size="16" draw="true" sort="nosort" display-name="value">Warning</PROPERTY>
+  <PROPERTY name="status" type="string" size="16" draw="true" sort="nosort" display-name="status">Warning</PROPERTY>
+</OBJECT>
+<OBJECT basetype="sensors" name="sensors" oid="3" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">volt_1</PROPERTY>
+  <PROPERTY name="enclosure-id" type="string" size="16" draw="true" sort="nosort" display-name="enclosure-id">1</PROPERTY>
+  <PROPERTY name="sensor-name" type="string" size="16" draw="true" sort="nosort" display-name="sensor-name">Voltage 12V Loc: left-PSU</PROPERTY>
+  <PROPERTY name="value" type="string" size="16" draw="true" sort="nosort" display-name="value">11.96</PROPERTY>
+  <PROPERTY name="status" type="string" size="16" draw="true" sort="nosort" display-name="status">OK</PROPERTY>
+</OBJECT>
+<OBJECT basetype="sensors" name="sensors" oid="4" format="pairs">
+  <PROPERTY name="durable-id" type="string" size="16" draw="true" sort="nosort" display-name="durable-id">volt_2</PROPERTY>
+  <PROPERTY name="enclosure-id" type="string" size="16" draw="true" sort="nosort" display-name="enclosure-id">1</PROPERTY>
+  <PROPERTY name="sensor-name" type="string" size="16" draw="true" sort="nosort" display-name="sensor-name">Voltage 5V Loc: right-PSU</PROPERTY>
+  <PROPERTY name="value" type="string" size="16" draw="true" sort="nosort" display-name="value">0.00</PROPERTY>
+  <PROPERTY name="status" type="string" size="16" draw="true" sort="nosort" display-name="status">Error</PROPERTY>
+</OBJECT>
+<OBJECT basetype="status" name="status" oid="99">
+  <PROPERTY name="response-type">Success</PROPERTY>
+  <PROPERTY name="response">Command completed successfully.</PROPERTY>
+  <PROPERTY name="return-code">0</PROPERTY>
+</OBJECT>
+</RESPONSE>

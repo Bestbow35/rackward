@@ -93,7 +93,7 @@ var auditActions = map[string]auditAction{
 	"POST /api/home/links/identify":          {}, // only reads the page a pasted address opens
 	"PUT /api/home/order":                    {model.LogConfig, "Rearranged the start page"},
 	"POST /api/home/refresh":                 {model.LogTask, "Read the start page's apps again"},
-	"PUT /api/settings":                      {model.LogConfig, "Changed the start page or the sidebar"},
+	"PUT /api/settings":                      {model.LogConfig, "Changed the start page, the sidebar or the setup steps"},
 	"POST /api/notes":                        {model.LogConfig, "Added a note"},
 	"PUT /api/notes/{id}":                    {model.LogConfig, "Changed note {id}"},
 	"POST /api/notes/{id}/reviewed":          {model.LogConfig, "Marked note {id} reviewed"},
@@ -106,6 +106,11 @@ var auditActions = map[string]auditAction{
 	"DELETE /api/assets/{id}":                {model.LogConfig, "Removed asset {id}"},
 	"PUT /api/assets/{id}/eol-accepted":      {model.LogConfig, "Changed whether the end of life of asset {id} is accepted"},
 	"PUT /api/assets/settings":               {model.LogConfig, "Changed the asset settings"},
+	"POST /api/ip-records":                   {model.LogConfig, "Wrote down an IP address"},
+	"PUT /api/ip-records/{id}":               {model.LogConfig, "Changed IP address record {id}"},
+	"DELETE /api/ip-records/{id}":            {model.LogConfig, "Removed IP address record {id}"},
+	"PUT /api/ip-subnets":                    {model.LogConfig, "Changed the name of a subnet"},
+	"PUT /api/subnet-vlans":                  {model.LogConfig, "Set the VLAN of a subnet"},
 	"POST /api/actions":                      {}, // each action writes its own entry (M26)
 	"POST /api/tokens":                       {}, // the token's own entries name it (M27)
 	"DELETE /api/tokens/{id}":                {},

@@ -2,6 +2,7 @@
 // 0125): the list under the Services table, and the device page's part of it.
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type AddedPortDTO, type RemovedService, type UncheckedDTO } from "./api";
+import { tc, tn, tr } from "./i18n";
 import { href } from "./route";
 import { addedText, canCheckPort, uncheckedDetail, uncheckedGroups } from "./unchecked";
 import { forAdmins, useCanEdit } from "./role";
@@ -54,16 +55,16 @@ function AskPort({ deviceId, name, label, onChanged }: { deviceId: string; name:
         max={65535}
         required
         autoFocus
-        placeholder="Port"
-        aria-label={`Port of ${name}`}
+        placeholder={tr("Port")}
+        aria-label={tr("Port of {name}", { name })}
         value={port}
         onChange={(e) => setPort(e.target.value)}
       />
       <button className="primary" disabled={busy}>
-        Check
+        {tc("button", "Check")}
       </button>
       <button type="button" onClick={close}>
-        Cancel
+        {tr("Cancel")}
       </button>
       {err && <span className="error small">{err}</span>}
     </form>
@@ -89,8 +90,8 @@ export function AddedPorts({ deviceId, ports, onChanged }: { deviceId: string; p
         <span key={p.port} className="svc-added small">
           <span className="muted">{addedText(p)}</span>
           {edits && (
-            <button type="button" className="linklike small" aria-label={`Remove port ${p.port}`} onClick={() => void remove(p.port)}>
-              Remove
+            <button type="button" className="linklike small" aria-label={tr("Remove port {port}", { port: p.port })} onClick={() => void remove(p.port)}>
+              {tr("Remove")}
             </button>
           )}
         </span>
@@ -107,7 +108,7 @@ export function Unchecked({ list, filter, canAdd, onChanged }: { list: Unchecked
   if (n === 0) return null;
   return (
     <details className="svc-unchecked">
-      <summary>{n === 1 ? "1 running container isn't checked" : `${n} running containers aren't checked`}</summary>
+      <summary>{tn(n, "{n} running container isn't checked", "{n} running containers aren't checked")}</summary>
       {groups.map((g) => (
         <div key={g.reason}>
           <p className="small">{g.why}</p>
@@ -119,7 +120,7 @@ export function Unchecked({ list, filter, canAdd, onChanged }: { list: Unchecked
                 </a>
                 <span className="muted small">{[u.host_name, uncheckedDetail(u)].filter(Boolean).join(" · ")}</span>
                 <AddedPorts deviceId={u.device_id} ports={u.added ?? []} onChanged={onChanged} />
-                {canAdd && canCheckPort(u) && <CheckPort deviceId={u.device_id} name={u.name} label="Check a port…" onChanged={onChanged} />}
+                {canAdd && canCheckPort(u) && <CheckPort deviceId={u.device_id} name={u.name} label={tr("Check a port…")} onChanged={onChanged} />}
               </li>
             ))}
           </ul>
@@ -140,7 +141,7 @@ function Removed({ list, filter, onChanged }: { list: RemovedService[]; filter: 
     try {
       await api.restoreService(r.device_id, r.port, r.host);
       setErr("");
-      setBack(`${r.name} on ${r.device_name} is back in the list once it answers, usually within a minute.`);
+      setBack(tr("{name} on {device} is back in the list once it answers, usually within a minute.", { name: r.name, device: r.device_name }));
       onChanged();
     } catch (e) {
       setErr(message(e));
@@ -150,17 +151,17 @@ function Removed({ list, filter, onChanged }: { list: RemovedService[]; filter: 
     <>
       {shown.length > 0 && (
         <details className="svc-unchecked">
-          <summary>{shown.length === 1 ? "1 removed service" : `${shown.length} removed services`}</summary>
-          <p className="small">You removed these, so Rackward doesn't look for them any more.</p>
+          <summary>{tn(shown.length, "{n} removed service", "{n} removed services")}</summary>
+          <p className="small">{tr("You removed these, so Rackward doesn't look for them any more.")}</p>
           <ul>
             {shown.map((r) => (
               <li key={`${r.device_id}:${r.port}:${r.host ?? ""}`}>
                 <a className="linklike" href={href({ page: "device", id: r.device_id })}>
                   {r.device_name}
                 </a>
-                <span className="muted small">{r.host || r.name.includes(String(r.port)) ? r.name : `${r.name} · port ${r.port}`}</span>
+                <span className="muted small">{r.host || r.name.includes(String(r.port)) ? r.name : tr("{name} · port {port}", { name: r.name, port: r.port })}</span>
                 <button type="button" className="linklike small" onClick={() => void restore(r)}>
-                  Bring back
+                  {tr("Bring back")}
                 </button>
               </li>
             ))}

@@ -65,7 +65,7 @@ func NewAdGuard(c config.AdGuard, log *slog.Logger) (*AdGuard, error) {
 		return nil, err
 	}
 	user, pass := c.Username, c.Password
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 10 * time.Second, Auth: func(r *http.Request) { r.SetBasicAuth(user, pass) }})
 	if err != nil {
 		return nil, err

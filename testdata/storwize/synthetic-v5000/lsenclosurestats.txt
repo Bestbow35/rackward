@@ -1,0 +1,6 @@
+enclosure_id,stat_name,stat_current,stat_peak,stat_peak_time
+1,power_w,312,330,261230120000
+1,temp_c,24,26,261230120000
+1,temp_f,75,78,261230120000
+2,power_w,148,150,261230120000
+2,temp_c,25,26,261230120000

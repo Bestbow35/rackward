@@ -1,0 +1,3 @@
+id,status,type,managed,IO_group_id,IO_group_name,product_MTM,serial_number,total_canisters,online_canisters,total_PSUs,online_PSUs,drive_slots
+1,online,control,yes,0,io_grp0,2077-24C,SYNTH01,2,2,2,1,24
+2,degraded,expansion,yes,0,io_grp0,2077-12E,SYNTH02,2,1,2,2,12

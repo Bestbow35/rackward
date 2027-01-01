@@ -66,12 +66,13 @@ type Collector struct {
 // New builds a collector from its config entry.
 func New(c config.SwOS, log *slog.Logger) (*Collector, error) {
 	hc, err := httpx.New(httpx.Options{
-		Collector: c.Name,
-		Insecure:  c.Insecure,
-		CAFile:    c.CAFile,
-		Log:       log,
-		Timeout:   10 * time.Second,
-		Digest:    &httpx.Credentials{Username: c.Username, Password: c.Password},
+		Collector:  c.Name,
+		Insecure:   c.Insecure,
+		CAFile:     c.CAFile,
+		CertSHA256: c.CertSHA256,
+		Log:        log,
+		Timeout:    10 * time.Second,
+		Digest:     &httpx.Credentials{Username: c.Username, Password: c.Password},
 	})
 	if err != nil {
 		return nil, err

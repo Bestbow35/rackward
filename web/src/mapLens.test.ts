@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DeviceDTO, HealthDTO, Impact, IncidentDTO, IPAMReport, ServiceDTO, TopoLink, TopoNode, Topology } from "./api";
-import { findsHardware, impactView, pathToRouter, portTag, problemsOf, problemView, uplinks, vlanView } from "./mapLens";
+import { findsHardware, impactView, pathToRouter, portTag, problemsOf, problemView, unzoned, unzonedView, uplinks, vlanView } from "./mapLens";
 
 const node = (id: string, kind = "switch", x: Partial<TopoNode> = {}) => ({ id, kind, name: id, status: "up", present: true, ...x }) as TopoNode;
 const link = (id: string, a: string, b: string, x: Partial<TopoLink> = {}, pa = "p1", pb = "p1") =>
@@ -68,6 +68,13 @@ describe("impactView", () => {
     expect(v.nodes.get("nas")!.tone).toBe("warn");
     expect(v.nodes.has("rt")).toBe(false);
     expect([...v.links]).toEqual([["l2", "bad"], ["l3", "warn"]]);
+  });
+});
+
+describe("impactView over USB", () => {
+  it("says a printer goes with its machine", () => {
+    const im = { devices: [{ id: "prn", reason: "attached" }], degraded: [] as Impact["degraded"] } as Impact;
+    expect(impactView(im, "pi", topo([node("pi", "server"), node("prn", "other")], []), []).nodes.get("prn")).toEqual({ tone: "bad", note: "goes with it" });
   });
 });
 
@@ -145,4 +152,13 @@ describe("a source that stopped answering", () => {
     expect(problemsOf(topo([node("sw", "switch", { no_data })], []), [], [], [], [])[0]).toMatchObject({ key: "sw", level: "warn" });
     expect(problemsOf(topo([node("sw", "switch", { no_data, status: "down" })], []), [], [], [], [])[0]).toMatchObject({ key: "sw", level: "down", lines: ["not answering"] });
   });
+});
+
+it("lists the devices in no zone, not those that go with another card or an access point", () => {
+  const n = (id: string, more = {}) => ({ id, name: id, kind: "server", ...more }) as unknown as Topology["nodes"][number];
+  const t = { nodes: [n("in"), n("out"), n("bmc"), n("phone", { wifi_only: true })], zones: [{ id: "z", members: ["in", "gone"] }] } as unknown as Topology;
+  const list = unzoned(t, new Map([["bmc", "in"]]));
+  expect(list.map((x) => x.id)).toEqual(["out"]);
+  expect([...unzonedView(list).nodes.keys()]).toEqual(["out"]);
+  expect(unzoned({ ...t, zones: undefined }, new Map()).map((x) => x.id)).toEqual(["in", "out", "bmc"]);
 });

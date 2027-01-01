@@ -73,7 +73,7 @@ type clientOptions struct {
 }
 
 // newClient builds a client that can send only o.rules to o.target: TLS
-// verified unless insecure, no redirects (they'd carry the credential along).
+// verified unless insecure or the certificate is remembered, no redirects (they'd carry the credential along).
 // tcp:// is http, unix:// a local socket.
 func newClient(o clientOptions) (*client, error) {
 	u, err := url.Parse(strings.TrimRight(o.target.URL, "/"))
@@ -90,11 +90,12 @@ func newClient(o clientOptions) (*client, error) {
 	default:
 		return nil, fmt.Errorf("url: scheme %q is not supported", u.Scheme)
 	}
-	tlsCfg, err := httpx.TLSConfig(httpx.Options{Insecure: o.target.Insecure, CAFile: o.target.CAFile})
+	tlsCfg, err := httpx.TLSConfig(httpx.Options{Insecure: o.target.Insecure, CAFile: o.target.CAFile,
+		CertSHA256: o.target.CertSHA256})
 	if err != nil {
 		return nil, err
 	}
-	if o.target.Insecure && o.log != nil {
+	if o.target.Insecure && o.target.CertSHA256 == "" && o.log != nil {
 		o.log.Warn("TLS certificate verification disabled", "actions", o.label)
 	}
 	t := http.DefaultTransport.(*http.Transport).Clone()

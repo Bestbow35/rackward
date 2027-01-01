@@ -1,28 +1,32 @@
 // The map's side panel for one device: who it is, its live front panel (for
 // anything with ports), its facts, its connections, guests and recent changes.
+import { hypervisorRole } from "./hostRoles";
 import { useEffect, useState } from "react";
 import { api, guestIdShown, guestWord, type DeviceDetail, type DeviceLink, type Ports, type SuggestionDTO, type TopoNode, type WirelessLink } from "./api";
 import { t, tc } from "./i18n";
 import { rich } from "./rich";
 import { bandText, originText, qualityText, rateText, signalColor, signalText, wifiText } from "./wifi";
 import { WifiByHand } from "./WifiForm";
-import { ManualDeviceActions, RemoveCableButton, RenameButton } from "./ManualTools";
+import { ManualDeviceActions, RemoveCableButton, RenameButton, TypeButton } from "./ManualTools";
 import { formatSpeed } from "./edges";
 import { sinceText, timeAgo } from "./time";
 import { href } from "./route";
 import { kindLabel } from "./DeviceNodeView";
 import { DeviceIcon } from "./DevicePictureView";
 import { KindIcon } from "./KindIcon";
+import { DeviceHardware, usePlacement } from "./HardwareViews";
 import { PortPanel } from "./PortPanel";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
 import { Icon } from "./Icons";
 import { BmcCard, showsBmc } from "./BmcCard";
 import { sourceHelp, sourceName } from "./linkText";
 import { healthWord, statusOf, statusText } from "./status";
+import { Usb, usbKnown } from "./Usb";
 import { ImpactSection } from "./ImpactCard";
 import { controllerKind, hostName } from "./bmc";
 import { useCanEdit } from "./role";
 import { usageLine } from "./usage";
+import { ZoneField, type DeviceZone } from "./ZoneField";
 
 function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: string) => void; onChanged: () => void }) {
   const down = l.status === "down";
@@ -111,7 +115,7 @@ const placeText: Record<WiFiPlace["place"], (ap: string) => string> = {
   auto: (ap) => t("Placed under {ap}: it follows when it moves to another access point.", { ap }),
 };
 
-export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet, onImpact, arrange, arranged, wifiPlace }: {
+export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, onBmcSet, onImpact, arrange, arranged, wifiPlace, zone }: {
   id: string;
   version: number;
   nodes: TopoNode[];
@@ -125,6 +129,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   arranged?: boolean; // it has a Wi-Fi group
   // A Wi-Fi device on the map: how it is placed, and how to put it back (decision 0062).
   wifiPlace?: WiFiPlace;
+  zone?: DeviceZone; // the map zone it is in (decision 0191)
 }) {
   const [d, setD] = useState<DeviceDetail | null>(null);
   const [ports, setPorts] = useState<Ports | null>(null);
@@ -137,7 +142,9 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     setMine((x) => x + 1);
     onChanged();
   };
-  const hasPorts = (nodes.find((n) => n.id === id)?.ports ?? 0) > 0;
+  const node = nodes.find((n) => n.id === id);
+  const placement = usePlacement(node && !node.bmc_of ? id : undefined);
+  const hasPorts = (node?.ports ?? 0) > 0 || !!placement?.item.gear || !!(node?.model && !node.bmc_of);
 
   useEffect(() => {
     let live = true;
@@ -170,7 +177,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     };
   }, [id, version, hasPorts, edits]);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && !(e.target as HTMLElement).closest?.("input, select, textarea, .modal") && onClose();
+    const k = (e: KeyboardEvent) => e.key === "Escape" && !(e.target as HTMLElement).closest?.("input, select, textarea, .modal, .dropdown-list") && onClose();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
@@ -204,11 +211,12 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   const st = statusOf(d);
   const model = d.model_name || [d.vendor, d.model || d.model_code].filter(Boolean).join(" ");
   const ctlKind = d.bmc_of ? controllerKind(d.bmc_of, d) : "";
+  const role = hypervisorRole(d, d.guests);
   const facts: [string, string | undefined, boolean?][] = [
-    [t("Kind"), d.bmc_of ? t("Management controller ({kind})", { kind: ctlKind }) : d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : (kindLabel[d.kind] ?? d.kind)],
+    [t("Type"), d.bmc_of ? t("Management controller ({kind})", { kind: ctlKind }) : d.guest_kind ? (guestWord[d.guest_kind] ?? d.guest_kind) : (kindLabel[d.kind] ?? d.kind)],
     [t("Management IP"), d.mgmt_ip, true],
     [t("Hostname"), d.hostname],
-    [d.guest_kind === "app" ? t("App") : "OS", [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
+    [d.guest_kind === "app" ? t("App") : role?.platform ? t("Hypervisor") : t("OS"), [d.os, d.os_version].filter(Boolean).join(" ") || undefined],
     [t("In use now"), usageLine(d.usage) || undefined],
     [t("Serial"), d.serial, true],
     ["MAC", d.macs?.[0], true],
@@ -224,6 +232,8 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   const down = links.filter((l) => l.status === "down").length;
   const wifi = d.wireless.find((w) => w.device_id === d.id);
   const clients = d.wireless.filter((w) => w.ap_id === d.id);
+  const onUSB = d.attached?.some((a) => a.device_id === d.id);
+  const usb = usbKnown(d.id, d.attached, d.health);
 
   const management = (
     <BmcCard
@@ -238,7 +248,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   );
   const isSwitch = ["switch", "router", "unmanaged"].includes(d.kind);
   const panel =
-    ports && (ports.faceplate?.groups.length || ports.ports.some((p) => p.physical)) ? (
+    ports?.device_id === id && (ports.faceplate?.groups.length || ports.ports.some((p) => p.physical)) ? (
       <section className="sp-sec">
         <h3>
           {isSwitch ? t("Front panel") : t("Network ports")} <span className="live-tag">{t("live")}</span>
@@ -248,13 +258,15 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
             </span>
           )}
         </h3>
-        <PortPanel data={ports} behind={behind} onDevice={onSelect} />
+        <PortPanel key={d.id} device={d} mount={placement?.item} data={ports} behind={behind} onDevice={onSelect} />
       </section>
     ) : portsErr ? (
       <section className="sp-sec">
         <h3>{t("Ports")}</h3>
         <p className="error small">{t("Couldn't read its ports: {error}", { error: portsErr })}</p>
       </section>
+    ) : !d.guest_kind && !d.bmc_of ? (
+      <DeviceHardware key={d.id} device={d} mount={placement?.item} live={ports?.device_id === id ? ports : undefined} />
     ) : null;
   const details = (
     <section className="sp-sec">
@@ -274,11 +286,14 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   const connections = (
     <section className="sp-sec">
       <h3>
-        {t("Connections")} <span className="count">{links.length + (wifi ? 1 : 0)}</span>
+        {t("Connections")} <span className="count">{links.length + (wifi ? 1 : 0) + (onUSB ? 1 : 0)}</span>
         {down > 0 && <span className="count bad">{t("{n} down", { n: down })}</span>}
       </h3>
+      <Usb id={d.id} attached={d.attached} health={d.health} onSelect={onSelect} />
       {links.length === 0 && !wifi ? (
-        <p className="muted">{t("No connection known.")}{edits && ` ${t("Add a cable or Wi-Fi here if discovery can't see it.")}`}</p>
+        !usb && (
+          <p className="muted">{t("No connection known.")}{edits && ` ${t("Add a cable or Wi-Fi here if discovery can't see it.")}`}</p>
+        )
       ) : (
         <ul className="sp-links">
           {wifi && (
@@ -369,6 +384,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
           {t("Open device page")}
         </a>
         {d.source !== "manual" && <RenameButton d={d} onDone={changed} />}
+        <TypeButton d={d} onDone={changed} />
         {!d.guest_kind && <ManualDeviceActions d={d} nodes={nodes} onChanged={changed} onRemoved={() => (onChanged(), onClose())} />}
         {edits && arrange && (
           <button onClick={arrange} title={arranged ? t("Change how its Wi-Fi group is set out") : t("Set out its Wi-Fi devices in a grid by name, kept as its Wi-Fi group")}>
@@ -392,6 +408,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
         )}
       </div>
       {wifiPlace && <p className="muted small sp-note">{placeText[wifiPlace.place](wifiPlace.apName)}</p>}
+      {zone && <ZoneField {...zone} />}
 
       {/* Of a client, what it is plugged into matters most; of the rest, their ports. */}
       {d.kind === "client" && connections}
@@ -407,6 +424,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
       {d.guests.length > 0 && (
         <section className="sp-sec">
           <h3>
+            {role && role.guests.length === d.guests.length && <>{role.platform || t("Hypervisor")} · </>}
             {t("Guests")} <span className="count">{t("{n}/{all} running", { n: running, all: d.guests.length })}</span>
           </h3>
           <ul className="sp-guests">

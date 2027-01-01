@@ -7,13 +7,18 @@
 // shows its NICs live.
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import type { PortDTO, Ports, PowerMeter, RackItem, TopoNode } from "./api";
-import { cage, describe, drawsPoE, ledOffset, panelLines, portState, type PortState } from "./Faceplate";
+import { cage, describe, drawsPoE, flipped, ledOffset, panelRows, portState, type PortState } from "./Faceplate";
+import { tc, tr } from "./i18n";
 import { frontLook } from "./looks";
 import { formatSpeed } from "./edges";
 import type { Look, Preset } from "./hardware";
 import { kindNames } from "./hardware";
+import { detailButton } from "./detailButton";
+import { rackDrawing } from "./faces/catalogue";
+import { detailedChassis } from "./DetailedChassis";
 import { GearFace } from "./GearFace";
-import { gearLibrary, isGear, isNetwork, sockets } from "./gear";
+import { GearPanel } from "./GearPanel";
+import { baysOf, gearLibrary, isGear, isNetwork, socketFor, socketMap, sockets, type GearSide } from "./gear";
 import { statusOf } from "./DeviceNodeView";
 import { bmcKind } from "./bmc";
 import { lampOf, modelText, upsScreen, type Lamp } from "./rackView";
@@ -36,10 +41,14 @@ export interface FaceProps {
   mgmt?: { kind: string; on: boolean; name?: string };
   ups?: PowerMeter; // what a linked UPS reports about itself
   slim?: boolean; // a shelf with things on it: only a strip of its name shows
+  ears?: boolean; // false: it isn't screwed to a rack's rails (a media box, a thing on a shelf)
 }
 
 const quiet = new Set(["blank", "brush", "dring", "fan", "shelf", "drawer", "pi"]);
 const DEFAULT_PLUG = "#5d6b80";
+
+/** How wide the mounting ears are drawn, by the width of the face. */
+export const earWidth = (f: Pick<FaceProps, "narrow" | "thumb" | "ears">) => (f.ears === false ? 0 : f.thumb ? 5 : f.narrow ? 8 : 11);
 
 function range(n: number) {
   return Array.from({ length: Math.max(0, n) }, (_, i) => i);
@@ -61,7 +70,7 @@ interface PortCtx {
 }
 
 /** One jack or cage. */
-function Jack({ ctx, k, kind, flip, p, title, keystone, at, lit, num }: {
+export function Jack({ ctx, k, kind, flip, p, title, keystone, at, lit, num }: {
   ctx: PortCtx;
   k: string;
   kind: string;
@@ -84,7 +93,8 @@ function Jack({ ctx, k, kind, flip, p, title, keystone, at, lit, num }: {
   const jack = (
     <i
       className={cls}
-      data-pk={`${ctx.itemId}:${k}`}
+      data-pk={ctx.itemId ? `${ctx.itemId}:${k}` : undefined}
+      {...(!ctx.itemId && p && ctx.onPort ? detailButton(title, ctx.selected === k) : {})}
       title={title}
       style={{ ...(cable ? ({ "--cc": cable } as CSSProperties) : {}), ...(num === undefined ? place : {}), ...ledOffset(k) }}
       onClick={
@@ -136,7 +146,7 @@ function LivePorts({ live, ctx, mainW, mainH }: { live: Ports; ctx: PortCtx; mai
   const byName = new Map(live.ports.map((p) => [p.name, p]));
   const blocks = live.faceplate!.groups;
   // A panel with more than one line of blocks keeps them (decision 0083).
-  const lines = panelLines(blocks).map((line) => line.map((x) => x.b));
+  const lines = panelRows(blocks);
   const width = (line: typeof blocks) => line.reduce((n, b) => n + (b.gap ?? 0) + b.cols * (cage(b.type) ? 1.3 : 1), 0);
   const gapsOf = (line: typeof blocks) =>
     line.reduce((n, b) => n + (b.cluster_cols ? Math.floor((b.cols - 1) / b.cluster_cols) * 4 : 0), 0) + (line.length - 1) * 8;
@@ -164,9 +174,9 @@ function LivePorts({ live, ctx, mainW, mainH }: { live: Ports; ctx: PortCtx; mai
         const k = s.interface || `slot${s.slot}`;
         const title = p
           ? describe({ slot: 0, number: 0, row: 0, col: 0, label: s.label, kind: s.kind || b.type, name: p.name, interface: p.name }, p)
-          : `${s.label} · not reported`;
+            : tr("{port} · not reported", { port: s.label });
         const num = b.label && b.ports.length === 1 ? b.label.split("/")[0]!.slice(0, 5) : s.label;
-        return <Jack key={s.slot} ctx={ctx} k={k} kind={s.kind || b.type} flip={b.rows > 1 && s.row % 2 === 1} p={p} title={title} at={{ row: s.row + 1, col }} num={num} />;
+        return <Jack key={s.slot} ctx={ctx} k={k} kind={s.kind || b.type} flip={flipped(b, s)} p={p} title={title} at={{ row: s.row + 1, col }} num={num} />;
       })}
     </span>
     </Fragment>
@@ -179,7 +189,7 @@ function LivePorts({ live, ctx, mainW, mainH }: { live: Ports; ctx: PortCtx; mai
               {line.map(grid)}
             </span>
           ))
-        : blocks.map(grid)}
+        : lines[0]?.map(grid)}
     </span>
   );
 }
@@ -204,7 +214,7 @@ function SyntheticPorts({ rj, sfp, ctx, mainW, mainH }: { rj: number; sfp: numbe
             const row = rows === 2 ? i % 2 : 0;
             const col = rows === 2 ? Math.floor(i / 2) : i;
             const gc = col + 1 + (rjCols > 8 ? Math.floor(col / 6) : 0);
-            return <Jack key={i} ctx={ctx} k={`p${n}`} kind="rj45" flip={row === 1} title={`Port ${n}`} at={{ row: row + 1, col: gc }} num={String(n)} />;
+            return <Jack key={i} ctx={ctx} k={`p${n}`} kind="rj45" flip={row === 1} title={tr("Port {n}", { n })} at={{ row: row + 1, col: gc }} num={String(n)} />;
           })}
         </span>
       )}
@@ -241,7 +251,7 @@ function PatchPorts({ n, rows, fiber, rear, ctx, mainW, mainH }: { n: number; ro
             return (
               <span key={c} className={`kp ${at > 0 && (rear ? (c + 1) % 6 === 0 : c % 6 === 0) ? "gap" : ""}`}>
                 {numbers && <small>{num}</small>}
-                <Jack ctx={ctx} k={rear ? `r${num}` : String(num)} kind={fiber ? "lc" : "rj45"} title={rear ? `Back of port ${num}` : `Port ${num}`} keystone />
+                <Jack ctx={ctx} k={rear ? `r${num}` : String(num)} kind={fiber ? "lc" : "rj45"} title={rear ? tr("Back of port {n}", { n: num }) : tr("Port {n}", { n: num })} keystone />
               </span>
             );
           })}
@@ -255,7 +265,7 @@ function PatchPorts({ n, rows, fiber, rear, ctx, mainW, mainH }: { n: number; ro
  * known plugs in (a UPS's network card). Lit only when that's the device's one
  * port; a server has real NICs, so there it's never lit. */
 function NetJack({ ctx, on, num }: { ctx: PortCtx; on: boolean; num?: string }) {
-  return <Jack ctx={ctx} k="nic" kind="rj45" lit={on} num={num} title={`Network port (which one isn't known)${on ? " · device up" : ""}`} />;
+  return <Jack ctx={ctx} k="nic" kind="rj45" lit={on} num={num} title={`${tr("Network port (which one isn't known)")}${on ? ` · ${tr("device up")}` : ""}`} />;
 }
 
 /** A server's management port (iLO / iDRAC / IPMI): "bmc". */
@@ -267,20 +277,36 @@ function BmcJack({ ctx, mgmt, num }: { ctx: PortCtx; mgmt: { kind: string; on: b
       kind="rj45"
       lit={mgmt.on}
       num={num}
-      title={`${mgmt.kind} (management port)${mgmt.name ? ` · ${mgmt.name}` : " · not set: say which device it is on the map or in this item"}${mgmt.on ? " · up" : ""}`}
+      title={`${tr("{kind} (management port)", { kind: mgmt.kind })} · ${mgmt.name ?? tr("not set: say which device it is on the map or in this item")}${mgmt.on ? ` · ${tc("port", "up")}` : ""}`}
     />
   );
 }
 
+/** Keys already drawn by GearFace, including saved cable aliases. The same
+ * interface on the name plate would capture clicks and cable ends twice. */
+function faceKeys(side: GearSide, live?: Ports, plugs?: Map<string, string>) {
+  const faces = { front: side };
+  const ports = sockets(faces);
+  const names = socketMap(live).port;
+  const keys = new Set(ports.map((s) => live?.ports.find((p) => p.name === names.get(s.key))?.name ?? s.key));
+  for (const key of plugs?.keys() ?? []) {
+    const at = socketFor(key, faces, live);
+    if (ports.some((s) => s.key === at)) keys.add(key);
+  }
+  return keys;
+}
+
 /** A server's NICs, live, as small jacks, after its management port. */
-function Nics({ live, ctx, mgmt }: { live: Ports; ctx: PortCtx; mgmt: { kind: string; on: boolean; name?: string } }) {
-  const phys = live.ports.filter((p) => p.physical).slice(0, 12);
+function Nics({ live, ctx, mgmt, drawn }: { live: Ports; ctx: PortCtx; mgmt: { kind: string; on: boolean; name?: string }; drawn?: Set<string> }) {
+  const phys = live.ports.filter((p) => p.physical && !drawn?.has(p.name)).slice(0, 12);
   return (
-    <span className="hw-nics" title="Network ports (live)" style={{ ["--ptw" as string]: "9px", ["--pt" as string]: "7px", ["--pnf" as string]: "5px" }}>
-      <span className="mgmt-port">
-        <BmcJack ctx={ctx} mgmt={mgmt} num={mgmt.kind} />
-      </span>
-      {phys.length > 0 && <i className="nic-sep" />}
+    <span className="hw-nics" title={tr("Network ports (live)")} style={{ ["--ptw" as string]: "9px", ["--pt" as string]: "7px", ["--pnf" as string]: "5px" }}>
+      {!drawn?.has("bmc") && (ctx.itemId !== 0 || mgmt.kind !== "BMC" || mgmt.name) && (
+        <span className="mgmt-port">
+          <BmcJack ctx={ctx} mgmt={mgmt} num={mgmt.kind} />
+        </span>
+      )}
+      {!drawn?.has("bmc") && phys.length > 0 && <i className="nic-sep" />}
       {phys.map((p) => (
         <Jack
           key={p.name}
@@ -292,7 +318,7 @@ function Nics({ live, ctx, mgmt }: { live: Ports; ctx: PortCtx; mgmt: { kind: st
           title={describe({ slot: 0, number: 0, row: 0, col: 0, label: p.display || p.name, kind: p.kind ?? "rj45", name: p.name, interface: p.name }, p)}
         />
       ))}
-      {ctx.plugs?.has("nic") && <NetJack ctx={ctx} on={false} num="net" />}
+      {ctx.plugs?.has("nic") && !drawn?.has("nic") && <NetJack ctx={ctx} on={false} num="net" />}
     </span>
   );
 }
@@ -320,15 +346,19 @@ function Main({ look, item, preset, node, live, on, ups, ctx, narrow, mainW, mai
   mainH: number;
 }): ReactNode {
   const ports = item.ports || preset.ports || 0;
-  // An exact model draws its own front; bays, panels and shelves keep their look (decision 0117).
-  if (isGear(preset) && !["server", "patch", "shelf"].includes(look.t)) {
-    const side = preset.faces.front;
-    return side ? <GearFace gear={preset.gear} side={side} lib={gearLibrary()} parts={preset.parts} live={live} itemId={ctx.itemId} plugs={ctx.plugs} selected={ctx.selected} onPort={ctx.onPort} w={mainW} h={mainH} /> : <span className="gf-none">ports on the back</span>;
-  }
+  // A drive cage and a socket bank can share a face. Keep the model's
+  // socket keys, including front USB, video and network ports.
+  const exact = isGear(preset) ? preset : undefined;
+  const face = (width: number) => exact?.faces.front && (
+    <GearFace gear={exact.gear} side={exact.faces.front} lib={gearLibrary()} parts={exact.parts} live={live} {...ctx} w={width} h={mainH} />
+  );
+  if (exact && !["server", "patch", "shelf"].includes(look.t)) return face(mainW) ?? <span className="gf-none">{tr("ports on the back")}</span>;
   switch (look.t) {
     case "server": {
-      const { rows, cols } = bayGrid(look, item.height);
-      return (
+      if (!look.bays) return face(mainW) ?? <span className="hw-generic" />;
+      const specified = exact && baysOf(exact.gear, exact.parts)?.sets.find((s) => s.side === "front")?.rows;
+      const { rows, cols } = specified ? { rows: specified, cols: Math.ceil(look.bays / specified) } : bayGrid(look, item.height);
+      const bays = (
         <span className={`hw-bays ${look.bay}`} style={{ gridTemplateRows: `repeat(${rows}, 1fr)`, gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
           {range(look.bays).map((i) => (
             <i key={i} className="bay">
@@ -336,6 +366,14 @@ function Main({ look, item, preset, node, live, on, ups, ctx, narrow, mainW, mai
             </i>
           ))}
         </span>
+      );
+      if (!exact?.faces.front) return bays;
+      const width = Math.min(mainW * 0.4, 20 * sockets({ front: exact.faces.front }).length + 10);
+      return (
+        <>
+          {bays}
+          <span style={{ flex: `0 0 ${width}px`, height: "100%" }}>{face(width)}</span>
+        </>
       );
     }
     case "blade":
@@ -409,7 +447,7 @@ function Main({ look, item, preset, node, live, on, ups, ctx, narrow, mainW, mai
       return (
         <span className="hw-battery">
           <span className="vents" />
-          <span className="tag">battery pack</span>
+          <span className="tag">{tr("battery pack")}</span>
         </span>
       );
     case "pdu":
@@ -428,7 +466,7 @@ function Main({ look, item, preset, node, live, on, ups, ctx, narrow, mainW, mai
       return (
         <span className="hw-kvm">
           {range(ports || 8).map((i) => (
-            <i key={i} title={`Port ${i + 1}`}>
+            <i key={i} title={tr("Port {n}", { n: i + 1 })}>
               <b />
               <small>{i + 1}</small>
             </i>
@@ -439,7 +477,7 @@ function Main({ look, item, preset, node, live, on, ups, ctx, narrow, mainW, mai
       return (
         <span className="hw-console">
           <i className="handle" />
-          {ports > 0 && <small>{ports}-port KVM</small>}
+          {ports > 0 && <small>{tr("{n}-port KVM", { n: ports })}</small>}
         </span>
       );
     case "monitor":
@@ -503,24 +541,51 @@ function Main({ look, item, preset, node, live, on, ups, ctx, narrow, mainW, mai
 export const SHELF_PLATE = 0.15;
 
 /** One thing on a shelf: a box with its name, light and jacks. */
-export function ShelfThing({ item, preset, node, live, widthPx, heightPx, plugs, selected, onPort, mgmt, ups }: Omit<FaceProps, "narrow" | "thumb" | "slim">) {
+export function ShelfThing({ rear = false, rows = 1, finish = "", ...props }: Omit<FaceProps, "narrow" | "thumb" | "slim"> & { rear?: boolean; rows?: number; finish?: string }) {
+  const detail = detailedChassis({ ...props, narrow: false }, rear) ?? rackDrawing({ ...props, narrow: false }, rear ? "rear" : "front");
+  if (detail) return detail;
+  const { item, preset, node, live, widthPx, heightPx, plugs, selected, onPort, mgmt, ups } = props;
   const ctx: PortCtx = { itemId: item.id, plugs, selected, onPort };
   const name = item.label || node?.name || item.model || kindNames[item.kind];
-  const room = Math.max(1, Math.floor((widthPx - 14) / 12));
+  const room = Math.max(1, Math.floor((widthPx - 14) / 12)) * rows;
   const phys = (live?.ports ?? []).filter((p) => p.physical);
   const drawn = phys.length ? 0 : item.kind === "switch" || item.kind === "router" ? item.ports || preset.ports || 0 : 0;
   // Every port with a cable is drawn, then as many others as there is room for.
   const shown = phys.length > room ? [...phys].sort((a, b) => Number(!!plugs?.has(b.name)) - Number(!!plugs?.has(a.name))).slice(0, Math.max(room, phys.filter((p) => plugs?.has(p.name)).length)) : phys;
+  // A shelf can face either way. Keep its old row for live jacks and cables
+  // with no place on this side and for boxes too small to show both rows.
+  const side = isGear(preset) ? (rear ? preset.faces.rear : preset.faces.front) : undefined;
+  const keys = side ? faceKeys(side, live, plugs) : new Set<string>();
+  const network = (node && !phys.length) || plugs?.has("nic");
+  const management = mgmt?.name || plugs?.has("bmc");
+  const extra = shown.some((p) => !keys.has(p.name)) || (network && !keys.has("nic")) || (management && !keys.has("bmc"));
+  const synthetic = range(Math.min(drawn, room));
+  const bays = !rear && preset.look.t === "server" && preset.look.bays > 0;
+  const h = heightPx - 17 - (heightPx > 44 ? 14 : 0) - (extra ? 15 : 0);
+  const w = widthPx - 14;
+  // A previous switch port numbered pN need not correspond to SFP socket sN.
+  // Never repoint a saved cable on the strength of the number alone.
+  const fits = h >= 10 && w >= 22 && synthetic.every((i) => keys.has(`p${i + 1}`));
+  const exact = isGear(preset) && fits && (side || bays) && !live?.faceplate?.override?.layout;
   return (
-    <span className={`hw thing s-${"style" in preset.look ? preset.look.style : "generic"}`}>
+    <span className={`hw thing s-${"style" in preset.look ? preset.look.style : "generic"} ${finish}`}>
       <span className="hw-name">
         {node && <Led lamp={lampOf(node, ups)} />}
         <span>{name}</span>
       </span>
       {heightPx > 44 && <span className="hw-sub">{modelText(item, preset, node)}</span>}
+      {exact && (
+        <span style={{ display: "flex", alignItems: "center", height: h }}>
+          {bays ? (
+            <Main look={preset.look} item={item} preset={preset} live={live} on={!!node && statusOf(node) === "up"} ctx={ctx} narrow={false} mainW={w} mainH={h} />
+          ) : side && (
+            <GearFace gear={preset.gear} side={side} lib={gearLibrary()} parts={preset.parts} live={live} {...ctx} w={w} h={h} />
+          )}
+        </span>
+      )}
       <span className="hw-nics" style={{ ["--ptw" as string]: "9px", ["--pt" as string]: "7px", ["--pnf" as string]: "5px" }}>
-        {(mgmt?.name || plugs?.has("bmc")) && <BmcJack ctx={ctx} mgmt={mgmt ?? { kind: "BMC", on: false }} num={mgmt?.kind ?? "BMC"} />}
-        {shown.map((p) => (
+        {management && (!exact || !keys.has("bmc")) && <BmcJack ctx={ctx} mgmt={mgmt ?? { kind: "BMC", on: false }} num={mgmt?.kind ?? "BMC"} />}
+        {shown.filter((p) => !exact || !keys.has(p.name)).map((p) => (
           <Jack
             key={p.name}
             ctx={ctx}
@@ -531,11 +596,47 @@ export function ShelfThing({ item, preset, node, live, widthPx, heightPx, plugs,
             title={describe({ slot: 0, number: 0, row: 0, col: 0, label: p.display || p.name, kind: p.kind ?? "rj45", name: p.name, interface: p.name }, p)}
           />
         ))}
-        {range(Math.min(drawn, room)).map((i) => (
-          <Jack key={i} ctx={ctx} k={`p${i + 1}`} kind="rj45" title={`Port ${i + 1}`} num={String(i + 1)} />
+        {!exact && synthetic.map((i) => (
+          <Jack key={i} ctx={ctx} k={`p${i + 1}`} kind="rj45" title={tr("Port {n}", { n: i + 1 })} num={String(i + 1)} />
         ))}
-        {((node && !phys.length) || plugs?.has("nic")) && <NetJack ctx={ctx} on={!!node && !phys.length && statusOf(node) === "up"} num="net" />}
+        {network && (!exact || !keys.has("nic")) && <NetJack ctx={ctx} on={!!node && !phys.length && statusOf(node) === "up"} num="net" />}
       </span>
+    </span>
+  );
+}
+
+/** Something clipped on a DIN rail (decision 0195): its front, upright and to scale. An exact model has every port in its
+ * place; for anything else its jacks are listed. */
+export function DinFace(props: Omit<FaceProps, "narrow" | "thumb" | "slim">) {
+  const { item, preset, node, live, widthPx, heightPx, plugs, selected, onPort, ups } = props;
+  const side = isGear(preset) ? preset.faces.front : undefined;
+  const front = frontLook(live?.faceplate?.look || (isGear(preset) ? preset.gear.look : ""));
+  const finish = `din-face ${front ? `f-${front.finish} ${front.light ? "f-light" : "f-dark"}` : ""}`;
+  if (!isGear(preset) || !side) return <ShelfThing {...props} finish={finish} rows={Math.max(1, Math.floor((heightPx - 60) / 18))} />;
+  const name = item.label || node?.name || item.model || preset.name;
+  if (preset.gear.panel) {
+    // The front as it really looks; its name is on a tag above it.
+    return (
+      <span className="hw din-real">
+        <span className="din-tag" title={name}>
+          {node && <Led lamp={lampOf(node, ups)} />}
+          <span>{name}</span>
+        </span>
+        <GearPanel gear={preset.gear} lib={gearLibrary()} parts={preset.parts} live={live} itemId={item.id} plugs={plugs ?? new Map()} selected={selected} onPort={onPort} w={widthPx} h={heightPx} />
+      </span>
+    );
+  }
+  const lines = widthPx < 110 ? 2 : 1;
+  return (
+    <span className={`hw s-${"style" in preset.look ? preset.look.style : "generic"} ${finish}`}>
+      <span className="hw-name" style={{ height: lines * 12 + 2 }}>
+        {node && <Led lamp={lampOf(node, ups)} />}
+        <span>{name}</span>
+      </span>
+      <span className="din-ports">
+        <GearFace gear={preset.gear} side={side} lib={gearLibrary()} parts={preset.parts} live={live} itemId={item.id} plugs={plugs} selected={selected} onPort={onPort} w={Math.max(20, widthPx - 10)} h={Math.max(20, heightPx - lines * 12 - 26)} />
+      </span>
+      <span className="hw-sub">{modelText(item, preset, node)}</span>
     </span>
   );
 }
@@ -588,7 +689,11 @@ export function BoxFace({ item, preset, node, live, widthPx, heightPx, plugs, se
 }
 
 /** Gear seen from its other side (decision 0111): a patch panel's back, a server's power supplies and network ports. */
-export function RackBack({ item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, mgmt, ups }: FaceProps) {
+export function RackBack(props: FaceProps) {
+  const detail = detailedChassis(props, true) ?? rackDrawing(props, "rear");
+  if (detail) return detail;
+  const { item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, mgmt, ups } = props;
+  const ear = earWidth({ narrow });
   const look = preset.look;
   const ctx: PortCtx = { itemId: item.id, plugs, selected, onPort };
   const name = item.label || node?.name || item.model || preset.name;
@@ -598,19 +703,19 @@ export function RackBack({ item, preset, node, live, narrow, widthPx, heightPx, 
   const n = item.ports || preset.ports || 24;
   return (
     <span className={`hw back t-${look.t} s-${"style" in look ? look.style : "generic"} h${Math.min(item.height, 4)} ${narrow ? "narrow" : ""}`}>
-      <span className="hw-ear l" />
+      <span className="hw-ear l" style={{ width: ear }} />
       <span className="hw-plate" style={{ flexBasis: `${plate * 100}%` }}>
         <span className="hw-name">
           {node && <Led lamp={lampOf(node, ups)} />}
           <span>{name}</span>
         </span>
-        <span className={`hw-sub ${item.height > 1 || narrow ? "" : "inline"}`}>back</span>
+        <span className={`hw-sub ${item.height > 1 || narrow ? "" : "inline"}`}>{tc("side", "back")}</span>
       </span>
       <span className="hw-main">
         {look.t === "patch" ? (
-          <PatchPorts n={n} rows={Math.max(item.height === 1 && n > 24 ? 2 : 1, Math.ceil(n / (narrow ? 12 : 24)))} fiber={look.fiber} rear ctx={ctx} mainW={Math.max(20, (widthPx - 14) * (1 - plate) - 10)} mainH={Math.max(8, heightPx - 4)} />
+          <PatchPorts n={n} rows={Math.max(item.height === 1 && n > 24 ? 2 : 1, Math.ceil(n / (narrow ? 12 : 24)))} fiber={look.fiber} rear ctx={ctx} mainW={Math.max(20, (widthPx - 2 * ear) * (1 - plate) - 10)} mainH={Math.max(8, heightPx - 4)} />
         ) : isGear(preset) && preset.faces.rear ? (
-          <GearFace gear={preset.gear} side={preset.faces.rear} lib={gearLibrary()} parts={preset.parts} live={live} itemId={item.id} plugs={plugs} selected={selected} onPort={onPort} w={Math.max(20, (widthPx - 14) * (1 - plate) - 10)} h={Math.max(8, heightPx - 4)} />
+          <GearFace gear={preset.gear} side={preset.faces.rear} lib={gearLibrary()} parts={preset.parts} live={live} itemId={item.id} plugs={plugs} selected={selected} onPort={onPort} w={Math.max(20, (widthPx - 2 * ear) * (1 - plate) - 10)} h={Math.max(8, heightPx - 4)} />
         ) : (
           <span className="hw-rear">
             {server &&
@@ -632,13 +737,17 @@ export function RackBack({ item, preset, node, live, narrow, widthPx, heightPx, 
           </span>
         )}
       </span>
-      <span className="hw-ear r" />
+      <span className="hw-ear r" style={{ width: ear }} />
     </span>
   );
 }
 
 /** The whole front: ears, a name plate and the hardware. */
-export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, thumb, mgmt: mgmtIn, ups, slim }: FaceProps) {
+export function RackFace(props: FaceProps) {
+  const detail = detailedChassis(props, false) ?? rackDrawing(props, "front");
+  if (detail) return detail;
+  const { item, preset, node, live, narrow, widthPx, heightPx, plugs, selected, onPort, thumb, mgmt: mgmtIn, ups, slim, ears } = props;
+  const ear = earWidth({ narrow, thumb, ears });
   const look = preset.look;
   const st = node ? statusOf(node) : "";
   const on = st === "up";
@@ -648,11 +757,12 @@ export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, 
   const style = "style" in look ? look.style : "generic";
   const showPlate = !thumb && (!quiet.has(look.t) || !!item.label || !!node);
   const isServer = look.t === "server" || look.t === "blade" || look.t === "pc";
+  const drawn = isServer && isGear(preset) && preset.faces.front ? faceKeys(preset.faces.front, live, plugs) : undefined;
   const hasBmc = !isGear(preset) || sockets(preset.faces).some((s) => s.key === "bmc"); // a disk shelf has none
   const mgmt = mgmtIn ?? { kind: bmcKind(preset.vendor, item.model, item.preset, node?.vendor), on: false };
   const portHeavy = look.t === "switch" || look.t === "patch";
   const plateFrac = !showPlate ? 0 : slim ? SHELF_PLATE : narrow ? 0.4 : portHeavy ? 0.25 : 0.32;
-  const mainW = Math.max(20, (widthPx - 14) * (1 - plateFrac) - 10);
+  const mainW = Math.max(20, (widthPx - 2 * ear) * (1 - plateFrac) - 10);
   const mainH = Math.max(8, heightPx - 4);
   const speed = live?.ports.filter((p) => p.physical && p.oper_up).reduce((m, p) => Math.max(m, p.speed_mbps ?? 0), 0) ?? 0;
   const ctx: PortCtx = { itemId: item.id, plugs, selected, onPort };
@@ -660,7 +770,7 @@ export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, 
   const finish = front ? `f-${front.finish} ${front.light ? "f-light" : "f-dark"} ${front.desk && !narrow && !isServer ? "desk" : ""}` : "";
   return (
     <span className={`hw t-${look.t} s-${style} ${finish} h${Math.min(item.height, 4)} ${narrow ? "narrow" : ""} ${thumb ? "thumb" : ""}`}>
-      <span className="hw-ear l" />
+      {ear > 0 && <span className="hw-ear l" style={{ width: ear }} />}
       {showPlate && (
         <span className="hw-plate" style={{ flexBasis: `${plateFrac * 100}%` }}>
           <span className="hw-name">
@@ -668,29 +778,29 @@ export function RackFace({ item, preset, node, live, narrow, widthPx, heightPx, 
             <span>{name}</span>
           </span>
           {item.height > 1 || narrow ? <span className="hw-sub">{sub}</span> : <span className="hw-sub inline">{sub}</span>}
-          {isServer && live && item.height > 1 && <Nics live={live} ctx={ctx} mgmt={mgmt} />}
-          {isServer && !(live && item.height > 1) && (
+          {!!item.id && isServer && live && item.height > 1 && <Nics live={live} ctx={ctx} mgmt={mgmt} drawn={drawn} />}
+          {!!item.id && isServer && !(live && item.height > 1) && (
             <span className="hw-net" style={{ ["--ptw" as string]: "10px", ["--pt" as string]: "8px", ["--pnf" as string]: item.height > 1 ? "6px" : "4.5px" }}>
-              {hasBmc && (
+              {hasBmc && !drawn?.has("bmc") && (
                 <span className="mgmt-port">
                   <BmcJack ctx={ctx} mgmt={mgmt} num={mgmt.kind} />
                 </span>
               )}
-              {plugs?.has("nic") && <NetJack ctx={ctx} on={false} num="net" />}
+              {plugs?.has("nic") && !drawn?.has("nic") && <NetJack ctx={ctx} on={false} num="net" />}
             </span>
           )}
-          {node && !portHeavy && !isServer && !(isGear(preset) && preset.faces.front && sockets({ front: preset.faces.front }).some(isNetwork)) && (
+          {!!item.id && node && !portHeavy && !isServer && !(isGear(preset) && preset.faces.front && sockets({ front: preset.faces.front }).some(isNetwork)) && (
             <span className="hw-net" style={{ ["--ptw" as string]: "10px", ["--pt" as string]: "8px", ["--pnf" as string]: item.height > 1 ? "6px" : "4.5px" }}>
               <NetJack ctx={ctx} on={on} num="NET" />
             </span>
           )}
-          {isServer && live && item.height > 2 && speed > 0 && <span className="hw-sub">up to {formatSpeed(speed)}</span>}
+          {isServer && live && item.height > 2 && speed > 0 && <span className="hw-sub">{tr("up to {speed}", { speed: formatSpeed(speed) })}</span>}
         </span>
       )}
       <span className="hw-main">
         <Main look={look} item={item} preset={preset} node={node} live={live} on={on} ups={ups} ctx={ctx} narrow={narrow} mainW={mainW} mainH={mainH} />
       </span>
-      <span className="hw-ear r" />
+      {ear > 0 && <span className="hw-ear r" style={{ width: ear }} />}
     </span>
   );
 }

@@ -23,6 +23,7 @@ type Data interface {
 	Layout(ctx context.Context) (map[string]store.Position, error)
 	EditLayout(ctx context.Context, edit store.LayoutEdit) ([]string, error)
 	MapZones(ctx context.Context) ([]store.MapZone, error)
+	NoZone(ctx context.Context) ([]string, error)
 	MapCards(ctx context.Context) (map[string]store.MapCard, error)
 	WiFiGroups(ctx context.Context) ([]store.WiFiGroup, error)
 	SaveWiFiGroup(ctx context.Context, g store.WiFiGroup, unpin []string) error
@@ -67,7 +68,8 @@ type Node struct {
 	Guests    *GuestCount  `json:"guests,omitempty"`
 	Health    *HealthBadge `json:"health,omitempty"` // disks, pools, storage, backups (M7)
 	Position  *Point       `json:"position"`         // null = not placed yet
-	// Anchor: the access point a pinned Wi-Fi device was on when it was put there.
+	// Anchor: the access point a pinned Wi-Fi device was on when it was put there, or
+	// the zone a client that follows its switch was given its place in.
 	Anchor string `json:"anchor,omitempty"`
 	// Card is how its card looks, when not as usual: its size, what is folded away (decision 0123).
 	Card  *store.MapCard `json:"card,omitempty"`
@@ -93,6 +95,7 @@ type End struct {
 	Interface string `json:"interface"` // "" = port unknown
 	Label     string `json:"label"`     // display name, e.g. "Port 25 (SFP+ 1)"
 	Bond      string `json:"bond,omitempty"`
+	IsBond    bool   `json:"is_bond,omitempty"` // the interface is the aggregate itself
 	SpeedMbps int    `json:"speed_mbps,omitempty"`
 	// Ports: LLDP heard this cable on a bond, so it is in one of these.
 	Ports []string `json:"ports,omitempty"`
@@ -119,6 +122,8 @@ type Topology struct {
 	Links []LinkDTO `json:"links"`
 	// Wireless are the Wi-Fi connections between devices on the map.
 	Wireless []WirelessDTO `json:"wireless"`
+	// Attached are the USB connections between devices on the map.
+	Attached []AttachedDTO `json:"attached"`
 	// WiFiMore counts the devices on the map's access points that aren't shown
 	// without ?wifi=1.
 	WiFiMore  int        `json:"wifi_more"`
@@ -127,8 +132,18 @@ type Topology struct {
 	WiFiGroups []WiFiGroupDTO `json:"wifi_groups"`
 	// Zones include every direct member, even when ?wifi=1 is off.
 	Zones []store.MapZone `json:"zones,omitempty"`
-	// ZonePositions lets the map move absent members. Wi-Fi-only clients follow their AP.
-	ZonePositions map[string]Point `json:"zone_positions,omitempty"`
+	// ZonePositions lets the map move absent members, and absent clients that followed
+	// their switch into a zone. Wi-Fi-only clients follow their AP.
+	ZonePositions map[string]ZonePosition `json:"zone_positions,omitempty"`
+	// NoZone are the devices set to "No zone" by hand: they don't follow their switch.
+	NoZone []string `json:"no_zone,omitempty"`
+}
+
+// ZonePosition is the saved place of a device that isn't on the map now.
+type ZonePosition struct {
+	Point
+	// Anchor is the zone it followed its switch into ("" for a member).
+	Anchor string `json:"anchor,omitempty"`
 }
 
 // DeviceDTO is a device in lists and on the device page.
@@ -136,6 +151,7 @@ type DeviceDTO struct {
 	ID           string           `json:"id"`
 	Name         string           `json:"name"`
 	ReportedName string           `json:"reported_name,omitempty"` // its source's name, when the user gave it another
+	ReportedKind model.DeviceKind `json:"reported_kind,omitempty"` // its source's kind, when the user chose another (decision 0209)
 	Kind         model.DeviceKind `json:"kind"`
 	Hostname     string           `json:"hostname,omitempty"`
 	Vendor       string           `json:"vendor,omitempty"`
@@ -232,9 +248,16 @@ type DeviceDetail struct {
 	HealthBadge *HealthBadge `json:"health_badge,omitempty"`
 	BMC         *BMCRef      `json:"bmc,omitempty"`
 	BMCOf       *BMCHost     `json:"bmc_of,omitempty"`
+	// Shares are a NAS's shared folders or datasets (decision 0194).
+	Shares []FolderDTO `json:"shares,omitempty"`
+	// Volumes are the volumes, arrays and pools those are on, with their sizes.
+	Volumes []FolderDTO `json:"volumes,omitempty"`
 	// Wireless is the access point this device is on, or, for an access
 	// point, every device on it.
 	Wireless []WirelessDTO `json:"wireless"`
+	// Attached is what this device is plugged into over USB, and what is
+	// plugged into it.
+	Attached []AttachedDTO `json:"attached"`
 }
 
 // DevicePlace is a device's rack (and units) and floor.
@@ -280,7 +303,11 @@ func deviceDTO(d *diff.Device) DeviceDTO {
 	if d.Renamed() {
 		reported = d.ReportedName
 	}
-	return DeviceDTO{ID: d.ID, Name: displayName(d), ReportedName: reported, Kind: d.Kind, Hostname: d.Hostname, Vendor: d.Vendor,
+	var reportedKind model.DeviceKind
+	if d.Retyped() {
+		reportedKind = d.ReportedKind
+	}
+	return DeviceDTO{ID: d.ID, Name: displayName(d), ReportedName: reported, ReportedKind: reportedKind, Kind: d.Kind, Hostname: d.Hostname, Vendor: d.Vendor,
 		Model: d.Model, ModelCode: d.ModelCode, Serial: d.Serial, OS: d.OS, OSVersion: d.OSVersion, MgmtIP: d.MgmtIP,
 		MACs: d.MACs, ParentID: d.ParentID, GuestKind: d.GuestKind, GuestID: d.GuestID, Image: d.Image,
 		ImageDigest: d.ImageDigest, Status: status,
@@ -404,6 +431,7 @@ func (ix *index) end(e model.Endpoint) End {
 	out := End{DeviceID: e.DeviceID, Interface: e.Interface, Bond: e.Bond, SpeedMbps: ix.speed(e), Label: e.Interface}
 	if x := ix.ifaces[e.DeviceID+"/"+e.Interface]; x != nil {
 		out.Label = x.Display()
+		out.IsBond = x.Kind == model.IfBond
 	}
 	// Empty when the port isn't known (a client seen in a MAC table, a cable
 	// added by hand without a port): the UI says so in words.
@@ -548,6 +576,12 @@ func (ix *index) mapDevices() (cabled, onAir map[string]bool) {
 	for _, m := range ix.st.ManualWiFi {
 		linked[m.DeviceID], linked[m.APID] = true, true
 	}
+	// So is a machine with something on USB; neither end that is gone comes back for it.
+	for _, a := range ix.attached(func(string, string) bool { return true }) {
+		if ix.devices[a.HostID].Present && ix.devices[a.DeviceID].Present {
+			linked[a.HostID], linked[a.DeviceID] = true, true
+		}
+	}
 	cabled = map[string]bool{}
 	for i := range ix.st.Devices {
 		if d := &ix.st.Devices[i]; onMap(d, linked[d.ID]) {
@@ -629,14 +663,32 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 	if err != nil {
 		return Topology{}, err
 	}
+	out.NoZone, err = s.data.NoZone(ctx)
+	if err != nil {
+		return Topology{}, err
+	}
+	away := func(id, anchor string) {
+		p, ok := layout[id]
+		if !ok || shown[id] || onAir[id] {
+			return
+		}
+		if out.ZonePositions == nil {
+			out.ZonePositions = map[string]ZonePosition{}
+		}
+		out.ZonePositions[id] = ZonePosition{Point: Point{X: p.X, Y: p.Y}, Anchor: anchor}
+	}
+	follow := map[string]bool{}
+	for _, z := range out.Zones {
+		follow[z.ID] = z.Follow
+	}
+	for id, p := range layout {
+		if follow[p.Anchor] {
+			away(id, p.Anchor)
+		}
+	}
 	for _, z := range out.Zones {
 		for _, id := range z.Members {
-			if p, ok := layout[id]; ok && !shown[id] && !onAir[id] {
-				if out.ZonePositions == nil {
-					out.ZonePositions = map[string]Point{}
-				}
-				out.ZonePositions[id] = Point{X: p.X, Y: p.Y}
-			}
+			away(id, "")
 		}
 	}
 	for i := range ix.st.Links {
@@ -646,6 +698,7 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 		}
 	}
 	out.Wireless = ix.wireless(func(ap, d string) bool { return shown[ap] && shown[d] })
+	out.Attached = ix.attached(func(host, d string) bool { return shown[host] && shown[d] })
 	if runs, err := s.data.LastRuns(ctx); err == nil {
 		for _, r := range runs {
 			if out.LastCycle == nil || r.Started.After(*out.LastCycle) {
@@ -741,6 +794,7 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sortHealth(out.Health)
+	out.Shares, out.Volumes = s.shares(ctx, d.ID)
 	out.HealthBadge = healthBadges(ix.st)[d.ID]
 	out.ModelName = s.modelName(ctx, d)
 	bmcHosts, bmcCtls := s.bmcIndex(ctx, ix)
@@ -772,6 +826,7 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Links = append(out.Links, ix.deviceLinks(d.ID)...)
 	out.Wireless = ix.wireless(func(ap, dev string) bool { return ap == d.ID || dev == d.ID })
+	out.Attached = ix.attached(func(host, dev string) bool { return host == d.ID || dev == d.ID })
 	for _, g := range ix.guests[d.ID] {
 		out.Guests = append(out.Guests, ix.deviceDTO(g))
 	}
@@ -845,7 +900,7 @@ const maxLayoutPositions = 5000
 func (s *server) saveLayout(w http.ResponseWriter, r *http.Request) {
 	var body store.LayoutEdit
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "body must be JSON with positions, clear, cards or zones")
+		writeError(w, http.StatusBadRequest, "body must be JSON with positions, clear, cards, zones or no_zone")
 		return
 	}
 	if len(body.Positions) > maxLayoutPositions || len(body.Clear) > maxLayoutPositions || len(body.Cards) > maxLayoutPositions {

@@ -2,9 +2,10 @@
 // (M16, decision 0031): subnets from routers, DHCP servers and interface
 // addresses; every address in them with its device, source and use; free
 // ranges; addresses outside every subnet; open IP conflicts; and the VLAN
-// matrix (switch ports × VLANs) with each VLAN's devices.
+// matrix (switch ports × VLANs) with each VLAN's devices. What someone wrote
+// down about an address (decision 0199) is laid next to it.
 //
-// It is pure: it reads a diff.State and the time, and writes nothing. Open IP
+// It is pure: it reads a diff.State, the address records and the time, and writes nothing. Open IP
 // conflicts themselves are found by internal/diff (they are events).
 package ipam
 
@@ -18,6 +19,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/diff"
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/store"
 )
 
 // Uses of an address.
@@ -27,7 +29,26 @@ const (
 	UseDynamic  = "dynamic"  // a DHCP lease
 	UsePool     = "pool"     // inside a DHCP pool, no lease known (most likely DHCP; maybe a static address in the pool)
 	UseStatic   = "static"   // outside every DHCP pool, no lease: set on the device
+	UsePlanned  = "planned"  // written down for later, and not seen on the network
 )
+
+// How a record compares with what is on its address now.
+const (
+	MatchExpected  = "expected"  // the device or MAC that was written down
+	MatchDifferent = "different" // another one
+)
+
+// Why an address is worth a look: its record and the network disagree (decision 0206).
+const (
+	CheckDifferent = "different" // another device is there than the one that was written down
+	CheckPlanned   = "planned"   // written down for later, and in use
+	CheckMoved     = "moved"     // its device left it for another address
+	CheckDeleted   = "deleted"   // its device isn't in the inventory any more
+	CheckUnseen    = "unseen"    // its device hasn't been seen for UnseenAfter
+)
+
+// UnseenAfter is how long a recorded device can be away before its address is worth a look.
+const UnseenAfter = 30 * 24 * time.Hour
 
 // MaxFreeScan is the largest IPv4 subnet (in addresses) whose free ranges are
 // listed: a /16.
@@ -36,7 +57,7 @@ const MaxFreeScan = 1 << 16
 // Report is the IPAM page.
 type Report struct {
 	Subnets   []Subnet   `json:"subnets"`
-	Outside   []IP       `json:"outside"` // addresses of present devices in no known subnet
+	Outside   []IP       `json:"outside"` // addresses in no known subnet: of present devices, and recorded ones
 	Conflicts []Conflict `json:"conflicts"`
 	VLANs     []VLAN     `json:"vlans"`
 	Switches  []Switch   `json:"switches"` // the VLAN matrix's rows, per device
@@ -53,11 +74,19 @@ type Have struct {
 
 // Subnet is one IP network.
 type Subnet struct {
-	CIDR    string `json:"cidr"`
-	Name    string `json:"name,omitempty"`
-	Role    string `json:"role"` // lan | wan | vpn | other | "" (seen on interfaces only)
-	VLAN    int    `json:"vlan,omitempty"`
-	Gateway string `json:"gateway,omitempty"`
+	CIDR string `json:"cidr"`
+	Name string `json:"name,omitempty"`
+	// Named: someone gave it Name here. Reported is then what its sources call it, if anything.
+	Named    bool   `json:"named,omitempty"`
+	Reported string `json:"reported,omitempty"`
+
+	Role string `json:"role"` // lan | wan | vpn | other | "" (seen on interfaces only)
+	VLAN int    `json:"vlan,omitempty"`
+	// VLANByHand: VLAN is what someone said (decision 0208); VLANFound is what
+	// the sources report, when that differs.
+	VLANByHand bool   `json:"vlan_by_hand,omitempty"`
+	VLANFound  int    `json:"vlan_found,omitempty"`
+	Gateway    string `json:"gateway,omitempty"`
 	// Self is a router's own address in a WAN subnet (the ISP's network:
 	// neither its size nor its free addresses are ours to list).
 	Self    string   `json:"self,omitempty"`
@@ -66,8 +95,9 @@ type Subnet struct {
 	Pools   []Range  `json:"pools,omitempty"` // DHCP pools
 	IPv6    bool     `json:"ipv6,omitempty"`
 
-	Size     int64   `json:"size"` // usable host addresses (IPv4; 0 for IPv6)
-	Used     int     `json:"used"` // addresses in use now (a present device or an active lease)
+	Size     int64   `json:"size"`              // usable host addresses (IPv4; 0 for IPv6)
+	Used     int     `json:"used"`              // addresses in use now (a present device, an active lease, or a record that says so)
+	Planned  int     `json:"planned,omitempty"` // recorded for later and not in use now
 	Counts   Counts  `json:"counts"`
 	IPs      []IP    `json:"ips"`
 	Free     []Range `json:"free"`                // IPv4 subnets up to MaxFreeScan
@@ -104,6 +134,50 @@ type IP struct {
 	Sources  []string    `json:"sources"`
 	LastSeen *time.Time  `json:"last_seen,omitempty"` // the latest of its devices' last sightings
 	Conflict bool        `json:"conflict,omitempty"`  // an open IP conflict
+	Record   *Record     `json:"record,omitempty"`    // what someone wrote down about it
+}
+
+// Record is what someone wrote down about an address, next to what was found
+// there. Everything but its name and status can be left out (Report.Trim).
+type Record struct {
+	ID          int64      `json:"id,omitempty"`
+	Name        string     `json:"name,omitempty"`
+	Status      string     `json:"status"` // in_use | planned
+	Description string     `json:"description,omitempty"`
+	Contact     string     `json:"contact,omitempty"` // who to ask about it
+	DeviceID    string     `json:"device_id,omitempty"`
+	DeviceName  string     `json:"device_name,omitempty"` // its name now; the last known one when the device was deleted
+	DeviceGone  bool       `json:"device_gone,omitempty"` // the device isn't in the inventory any more
+	Interface   string     `json:"interface,omitempty"`
+	MAC         string     `json:"mac,omitempty"`
+	Virtual     bool       `json:"virtual,omitempty"` // moves between devices: no conflict, no mismatch
+	Seen        bool       `json:"seen,omitempty"`    // something is on the address now; not one that was only added by hand
+	Match       string     `json:"match,omitempty"`   // expected | different; "" = nothing seen, or nothing to compare
+	UpdatedAt   *time.Time `json:"updated_at,omitempty"`
+	UpdatedBy   string     `json:"updated_by,omitempty"`
+	Check       *Check     `json:"check,omitempty"` // it and the network disagree
+}
+
+// Check is where a record and the network disagree: one reason per address.
+type Check struct {
+	Kind  string     `json:"kind"`            // different | planned | moved | deleted | unseen
+	IP    string     `json:"ip,omitempty"`    // moved: where the device is now
+	Since *time.Time `json:"since,omitempty"` // moved: when it left; unseen: when it was last seen
+}
+
+// Trim leaves only each record's name and status: what programs may read.
+func (r *Report) Trim() {
+	trim := func(ips []IP) {
+		for i := range ips {
+			if x := ips[i].Record; x != nil {
+				ips[i].Record = &Record{Name: x.Name, Status: x.Status}
+			}
+		}
+	}
+	for i := range r.Subnets {
+		trim(r.Subnets[i].IPs)
+	}
+	trim(r.Outside)
 }
 
 // DeviceRef is a device holding an address.
@@ -181,10 +255,22 @@ type leaseAt struct {
 	source string
 }
 
-// Build makes the report.
-func Build(st *diff.State, now time.Time) *Report {
+// Build makes the report from what was found and what was written down: the
+// address records, and the names given to subnets by their CIDR.
+func Build(st *diff.State, records []store.IPRecord, names map[string]string, now time.Time) *Report {
 	b := newBuilder(st, now)
+	for i := range records {
+		if a, err := netip.ParseAddr(records[i].IP); err == nil {
+			b.recs[a.Unmap()] = &records[i]
+		}
+	}
 	b.subnets()
+	for _, s := range b.nets {
+		if name := names[s.CIDR]; name != "" {
+			s.Name, s.Named, s.Reported = name, true, s.Name
+		}
+	}
+	b.vlansByHand()
 	b.addresses()
 	b.vlans()
 	return b.r
@@ -197,12 +283,13 @@ type builder struct {
 	devs map[string]*diff.Device
 	ifs  map[string]*model.Interface // device/name
 	nets map[netip.Prefix]*Subnet
+	recs map[netip.Addr]*store.IPRecord
 }
 
 func newBuilder(st *diff.State, now time.Time) *builder {
 	b := &builder{st: st, now: now, r: &Report{Subnets: []Subnet{}, Outside: []IP{}, Conflicts: []Conflict{}, VLANs: []VLAN{},
 		Switches: []Switch{}}, devs: map[string]*diff.Device{}, ifs: map[string]*model.Interface{},
-		nets: map[netip.Prefix]*Subnet{}}
+		nets: map[netip.Prefix]*Subnet{}, recs: map[netip.Addr]*store.IPRecord{}}
 	for i := range st.Devices {
 		b.devs[st.Devices[i].ID] = &st.Devices[i]
 	}
@@ -347,6 +434,24 @@ func (b *builder) subnets() {
 	}
 }
 
+// vlansByHand puts the VLAN someone said over what the sources report.
+func (b *builder) vlansByHand() {
+	for p, s := range b.nets {
+		if v := b.st.SubnetVLANs[p.String()]; v > 0 {
+			if s.VLAN != v {
+				s.VLANFound = s.VLAN
+			}
+			s.VLAN, s.VLANByHand = v, true
+		}
+	}
+}
+
+// virtual: someone said this address moves between devices.
+func (b *builder) virtual(ip string) bool {
+	a, err := netip.ParseAddr(ip)
+	return err == nil && b.recs[a] != nil && b.recs[a].Virtual
+}
+
 // vlanOf is the VLAN an address is on: its own, or its VLAN interface's.
 func (b *builder) vlanOf(a *model.Address) int {
 	if a.VLAN > 0 {
@@ -436,15 +541,19 @@ func (b *builder) addresses() {
 		}
 	}
 
-	byMAC := map[string]string{}
+	byMAC, macsOf := map[string]string{}, map[string][]string{}
 	for i := range b.st.Devices {
 		for _, m := range b.st.Devices[i].MACs {
+			macsOf[b.st.Devices[i].ID] = append(macsOf[b.st.Devices[i].ID], m)
 			if byMAC[m] == "" {
 				byMAC[m] = b.st.Devices[i].ID
 			}
 		}
 	}
 	for _, x := range b.st.Interfaces {
+		if x.MAC != "" {
+			macsOf[x.DeviceID] = append(macsOf[x.DeviceID], x.MAC)
+		}
 		if x.MAC != "" && byMAC[x.MAC] == "" {
 			byMAC[x.MAC] = x.DeviceID
 		}
@@ -461,6 +570,9 @@ func (b *builder) addresses() {
 	for a := range leases {
 		all[a] = true
 	}
+	for a := range b.recs {
+		all[a] = true
+	}
 	order := make([]netip.Addr, 0, len(all))
 	for a := range all {
 		order = append(order, a)
@@ -468,7 +580,7 @@ func (b *builder) addresses() {
 	slices.SortFunc(order, func(x, y netip.Addr) int { return x.Compare(y) })
 
 	for _, a := range order {
-		row := IP{IP: a.String(), Devices: []DeviceRef{}, Sources: []string{}, Conflict: conflict[a.String()]}
+		row := IP{IP: a.String(), Devices: []DeviceRef{}, Sources: []string{}, Conflict: conflict[a.String()] && !b.virtual(a.String())}
 		for _, h := range holders[a] {
 			row.Devices = append(row.Devices, b.ref(h.dev.ID, h.iface))
 			row.Sources = addSource(row.Sources, h.source)
@@ -501,16 +613,31 @@ func (b *builder) addresses() {
 			return row.Devices[i].Name < row.Devices[j].Name
 		})
 
+		planned := false
+		if rec := b.recs[a]; rec != nil {
+			row.Record = b.record(rec, &row, macsOf)
+			planned = rec.Status == store.IPPlanned && !row.Active
+		}
+
 		s := b.containing(a)
 		if s == nil {
-			if row.Active && len(holders[a]) > 0 {
+			if row.Active && len(holders[a]) > 0 || row.Record != nil {
 				row.Use = UseStatic
+				b.check(&row)
+				if planned {
+					row.Use = UsePlanned
+				}
 				b.r.Outside = append(b.r.Outside, row)
 			}
 			continue
 		}
 		row.Use = use(s, a, row.Lease)
-		if row.Active {
+		b.check(&row)
+		switch {
+		case planned:
+			row.Use = UsePlanned
+			s.Planned++
+		case row.Active || row.Record != nil:
 			s.Used++
 			switch row.Use {
 			case UseGateway:
@@ -529,6 +656,9 @@ func (b *builder) addresses() {
 	}
 
 	for _, c := range b.st.Conflicts {
+		if b.virtual(c.IP) {
+			continue
+		}
 		x := Conflict{IP: c.IP, Devices: []DeviceRef{}, Since: c.Since, LastSeen: c.LastSeen, Fading: c.Missing > 0}
 		for _, id := range c.DeviceIDs {
 			x.Devices = append(x.Devices, b.ref(id, ""))
@@ -555,6 +685,88 @@ func (b *builder) addresses() {
 	})
 	for _, s := range list {
 		b.r.Subnets = append(b.r.Subnets, *s)
+	}
+}
+
+// record lays what was written down next to what was found on the address.
+func (b *builder) record(rec *store.IPRecord, row *IP, macsOf map[string][]string) *Record {
+	r := &Record{ID: rec.ID, Name: rec.Name, Status: rec.Status, Description: rec.Description, Contact: rec.Contact, DeviceID: rec.DeviceID,
+		DeviceName: rec.DeviceName, Interface: rec.Interface, MAC: rec.MAC, Virtual: rec.Virtual, UpdatedAt: &rec.UpdatedAt, UpdatedBy: rec.UpdatedBy}
+	if d := b.devs[rec.DeviceID]; d != nil {
+		r.DeviceName = Name(d)
+	} else {
+		r.DeviceGone = rec.DeviceID != ""
+	}
+	// What is there now: a device that answers, or a lease that was handed out. A reservation alone says who may
+	// have the address, not that anyone does.
+	leased := row.Lease != nil && !row.Lease.Expired && !row.Lease.Static
+	// A device added by hand that no source reads was typed in, like the record: it has never been seen here.
+	var macs []string
+	devices, seen, same := 0, leased, false
+	for _, d := range row.Devices {
+		if d.FromLease && !leased || !d.FromLease && (!d.Present || d.Status == string(model.StatusDown)) {
+			continue
+		}
+		devices++
+		seen = seen || !b.byHand(d.ID)
+		same = same || d.ID == rec.DeviceID
+		macs = append(macs, macsOf[d.ID]...) // the recorded one can be any of the device's
+	}
+	if leased && model.MustMAC(row.Lease.MAC) != "" {
+		macs = append(macs, model.MustMAC(row.Lease.MAC))
+	}
+	r.Seen = seen
+	switch {
+	case same, rec.MAC != "" && slices.Contains(macs, rec.MAC):
+		r.Match = MatchExpected
+	case rec.DeviceID != "" && devices > 0, rec.MAC != "" && len(macs) > 0:
+		r.Match = MatchDifferent
+	}
+	if rec.Virtual && r.Match == MatchDifferent {
+		r.Match = "" // it is meant to move
+	}
+	return r
+}
+
+// byHand: a device someone added. Sources never touch it: one that finds the same machine adds a device of its own.
+func (b *builder) byHand(id string) bool {
+	d := b.devs[id]
+	return d != nil && d.Source == model.SourceManual
+}
+
+// check says whether an address' record and the network disagree: the first
+// reason that fits. What the record can't be wrong about says nothing: an
+// address nothing was ever seen on, a record about whoever is there, a device
+// that was only just switched off or that no source reads, DHCP giving an
+// address to the next one.
+func (b *builder) check(row *IP) {
+	r := row.Record
+	if r == nil || row.Conflict { // two devices share it: that is said on its own
+		return
+	}
+	d := b.devs[r.DeviceID]
+	handedOut := row.Use == UseDynamic || row.Use == UsePool
+	switch {
+	case r.Match == MatchDifferent && r.Seen && !handedOut:
+		r.Check = &Check{Kind: CheckDifferent}
+	case r.Status == store.IPPlanned:
+		if r.Seen {
+			r.Check = &Check{Kind: CheckPlanned}
+		}
+	case r.Seen || r.DeviceID == "" || r.Virtual: // a virtual one is meant to move between devices
+	case d == nil:
+		r.Check = &Check{Kind: CheckDeleted}
+	case b.byHand(d.ID): // nothing could have seen it, move or stay away
+	case d.Present:
+		// Its other addresses say nothing: many sources report one of several. Only the log can have seen it leave.
+		left := b.recs[netip.MustParseAddr(row.IP)].LeftAt
+		has := slices.ContainsFunc(row.Devices, func(x DeviceRef) bool { return x.ID == d.ID && !x.FromLease })
+		if !left.IsZero() && d.MgmtIP != "" && !has && !handedOut {
+			r.Check = &Check{Kind: CheckMoved, IP: d.MgmtIP, Since: &left}
+		}
+	case !b.st.FineOff[d.ID] && b.now.Sub(d.LastSeen) >= UnseenAfter:
+		seen := d.LastSeen
+		r.Check = &Check{Kind: CheckUnseen, Since: &seen}
 	}
 }
 
@@ -607,7 +819,7 @@ func inPools(pools []Range, a netip.Addr) bool {
 }
 
 // free lists an IPv4 subnet's free ranges: addresses nothing holds (a known
-// device, present or not, or a lease), split where DHCP pools start and end.
+// device, present or not, a lease, or a record), split where DHCP pools start and end.
 func (b *builder) free(s *Subnet) {
 	p := netip.MustParsePrefix(s.CIDR)
 	if !p.Addr().Is4() || s.Role == model.RoleWAN {
@@ -621,7 +833,7 @@ func (b *builder) free(s *Subnet) {
 	}
 	taken := map[netip.Addr]bool{}
 	for _, x := range s.IPs {
-		if len(x.Devices) > 0 || (x.Lease != nil && !x.Lease.Expired) {
+		if len(x.Devices) > 0 || x.Record != nil || (x.Lease != nil && !x.Lease.Expired) {
 			taken[netip.MustParseAddr(x.IP)] = true
 		}
 	}

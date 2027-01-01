@@ -94,12 +94,13 @@ func New(c config.Proxmox, log *slog.Logger) (*Collector, error) {
 	}
 	auth := "PVEAPIToken=" + c.TokenID + "=" + c.TokenSecret
 	hc, err := httpx.New(httpx.Options{
-		Collector: c.Name,
-		Insecure:  c.Insecure,
-		CAFile:    c.CAFile,
-		Log:       log,
-		Timeout:   slowTimeout, // the ceiling; each call sets its own deadline (get / getSlow)
-		Auth:      func(r *http.Request) { r.Header.Set("Authorization", auth) },
+		Collector:  c.Name,
+		Insecure:   c.Insecure,
+		CAFile:     c.CAFile,
+		CertSHA256: c.CertSHA256,
+		Log:        log,
+		Timeout:    slowTimeout, // the ceiling; each call sets its own deadline (get / getSlow)
+		Auth:       func(r *http.Request) { r.Header.Set("Authorization", auth) },
 	})
 	if err != nil {
 		return nil, err

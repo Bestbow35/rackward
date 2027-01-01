@@ -72,19 +72,19 @@ func NewFritzBox(c config.FritzBox, log *slog.Logger) (*FritzBox, error) {
 	if err != nil {
 		return nil, err
 	}
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 10 * time.Second, Digest: &httpx.Credentials{Username: c.Username, Password: c.Password},
 		AllowWrite: []string{"POST /upnp/control/*", "POST " + igdControl}})
 	if err != nil {
 		return nil, err
 	}
-	return &FritzBox{common: common{name: c.Name, kind: KindFritzBox, host: u.Hostname()}, base: tr64Base(u), hc: hc,
+	return &FritzBox{common: common{name: c.Name, kind: KindFritzBox, host: u.Hostname()}, base: TR064Base(u), hc: hc,
 		now: time.Now}, nil
 }
 
-// tr64Base is where TR-064 answers: the address's own port when it names
+// TR064Base is where TR-064 answers: the address's own port when it names
 // one other than the web UI's, else 49000 (http) or 49443 (https).
-func tr64Base(u *url.URL) string {
+func TR064Base(u *url.URL) string {
 	port := u.Port()
 	if port == "" || port == "80" || port == "443" {
 		port = map[bool]string{true: "49443", false: "49000"}[u.Scheme == "https"]

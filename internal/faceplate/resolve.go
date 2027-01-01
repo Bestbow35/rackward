@@ -61,6 +61,22 @@ type GearPlate struct {
 	Checked                  bool                  // every place was read from a figure or photo
 	ByOrder                  bool                  // a computer: which port is which can't be told from its names
 	Kinds                    []model.InterfaceKind // of its network ports, in the device's own order (port_index 1, 2, …)
+	Drawn                    bool                  // its front was measured (decision 0195)
+	Legacy                   *GearPlate            // optional earlier manual port order
+}
+
+// Match the complete stored sequence only. Never infer a legacy order
+// from collected interfaces, or a chassis missing its expansion ports.
+func (g *GearPlate) manualOrder(phys []model.Interface) *GearPlate {
+	if g.Legacy == nil || len(phys) != len(g.Legacy.Kinds) {
+		return g
+	}
+	for i, x := range phys {
+		if x.Source != model.SourceManual || x.PortIndex != i+1 || x.Kind != g.Legacy.Kinds[i] {
+			return g
+		}
+	}
+	return g.Legacy
 }
 
 // OverrideStore reads saved overrides (internal/store).
@@ -126,6 +142,9 @@ type Faceplate struct {
 	Override *Override `json:"override,omitempty"`
 	// Gear is the gear library model it is, whatever its layout comes from.
 	Gear string `json:"gear,omitempty"`
+	// Drawn: that model has a measured front, and the user made no layout of
+	// their own, so it is drawn as it really looks (decision 0195).
+	Drawn bool `json:"drawn,omitempty"`
 }
 
 // Block is one drawn group of ports.
@@ -137,6 +156,7 @@ type Block struct {
 	ClusterCols int    `json:"cluster_cols,omitempty"` // gap after every N columns
 	Break       bool   `json:"break,omitempty"`        // starts a new line of the panel
 	Gap         int    `json:"gap,omitempty"`          // empty port widths before it
+	Below       bool   `json:"below,omitempty"`        // under the block before it
 	Ports       []Slot `json:"ports"`
 }
 
@@ -444,7 +464,9 @@ func (r *Resolver) Resolve(ctx context.Context, d Device, live []model.Interface
 	}
 
 	if gear != nil {
+		gear = gear.manualOrder(phys)
 		fp.Gear = gear.ID
+		fp.Drawn = gear.Drawn && (ov == nil || ov.Layout == nil)
 	}
 	var layout *Layout
 	var catalogPorts []catalog.Port
@@ -807,7 +829,7 @@ func place(l *Layout, catalogPorts []catalog.Port, osName string) []Block {
 		console := g.Type == Console
 		rows := max(g.Rows, 1)
 		cols := (g.Count + rows - 1) / rows
-		b := Block{Type: g.Type, Label: g.Label, Rows: rows, Cols: cols, Break: g.Break, Gap: g.Gap,
+		b := Block{Type: g.Type, Label: g.Label, Rows: rows, Cols: cols, Break: g.Break, Gap: g.Gap, Below: g.Below,
 			Ports: make([]Slot, 0, g.Count)}
 		if g.Cluster > 0 {
 			b.ClusterCols = g.Cluster
@@ -845,6 +867,8 @@ func place(l *Layout, catalogPorts []catalog.Port, osName string) []Block {
 				s.Row, s.Col = i%rows, i/rows
 			case "even-top": // 2 above 1 (TP-Link), decision 0083
 				s.Row, s.Col = rows-1-i%rows, i/rows
+			case "bottom-up": // row by row from the lowest one, decision 0195
+				s.Row, s.Col = rows-1-i/cols, i%cols
 			default:
 				s.Row, s.Col = i/cols, i%cols
 			}

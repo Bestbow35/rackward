@@ -13,7 +13,8 @@ Telegraf, Zabbix or another program. It makes a token that only opens what that 
   token can't be looked up, only replaced.
 - It **only reads**. A request made with a token is refused (403) if it isn't a `GET`, and for every page that isn't on the
   token's list. Nothing a token can read holds a stored secret: not source credentials, alert target URLs or password
-  hashes, and not notes, config backups, logs or accounts.
+  hashes, and not notes, config backups, logs or accounts. Of an IP address you wrote down it gets the name and whether
+  it's planned, not the description or who to ask.
 - It is sent as a header, never in the address: `Authorization: Bearer rwt_…`. An address with a token in it is refused.
 - It belongs to a **user**: a view-only user, or the admin (so do all tokens from before there were users). Switch the user off, or delete
   them, and their tokens stop working at once; switch them on again and the tokens work as before.
@@ -346,7 +347,7 @@ All 14 are marked `readOnlyHint` and answer from the same data the pages show. L
 | `backups` | What has no recent backup, and why; scripts that didn't check in, and when a restore was last tried |
 | `updates` | Outdated versions and known CVEs |
 | `certificates` | Proxy certificates by days left |
-| `ipam` | Subnets, free addresses and conflicts; one subnet's addresses |
+| `ipam` | Subnets, free addresses and conflicts; one subnet's addresses, with the name written down for each |
 | `notes` | Notes and runbooks; one note's text |
 | `dr_document` | The disaster recovery document as Markdown, part by part |
 

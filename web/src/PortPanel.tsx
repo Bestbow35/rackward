@@ -3,14 +3,18 @@
 // rack view draws. A port that is up has a plug in its speed color. Clicking a
 // port shows what it is and what is plugged into it.
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Block, PortDTO, Ports, Slot, SuggestionDTO } from "./api";
-import { cage, describe, drawsPoE, ledOffset, panelLines, portState } from "./Faceplate";
+import type { Block, DeviceDetail, PortDTO, Ports, RackItem, Slot, SuggestionDTO } from "./api";
+import { cage, describe, drawsPoE, ExtraPorts, flipped, ledOffset, panelRows, portState } from "./Faceplate";
 import { t, tc, tn } from "./i18n";
 import { frontLook } from "./looks";
+import { partIn, useGear } from "./gear";
+import { GearPanel } from "./GearPanel";
+import { faceOf, plugColors } from "./panelFront";
 import { sourceName } from "./linkText";
 import { formatSpeed } from "./edges";
 import { speedColor } from "./cables";
 import { rich } from "./rich";
+import { DeviceHardware } from "./HardwareViews";
 import { href } from "./route";
 
 /** Ports with no place on a layout, in one row, labelled by name. */
@@ -27,7 +31,7 @@ function portBlock(ports: PortDTO[], label?: string): Block {
       number: i + 1,
       row: rows === 2 ? i % 2 : 0,
       col: rows === 2 ? Math.floor(i / 2) : i,
-      label: p.display || p.name,
+      label: (p.display || p.name).replace(/ \(.*\)$/, ""), // without its description, which would run into the next one
       kind: p.kind ?? "rj45",
       interface: p.name,
     })),
@@ -54,13 +58,18 @@ function unseen(s: SuggestionDTO | undefined): string | undefined {
   return t("Probably an unmanaged switch, with {what} behind it.", { what: [...s.devices.map((d) => d.name), ...more].join(", ") });
 }
 
-export function PortPanel({ data, behind, onDevice }: {
+const DRAWN_H = 330; // px, the most a drawn front takes
+
+export function PortPanel({ data, device, mount, behind, onDevice }: {
+  device: DeviceDetail;
+  mount?: RackItem;
   data: Ports;
   behind?: Map<string, SuggestionDTO>; // by port: what probably is behind an unmanaged switch there
   onDevice: (id: string) => void;
 }) {
   const byName = new Map(data.ports.map((p) => [p.name, p]));
   const blocks = panelBlocks(data, byName);
+  const { lib, ready, error } = useGear(!!data.faceplate?.drawn);
   const [sel, setSel] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(380);
@@ -72,11 +81,11 @@ export function PortPanel({ data, behind, onDevice }: {
     setWidth(el.clientWidth);
     return () => ro.disconnect();
   }, []);
-  if (blocks.length === 0) return null;
+  if (blocks.length === 0) return <DeviceHardware device={device} mount={mount} live={data} />;
 
   // The lines of the real panel (decision 0083), and one cell size for every port: as large as the widest line allows
   // (cages are a bit wider).
-  const lines = panelLines(blocks).map((line) => line.map((x) => x.b));
+  const lines = panelRows(blocks);
   const sum = (line: Block[], f: (b: Block) => number) => line.reduce((n, b) => n + f(b), 0);
   const fits = lines.map((line) => {
     const units = sum(line, (b) => (b.gap ?? 0) + b.cols * (cage(b.type) ? 1.3 : 1));
@@ -85,6 +94,13 @@ export function PortPanel({ data, behind, onDevice }: {
   });
   const cell = Math.max(11, Math.min(26, Math.floor(Math.min(...fits))));
   const front = frontLook(data.faceplate?.look);
+  const pick = (name?: string) => name && setSel(sel === name ? null : name);
+  // The model's real front (decision 0195), on its rail as on the map.
+  const drawn = !!data.faceplate?.drawn;
+  const face = faceOf(data, lib);
+  const extra = (data.faceplate?.extra ?? []).filter((n) => byName.get(n)?.physical);
+  const empty = face && extra.length > 0 ? face.gear.slots?.find((s) => !partIn(face.gear, s.id, face.parts)) : undefined;
+  const high = face ? Math.min(DRAWN_H, ((width - 24) * face.size[1]) / face.size[0]) : 0;
 
   const phys = data.ports.filter((p) => p.physical);
   const up = phys.filter((p) => p.oper_up).length;
@@ -94,6 +110,23 @@ export function PortPanel({ data, behind, onDevice }: {
 
   return (
     <div className="pp" ref={box}>
+      {face ? (
+        <>
+          <div className="pp-drawn" role="group" aria-label={t("Front panel, live")}>
+            <i className="np-rail" style={{ top: "50%", height: (35 * high) / face.size[1] }} />
+            <GearPanel gear={face.gear} lib={lib} parts={face.parts} live={data} plugs={plugColors(data)} itemId={0} w={width - 24} h={high} selected={sel ?? undefined} onPort={(_, name) => pick(name)} keys />
+          </div>
+          <ExtraPorts extra={extra} ports={byName} selected={sel} onSelect={pick} />
+          {empty && (
+            <p className="muted small">
+              {t("These ports are on a module nobody chose yet.")} <a href={href({ page: "device", id: data.device_id })}>{t("Choose it on the device page →")}</a>
+            </p>
+          )}
+        </>
+      ) : drawn && !ready && !error ? (
+        <div className="pp-drawn" style={{ height: DRAWN_H }} />
+      ) : (
+      <DeviceHardware device={device} mount={mount} live={data} selected={sel} onSelect={pick}>
       <div className={`pp-chassis ${front ? `fin fin-${front.finish} ${front.light ? "" : "dark"}` : ""}`} role="group" aria-label={t("Front panel, live")}>
         {lines.map((line, li) => (
           <div key={li} className="pp-line">
@@ -114,7 +147,7 @@ export function PortPanel({ data, behind, onDevice }: {
                     const sfp = cage(kind);
                     const st = portState(p);
                     const speed = p?.oper_up ? (p.speed_mbps ?? 0) : 0;
-                    const bottom = b.rows > 1 && s.row % 2 === 1;
+                    const bottom = flipped(b, s);
                     const col = s.col + 1 + (b.cluster_cols ? Math.floor(s.col / b.cluster_cols) : 0);
                     const label = b.label && b.ports.length === 1 && s.slot < 1000 ? b.label : s.label;
                     return (
@@ -154,6 +187,8 @@ export function PortPanel({ data, behind, onDevice }: {
           </div>
         ))}
       </div>
+      </DeviceHardware>
+      )}
       <div className="pp-sum">
         <span>
           {rich("{n} of {all} ports up", { n: <strong>{up}</strong>, all: phys.length })}

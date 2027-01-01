@@ -22,6 +22,7 @@ export const NODE_W = 230;
 export const NODE_H = 100;
 /** A client's pill at its widest. */
 export const PILL_W = 200;
+export const PILL = { w: PILL_W, h: 38 };
 const COL = NODE_W + 44;
 const TIER = NODE_H + 80;
 const ROW = NODE_H + 28;
@@ -68,8 +69,10 @@ function pickRoot(nodes: TopoNode[], adj: Map<string, Set<string>>): TopoNode | 
  * node's card is, so nothing is put under a long one; `span` is how many columns
  * it takes: a switch drawn as its front two (decision 0120), a card made wider
  * as many as it needs (decision 0123). It is placed in the middle of them, as a
- * card of the usual width. */
-export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string) => number = () => 0, span: (id: string) => number = () => 1): Map<string, Point> {
+ * card of the usual width. Tidy up can keep the tree's parents to place
+ * them above devices whose positions are fixed by a zone. */
+export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string) => number = () => 0,
+  span: (id: string) => number = () => 1, parents?: Map<string, string>): Map<string, Point> {
   const adj = adjacency(nodes, links);
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const reach = (id: string) => spread(span(id));
@@ -99,7 +102,10 @@ export function treeLayout(nodes: TopoNode[], links: Join[], extra: (id: string)
         .filter((k) => !seen.has(k))
         .map((k) => byId.get(k)!)
         .sort(byKindThenName);
-      for (const k of kids) seen.add(k.id);
+      for (const k of kids) {
+        seen.add(k.id);
+        parents?.set(k.id, id);
+      }
       children.set(id, kids);
       queue.push(...kids.map((k) => k.id));
     }
@@ -365,12 +371,14 @@ const AIR_H = 46;
  * beside) each access point, clear of everything already on the map. These
  * positions aren't saved, so a device follows when it roams. `pinned` are the
  * ones that were dragged: they stay where they were put, their place in the
- * block is left empty, and the others keep clear of them.
+ * block is left empty, and the others keep clear of them. `avoid` says what
+ * else an access point's block keeps clear of: the zones it isn't in.
  */
 export function placeOnAir(
   devices: { id: string; ap: string; name: string }[],
   boxes: Map<string, Space>,
   pinned: Map<string, Point>,
+  avoid: (ap: string) => Space[] = () => [],
 ): Map<string, Point> {
   const out = new Map<string, Point>();
   // Whole pixels, as positions are saved: the same map places the same way after a reload.
@@ -378,7 +386,6 @@ export function placeOnAir(
   const aps = new Map([...boxes].map(([id, s]) => [id, whole(s)]));
   const taken: Space[] = [...aps.values()];
   const hit = (s: Space, t: Space) => s.x < t.x + t.w + 20 && t.x < s.x + s.w + 20 && s.y < t.y + t.h + 16 && t.y < s.y + s.h + 16;
-  const free = (s: Space) => !taken.some((t) => hit(s, t));
   const dragged: Space[] = [...pinned.values()].map((p) => ({ ...p, w: PILL_W, h: AIR_H - 12 }));
   const underDragged = (p: Point) => dragged.some((t) => p.x < t.x + t.w && t.x < p.x + PILL_W && p.y < t.y + t.h && t.y < p.y + AIR_H - 12);
   const byAP = new Map<string, typeof devices>();
@@ -391,7 +398,9 @@ export function placeOnAir(
     const cols = Math.max(1, Math.min(4, Math.ceil(list.length / 8)));
     const w = cols * AIR_W - (AIR_W - PILL_W);
     const h = Math.ceil(list.length / cols) * AIR_H;
-    const block = nearestFree(at, w, h, taken);
+    const zones = avoid(ap);
+    const free = (s: Space) => ![...taken, ...zones].some((t) => hit(s, t));
+    const block = nearestFree(at, w, h, [...taken, ...zones]);
     taken.push(block);
     const cell = (i: number) => ({ x: Math.round(block.x + (i % cols) * AIR_W), y: Math.round(block.y + Math.floor(i / cols) * AIR_H) });
     let spare = Math.ceil(list.length / cols) * cols; // the first cell below the block

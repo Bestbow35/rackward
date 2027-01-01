@@ -69,7 +69,7 @@ func state() *diff.State {
 }
 
 func TestBuild(t *testing.T) {
-	r := Build(state(), now)
+	r := Build(state(), nil, nil, now)
 	subs := map[string]Subnet{}
 	for _, s := range r.Subnets {
 		subs[s.CIDR] = s
@@ -176,7 +176,7 @@ func TestBuild(t *testing.T) {
 }
 
 func TestEmpty(t *testing.T) {
-	r := Build(&diff.State{}, now)
+	r := Build(&diff.State{}, nil, nil, now)
 	if r.Subnets == nil || r.Outside == nil || r.Conflicts == nil || r.VLANs == nil || r.Switches == nil {
 		t.Errorf("lists must be [] in JSON: %+v", r)
 	}

@@ -39,6 +39,7 @@ export interface Cable {
   bSaid?: boolean;
   apart?: boolean; // on a way of its own, not one shared with others that go in beside it (it is down)
   backbone?: boolean; // between two routers or switches: never in a bundle
+  zone?: boolean; // a zone boundary can bring many parallel lines to a short card
   aPlug?: Plugs; // the socket this end goes into, on a device drawn as its front
   bPlug?: Plugs;
 }

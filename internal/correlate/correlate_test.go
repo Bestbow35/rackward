@@ -618,6 +618,27 @@ func TestRouterOSVariant(t *testing.T) {
 
 // --- M8: unmanaged-switch suggestions, manual devices and links ---
 
+// Two devices on a radio are its Wi-Fi clients and no unmanaged switch, whether a source lists them as such or not. The same two on
+// a socket are still a suggestion.
+func TestNoSuggestionOnARadio(t *testing.T) {
+	for _, listed := range []bool{false, true} {
+		ap := snap("ap", "mikrotik").
+			dev(model.Device{Key: "s", Name: "ap-01", Kind: model.KindRouter, MACs: []string{mac(1)}}).
+			port("s", "wifi1", "", kind(model.IfWireless)).port("s", "ether2", "").
+			fdb("s", "wifi1", mac(0x41), mac(0x42)).fdb("s", "ether2", mac(0x43), mac(0x44))
+		for i, n := range []string{"phone", "laptop", "pc", "tv"} {
+			ap.dev(model.Device{Key: n, Kind: model.KindClient, Name: n, Observed: true}).port(n, "", mac(0x41+i))
+		}
+		if listed {
+			ap.s.WiFi = []model.WiFiAP{{DeviceKey: "s", Source: "ap", Clients: []model.WiFiClient{{DeviceKey: "phone", MAC: mac(0x41)}, {DeviceKey: "laptop", MAC: mac(0x42)}}}}
+		}
+		r := run(t, ap)
+		if len(r.Suggestions) != 1 || r.Suggestions[0].Port != "ether2" {
+			t.Errorf("listed %v: suggestions = %+v, want ether2 only", listed, r.Suggestions)
+		}
+	}
+}
+
 // Ports holding two or more devices (known or unknown) with no cable, no LLDP
 // and no switch behind them are suggested as unmanaged switches.
 func TestSuggestions(t *testing.T) {
@@ -726,4 +747,42 @@ func TestManualUnmanagedOnUplink(t *testing.T) {
 		model.Link{A: model.Endpoint{DeviceID: "dev_sw", Interface: "Port1"}, B: model.Endpoint{DeviceID: "dev_dumb"}, Source: model.LinkManual})
 	man.CorrelateIDs["dev_sw"] = "sw/s"
 	wantLinks(t, CorrelateWith(snaps, man), "sw-core:Port1-dumb:? manual 100")
+}
+
+// Two unmanaged switches in a row, added by hand: sw-core Port17 → first
+// (Port5), first Port4 → second, and some devices cabled by hand to the one
+// they are on. The router's table holds them all on Port17; only the devices
+// without a cable of their own go behind the first switch.
+func TestManualUnmanagedChain(t *testing.T) {
+	sw := snap("sw", "swos").
+		dev(model.Device{Key: "s", Name: "sw-core", MACs: []string{mac(1)}}).
+		port("s", "Port17", "").
+		fdb("s", "Port17", mac(0x43), mac(0x44), mac(0x45))
+	ctl := snap("ctl", "unifi").
+		dev(model.Device{Key: "c3", Kind: model.KindClient, Name: "nas", Observed: true}).port("c3", "", mac(0x43)).
+		dev(model.Device{Key: "c4", Kind: model.KindClient, Name: "tv", Observed: true}).port("c4", "", mac(0x44)).
+		dev(model.Device{Key: "c5", Kind: model.KindClient, Name: "c5", Observed: true}).port("c5", "", mac(0x45))
+	snaps := []*collector.Snapshot{sw.s, ctl.s}
+	before := Correlate(snaps)
+	first := model.Device{ID: "dev_first", Kind: model.KindUnmanaged, Name: "first"}
+	second := model.Device{ID: "dev_second", Kind: model.KindUnmanaged, Name: "second"}
+	ports := []model.Interface{
+		{DeviceID: "dev_first", Name: "Port1", Kind: model.IfRJ45, PortIndex: 1},
+		{DeviceID: "dev_first", Name: "Port4", Kind: model.IfRJ45, PortIndex: 4},
+		{DeviceID: "dev_first", Name: "Port5", Kind: model.IfRJ45, PortIndex: 5},
+	}
+	man := manualSet([]model.Device{first, second}, ports,
+		model.Link{A: model.Endpoint{DeviceID: "dev_sw", Interface: "Port17"}, B: model.Endpoint{DeviceID: "dev_first", Interface: "Port5"}, Source: model.LinkManual},
+		model.Link{A: model.Endpoint{DeviceID: "dev_first", Interface: "Port4"}, B: model.Endpoint{DeviceID: "dev_second"}, Source: model.LinkManual},
+		model.Link{A: model.Endpoint{DeviceID: "dev_first", Interface: "Port1"}, B: model.Endpoint{DeviceID: "dev_c3"}, Source: model.LinkManual},
+		model.Link{A: model.Endpoint{DeviceID: "dev_second"}, B: model.Endpoint{DeviceID: "dev_c4"}, Source: model.LinkManual})
+	man.CorrelateIDs["dev_sw"] = before.Device("sw/s").ID
+	man.CorrelateIDs["dev_c3"] = before.Device("ctl/c3").ID
+	man.CorrelateIDs["dev_c4"] = before.Device("ctl/c4").ID
+	wantLinks(t, CorrelateWith(snaps, man),
+		"sw-core:Port17-first:Port5 manual 100",
+		"first:Port1-nas:? manual 100",
+		"first:Port4-second:? manual 100",
+		"first:?-c5:? fdb 50",
+		"second:?-tv:? manual 100")
 }

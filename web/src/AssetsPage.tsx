@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api, HttpError, money, type Asset, type AssetDevice, type AssetInput, type AssetStatus, type AssetsReport, type DateState } from "./api";
 import { Icon } from "./Icons";
+import { language, t } from "./i18n";
 import { DraftNote, SaveStatus, useDraft, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
@@ -13,13 +14,16 @@ import { forAdmins, useCanEdit } from "./role";
 
 export const statusText: Record<AssetStatus, string> = { in_use: "In use", spare: "Spare", retired: "Retired" };
 
+const relative = new Intl.RelativeTimeFormat(language);
+
 /** "in 12 days", "today", "3 months ago" for a day count. */
 export function daysText(n: number | undefined): string {
   if (n === undefined) return "";
+  if (n === 0) return t("today");
   const a = Math.abs(n);
-  const span = a >= 730 ? `${Math.round(a / 365)} years` : a >= 60 ? `${Math.round(a / 30.4)} months` : a === 1 ? "1 day" : `${a} days`;
-  if (n === 0) return "today";
-  return n > 0 ? `in ${span}` : `${span} ago`;
+  const unit = a >= 730 ? "year" : a >= 60 ? "month" : "day";
+  const count = a >= 730 ? Math.round(a / 365) : a >= 60 ? Math.round(a / 30.4) : a;
+  return relative.format(Math.sign(n) * count, unit);
 }
 
 export function ageText(months: number | undefined): string {
@@ -240,6 +244,7 @@ function AssetForm({
   };
   const discard = async () => {
     draft.clear();
+    await saver.drop();
     if (idRef.current && !asset) {
       try {
         await api.removeAsset(idRef.current);
@@ -253,10 +258,12 @@ function AssetForm({
   };
   const remove = async () => {
     if (!asset || !window.confirm(`Remove the record of ${asset.name}? The device itself stays in the inventory.`)) return;
+    await saver.drop();
     try {
       await api.removeAsset(asset.id);
       onDone(true);
     } catch (x) {
+      saver.queue(); // it stays, so what was changed in it does too
       setErr(x instanceof HttpError ? x.message : "Could not remove it.");
     }
   };

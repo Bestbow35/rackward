@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Bestbow35/rackward/internal/gear"
 	"github.com/Bestbow35/rackward/internal/model"
 	"github.com/Bestbow35/rackward/internal/store"
 )
@@ -21,6 +22,7 @@ type ManualData interface {
 	UpdateManualDevice(ctx context.Context, id string, in store.ManualDevice) error
 	RemoveDevice(ctx context.Context, id string) error
 	RenameDevice(ctx context.Context, id, name string) error
+	SetDeviceKind(ctx context.Context, id string, kind model.DeviceKind) error
 	AddManualLink(ctx context.Context, a, b store.ManualLinkEnd, speedMbps ...int) (string, error)
 	DeleteManualLink(ctx context.Context, id string) error
 	SetManualWiFi(ctx context.Context, device, ap string) error
@@ -104,6 +106,14 @@ func (s *server) putNASPorts(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (s *server) moduleSockets(g *gear.Gear, parts map[string]string) map[string]bool {
+	sockets := map[string]bool{}
+	for _, port := range s.gear.Place(g, parts).All() {
+		sockets[port.Key] = true
+	}
+	return sockets
+}
+
 // manualGear fills in what the exact model says: its ports with their kinds,
 // and maker and model when the user typed none (decision 0119).
 func (s *server) manualGear(w http.ResponseWriter, in *store.ManualDevice) bool {
@@ -126,6 +136,9 @@ func (s *server) manualGear(w http.ResponseWriter, in *store.ManualDevice) bool 
 	in.Ports, in.Kinds = 0, nil
 	if p := s.gear.ByID(in.Gear, in.Parts); p != nil {
 		in.Ports, in.Kinds = len(p.Kinds), p.Kinds
+		if g.Mount == "din" && len(g.Slots) > 0 {
+			in.ModuleSockets = s.moduleSockets(g, in.Parts)
+		}
 	}
 	in.Gear = strings.TrimPrefix(in.Gear, "nb/") // a device's model is saved as the catalog's own slug, as before
 	return true
@@ -198,6 +211,28 @@ func (s *server) putName(w http.ResponseWriter, r *http.Request, raw json.RawMes
 	defer cancel()
 	if err := m.RenameDevice(ctx, r.PathValue("id"), name); err != nil {
 		s.manualError(w, "rename the device", err)
+		return
+	}
+	s.changed()
+	writeJSON(w, http.StatusOK, map[string]string{"id": r.PathValue("id")})
+}
+
+// putKind handles PUT /api/devices/{id} {"kind": "router"} for a discovered
+// device; "" or null goes back to the kind its source reports (decision 0209).
+func (s *server) putKind(w http.ResponseWriter, r *http.Request, raw json.RawMessage) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	var kind model.DeviceKind
+	if err := json.Unmarshal(raw, &kind); err != nil {
+		writeError(w, http.StatusBadRequest, "kind: must be text")
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := m.SetDeviceKind(ctx, r.PathValue("id"), kind); err != nil {
+		s.manualError(w, "change the device's type", err)
 		return
 	}
 	s.changed()

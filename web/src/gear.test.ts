@@ -112,3 +112,15 @@ describe("your own gear", () => {
     expect(ownBody({ ...d, kind: "switch", mount: "desk", front: { checked: true, groups: [{ type: "rj45", role: "patch" }] } })).toMatchObject({ u: 0, front: { groups: [{ role: undefined }] } });
   });
 });
+
+it("removing either module of a stacked pair preserves its neighbour and row", () => {
+  const box: Gear = {...srv, slots:["psu1","psu2"].map(id=>({id,name:id,type:"psu",part:"psu"})),
+    faces:{rear:{checked:true,lines:[[{slot:"psu1",rows:2,cols:1,ports:[0,1].map(row=>({
+      key:`psu${row+1}.in1`,type:"c14",label:"AC",row,col:0,
+    }))}]]}}};
+  for (const i of [1,2]) {
+    const socketsLeft = sockets(withParts(box,{["psu"+i]:""},lib));
+    expect(socketsLeft).toHaveLength(1);
+    expect(socketsLeft[0]).toMatchObject({key:`psu${3-i}.in1`,row:2-i});
+  }
+});

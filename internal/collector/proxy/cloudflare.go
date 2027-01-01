@@ -29,7 +29,7 @@ type Cloudflare struct {
 // NewCloudflare builds a Cloudflare Tunnel collector.
 func NewCloudflare(c config.Cloudflare, log *slog.Logger) (collector.Collector, error) {
 	tok := c.APIToken
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 15 * time.Second, Auth: func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+tok) }})
 	if err != nil {
 		return nil, err

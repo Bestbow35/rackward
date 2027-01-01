@@ -1963,6 +1963,87 @@ a.linklike:hover {
 :root .node.st-nodata .node-front {
   filter: grayscale(1) brightness(0.8);
 }
+/* A model's real front (decision 0195), as far as a map has a use for it. */
+.node-front.node-panel {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--node-bg) 88%, #64748b);
+  border-top-color: var(--node-border);
+  box-shadow: none;
+}
+.np-at {
+  position: absolute;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
+}
+/* All of it, on a piece of rail, in the map's side panel. */
+.np-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  background:
+    linear-gradient(#3b434e, #3b434e) 0 50% / 100% 12% no-repeat,
+    linear-gradient(180deg, #e3e7ec, #aab2bc 14%, #8d96a2 18%, #b4bbc5 50%, #8d96a2 82%, #aab2bc 86%, #7c8591);
+}
+.pp-drawn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 14px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--node-bg) 88%, #64748b);
+}
+.pp-drawn .gp {
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
+}
+.node-panel .gp-lamp {
+  animation: none; /* a map is quiet */
+}
+.map.tiny .node-panel .gp-art text,
+.map.tiny .np-labels {
+  display: none;
+}
+.np-labels {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.np-labels text,
+.np-tag text {
+  font-family: var(--font);
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: #1d232b;
+}
+.np-labels .on-dark text,
+.np-tag text {
+  fill: #f1f5f9;
+}
+.np-tag rect {
+  fill: #163e70;
+  stroke: #f1f5f9;
+  stroke-opacity: 0.55;
+  stroke-width: 0.5;
+}
+.np-mgmt rect {
+  fill: none;
+  stroke: #7c3aed;
+  stroke-width: 1.6;
+}
+.np-labels .np-mgmt text {
+  fill: #5b21b6;
+}
+.np-labels .np-mgmt.on-dark text {
+  fill: #c4b5fd;
+}
+.edge-plug.tags {
+  z-index: 2;
+}
+.edge-plug.tags.lit {
+  z-index: 1002;
+}
 .edge-plug {
   position: absolute;
   left: 0;
@@ -2285,7 +2366,8 @@ a.linklike:hover {
 }
 .map.peek .react-flow__edge:not(.peeked),
 .map.peek .edge-plug:not(.lit),
-.map.peek .edge-wifi:not(.show) {
+.map.peek .edge-wifi:not(.show),
+.map.peek .edge-usb:not(.show) {
   opacity: 0.25;
 }
 .map.peek .edge-port:not(.show),
@@ -2439,6 +2521,11 @@ a.linklike:hover {
 .lt-port {
   font: 700 15px/1.3 var(--mono);
   white-space: nowrap;
+}
+.link-tip .lt-members .lt-port {
+  max-width: min(28ch, 35vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .lt-join {
   height: 3px;
@@ -2733,6 +2820,8 @@ a.linklike:hover {
 .map-group-end {
   margin-left: auto;
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
 }
 .map-arrange {
@@ -3069,6 +3158,15 @@ button.stat-btn.warn {
 .lens .icon-btn {
   flex: none;
 }
+.lens-act {
+  flex: none;
+  max-width: 45%;
+  margin-left: 6px;
+}
+.lens-act button {
+  max-width: 100%;
+  white-space: normal;
+}
 .map-notice {
   position: absolute;
   left: 50%;
@@ -3081,6 +3179,12 @@ button.stat-btn.warn {
   max-width: calc(100% - 24px);
   padding: 5px 6px 5px 14px;
   font-size: 13.5px;
+}
+/* over the side panel, where that covers the map */
+.main > .map-notice {
+  bottom: 14px;
+  z-index: 11;
+  width: max-content;
 }
 /* the View menu */
 .map-view button[role^="menuitem"] {
@@ -3201,6 +3305,10 @@ button.stat-btn.warn {
 .lg-down {
   stroke: var(--down);
   stroke-dasharray: 6 5;
+}
+.lg-usb {
+  stroke: var(--edge);
+  stroke-dasharray: 7 4;
 }
 .lg-wifi {
   fill: none;
@@ -4016,6 +4124,19 @@ button.stat-btn.warn {
   display: flex;
   align-items: center;
   gap: 22px;
+}
+/* A tall panel, as on a switch for a DIN rail (decision 0195), and its groups under one another. */
+.fp-line.upright {
+  align-items: flex-start;
+}
+.fp-line.upright .fp-port.bottom {
+  flex-direction: column;
+}
+.fp-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
 }
 .fp-block-wrap {
   display: flex;
@@ -6765,7 +6886,7 @@ h3 .health-sum {
   display: block;
   padding: 0;
   border: 0;
-  border-radius: 2px;
+  border-radius: 3px;
   background: none;
   box-shadow: 0 1px 2px rgb(0 0 0 / 35%);
   cursor: grab;
@@ -6774,6 +6895,20 @@ h3 .health-sum {
   z-index: 2;
   font-weight: 500;
   line-height: 1.15;
+}
+.rk-wait {
+  display: block;
+  height: 100%;
+  align-content: center;
+  padding-inline: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .rk-item:hover:not(:disabled) {
   background: none;
@@ -6808,6 +6943,8 @@ h3 .health-sum {
   --hw-accent: #8da2bd;
   --hw-ink: #e8edf3;
   --hw-sub: rgb(232 237 243 / 58%);
+  --hw-edge: #5b6a80;
+  --hw-edge-top: #8696ad;
   --pt: 5px;
   --ptw: 6px;
   position: absolute;
@@ -6824,22 +6961,36 @@ h3 .health-sum {
   --pt: 6px;
   --ptw: 7px;
 }
-.hw-ear {
-  width: 7px;
-  flex: none;
-  background: var(--hw-ear);
-  position: relative;
-}
-.hw-ear::after {
+/* Each mounted thing is its own piece of metal: an edge that catches the light on top. It lies over the face, so it takes
+   no room from the ports, and it isn't the item's shadow, which says picked, found or down. DIN rails have their own. */
+.rk-item > .hw:not(.din-face, .din-real, .box-face)::after {
   content: "";
   position: absolute;
-  left: 2px;
-  top: 50%;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: rgb(0 0 0 / 55%);
-  transform: translateY(-50%);
+  inset: 0;
+  z-index: 1;
+  border: 1px solid var(--hw-edge);
+  border-top-color: var(--hw-edge-top);
+  border-radius: 3px;
+  pointer-events: none;
+}
+/* The ears that are screwed to the rails. Their width is earWidth in RackFace.tsx. */
+.hw-ear {
+  flex: none;
+  position: relative;
+  background:
+    radial-gradient(circle at 50% 6px, rgb(0 0 0 / 70%) 1.5px, transparent 2.1px),
+    radial-gradient(circle at 50% calc(100% - 6px), rgb(0 0 0 / 70%) 1.5px, transparent 2.1px),
+    color-mix(in srgb, var(--hw-ear) 80%, #8b99ad);
+}
+/* A small picture has room for one screw. */
+.hw.thumb .hw-ear {
+  background: radial-gradient(circle, rgb(0 0 0 / 70%) 1px, transparent 1.5px), color-mix(in srgb, var(--hw-ear) 80%, #8b99ad);
+}
+.hw-ear.l {
+  border-right: 1px solid rgb(0 0 0 / 45%);
+}
+.hw-ear.r {
+  border-left: 1px solid rgb(0 0 0 / 45%);
 }
 .hw-plate {
   flex: 0 0 34%;
@@ -6966,6 +7117,8 @@ h3 .health-sum {
   --hw-caddy: #b9bfc7;
   --hw-ink: #1d232b;
   --hw-sub: rgb(29 35 43 / 62%);
+  --hw-edge: #8b95a3;
+  --hw-edge-top: #fff;
   --hw-accent: #006fff;
 }
 .hw.s-mikrotik {
@@ -7006,8 +7159,8 @@ h3 .health-sum {
   --hw-accent: #d22630;
 }
 /* a model's own finish, over its brand's (decision 0083) */
-.hw.f-dark { --hw-ink: #e8edf3; --hw-sub: rgb(232 237 243 / 58%); --hw-bay: #15181c; --hw-caddy: #2c3138; }
-.hw.f-light { --hw-ink: #1d232b; --hw-sub: rgb(29 35 43 / 62%); --hw-bay: #3a3f46; --hw-caddy: #b9bfc7; }
+.hw.f-dark { --hw-edge: #5b6a80; --hw-edge-top: #8696ad; --hw-ink: #e8edf3; --hw-sub: rgb(232 237 243 / 58%); --hw-bay: #15181c; --hw-caddy: #2c3138; }
+.hw.f-light { --hw-edge: #8b95a3; --hw-edge-top: #fff; --hw-ink: #1d232b; --hw-sub: rgb(29 35 43 / 62%); --hw-bay: #3a3f46; --hw-caddy: #b9bfc7; }
 .hw.f-black { --hw-body: #1c1d20; --hw-ear: #2c2e33; }
 .hw.f-graphite { --hw-body: #3a3e45; --hw-ear: #2b2e33; }
 .hw.f-steel { --hw-body: #435364; --hw-ear: #303c48; }
@@ -7383,14 +7536,23 @@ h3 .health-sum {
 }
 
 .hw-ports.tiny .pt.rj::before,
-.hw-patch.tiny .pt.rj::before {
+.hw-patch.tiny .pt.rj::before,
+.gf.tiny .pt.rj::before {
   background: #06080b;
 }
-.hw-ports.tiny .pt b {
+.hw-ports.tiny .pt.rj,
+.gf.tiny .pt.rj {
+  background: linear-gradient(180deg, #c2c9d1, #7b838d);
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 55%);
+}
+.hw-ports.tiny .pt b,
+.gf.tiny .pt b {
   display: none;
 }
 .hw-ports.tiny .pt.st-linked::after,
-.hw-ports.tiny .pt.st-up::after {
+.hw-ports.tiny .pt.st-up::after,
+.gf.tiny .pt.st-linked::after,
+.gf.tiny .pt.st-up::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
@@ -7399,11 +7561,20 @@ h3 .health-sum {
   background: #3ddc84;
   animation: linkled 3.1s linear infinite var(--bd, 0s);
 }
-.hw-ports.tiny .pt.st-up::after {
+.hw-ports.tiny .pt.st-up::after,
+.gf.tiny .pt.st-up::after {
   background: #f2b13c;
 }
-.hw-ports.tiny .pt.poe::after {
-  background: linear-gradient(90deg, #3ddc84 50%, #ff8a2b 50%);
+.hw-ports.tiny .pt.poe::after,
+.gf.tiny .pt.poe::after {
+  background: linear-gradient(90deg, #3ddc84 50%, #ff9a2b 50%);
+}
+.gf.tiny .pt.rj u {
+  inset: 20% 12% -1px;
+  border-radius: 1px;
+}
+.gf.tiny .pt.rj.flip u {
+  inset: -1px 12% 20%;
 }
 
 
@@ -7744,10 +7915,13 @@ h3 .health-sum {
   width: 100%;
 }
 .hw.t-shelf {
+  --hw-ear: #4b5462;
   background: linear-gradient(180deg, #262e3a, #1b212b);
 }
-.hw.t-shelf .hw-ear {
-  background: #4b5462;
+/* The lip its things stand on (RacksPage.tsx puts them 4px up), from ear to ear. */
+.hw.t-shelf .hw-main,
+.hw.t-shelf .hw-shelf {
+  position: static;
 }
 .hw-shelf {
   height: 100%;
@@ -7763,8 +7937,8 @@ h3 .health-sum {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 4px;
-  background: linear-gradient(180deg, #6a7484, #3e4652);
+  height: 5px;
+  background: linear-gradient(180deg, #8f9bad, #4b5666);
 }
 .hw-shelf .box {
   width: 24%;
@@ -9011,6 +9185,30 @@ label.radio {
   color: #fff;
   background: #7c5cd6;
 }
+/* USB: long dashes and its name on it, so it isn't taken for a cable. */
+.react-flow__edge-path.usb {
+  stroke: var(--edge);
+  stroke-width: 1.8;
+  stroke-dasharray: 7 4;
+}
+.react-flow__edge-path.usb.hl {
+  stroke: var(--ink-2);
+  stroke-width: 2.8;
+}
+.edge-usb {
+  position: absolute;
+  pointer-events: none;
+  font: 600 10px/1.2 var(--mono);
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.edge-usb.show {
+  color: var(--ink);
+  z-index: 5;
+}
 /* the cable editor's suggestion */
 .form-grid .replug-hint {
   display: grid;
@@ -10191,6 +10389,19 @@ button.map-btn {
 .gs-done .gs-body h3 {
   color: var(--muted);
 }
+.gs-skipped {
+  background: none;
+  border-style: dashed;
+}
+.gs-skipped .gs-body h3 {
+  color: var(--muted);
+}
+.gs-skipped .gs-body p {
+  margin: 0;
+}
+.gs-body .gs-skip {
+  margin: 10px 0 0;
+}
 .gs-text p {
   margin: 0 0 6px;
   line-height: 1.5;
@@ -10497,6 +10708,13 @@ button.src-kind .badge {
   margin: 4px 0 0;
   line-height: 1.5;
 }
+.sp-cert p {
+  margin: 0 0 6px;
+}
+.sp-fingerprint,
+.sp-form .bad {
+  overflow-wrap: anywhere;
+}
 .sp-guide {
   min-width: 0;
   padding: 14px 16px;
@@ -10715,6 +10933,19 @@ button.copy-btn.ip-copy {
   margin-bottom: 12px;
   display: flex;
 }
+.ip-vlan {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ip-vlan input {
+  width: 84px;
+}
+.form-grid label.check {
+  flex-direction: row;
+  align-items: flex-start;
+}
 .ip-detail-grid {
   grid-template-columns: minmax(0, 1fr) 220px;
   align-items: start;
@@ -10771,6 +11002,99 @@ button.copy-btn.ip-copy {
 .ip-use-gateway {
   color: var(--ink);
   background: color-mix(in srgb, var(--ink) 10%, var(--panel));
+}
+.ip-use-planned {
+  color: var(--ink);
+  background: none;
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -1px;
+}
+.ip-uses {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  display: flex;
+}
+.ip-uses .badge {
+  margin: 0;
+}
+.badge.ip-hand {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.ip-all td {
+  vertical-align: top;
+}
+.ip-said {
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 420px;
+  display: flex;
+}
+.ip-text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.ip-check {
+  color: var(--warn);
+  max-width: 420px;
+}
+.ip-fix {
+  margin: 0;
+}
+button.ip-add {
+  color: var(--muted);
+  font-weight: 400;
+}
+button.ip-edit {
+  color: var(--muted);
+  background: none;
+  box-shadow: none;
+  border: 0;
+  flex: none;
+  padding: 2px 4px;
+}
+button.ip-edit:hover {
+  color: var(--accent);
+}
+.ip-name {
+  overflow-wrap: anywhere;
+}
+.ip-name-field {
+  display: inline-grid;
+  gap: 2px;
+  width: 220px;
+  max-width: 100%;
+}
+.ip-name-field input {
+  width: 100%;
+}
+.ip-csv {
+  margin-left: auto;
+}
+@media (max-width: 700px) {
+  .ip-filter {
+    flex-wrap: wrap;
+  }
+  .ip-filter button {
+    padding-inline: 7px;
+  }
+}
+.ip-more {
+  padding: 4px 16px 12px;
+}
+.ip-about {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  display: flex;
+}
+.ip-note {
+  font-weight: 400;
+}
+.ip-only {
+  margin: 0;
 }
 
 /* --- VLAN matrix (M16) --------------------------------------------------------- */
@@ -11066,6 +11390,11 @@ button.copy-btn.ip-copy {
 }
 .ab-chat p {
   margin: 0;
+}
+.ab-chat-links {
+  flex-wrap: wrap;
+  gap: 8px;
+  display: flex;
 }
 .ab-chat .button {
   flex: none;
@@ -12741,6 +13070,18 @@ button.copy-btn.ip-copy {
   .map-top > .lens {
     order: 3;
     align-self: stretch;
+  }
+  .lens:has(.lens-act) {
+    flex-wrap: wrap;
+  }
+  .lens:has(.lens-act) .lens-text {
+    flex: 1 1 0;
+  }
+  .lens-act {
+    order: 1;
+    flex: 1 1 100%;
+    max-width: none;
+    margin-left: 0;
   }
   .map-actions .mb-label,
   .stat-more {
@@ -17855,7 +18196,8 @@ button.ac-to-quiet[aria-expanded="true"] {
   --hw-body: #2a3038;
   display: block;
   box-sizing: border-box;
-  border: 1px solid rgb(255 255 255 / 14%);
+  border: 1px solid var(--hw-edge);
+  border-top-color: var(--hw-edge-top);
   border-radius: 4px;
 }
 .hw.box-face.s-unifi,
@@ -17912,6 +18254,266 @@ button.ac-to-quiet[aria-expanded="true"] {
   overflow-wrap: anywhere;
   line-height: 1.2;
   padding: 0 2px;
+}
+
+/* ---------- racks: DIN rails (decision 0195) ---------- */
+/* A mounting plate on a wall or in a control panel, its rails across it. */
+.rk.din {
+  margin-bottom: 26px;
+}
+.rk.din .rk-cab {
+  padding: 16px 10px;
+  border-radius: 6px;
+}
+.rk.din .rk-cab::before,
+.rk.din .rk-cab::after,
+.rk.din .rk-nums span::after {
+  display: none;
+}
+.rk.din .rk-bay {
+  background-color: color-mix(in srgb, var(--rack-slot) 70%, #7d8794);
+}
+.din-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 44px;
+  transform: translateY(50%);
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, #3b434e 9px 27px, transparent 27px 34px) 0 50% / 100% 7px no-repeat,
+    linear-gradient(180deg, #e3e7ec, #aab2bc 14%, #8d96a2 18%, #b4bbc5 50%, #8d96a2 82%, #aab2bc 86%, #7c8591);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 45%);
+}
+.rk.din .rk-free {
+  z-index: 1;
+  display: grid;
+  align-items: end;
+  padding-bottom: 14px;
+}
+.rk-item.on-din {
+  border-radius: 6px;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 45%);
+}
+.hw.din-face {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 4px 5px;
+  box-sizing: border-box;
+  border-radius: 6px;
+}
+.hw.din-face.thing {
+  justify-content: center;
+}
+.hw.din-face .hw-name {
+  flex: none;
+  font-size: 10px;
+  line-height: 12px;
+  align-items: flex-start;
+}
+.hw.din-face .hw-name .hw-led {
+  flex: none;
+  margin-top: 3px;
+}
+/* Upright gear is narrow: its name takes two lines. */
+.hw.din-face .hw-name > span:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.hw.din-face .hw-sub {
+  flex: none;
+  font-size: 8.5px;
+}
+.hw.din-face .hw-nics {
+  flex-wrap: wrap;
+}
+/* A front as it really looks (GearPanel.tsx), its name on a tag above it. */
+.hw.din-real {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  overflow: visible;
+}
+.rk-item.on-din:has(.din-real) {
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+.item-preview .rk-item.on-din:has(.din-real) {
+  margin-top: 20px;
+}
+.din-tag {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 3px);
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #f4f5f2;
+  color: #17191c;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 14px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+}
+.din-tag > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.din-tag .hw-led {
+  flex: none;
+}
+.gp {
+  position: relative;
+  display: block;
+  flex: none;
+}
+.gp-plate {
+  position: absolute;
+  top: 0;
+  display: block;
+}
+.gp-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  font-family: "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Arial, sans-serif;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 45%));
+}
+.gp-body {
+  filter: brightness(0.72);
+}
+.gp-front {
+  padding: 4px 2px 10px;
+}
+.gp-front .fp-extra {
+  margin-top: 12px;
+}
+/* A socket: what is seen of it is in the drawing under it. */
+.pt.gp-hole {
+  position: absolute;
+  background: none;
+  border-radius: calc(0.6 * var(--mm));
+}
+/* The plug in it, with its clip on the side of the latch. */
+.pt.gp-hole u {
+  inset: 14% 8% 14% 16%;
+  border-radius: calc(0.7 * var(--mm));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cc, #5d6b80) 70%, white), var(--cc, #5d6b80) 40%, color-mix(in srgb, var(--cc, #5d6b80) 70%, black));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+  opacity: 0.94;
+}
+.pt.gp-hole u::before {
+  content: "";
+  position: absolute;
+  inset: 30% 88% 30% -26%;
+  border-radius: calc(0.5 * var(--mm)) 0 0 calc(0.5 * var(--mm));
+  background: color-mix(in srgb, var(--cc, #5d6b80) 55%, white);
+}
+.pt.gp-hole u::after {
+  content: "";
+  position: absolute;
+  inset: 26%;
+  height: auto;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--cc, #5d6b80) 78%, black);
+}
+.pt.gp-hole.t-right u {
+  inset: 14% 16% 14% 8%;
+}
+.pt.gp-hole.t-right u::before {
+  inset: 30% -26% 30% 88%;
+  border-radius: 0 calc(0.5 * var(--mm)) calc(0.5 * var(--mm)) 0;
+}
+.pt.gp-hole.cage u {
+  inset: 10% 14%;
+  background: linear-gradient(90deg, #d8d4c9, #9d988c);
+}
+.pt.gp-hole.cage u::before {
+  display: none;
+}
+.pt.gp-hole.cage u::after {
+  inset: 24% 20%;
+  border-radius: 1px;
+  background: var(--cc, #2a2c30);
+}
+.pt.gp-hole b.gp-lamp {
+  inset: auto;
+  background: #55e13a;
+  box-shadow: 0 0 calc(1.4 * var(--mm)) #55e13a;
+  animation: linkled 3.1s linear infinite var(--bd, 0s);
+}
+.pt.gp-hole.st-up b.gp-lamp {
+  background: #f2b13c;
+  box-shadow: 0 0 calc(1.4 * var(--mm)) #f2b13c;
+}
+.pt.gp-hole.fast.st-linked b.gp-lamp {
+  background: #4da3ff;
+  box-shadow: 0 0 calc(1.4 * var(--mm)) #4da3ff;
+}
+.pt.gp-hole b.gp-lamp.round,
+.pt.gp-hole b.gp-lamp.dome,
+.pt.gp-hole b.gp-lamp.arrow {
+  border-radius: 50%;
+}
+.pt.gp-hole b.gp-lamp.in {
+  left: 6%;
+  top: 6%;
+  width: calc(1.8 * var(--mm));
+  height: calc(2.4 * var(--mm));
+}
+.pt.gp-hole.t-right b.gp-lamp.in {
+  left: auto;
+  right: 6%;
+}
+.pt.gp-hole b.gp-lamp.poe {
+  right: 6%;
+  bottom: 6%;
+  width: calc(1.6 * var(--mm));
+  height: calc(1.6 * var(--mm));
+  margin: 0;
+  background: #ff8a2b;
+  box-shadow: 0 0 calc(1.2 * var(--mm)) #ff8a2b;
+}
+.din-ports {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+/* Its columns of ports start at the top, over the whole width. */
+.din-ports .gf {
+  justify-content: flex-start;
+}
+.din-ports .gf-line {
+  align-items: flex-start;
+  justify-content: space-evenly;
+}
+/* A rail among the drawings of hardware. */
+.hw-shelf.din {
+  height: 40%;
+  margin: auto 0;
+  background: linear-gradient(180deg, #c8ced6, #8d96a2);
+}
+.hw-shelf.din .lip {
+  display: none;
 }
 
 /* Alerts: reminders and acknowledging (decision 0173). */

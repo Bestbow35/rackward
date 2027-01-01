@@ -29,6 +29,17 @@ func withIdentity(r *http.Request, id identity) *http.Request {
 	return r.WithContext(context.WithValue(ctx, identityKey, id))
 }
 
+// programKey marks a request made with an API token, or by an AI assistant
+// through the MCP server, not by someone at a page.
+const programKey ctxKey = identityKey + 1
+
+func forProgram(ctx context.Context) context.Context { return context.WithValue(ctx, programKey, true) }
+
+func byProgram(r *http.Request) bool {
+	is, _ := r.Context().Value(programKey).(bool)
+	return is
+}
+
 func identityOf(r *http.Request) identity {
 	id, _ := r.Context().Value(identityKey).(identity)
 	return id
@@ -46,6 +57,7 @@ var viewerPageReads = []string{
 	"GET /api/settings",
 	"GET /api/about",
 	"GET /api/devices/{id}/ports",
+	"GET /api/ipam.csv", // what the IP addresses page shows them, contacts included: closed to tokens
 	"GET /api/faceplates",
 	"GET /api/gear",
 	"GET /api/gear/nb/{slug}",

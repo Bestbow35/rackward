@@ -73,7 +73,7 @@ var rules = func() map[string]rule {
 	m := map[string]rule{}
 	same(m, rKeep,
 		// what things are
-		"kind", "kinds", "status", "state", "role", "type", "level", "severity", "protocol", "use", "band", "quality", "basis",
+		"kind", "reported_kind", "kinds", "status", "state", "role", "type", "level", "severity", "protocol", "use", "band", "quality", "basis",
 		"material", "materials", "color", "colors", "color_style", "layout", "side", "depth", "media", "preset", "look", "order", "gear",
 		"format", "tone", "stage", "stages", "result", "unit", "units", "window", "mode", "by", "matched_by", "matched", "health", "from",
 		"category", "categories", "currency", "style", "header_style", "status_style", "card_size", "card_blur", "wallpaper", "bg_scope",
@@ -112,6 +112,7 @@ var rules = func() map[string]rule {
 	same(m, rule{is: isInHere}, "href")
 	same(m, named("source"), "source", "sources", "origin", "system")
 	same(m, named("App"), "app", "stage_app", "to", "manager", "plex", "arrs", "app_name", "service", "proxy")
+	m["detail.queues"] = named("Queue") // a printer's, as people named them
 	same(m, named("storage"), "dest", "storage", "store", "repository", "datastore")
 	same(m, named("pool"), "pool", "pools")
 	same(m, named("Wi-Fi"), "ssid", "ssids")
@@ -221,7 +222,9 @@ var rules = func() map[string]rule {
 	// addresses, domains, what the internet reaches
 	m["subnets.name"], m["vlans.name"], m["networks.name"], m["networks.parent"] = named("Network"), named("Network"), named("Network"), rPort
 	m["ipam:pools.start"], m["ipam:pools.end"], m["ipam:free.start"], m["ipam:free.end"] = rAddr, rAddr, rAddr, rAddr
-	m["ipam:subnets.sources"], m["ipam:subnets.also"] = rText, rText
+	m["ipam:subnets.sources"], m["ipam:subnets.also"], m["ipam:subnets.reported"] = rText, rText, named("Network")
+	m["ipam:record.name"], m["ipam:record.match"] = named("Item"), rKeep
+	m["ipam:record.description"], m["ipam:record.contact"], m["ipam:record.updated_by"] = rDrop, rDrop, rDrop
 	m["forwards.name"], m["forwards.source"] = named("Forward"), named("source")
 	m["routes.host"], m["exposure:items.host"] = rule{is: isHost}, rule{is: isHost}
 	m["exposure:items.label"], m["exposure:chain.label"], m["routes:chain.label"] = rText, rText, rText

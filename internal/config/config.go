@@ -9,7 +9,11 @@
 //  5. Validate; every problem is reported with its field path.
 package config
 
-import "time"
+import (
+	"net"
+	"net/url"
+	"time"
+)
 
 // Config is the whole configuration file. See config.example.yaml.
 type Config struct {
@@ -276,14 +280,18 @@ type Collectors struct {
 	SwOS      []SwOS      `yaml:"swos"`
 	// EasySmart are TP-Link Easy Smart switches (decision 0188).
 	EasySmart []EasySmart `yaml:"tplink_easysmart"`
-	Proxmox   []Proxmox   `yaml:"proxmox"`
-	TrueNAS   []TrueNAS   `yaml:"truenas"`
+	// CUPS are CUPS print servers; their USB printers become devices.
+	CUPS    []CUPS    `yaml:"cups"`
+	Proxmox []Proxmox `yaml:"proxmox"`
+	TrueNAS []TrueNAS `yaml:"truenas"`
 	// NAS systems (M12, decision 0026).
 	Unraid   []Unraid   `yaml:"unraid"`
 	Synology []Synology `yaml:"synology"`
 	QNAP     []QNAP     `yaml:"qnap"`
 	// A UniFi NAS (decision 0096).
 	UniFiDrive []UniFiDrive `yaml:"unifi_drive"`
+	MSA        []MSA        `yaml:"msa"`
+	Storwize   []Storwize   `yaml:"storwize"`
 	Docker     []Docker     `yaml:"docker"`
 	// NodeExporter are plain Linux hosts read through Prometheus's node_exporter (decision 0156).
 	NodeExporter []NodeExporter `yaml:"node_exporter"`
@@ -319,6 +327,8 @@ type Collectors struct {
 	Velop []Velop `yaml:"velop"`
 	// EdgeOS is a Ubiquiti EdgeRouter over its web UI's API (decision 0180).
 	EdgeOS []EdgeOS `yaml:"edgeos"`
+	// GenieACS are routers managed over TR-069, read from their GenieACS server (decision 0203).
+	GenieACS []GenieACS `yaml:"genieacs"`
 	// Backups (M18, decision 0033).
 	PBS          []PBS          `yaml:"pbs"`
 	BackupStatus []BackupStatus `yaml:"backup_status"`
@@ -331,6 +341,7 @@ type Collectors struct {
 	NUT       []NUT       `yaml:"nut"`
 	SmartPlug []SmartPlug `yaml:"smartplug"`
 	Redfish   []Redfish   `yaml:"redfish"`
+	ILO       []ILO       `yaml:"ilo"`
 }
 
 // NUT is a Network UPS Tools server (upsd), read with LIST commands only.
@@ -362,6 +373,35 @@ type Redfish struct {
 	Common   `yaml:",inline"`
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
+}
+
+// ILO is an HP iLO 3 (ProLiant G7), which has no Redfish, read over its XML
+// interface with an account that may only log in (decision 0197).
+type ILO struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
+// MSA is an HP P2000 G3 / MSA disk array read over its XML API with a user of
+// the level "monitor" (decision 0197).
+type MSA struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
+// Storwize is an IBM Storwize read over SSH with a user of the Monitor role
+// (decision 0197).
+type Storwize struct {
+	Name     string `yaml:"name"`
+	Enabled  bool   `yaml:"enabled"`
+	Target   string `yaml:"target"` // host or host:port (default 22)
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+	// HostKey is the fingerprint of the system's SSH key, "SHA256:…". Without
+	// it nothing is read: the error says which key the system shows.
+	HostKey string `yaml:"host_key"`
 }
 
 // PBS is a Proxmox Backup Server read with an API token that has the Audit
@@ -433,6 +473,18 @@ type EdgeOS struct {
 	SNMPCommunity string `yaml:"snmp_community"`
 }
 
+// GenieACS is one TR-069 router read from the GenieACS server it reports to,
+// over that server's API (setup guide §5h).
+type GenieACS struct {
+	Common `yaml:",inline"`
+	// DeviceID is the router's ID in GenieACS; empty when it has only one device.
+	DeviceID string `yaml:"device_id"`
+	// Username and Password are for a proxy in front of the API: GenieACS's
+	// own API has no login.
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
 // PfSense is a pfSense firewall read over the REST API package (v2) with the
 // key of a user that has only its read privileges (setup guide §5c).
 type PfSense struct {
@@ -502,6 +554,9 @@ type Common struct {
 	URL      string `yaml:"url"`
 	Insecure bool   `yaml:"insecure"` // skip TLS verification; logged as a warning
 	CAFile   string `yaml:"ca_file"`
+	// CertSHA256 remembers the server's certificate by its SHA-256: only that
+	// one is accepted, and Insecure and CAFile aren't used (decision 0204).
+	CertSHA256 string `yaml:"cert_sha256"`
 }
 
 // UniFi is a UniFi OS console or self-hosted controller.
@@ -541,6 +596,14 @@ type SwOS struct {
 // EasySmart is a TP-Link Easy Smart switch, read through its web page (no API,
 // HTTP only, admin account only). See decision 0188.
 type EasySmart struct {
+	Common   `yaml:",inline"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
+// CUPS is a CUPS print server, read with one IPP request. The URL's port is
+// 631 when it names none; username and password are optional.
+type CUPS struct {
 	Common   `yaml:",inline"`
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
@@ -816,6 +879,12 @@ func (c *Config) applyDefaults() {
 	}
 	for i := range c.Collectors.EasySmart {
 		def(&c.Collectors.EasySmart[i].Username, "admin")
+	}
+	for i := range c.Collectors.CUPS {
+		if u, err := url.Parse(c.Collectors.CUPS[i].URL); err == nil && u.Hostname() != "" && u.Port() == "" {
+			u.Host = net.JoinHostPort(u.Hostname(), "631")
+			c.Collectors.CUPS[i].URL = u.String()
+		}
 	}
 	for i := range c.Collectors.Caddy {
 		defInt(&c.Collectors.Caddy[i].TLSPort, 443)

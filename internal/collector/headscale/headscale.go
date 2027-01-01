@@ -140,7 +140,7 @@ func New(c config.Headscale, log *slog.Logger) (*Collector, error) {
 	if err != nil {
 		return nil, err
 	}
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Timeout: callTimeout, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Timeout: callTimeout, Log: log,
 		Auth: func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+c.APIKey) }})
 	if err != nil {
 		return nil, err

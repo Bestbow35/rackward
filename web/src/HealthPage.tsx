@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type HealthBadge, type HealthDTO, type HealthStatus } from "./api";
 import { diskSpace, isFullIn, runsFull } from "./fix";
+import { tr } from "./i18n";
 import { poolSpace } from "./poolSpace";
 import { AcceptedNote, AcceptHealth } from "./AcceptHealth";
 import { HowToFix } from "./HowToFix";
@@ -13,10 +14,11 @@ import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { t } from "./i18n";
 import { AdminLink } from "./role";
 
 const statusWord: Record<HealthStatus, string> = { ok: "ok", warning: "needs a look", degraded: "degraded", unknown: "unknown" };
-const kindWord: Record<string, string> = { pool: "Pool", disk: "Disk", storage: "Storage", filesystem: "Disk space", backup: "Backups", cert: "Certificate", gateway: "Gateway", vpn: "VPN tunnel", container: "App or container", dns: "DNS / DHCP", ups: "UPS", battery: "UPS battery", sensor: "Sensor", psu: "Power supply", restart: "Updates" };
+const kindWord: Record<string, string> = { pool: "Pool", disk: "Disk", storage: "Storage", filesystem: "Disk space", backup: "Backups", cert: "Certificate", gateway: "Gateway", vpn: "VPN tunnel", container: "App or container", dns: "DNS / DHCP", ups: "UPS", battery: "UPS battery", sensor: "Sensor", psu: "Power supply", restart: "Updates", printer: t("Printer") };
 
 export function HealthDot({ s }: { s: HealthStatus }) {
   const cls = s === "ok" ? "up" : s === "degraded" ? "down" : s === "warning" ? "warn" : "gone";
@@ -34,7 +36,7 @@ export function HealthSummary({ b }: { b: HealthBadge }) {
   );
 }
 
-function bytes(n: unknown): string {
+export function bytes(n: unknown): string {
   if (typeof n !== "number" || !(n > 0)) return "";
   const u = ["B", "KB", "MB", "GB", "TB", "PB"];
   let i = 0;
@@ -58,6 +60,10 @@ function facts(h: HealthDTO): string[] {
   const total = space?.total || bytes(h.kind === "pool" ? d.size : d.total);
   if (total) out.push(`of ${total}`);
   if (space) out.push(space.free);
+  // A NAS's volume gives its size and what is used, not a total.
+  if (h.kind === "storage" && !total && typeof d.size === "number" && typeof d.used === "number") {
+    out.push(`of ${bytes(d.size)}`, `${bytes(d.size - d.used) || "0 B"} free`);
+  }
   if (h.life_left_pct !== undefined) out.push(`${h.life_left_pct}% endurance left`);
   if (h.temp_c !== undefined) out.push(`${h.temp_c} °C`);
   if (h.last_scrub) out.push(`scrubbed ${timeAgo(h.last_scrub)}`);
@@ -90,9 +96,18 @@ function facts(h: HealthDTO): string[] {
     if (typeof d.replaced === "string") out.push(`replaced ${d.replaced}`);
   }
   if (h.kind === "sensor" && d.type === "fan" && typeof d.reading === "number") out.push(`${d.reading} ${typeof d.unit === "string" ? d.unit : "RPM"}`);
+  if (h.kind === "sensor" && d.type === "part" && typeof d.model === "string") out.push(d.model);
   if (h.kind === "psu") {
     if (typeof d.input_w === "number") out.push(`${d.input_w} W in`);
     if (typeof d.capacity_w === "number") out.push(`${d.capacity_w} W`);
+  }
+  if (h.kind === "printer") {
+    const state: Record<string, string> = { idle: t("idle"), printing: t("printing"), stopped: t("stopped") };
+    if (typeof d.state === "string" && state[d.state]) out.push(state[d.state] ?? "");
+    // A level below zero is one the printer doesn't know.
+    const supplies = Array.isArray(d.supplies) ? (d.supplies as { name: string; level: number }[]) : [];
+    for (const s of supplies) if (s.level >= 0) out.push(`${s.name} ${s.level}%`);
+    if (typeof d.location === "string" && d.location) out.push(d.location);
   }
   if (h.kind === "cert") {
     if (h.not_after) out.push(`expires ${new Date(h.not_after).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" })}`);
@@ -108,7 +123,7 @@ export function UsedBar({ pct, status, reasons }: { pct?: number; status: Health
   if (pct === undefined) return null;
   if (!runsFull(reasons)) status = "ok";
   return (
-    <span className="hbar" role="img" aria-label={`${pct.toFixed(0)}% used`}>
+    <span className="hbar" role="img" aria-label={tr("{value}% used", { value: pct.toFixed(0) })}>
       <span className={`hbar-fill hbar-${status}`} style={{ width: `${Math.min(100, Math.max(1, pct))}%` }} />
     </span>
   );
@@ -153,7 +168,7 @@ export function HealthTable({ items, showDevice = false, onChanged }: { items: H
               </td>
             )}
             <td>
-              <span className="muted small">{kindWord[h.kind] ?? h.kind}</span> <strong className="mono">{h.name}</strong>
+              <span className="muted small">{h.kind === "sensor" && h.detail?.type === "part" ? "Part" : (kindWord[h.kind] ?? h.kind)}</span> {h.kind !== "printer" && <strong className="mono">{h.name}</strong>}
             </td>
             <td className="small">
               {h.reasons.length > 0 && why(h) && <div className={h.status === "degraded" ? "bad" : h.status === "warning" ? "warn-text" : "muted"}>{why(h)}</div>}

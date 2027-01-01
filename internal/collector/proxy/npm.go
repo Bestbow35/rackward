@@ -31,7 +31,7 @@ type npm struct {
 // NewNPM builds a Nginx Proxy Manager collector.
 func NewNPM(c config.NPM, log *slog.Logger) (collector.Collector, error) {
 	f := &npm{base: strings.TrimRight(c.URL, "/"), email: c.Email, password: c.Password}
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 10 * time.Second, Cookies: true, AllowWrite: []string{"POST /api/tokens"},
 		Auth: func(r *http.Request) {
 			f.mu.Lock()

@@ -52,8 +52,9 @@ func (d *differ) updates(next *State) {
 // versions tracks what every device runs and raises version_changed when a
 // fresh read reports another version than the last one. Never on first
 // sight (a new device, or a version not known before): that's inventory.
-// A device not read this cycle keeps its versions; one that's gone from
-// the inventory loses them.
+// A device not read this cycle keeps its versions, and so does one that is
+// gone, for when it comes back (Store.Versions leaves those out); one that
+// was removed from the inventory loses them.
 func (d *differ) versions(next *State, baseline bool) {
 	prev := map[string]*VersionState{}
 	for i := range d.prev.Versions {

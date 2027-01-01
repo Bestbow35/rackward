@@ -13,7 +13,7 @@ import (
 // impactLab: gw ─ core ─ sw-a ─ pve (2 guests, 3 services) ; core ─ sw-b ─
 // desktop ; nas on both sw-a and sw-b ; pve powered by ups (a client on sw-b)
 // and nothing else ; srv2 on two feeds (ups and pdu).
-func impactLab(t *testing.T) *Graph {
+func impactLab(t *testing.T, more ...func(*diff.State)) *Graph {
 	t.Helper()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	dev := func(id string, kind model.DeviceKind) diff.Device {
@@ -51,6 +51,9 @@ func impactLab(t *testing.T) *Graph {
 		{ID: 3, Name: "pve ui", DeviceID: "pve"},
 		{ID: 4, Name: "smb", DeviceID: "nas"},
 		{ID: 5, Name: "router ui", DeviceID: "gw"},
+	}
+	for _, f := range more {
+		f(st)
 	}
 	med := &store.MediaState{Apps: []store.MediaApp{{Name: "Radarr", DeviceID: "ct-web", ServiceID: 1}}}
 	g := NewGraph(st, svcs, med, now)

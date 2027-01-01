@@ -16,6 +16,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/correlate"
 	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/faceplate"
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
@@ -51,9 +52,10 @@ type ManualDevice struct {
 	Ports  int              `json:"ports"` // Port1..PortN; 0 = ports unknown
 	// Gear is its exact model, Parts what is in it (decision 0119). The API turns
 	// them into Ports and Kinds (of Port1, Port2 …; none = rj45).
-	Gear  string                `json:"gear,omitempty"`
-	Parts map[string]string     `json:"parts,omitempty"`
-	Kinds []model.InterfaceKind `json:"-"`
+	Gear          string                `json:"gear,omitempty"`
+	Parts         map[string]string     `json:"parts,omitempty"`
+	Kinds         []model.InterfaceKind `json:"-"`
+	ModuleSockets map[string]bool       `json:"-"`
 }
 
 func (m *ManualDevice) clean() error {
@@ -88,10 +90,8 @@ func saveManualGear(ctx context.Context, tx *sql.Tx, id string, in ManualDevice)
 	if in.Gear == "" {
 		return nil
 	}
-	for i, k := range in.Kinds {
-		if _, err := tx.ExecContext(ctx, `UPDATE interface SET kind = ? WHERE id = ?`, string(k), id+"/"+portName(i+1)); err != nil {
-			return fmt.Errorf("store: port kinds: %w", err)
-		}
+	if err := setManualPortKinds(ctx, tx, id, in.Kinds); err != nil {
+		return err
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO faceplate_override (device_id, model, layout, parts) VALUES (?, ?, NULL, ?)
 		ON CONFLICT (device_id) DO UPDATE SET layout = CASE WHEN model = excluded.model THEN layout END, model = excluded.model,
@@ -100,6 +100,82 @@ func saveManualGear(ctx context.Context, tx *sql.Tx, id string, in ManualDevice)
 		return fmt.Errorf("store: save the model: %w", err)
 	}
 	return nil
+}
+
+func setManualPortKinds(ctx context.Context, tx *sql.Tx, id string, kinds []model.InterfaceKind) error {
+	for i, k := range kinds {
+		if _, err := tx.ExecContext(ctx, `UPDATE interface SET kind = ? WHERE id = ? AND source = 'manual'`, string(k), id+"/"+portName(i+1)); err != nil {
+			return fmt.Errorf("store: port kinds: %w", err)
+		}
+	}
+	return nil
+}
+
+// SaveManualModule keeps the chosen module and the manual ports it provides
+// in one transaction. A discovered device always gets its ports from its source.
+func (s *Store) SaveManualModule(ctx context.Context, o faceplate.Override, kinds []model.InterfaceKind, sockets map[string]bool) error {
+	if o.Model == "" || len(kinds) == 0 || len(kinds) > MaxManualPorts {
+		return invalid("a module needs a model with 1 to %d ports", MaxManualPorts)
+	}
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		old, err := manualDevice(ctx, tx, o.DeviceID)
+		if err != nil {
+			return err
+		}
+		if err := checkModuleCables(ctx, tx, o.DeviceID, kinds, sockets); err != nil {
+			return err
+		}
+		if err := setManualPorts(ctx, tx, o.DeviceID, old.Ports, len(kinds)); err != nil {
+			return err
+		}
+		if err := setManualPortKinds(ctx, tx, o.DeviceID, kinds); err != nil {
+			return err
+		}
+		return saveFaceplateOverride(ctx, tx, o)
+	})
+}
+
+// A port can disappear or change medium even when the new module is the same
+// size. Rack cables and wall jacks need not have a corresponding network link.
+func checkModuleCables(ctx context.Context, tx *sql.Tx, id string, kinds []model.InterfaceKind, sockets map[string]bool) error {
+	// Switching from 1.36 copper-first numbering to chassis numbering
+	// can move a cable even when both its old and new sockets are copper.
+	var reorder bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM interface
+		WHERE device_id=? AND source='manual' AND port_index=1 AND kind<>?)`, id, kinds[0]).Scan(&reorder); err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, `WITH rack_ports(port) AS (
+		SELECT a_port FROM rack_cable JOIN rack_item ON rack_item.id = a_item WHERE device_id = ?1
+		UNION ALL SELECT b_port FROM rack_cable JOIN rack_item ON rack_item.id = b_item WHERE device_id = ?1)
+		SELECT name, port_index, kind FROM interface WHERE device_id = ?1 AND source = 'manual' AND name IN (
+			SELECT a_interface FROM link WHERE a_device_id = ?1
+			UNION ALL SELECT b_interface FROM link WHERE b_device_id = ?1
+			UNION ALL SELECT port FROM rack_ports
+			UNION ALL SELECT iface FROM jack_port WHERE device_id = ?1)
+		UNION ALL SELECT port, 0, '' FROM rack_ports WHERE port GLOB '*.[ps][0-9]*'`, id)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var name string
+		var index int
+		var kind model.InterfaceKind
+		if err := rows.Scan(&name, &index, &kind); err != nil {
+			return err
+		}
+		// Before a device was linked to the rack item, its cable could
+		// have been saved by slot and socket (exp.s1) instead of PortN.
+		if index == 0 && sockets[name] {
+			continue
+		}
+		if !reorder && index > 0 && index <= len(kinds) && kinds[index-1] == kind {
+			continue
+		}
+		return fmt.Errorf("%w: %s has a cable: remove it first", ErrConflict, name)
+	}
+	return rows.Err()
 }
 
 func portName(i int) string { return fmt.Sprintf("Port%d", i) }
@@ -236,6 +312,19 @@ func (s *Store) UpdateManualDevice(ctx context.Context, id string, in ManualDevi
 		if err != nil {
 			return err
 		}
+		if in.ModuleSockets != nil && len(in.Kinds) > 0 {
+			// Editing a name or address must not renumber a legacy module.
+			var same bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM faceplate_override
+				WHERE device_id=? AND model=? AND parts=?)`, id, in.Gear, partsText(in.Parts)).Scan(&same); err != nil {
+				return err
+			}
+			if same && old.Ports == in.Ports {
+				in.Kinds = nil
+			} else if err := checkModuleCables(ctx, tx, id, in.Kinds, in.ModuleSockets); err != nil {
+				return err
+			}
+		}
 		if err := setManualPorts(ctx, tx, id, old.Ports, in.Ports); err != nil {
 			return err
 		}
@@ -251,7 +340,7 @@ func (s *Store) UpdateManualDevice(ctx context.Context, id string, in ManualDevi
 	})
 }
 
-// DeleteManualDevice removes a device added by hand, with its ports and cables.
+// DeleteManualDevice removes a device added by hand, with its ports and its cables on the map. Its gear stays in the rack.
 func (s *Store) DeleteManualDevice(ctx context.Context, id string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		old, err := manualDevice(ctx, tx, id)
@@ -260,6 +349,9 @@ func (s *Store) DeleteManualDevice(ctx context.Context, id string) error {
 		}
 		if _, err := insertEvents(ctx, tx, []model.Event{{TS: time.Now(), Kind: model.EventDeviceRemoved, DeviceID: id,
 			Summary: "removed by hand: " + old.Name, Before: map[string]any{"name": old.Name, "kind": old.Kind}}}); err != nil {
+			return err
+		}
+		if err := s.keepGear(ctx, tx, id); err != nil {
 			return err
 		}
 		// Links cascade (manual ones and those inferred behind it).

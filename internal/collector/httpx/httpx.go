@@ -35,8 +35,11 @@ type Options struct {
 	Collector string // instance name, for log lines
 	Insecure  bool   // skip TLS verification (logged as a warning)
 	CAFile    string // extra CA bundle (PEM)
-	Timeout   time.Duration
-	Log       *slog.Logger
+	// CertSHA256, when set, is the fingerprint of the only certificate accepted
+	// (ParseFingerprint). It takes the place of Insecure and CAFile (decision 0204).
+	CertSHA256 string
+	Timeout    time.Duration
+	Log        *slog.Logger
 
 	// AllowWrite lists "METHOD /path" pairs that may be sent although they are
 	// not GET/HEAD — e.g. a login POST, or a read-only monitor command. Every
@@ -61,6 +64,15 @@ type Options struct {
 	// an API that names the call in the query and takes its session in a form,
 	// like UrBackup's "POST /x?a=status ses" (M34).
 	AllowForm []string
+	// OnlyPaths, when set, lists the only paths any request may go to, GET too:
+	// for an API that also makes changes with GET (HP P2000 / MSA, decision
+	// 0197). A "*" matches within one path segment.
+	OnlyPaths []string
+
+	// OldTLS also accepts TLS 1.0 and 1.1 and their ciphers, for devices whose
+	// firmware ended before TLS 1.2 (HP iLO 3, P2000: decision 0197). The best
+	// version both know is still the one used.
+	OldTLS bool
 
 	// Auth decorates every outgoing request (headers, basic auth). Optional.
 	Auth func(*http.Request)
@@ -69,7 +81,7 @@ type Options struct {
 	// Cookies keeps a cookie jar (session logins).
 	Cookies bool
 	// Transport replaces the network under the read-only guard and the auth
-	// hooks (tests: a recording server). Nil = TCP with Insecure / CAFile.
+	// hooks (tests: a recording server). Nil = TCP with Insecure / CAFile / CertSHA256.
 	Transport http.RoundTripper
 	// UnixSocket sends every request over this Unix socket instead of TCP
 	// (a local Docker socket: M14). The request URL's host is then ignored.
@@ -82,8 +94,8 @@ type Credentials struct {
 }
 
 // TLSConfig is the TLS setup New uses: verification on, o.CAFile added to
-// the system roots, verification off only with o.Insecure (not logged here:
-// New logs it). For non-HTTP transports such as a WebSocket dialer.
+// the system roots, only the remembered certificate with o.CertSHA256, and
+// verification off only with o.Insecure (not logged here: New logs it). For non-HTTP transports such as a WebSocket dialer.
 func TLSConfig(o Options) (*tls.Config, error) {
 	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
 	if o.CAFile != "" {
@@ -100,13 +112,30 @@ func TLSConfig(o Options) (*tls.Config, error) {
 		}
 		tlsCfg.RootCAs = pool
 	}
-	if o.Insecure {
+	if o.CertSHA256 != "" {
+		if err := pin(tlsCfg, o.CertSHA256); err != nil {
+			return nil, err
+		}
+	} else if o.Insecure {
 		tlsCfg.InsecureSkipVerify = true //nolint:gosec // opt-in per collector, logged by New
+	}
+	if o.OldTLS {
+		AllowOldTLS(tlsCfg)
 	}
 	return tlsCfg, nil
 }
 
-// New builds a client. TLS verification stays on unless o.Insecure.
+// AllowOldTLS lets a TLS setup go down to TLS 1.0 with the ciphers of its time.
+func AllowOldTLS(c *tls.Config) {
+	c.MinVersion = tls.VersionTLS10
+	c.CipherSuites = nil
+	for _, s := range slices.Concat(tls.CipherSuites(), tls.InsecureCipherSuites()) {
+		c.CipherSuites = append(c.CipherSuites, s.ID)
+	}
+}
+
+// New builds a client. TLS verification stays on unless o.Insecure; with
+// o.CertSHA256 only that certificate is accepted.
 func New(o Options) (*http.Client, error) {
 	log := o.Log
 	if log == nil {
@@ -116,7 +145,7 @@ func New(o Options) (*http.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	if o.Insecure {
+	if o.Insecure && o.CertSHA256 == "" {
 		log.Warn("TLS certificate verification disabled", "collector", o.Collector)
 	}
 	base := http.DefaultTransport.(*http.Transport).Clone()
@@ -141,7 +170,7 @@ func New(o Options) (*http.Client, error) {
 	if o.Auth != nil {
 		rt = authTransport{next: rt, decorate: o.Auth}
 	}
-	rt = guard{next: rt, allow: o.AllowWrite, rpc: o.AllowRPC, body: o.AllowBody, form: o.AllowForm}
+	rt = guard{next: rt, allow: o.AllowWrite, rpc: o.AllowRPC, body: o.AllowBody, form: o.AllowForm, only: o.OnlyPaths}
 
 	c := &http.Client{
 		Transport: rt,
@@ -175,12 +204,16 @@ type guard struct {
 	rpc   []string
 	body  []string
 	form  []string
+	only  []string
 }
 
 // maxRPCBody caps a JSON-RPC request body the guard reads to check it.
 const maxRPCBody = 1 << 20
 
 func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
+	if len(g.only) > 0 && (r.URL.RawQuery != "" || !allowed(g.only, r.URL.Path)) {
+		return nil, fmt.Errorf("%w: %s to a path that isn't one of the reads", ErrWriteRefused, r.Method)
+	}
 	if r.Method == http.MethodGet || r.Method == http.MethodHead || allowed(g.allow, r.Method+" "+r.URL.Path) {
 		return g.next.RoundTrip(r)
 	}

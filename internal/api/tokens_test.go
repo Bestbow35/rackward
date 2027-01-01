@@ -442,10 +442,15 @@ func TestNoSecretsThroughTokens(t *testing.T) {
 	if err := l.st.CreateAccount(ctx, store.Account{Username: "admin", PasswordHash: "ACCOUNT-BCRYPT-HASH", RecoveryHash: recovery}); err != nil {
 		t.Fatal(err)
 	}
+	// What is written about an IP address, on one the MCP tools below ask for: only its name and status go out (decision 0199).
+	const ipText, ipContact = "WR1TTEN-ABOUT-AN-IP-6b2f", "WH0-TO-ASK-90cd"
+	if _, err := l.st.AddIPRecord(ctx, store.IPRecordInput{IP: "10.0.0.5", Name: "rec-name-01", Description: ipText, Contact: ipContact}, "admin", t0); err != nil {
+		t.Fatal(err)
+	}
 	secret, _ := l.mintScopes(t, "reader", `"read","metrics"`) // every scope there is: every route a token can open
 	_, ownHash := hashOfSecret(secret)
 	secrets := []string{srcPass, srcToken, tgtURL, "TARGET-WEBHOOK-SECRET-5d41", recovery, "ACCOUNT-BCRYPT-HASH", string(l.hash), ownHash, secret,
-		widgetKey, sealedKey}
+		widgetKey, sealedKey, ipText, ipContact}
 
 	dev := l.state.Devices[0].ID
 	var seen int
@@ -556,6 +561,7 @@ func (summaryData) EditLayout(context.Context, store.LayoutEdit) ([]string, erro
 	return nil, nil
 }
 func (summaryData) MapZones(context.Context) ([]store.MapZone, error)          { return nil, nil }
+func (summaryData) NoZone(context.Context) ([]string, error)                   { return nil, nil }
 func (summaryData) MapCards(context.Context) (map[string]store.MapCard, error) { return nil, nil }
 func (summaryData) WiFiGroups(context.Context) ([]store.WiFiGroup, error) {
 	return nil, nil

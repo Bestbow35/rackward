@@ -49,6 +49,16 @@ func TestUISettings(t *testing.T) {
 		`{"nav":["map","map"]}`, `{"nav":["account"]}`, `{"nav":"map"}`, `{"other":1}`, `{"default_page":"home","nav":["x"]}`} {
 		put(bad, 400)
 	}
+	// A step of Get started can be skipped, and put back.
+	put(`{"setup_skipped":["servers","network"]}`, 204)
+	if s := get(); !slices.Equal(s.SetupSkipped, []string{"network", "servers"}) || s.DefaultPage != "assets" {
+		t.Errorf("skipped: %+v", s)
+	}
+	put(`{"setup_skipped":["scanned"]}`, 400)
+	put(`{"setup_skipped":[]}`, 204)
+	if s := get(); len(s.SetupSkipped) != 0 {
+		t.Errorf("put back: %+v", s)
+	}
 	// A refused request saves none of it.
 	if s := get(); s.DefaultPage != "assets" {
 		t.Errorf("after refused requests: %+v", s)

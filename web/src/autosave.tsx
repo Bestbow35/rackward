@@ -16,7 +16,7 @@ export const errText = (x: unknown, dflt: string) => (x instanceof HttpError ? x
  * Saves a moment after the last change. `queue` marks a change (and when to
  * save it), `flush` saves now. Saves never overlap: one that comes while
  * another runs waits for it, then sends the latest. Anything unsaved is saved
- * when the editor closes. A negative delay saves only then (or on flush), for
+ * when the editor closes, unless `drop` forgot it. A negative delay saves only then (or on flush), for
  * things where every save is kept, like a note's versions.
  */
 export function useAutosave(save: () => Promise<void>, delay = 500) {
@@ -74,7 +74,14 @@ export function useAutosave(save: () => Promise<void>, delay = 500) {
       if (dirty.current) void run();
     };
   }, [run]);
-  return { state, error, queue, flush: run, dirty: () => dirty.current };
+  /** Forgets what isn't saved yet, for Discard. Done once a save that was already under way is over, so what that one made can be removed. */
+  const drop = useCallback(async (): Promise<void> => {
+    window.clearTimeout(timer.current);
+    timer.current = 0;
+    dirty.current = false;
+    await running.current?.catch(() => undefined);
+  }, []);
+  return { state, error, queue, flush: run, drop, dirty: () => dirty.current };
 }
 
 export function SaveStatus({ state, error }: { state: SaveState; error?: string }) {
@@ -123,7 +130,7 @@ export function useSavedValue<T>(value: T, save: (v: T) => Promise<void>, opts: 
   const reset = useCallback((v: T) => {
     saved.current = JSON.stringify(v);
   }, []);
-  return { state: a.state, error: a.error, flush: a.flush, reset, changed: json !== saved.current, invalid: !ok };
+  return { state: a.state, error: a.error, flush: a.flush, drop: a.drop, queue, reset, changed: json !== saved.current, invalid: !ok };
 }
 
 const DRAFT = "rackward.draft.";

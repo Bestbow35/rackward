@@ -25,14 +25,18 @@ proving it works *and* that it really is read-only, and adding it to the config.
    - 5e. [FRITZ!Box](#5e-fritzbox)
    - 5f. [Linksys Velop](#5f-linksys-velop)
    - 5g. [Ubiquiti EdgeRouter](#5g-ubiquiti-edgerouter)
+   - 5h. [TR-069 routers (GenieACS)](#5h-tr-069-routers-genieacs)
    - 5h. [TP-Link Easy Smart](#5h-tp-link-easy-smart)
 6. [TrueNAS](#6-truenas)
    - 6a. [Unraid](#6a-unraid)
    - 6b. [Synology](#6b-synology)
    - 6c. [UniFi NAS (UNAS)](#6c-unifi-nas-unas)
    - 6d. [QNAP](#6d-qnap)
+   - 6e. [HP P2000 / MSA](#6e-hp-p2000--msa)
+   - 6f. [IBM Storwize](#6f-ibm-storwize)
 7. [Linux servers — `lldpd`](#7-linux-servers--lldpd)
    - 7a. [Linux hosts (node_exporter)](#7a-linux-hosts-node_exporter)
+   - 7b. [CUPS printers](#7b-cups-printers)
 8. [Docker hosts (optional)](#8-docker-hosts-optional)
    - 8a. [Portainer](#8a-portainer)
    - 8b. [Kubernetes / K3s](#8b-kubernetes--k3s)
@@ -71,6 +75,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | TrueNAS | TrueNAS 25.10.3, 25.10.8 | ✅ every step in §6, incl. the M7 collector (2026-11-22); 25.10.8 read over API v25.10.5 (older versions fail there), 2026-11-27 |
 | Health (disks, SMART, pools, storage, backups) | PVE 9.2 (10 disks, 2 pools, 8 storages, vzdump), TrueNAS 25.10.3 (4 pools, 26 disks) | ✅ §14: all visible; a disk taken offline → pool degraded → 1 message, 1 on recovery (2026-11-22) |
 | `lldpd` | Proxmox VE 9.2 (Debian 13) | ✅ every step in §7 |
+| CUPS printers (§7b) | CUPS 2.4.10 in a Debian container, made-up printers; and a real CUPS server with one USB printer | ⚠️ the steps in §7b, a refused address, a refused server name, a login, a USB printer, a network printer that only gives a name, a stopped queue (2026-12-30). On the real server: the USB printer with its serial, location and machine; switched off without a job, CUPS kept calling it idle (2026-12-31). Not seen on a real printer: a warning (offline, low toner) |
 | Service checks (guest IPs, probing, checks) | PVE 9.2 guests (15 LXC, 9 VM) | ✅ every step in §11 and the §2 guest-IP calls (2026-11-21) |
 | Proxies, tunnels, certificates (§11b) | Nginx Proxy Manager 2.17.1, Cloudflare Tunnel API | ✅ routes, chains to the switch port, certificates by handshake; a 90-day certificate with 2 days left → 1 alert, renewed → 1 recovery (2026-11-23) |
 | Traefik (§11b) | Traefik 3.6.25 (a contributor's) | ✅ 57 routers: 47 listed, the other 10 rightly left out (internal services, a second router for the same address, a `HostRegexp` without a name) (2026-12-27) |
@@ -116,12 +121,13 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | LLDP-MIB, Q-BRIDGE (§9) | lldpd on Debian 13 through net-snmp, for LLDP-MIB | ✅ LLDP-MIB: a neighbour with its name and ports (2026-12-28). ⚠️ Q-BRIDGE: written from the MIB (synthetic fixture); no lab device serves it |
 | VMware ESXi over SNMP (§9b) | ESXi 6.7 U3 (mini PC, 4 VMs), ESXi 8.0 U3 (nested under VMware Workstation, 1 VM) | ✅ every step in §9b: v3 user by `esxcli`, VMs with MACs and port groups, hardware, datastores and OSDATA with sizes matching `esxcli storage filesystem list`, a SET ignored (8.0), firewall limited to one address (8.0) (2026-12-02). VMs on the map behind a switch port: not checked (no switch read in that network) |
 | Junos EX over SNMP (§9) | 2× EX2200-C-12P-2G, Junos 12.3R12, non-ELS (v2c), reported by a contributor | ⚠️ two switches shown as two devices, four cables as four links (two LAG members under `ae0`) with the name rule (2026-12-03). The ifStackTable path and the chassis-ID veto (decision 0058) are not yet checked on a live Junos switch |
-| FortiSwitch over FortiLink (§9) | FortiGate 120G (FortiOS 8.0.3), FortiSwitch 124G and 124G-FPOE (FortiSwitchOS 8.0.0), v3 with SHA256 + AES256, recorded by a contributor | ⚠️ the recordings replayed over the network (v2c): trunks with their ports, the FortiGate's cable on both exact ports, a two-cable aggregate as two cables. The contributor's FortiGate and six FortiSwitches read live (2026-12-29): every cable between them on both exact ports, the aggregate's two by their traffic after three minutes. No MAC table came from the FortiSwitches |
+| FortiSwitch over FortiLink (§9) | FortiGate 120G (FortiOS 8.0.3), FortiSwitch 124G and 124G-FPOE (FortiSwitchOS 8.0.0), v3 with SHA256 + AES256, recorded by a contributor | ⚠️ the recordings replayed over the network (v2c): trunks with their ports, the FortiGate's cable on both exact ports, a two-cable aggregate as two cables. The contributor's FortiGate and six FortiSwitches read live (2026-12-29): every cable between them on both exact ports, the aggregate's two by their traffic after three minutes. Their MAC tables read live too (2026-12-30): 50 scans of the six switches, 80 to 150 entries each |
 | Centec (§9) | V530-24T8X, CentecOS 6.0.1.r1 (v2c), recorded by a contributor | ✅ read live: model, serial, 32 ports with their kinds and state, its LLDP cable from the switch next to it, and an existing "other" device that became a switch with its name, place and cable (2026-12-30). ⚠️ The front panel isn't checked with a photo |
 | Cisco (§9c) | — | ⚠️ no Cisco device in the lab. Recordings of real ones (Catalyst 2960-X, 3560-X, 3850, 9300, CBS350, Nexus 3064, Catalyst 9800, CBW240AC) replayed over the network: model, ports, VLANs, port channels, the MAC table per VLAN, CDP neighbours, access points and clients (2026-12-28). SNMP v3 contexts through net-snmp 5.9.4. Access points without a controller: written from the MIBs (synthetic fixture) |
 | Devices and cables added by hand, suggestions (§9a) | dev lab | ✅ a suggested port accepted, a dumb switch added and cabled in the UI (2026-11-22) |
 | Unraid (§6a) | — | ⚠️ written from the Unraid API's GraphQL schema (synthetic fixtures); no Unraid server in the lab |
 | QNAP (§6d) | TS-864eU, QTS 5.2.11 | ⚠️ login works in the app; volumes, thick-only pools and a port trunk checked by replaying the NAS's answers; drives, temperatures, the firmware update and QuTS hero not compared (fixtures are synthetic) |
+| HP iLO 3 (§14g), HP P2000 / MSA (§6e), IBM Storwize (§6f) | — | ⚠️ written from HP's and IBM's manuals and the answers other open-source readers expect (synthetic fixtures), read from stand-ins over the network: an iLO with only TLS 1.0, a P2000 with either login, a Storwize with only old SSH algorithms. No real device yet |
 | Synology (§6b) | — | ⚠️ written from DSM 7 Web API answers recorded by py-synologydsm-api (synthetic fixtures); no Synology in the lab |
 | UniFi NAS (§6c, §13) | a UniFi NAS | ✅ checked on a real one (2026-12-26). Still unknown: the lowest role that can read shared drives |
 | OpenWrt (§5a) | OpenWrt 24.10.2 (a VM, read from its WAN side) | ✅ read-only login, writes refused; router merged with its VM, networks, forwards, leases, ARP, config history; an OpenVPN tunnel listed as a VPN (2026-11-26) |
@@ -129,6 +135,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | FRITZ!Box (§5e) | — | ⚠️ written from FRITZ!'s TR-064 documents (First Steps v60, Hosts v36, UserInterface v25; synthetic fixtures, a fake box over HTTP with digest auth); no FRITZ!Box in the lab |
 | Linksys Velop (§5f) | 2 × MX62, firmware 1.0.14.216738, bridge mode (a user's) | ✅ nodes and who is on their Wi-Fi (2026-12-27); ⚠️ the rest written from the field names pyvelop 2026.12.2 reads (synthetic fixture, a stand-in over HTTP) |
 | EdgeRouter (§5g) | EdgeRouter X, EdgeOS 3 | ✅ read once with an Operator login on EdgeOS 3.0.1 (2026-12-29): ports, VLANs, DHCP, WAN state. Port forwards, PPPoE and EdgeOS 2: synthetic fixtures only. ⚠️ `snmp_community`: the same table was read from this router with the SNMP source (2026-12-29); from this source only against a stand-in agent |
+| TR-069 routers through GenieACS (§5h) | Huawei Home Gateway PSDN-AX30-40, firmware 3.0.0.43(09), TR-098 | ✅ model, firmware, LAN, WAN state, connected devices and Wi-Fi with its clients read from the real router. ⚠ port forwards (the router had none) and TR-181: from the standards and made-up devices in the tests. Other models may need other paths in the provision script |
 | TP-Link Easy Smart (§5h) | TL-SG108E V3, firmware 1.0.0 Build 20171214; TL-SG108PE V3, 1.0.0 Build 20200415 | ✅ sign-in, ports, speeds, VLANs (2026-12). ⚠️ LAGs and the place on the map: from the web pages in TP-Link's V3 firmware (synthetic fixture, a stand-in over HTTP) |
 | Pi-hole, AdGuard Home, Technitium, Kea (§5d) | Pi-hole 6.7, AdGuard Home 1.0.3, Technitium 15.6.2; Kea 3.0.4 | ✅ records, upstreams, pools, leases and reservations with a real DHCP client on a closed network, client names, blocking switched off, a stopped server, wrong logins, Technitium's view-only token (2026-12-28); Kea with a pool, a reservation and a lease (2026-12-26). ⚠️ Kea 2 |
 | TelltaleDNS (§5d) | TelltaleDNS 0.14.0 in Docker | ✅ records, upstreams, names of configured devices, blocking paused for one group and for everyone, a wrong token, a change refused with the read token, the Home widget (2026-12-28). ⚠️ Names from a router or mDNS, and clusters: from its API document |
@@ -155,6 +162,8 @@ When you verify an unverified section, update this table.
 
 A new install opens on **Get started**, a checklist that ticks itself off: (1) connect your network (router,
 switches, Wi-Fi controller), (2) add your servers and storage, (3) let the first scan finish, (4) set up alerts.
+A step that isn't for you can be skipped, and put back later. DNS, DHCP and private-network sources (Pi-hole, Kea,
+NetBird, …) don't tick step 1: they give your devices names, but only a router or a switch draws the map.
 Every source on the **Sources** page has these same steps beside its form (what you need, what to do on the
 device, how to tell the access is read-only, common failures). The sections below are the long form, with
 commands to check each access by hand.
@@ -219,6 +228,25 @@ or in the process list (`curl -u user:pass` would show them to every user on the
 Each block deletes its file at the end.
 Put anything containing `!` in **single quotes**: inside double quotes, interactive bash
 treats `!` as history expansion.
+
+### Self-signed certificates
+Most devices sign their own certificate, so nobody vouches for it. Rackward remembers it instead: from then on it accepts
+only that certificate, and sends no password or key to a server that presents another (decision 0204).
+- **In the app** this happens when you type the address. The form shows the certificate's SHA-256 fingerprint; to be sure it is
+  your device, compare it with the one your browser shows (the icon beside the address → certificate). For a source you added
+  before, open it, press **Check the certificate**, then **Remember this certificate**.
+- **In `config.yaml`** it is `cert_sha256`, in place of `insecure: true`, for any source or action with an `https://` address:
+  ```yaml
+      cert_sha256: "AB:CD:…"     # 64 hex digits, with or without colons
+  ```
+  Read it with
+  ```sh
+  openssl s_client -connect 10.0.0.2:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
+  ```
+- **When the certificate changes,** because you renewed it or reset the device, the source fails and says so, until you remember the
+  new one the same way. A certificate that is replaced on its own every few weeks or months, or that differs between the
+  servers behind one address, is better verified by its authority: `ca_file` with the authority's certificate.
+- `insecure: true` still accepts any certificate. Then nobody can tell the server from an impostor: use it only on a network you trust.
 
 ### The security model
 - Every source gets a **dedicated, read-only** identity named `rackward`, never your admin login.
@@ -371,8 +399,9 @@ VM.GuestAgent.Audit`. Anything like `VM.PowerMgmt` or `Sys.Modify` means the wro
 
 **In the app (easiest):** Sources → **Proxmox VE** → fill in the same values, **Test**, **Save**. The secret is stored
 encrypted and the source is read on the next scan, with no restart. For every source with an `https://` address, the
-form reads its certificate and sets *Don't verify the TLS certificate*: on for a self-signed one, off for a trusted one
-(a trusted certificate with the wrong name or past its date stays verified, and the form says why). **Or** in `config.yaml`:
+form reads its certificate: a trusted one is verified as usual, and a self-signed one is remembered, so that only the server
+that has it is accepted (*Self-signed certificates* in §1). A trusted certificate with the wrong name or past its date isn't
+accepted, and the form says why. **Or** in `config.yaml`:
 ```yaml
 collectors:
   proxmox:
@@ -520,7 +549,7 @@ One entry covers every UniFi device that console manages.
 
 ### Notes
 - **Removed devices:** a switch, access point or gateway that you remove in UniFi leaves Rackward too, about 15 minutes after it was
-  last seen, with its cables and its place in the rack. One that is only off or unplugged stays: UniFi still lists it as offline. A
+  last seen. Its gear stays in the rack, with the cables on it. One that is only off or unplugged stays: UniFi still lists it as offline. A
   failed read removes nothing, and neither does an answer without any device. Cameras and other Protect or Access devices stay as *gone*.
 - The API reports **model codes** (`USPM24P`, `UAPA693`), not names. Rackward resolves them
   automatically from Ubiquiti's public device catalog (decision 0003). Nothing to configure.
@@ -624,10 +653,11 @@ One source reads one site. For another site add a second source with its name; t
 > Verify it and update the table at the top.
 
 **Rackward reads:** identity, model + serial, interfaces, bonds, MAC table, LLDP neighbors,
-IP addresses, the ARP table (clients), LACP partners, bridge VLANs (M16: each port's PVID and tagged VLANs; SFP diagnostics come later).
+IP addresses, the ARP table (clients), Wi-Fi clients and CAPs (wifi package), LACP partners, bridge VLANs (M16: each port's PVID and tagged VLANs; SFP diagnostics come later).
 GET `/rest/system/identity`, `/system/resource`, `/system/routerboard`, `/interface`,
 `/interface/bonding`, `/interface/bridge/host`, `/interface/bridge`, `/interface/bridge/port`,
-`/interface/bridge/vlan`, `/ip/neighbor`, `/ip/address`, `/ip/arp`, plus one
+`/interface/bridge/vlan`, `/ip/neighbor`, `/ip/address`, `/ip/arp`, `/interface/wifi`, `/interface/wifi/registration-table`,
+`/interface/wifi/radio`, `/interface/wifi/capsman/remote-cap`, `/interface/wifi/configuration` (when the wifi package is there), plus one
 read-only command per 802.3ad bond: `POST /rest/interface/bonding/monitor-slaves`
 `{"bond":"<name>","once":""}` (LACP partner data). Rackward's HTTP client refuses every
 other non-GET request.
@@ -641,7 +671,7 @@ switch's config, and RouterOS's L2 setup must be rebuilt correctly to keep hardw
 /user group add name=rackward-ro policy=read,api,rest-api
 /user add name=rackward group=rackward-ro password=<strong> address=10.0.0.5/32
 
-# HTTPS for REST (self-signed; use insecure: true, or ca_file with the exported CA)
+# HTTPS for REST (self-signed: Rackward remembers it, or use ca_file with the exported CA)
 /certificate add name=rackward-ca common-name=rackward-ca key-usage=key-cert-sign,crl-sign
 /certificate sign rackward-ca
 /certificate add name=rest common-name=10.0.0.2 subject-alt-name=IP:10.0.0.2
@@ -664,6 +694,8 @@ $C $R/ip/neighbor               # LLDP neighbors
 $C $R/interface/bonding         # bonds
 $C $R/interface/bridge/vlan     # bridge VLANs: tagged / untagged ports (M16)
 $C $R/interface/bridge/port     # each port's PVID (M16)
+$C $R/interface/wifi/registration-table   # Wi-Fi clients (wifi package)
+$C $R/interface/wifi/capsman/remote-cap   # CAPs (on a CAPsMAN)
 $C -X POST $R/interface/bonding/monitor-slaves \
    -H 'content-type: application/json' -d '{"bond":"<bond>","once":""}'            # LACP partners
 $C -X POST $R/interface/ethernet/monitor \
@@ -687,13 +719,18 @@ collectors:
       url: "https://10.0.0.2"
       username: rackward
       password: ${RACKWARD_MIKROTIK_PASSWORD}
-      insecure: true            # or ca_file: /etc/rackward/mikrotik-ca.pem
+      cert_sha256: "AB:CD:…"    # its fingerprint (§1), or ca_file: /etc/rackward/mikrotik-ca.pem
 ```
 
 **Clients (decision 0161):** the hosts in the ARP table (`GET /rest/ip/arp`) are listed as clients with their addresses, named by the router's own DHCP leases if it gives any out. With DHCP somewhere else
 (Pi-hole, §13a), that source names them. RouterOS keeps an entry long after its device has left, so one it hasn't just confirmed counts only while the bridge's MAC table has the device too. What is on the
 internet's side is left out: the interfaces in the list `WAN` (`/interface list member`), or without that list the one the default route uses. If your provider's gateway shows up as a client, add that interface
 to the list.
+
+**Wi-Fi (decision 0198):** with the wifi package (RouterOS 7.13 and later), the registration table puts each Wi-Fi client on its access point, with its band
+and signal, also when it has no ARP entry yet. On a CAPsMAN each CAP is an access point, and a client goes to its CAP when the CAP is clear by MAC address, or
+by an identity no other CAP has. Give your CAPs their own identities: two CAPs named `MikroTik` that their MAC addresses don't tell apart leave their clients
+without an access point. The legacy `wireless` package and `/caps-man` aren't read.
 
 **VLANs (M16):** a bridge port's untagged VLAN is its `pvid` (none with `frame-types=admit-only-vlan-tagged`); its
 tagged VLANs are the `/interface/bridge/vlan` rows that list it in `current-tagged` (or `tagged`). A bond's VLANs show
@@ -1311,6 +1348,79 @@ collectors:
 
 ---
 
+## 5h. TR-069 routers (GenieACS)
+
+> ⚠️ Tried on one real router (TR-098, a Huawei gateway). TR-181 and port forwards are written from the standards.
+
+A router with TR-069 management reports to a server (an ACS). Rackward isn't one: the router reports to [GenieACS](https://genieacs.com), and Rackward reads what GenieACS has stored.
+
+**Rackward reads**, every cycle: model, serial and firmware, ports, networks, DHCP pool, leases and reservations, the internet connection, connected devices, port forwards, Wi-Fi radios and
+their clients. The router's settings are shown as *TR-069 configuration* on its device page, starting with which Wi-Fi settings it lets TR-069 change. Rackward itself changes nothing.
+
+### On the router
+| Setting | Value |
+|---|---|
+| TR069 management | on |
+| ACS server address | `http://<genieacs-ip>:7547` |
+| ACS username / password | what your GenieACS asks routers for; a new one asks for nothing |
+| Connection request username / password | your own choice; Rackward doesn't need them |
+| Inform interval | `300` |
+
+If your provider manages the router over TR-069, changing the ACS address ends that.
+
+### In GenieACS
+GenieACS keeps few values up to date by itself. Add this under *Admin → Provisions* as `rackward`, then a preset under *Admin → Presets* with that provision and everything else as it is.
+It only reads from the router:
+```js
+const now = Date.now(300 * 1000);
+const roots = {
+  InternetGatewayDevice: [
+    "DeviceInfo.*", "ManagementServer.*",
+    "LANDevice.*.LANHostConfigManagement.*", "LANDevice.*.LANHostConfigManagement.IPInterface.*.*",
+    "LANDevice.*.LANHostConfigManagement.DHCPStaticAddress.*.*", "LANDevice.*.LANEthernetInterfaceConfig.*.*",
+    "LANDevice.*.Hosts.Host.*.*", "LANDevice.*.WLANConfiguration.*.*", "LANDevice.*.WLANConfiguration.*.PreSharedKey.1.*",
+    "LANDevice.*.WLANConfiguration.*.AssociatedDevice.*.*", "WANDevice.*.WANEthernetInterfaceConfig.*",
+    "WANDevice.*.WANConnectionDevice.*.WANIPConnection.*.*", "WANDevice.*.WANConnectionDevice.*.WANIPConnection.*.PortMapping.*.*",
+    "WANDevice.*.WANConnectionDevice.*.WANPPPConnection.*.*", "WANDevice.*.WANConnectionDevice.*.WANPPPConnection.*.PortMapping.*.*"
+  ],
+  Device: [
+    "DeviceInfo.*", "ManagementServer.*", "Ethernet.Interface.*.*", "IP.Interface.*.*", "IP.Interface.*.IPv4Address.*.*",
+    "Routing.Router.*.IPv4Forwarding.*.*", "NAT.InterfaceSetting.*.*", "NAT.PortMapping.*.*",
+    "DHCPv4.Server.Pool.*.*", "DHCPv4.Server.Pool.*.StaticAddress.*.*", "DHCPv4.Server.Pool.*.Client.*.*",
+    "DHCPv4.Server.Pool.*.Client.*.IPv4Address.*.*", "Hosts.Host.*.*", "WiFi.Radio.*.*", "WiFi.SSID.*.*",
+    "WiFi.AccessPoint.*.*", "WiFi.AccessPoint.*.Security.*", "WiFi.AccessPoint.*.AssociatedDevice.*.*"
+  ]
+};
+for (const root in roots)
+  for (const p of roots[root])
+    declare(root + "." + p, {path: now, value: now});
+```
+
+### Verify
+```sh
+curl -s 'http://10.0.0.5:7557/devices/?projection=_id,_lastInform'
+```
+**Read-only:** Rackward sends only `GET /devices/`; its HTTP client refuses every other method. GenieACS's API has no login and can change routers, so let only the Rackward host reach port 7557.
+
+### Config
+```yaml
+collectors:
+  genieacs:
+    - name: tr069-router
+      enabled: true
+      url: "http://10.0.0.5:7557"
+      device_id: "00AABB-Router-SERIAL0001"   # may be left out when GenieACS has one device
+```
+**In the app:** Sources → **TR-069 router (GenieACS)** → API address and device ID, **Test**, **Save**. One source per router.
+
+### Notes
+- Values are as old as the router's last inform. After three missed ones (at least an hour) the router's state is unknown, and its devices and internet connection are left as they were.
+- Passwords and keys are masked before anything is stored. Routers usually report an empty Wi-Fi password over TR-069; that doesn't mean the network is open.
+- A part the router or GenieACS doesn't have is listed as a warning. Vendors' own parameters (`X_…`) are shown in the configuration when writable, but mostly not interpreted.
+- *Reboot* is shown as not verified: it is a TR-069 command, which the parameters say nothing about.
+
+---
+
 ## 5h. TP-Link Easy Smart
 
 > Read from a real TL-SG108E and TL-SG108PE, both hardware **V3**. Other versions may work.
@@ -1692,6 +1802,101 @@ collectors:
 
 **In the app:** Sources → **QNAP** → address, user and password, **Test**, **Save**.
 
+---
+
+## 6e. HP P2000 / MSA
+
+For the HP P2000 G3, and MSA arrays with the same XML API. Everything comes over the array's **management ports**, so it makes
+no difference whether your servers are attached by SAS, FC or iSCSI.
+
+**Rackward reads:** the array, its firmware and both management ports every cycle; every `schedule.health` also the
+controllers, enclosures, vdisks, disks, volumes, power supplies, fans, sensors and host ports. One session per cycle:
+a login, these commands only (`show system`, `network-parameters`, `versions`, `controllers`, `enclosures`, `vdisks`, `disks`,
+`volumes`, `power-supplies`, `fans`, `sensor-status`, `ports`), then a logout. The array makes changes over GET as well, so
+Rackward refuses every other address before it's sent.
+
+### Create read-only access
+In the array's web page: right-click the system → *Configuration → Users → Add New User*. User name `rackward`, level **Monitor**,
+only the **WBI** interface. Or in its command line (SSH or Telnet), which then asks for the password:
+```
+create user interfaces wbi level monitor rackward
+```
+Put the password in `RACKWARD_MSA_PASSWORD`.
+
+### Verify
+```sh
+MSA=https://10.0.0.41
+read -rsp 'Password: ' P; H=$(printf 'rackward_%s' "$P" | md5sum | cut -d' ' -f1); unset P
+curl -sk "$MSA/api/login/$H" | grep -E 'name="(response|return-code)"'      # → return-code 1 and a session key
+```
+Old firmware may need `--tlsv1.0 --ciphers DEFAULT@SECLEVEL=0`. Newer MSAs want `sha256sum` instead of `md5sum`; Rackward tries both.
+
+### Config
+```yaml
+collectors:
+  msa:
+    - name: san-01
+      url: "https://10.0.0.41"   # either controller's management port
+      username: rackward
+      password: ${RACKWARD_MSA_PASSWORD}
+      insecure: true             # the array's self-signed certificate
+```
+**In the app:** Sources → **HP P2000 / MSA disk array** → address, user and password, **Test**, **Save**.
+
+### Notes
+- **Health:** a vdisk that lost a disk is a warning while another may fail (RAID 6), and degraded when none may. A failed disk, a
+  controller that is down and a power supply without input are degraded. A *leftover* disk is a warning: it isn't used.
+- **Fill level:** a vdisk given out completely to volumes is normal, so it isn't shown as full. How full a volume is only the
+  server using it knows.
+- **Old encryption:** Rackward accepts TLS 1.0 and 1.1 from this source. Use a password you use nowhere else.
+
+---
+
+## 6f. IBM Storwize
+
+For the Storwize V3500, V3700, V5000 and V7000 with IBM's own software, over SSH.
+
+**Rackward reads:** the system and its network ports every cycle; every `schedule.health` also enclosures, canisters, power
+supplies, batteries, power and temperature, drives, arrays, pools and volumes. It only ever sends these commands: `lssystem`,
+`lsportip`, `lsenclosure`, `lsenclosurecanister`, `lsenclosurepsu`, `lsenclosurebattery`, `lsenclosurestats`, `lsdrive`,
+`lsarray`, `lsmdiskgrp`, `lsvdisk`.
+
+### Create read-only access
+In its web page: *Access → Users → Create User*, name `rackward`, user group **Monitor**, with a password. Or:
+```sh
+ssh superuser@10.0.0.51
+mkuser -name rackward -usergrp Monitor -password '<password>'
+```
+Put the password in `RACKWARD_STORWIZE_PASSWORD`.
+
+### Verify, and get the SSH key's fingerprint
+```sh
+ssh-keyscan 10.0.0.51 2>/dev/null | ssh-keygen -lf -      # → SHA256:… (one line per key)
+ssh rackward@10.0.0.51 lssystem                           # → id, name, code_level…
+```
+Rackward names the key it was shown when you test without one, and doesn't send the password before the fingerprint matches.
+
+### Config
+```yaml
+collectors:
+  storwize:
+    - name: san-02
+      enabled: true
+      target: "10.0.0.51"        # the management address, port 22
+      username: rackward
+      password: ${RACKWARD_STORWIZE_PASSWORD}
+      host_key: "SHA256:…"
+```
+**In the app:** Sources → **IBM Storwize** → address, user and password, **Test**, copy the fingerprint, **Test**, **Save**.
+
+### Notes
+- **Health:** a degraded or offline RAID array, an offline drive, canister or power supply is degraded; a rebuild, and a
+  battery near the end of its life, is a warning.
+- **Fill level:** a pool counts as filling up only when its volumes were promised more than there is.
+- **Linux or Proxmox on the controllers** instead of IBM's software: add it as a Linux host (§7a) or as Proxmox (§2).
+
+---
+
 ## 7. Linux servers — `lldpd`
 
 Hosts need **no agent and no SSH access** from Rackward. Running `lldpd` makes each server
@@ -1789,6 +1994,80 @@ collectors:
 - **Processor** use is measured over two seconds at each scan. Rackward keeps the last figure only, no graphs.
 - Proxmox (nodes and guests), MikroTik and UniFi devices show processor, memory and running time from their own sources;
   TrueNAS shows its cores, memory size and running time.
+
+---
+
+## 7b. CUPS printers
+
+> Tried on CUPS 2.4.10 in a container with made-up printers, and on a real server with one USB printer. That printer never gave a warning, so offline
+> and low toner are only tried with made-up printers.
+
+**Rackward reads** from a CUPS print server, every cycle and with one request (the list of printers): each queue's name, description, location,
+model, state and warnings, toner and ink levels, and how the printer is connected. It never reads print jobs.
+
+A **USB printer** is a device on the map, with a dashed "USB" line to the machine it is plugged into. A **network printer** Rackward knows and has no
+name for gets its name from CUPS. Classes, PDF printers and printers of other servers are left out.
+
+### Access
+CUPS has no list-only access by address: an address that may list printers may usually print too. Rackward itself refuses to send anything but the
+question for the list.
+
+The Rackward host must reach TCP 631 on the CUPS server. On that server:
+
+1. Keep a copy of its settings (`-n` keeps the first copy if you do this again):
+   ```sh
+   sudo cp -n /etc/cups/cupsd.conf /etc/cups/cupsd.conf.before-rackward
+   ```
+2. Let CUPS listen on the network. In `/etc/cups/cupsd.conf`, change the line `Listen localhost:631` into `Port 631`, or keep it and add
+   `Listen <cups-address>:631`.
+3. In the `<Location />` part of the same file, add this line for Rackward's address only. Don't remove the `Allow` lines already there: other
+   computers that print on this server need them.
+   ```
+   Allow from <rackward-address>
+   ```
+4. Check the file and restart CUPS:
+   ```sh
+   sudo cupsd -t && sudo systemctl restart cups
+   ```
+
+**Undo:** put the copy back and restart CUPS:
+```sh
+sudo cp /etc/cups/cupsd.conf.before-rackward /etc/cups/cupsd.conf
+sudo systemctl restart cups
+```
+
+### Verify
+From the Rackward host; it lists the printers (`lpstat` is in the package `cups-client`):
+```sh
+lpstat -h <cups-address>:631 -v
+```
+
+### Config
+**In the app:** Sources → **CUPS printers** → address `http://<cups-address>:631` (not `localhost`), **Test**, **Save**. **Or** in `config.yaml`:
+```yaml
+collectors:
+  cups:
+    - name: print-01
+      enabled: true
+      url: "http://10.0.0.11:631"
+      # username: …                        # only if CUPS asks for them
+      # password: ${RACKWARD_CUPS_PASSWORD}
+```
+
+### Notes
+- **CUPS in a container:** publish port 631, and use the address of the Docker host.
+- **Rackward in Docker on the CUPS machine itself:** CUPS sees a Docker address, not the LAN address, so that is the one to allow. To see it, add the
+  line `AccessLogLevel all` to `cupsd.conf`, restart CUPS and press **Test**: the last line of `/var/log/cups/access_log` starts with the address. Take
+  the line out again after that. In Rackward, always use the machine's LAN address, not `172.17.0.1` or `host.docker.internal`.
+- **HTTP 400:** CUPS doesn't know itself by this address. Add a `ServerAlias` line with it to `cupsd.conf` and restart CUPS.
+- **HTTP 426:** CUPS wants encryption. Start the address with `https://`. With a login on `http://`, the password goes over the network unencrypted.
+- **Status "unknown" is normal:** CUPS doesn't notice that an idle printer is off. When it does say that a printer is offline, you get a printer warning.
+- **Behind a reverse proxy:** a path works too, but write the port: `https://proxy.example:443/cups` (without one it is 631). If the proxy runs on another machine, a USB printer is drawn on the
+  proxy's machine, so use the CUPS machine's own address when you can.
+- **No USB line?** The machine must be known from another source, with this address.
+- **Moved a printer to another CUPS server?** Delete its queue on the old one, or Rackward can't tell which machine it is on.
+- Two printers of one model without a serial number show as one.
+- A printer on both USB and Wi-Fi can show twice.
 
 ---
 
@@ -1996,9 +2275,9 @@ name leads to which app and what each app uses (decision 0139). Nodes merge with
          enabled: true
          url: "https://10.0.0.10:6443"      # a control plane node
          token: "${RACKWARD_K3S_TOKEN}"
-         insecure: true                     # the cluster signs its own certificate; or ca_file with its CA
+         insecure: true                     # the cluster signs its own certificate; better ca_file with its CA, or cert_sha256 (§1)
          # namespaces: "apps,monitoring"    # only these
-         # prometheus: "http://10.0.0.10:9090"  # only with Istio: requests between apps
+         # prometheus: "http://10.0.0.10:9090"  # only with Istio: requests between apps. cert_sha256 doesn't cover it: with https:// its certificate must be a trusted one
    ```
 
 **Read-only:** GET requests only. Of the apps' environment variables, only names of services in the cluster (`db.apps.svc`) are kept; anything else in them, passwords too, is dropped as the
@@ -2085,6 +2364,7 @@ never sends SET):
 | ENTITY-MIB | model, vendor, serial, software version |
 | IEEE8023-LAG-MIB | LAG members and LACP partner |
 | FORTISWITCH, ifXTable's byte counters (only from a FortiSwitch) | which ports are in which trunk, and which cable of a trunk is in which port |
+| BRIDGE-MIB's address and bridge port columns (only from a FortiSwitch) | whose MAC address each row of its MAC table is, and on which port |
 
 What a device doesn't serve is skipped, not an error. Prefer **v3** with authentication and
 privacy. Use v2c/v1 only when the device offers nothing else: the community travels in clear text,
@@ -2131,7 +2411,9 @@ rackward probe sw-edge-01
 - **FortiSwitches** managed by a FortiGate (FortiLink): add the FortiGate and each switch. The trunks FortiLink makes by itself show as bonds with their ports. Between two switches with
   more than one cable, the switches don't say which port goes to which, so a cable first shows as in "port25 or port26" on one side. Rackward then compares what each port sent and received
   from scan to scan, and names the port as soon as only one fits. That needs some traffic (10 MiB in an hour or two), and not the same on every cable. If it stays open, add one of
-  two cables by hand, and the other one is exact too.
+  two cables by hand, and the other one is exact too. The source can warn that the MAC table "changed during each of 4 reads": on a busy switch that happens now and then, and the scan then uses
+  the table of an earlier one.
+  The factory address of Fortinet devices, 192.168.1.99, isn't listed while the device doesn't use it, so it is no IP conflict.
 - **Centec** switches (CentecOS) show no MAC table over SNMP. Turn on LLDP on the switches and servers next to it, and read those too: their side is enough for the cable. Without it, a
   neighbouring switch's MAC table can still place the switch on the map, with its port unknown. Otherwise add the cable by hand.
 - One device read by two collectors (e.g. UniFi API + SNMP) is merged by serial/MAC as usual, but
@@ -2158,6 +2440,12 @@ onto the map:
 ones a source found. Rackward shows your name everywhere; the device and its source aren't touched. What refers
 to the old name (a service, an alert rule or an action in `config.yaml`, a log's sender) keeps working, and
 search finds both. *Use the source's name* in the same window goes back to it.
+
+**What a device is.** *Change type* next to it says what a device a source found really is, when the source takes it for
+something else: your provider's router is a client to the router behind it. Scans keep your choice. Anything but a client
+is on the map even when its cable isn't known, and Rackward can tell you when it is gone. What a source can do with a
+device (its actions, a Synology's port assignments) still goes by what the source says. A VM or container has no such choice, and one
+added by hand has its type under *Edit*.
 
 ## 9b. VMware ESXi (over SNMP)
 
@@ -2420,7 +2708,7 @@ body markers, and matches them against ~330 common homelab apps. It never guesse
 number. It then fetches the app's **own icon** (the one the page links to, or `/favicon.ico`,
 ≤ 128 KiB, same address only). Nothing is sent to any other host, and no logos ship with Rackward.
 Service checks and `services.timeout` are unaffected. TLS follows the service's check (a
-self-signed certificate is read as discovery found it) or the source's `insecure` setting.
+self-signed certificate is read as discovery found it) or the source's `insecure` or `cert_sha256` setting.
 - An app whose every page needs a login (Sonarr with basic auth) gets its name from the realm or
   from the guest's name (a guest called `sonarr` or `sonarr-4k`), and a colored letter tile.
 - Unknown apps are named by their page title, or `<guest> · :<port>`.
@@ -2679,7 +2967,7 @@ root cause**: when a host goes away you get "pve-01 unreachable: its links to sw
 Port14 are down", not one message per service on it.
 
 **In the app (easiest):** the Alerts page walks you through it in two steps. (1) *Where should alerts go?*: pick
-ntfy, Discord, Telegram, email, Slack, Gotify, Pushover, a webhook or any shoutrrr URL, fill in its few fields
+ntfy, Discord, Telegram, email, Slack, Gotify, Pushover, WeCom （企业微信）, Feishu （飞书）, DingTalk （钉钉）, a webhook or any shoutrrr URL, fill in its few fields
 (each service's own steps are shown beside them; Rackward builds the URL), **Send a test message**, **Save**.
 (2) *What do you want to hear about?*: the useful notifications are switched on already; change what you like and turn
 them on. A target's settings are stored encrypted and never shown again.
@@ -2697,7 +2985,11 @@ Ready-made rules from before v1.17.0 that you didn't edit become switches by the
 below) are for what a switch can't do: only some devices or services, a cooldown or reminders of its own, urgent. Or use the config:
 
 **1. Pick where messages go.** Any [shoutrrr](https://shoutrrr.nickfedor.com) URL works: ntfy,
-Telegram, Discord, Slack, Gotify, Pushover, Matrix, email (SMTP), or a generic webhook. The URL
+Telegram, Discord, Slack, Gotify, Pushover, Matrix, email (SMTP), or a generic webhook. WeCom
+（企业微信）, Feishu （飞书） and DingTalk （钉钉） group robots work too, with Rackward's own URL
+forms: `wecom://<key>` (the `key=` of the robot's webhook URL), `feishu://<token>` and
+`dingtalk://<token>` (the last part / `access_token=` of theirs); add `?secret=<secret>` when the
+Feishu or DingTalk robot is set to verify signatures. The URL
 contains your token, so put it in an env var, not in the config file:
 ```sh
 # /etc/rackward/env  (or lab/secrets.env while testing; single-quote anything with $ or !)
@@ -2758,7 +3050,7 @@ A service both rules match is still sent once per target. The cooldown still app
 ```sh
 rackward alerts test ntfy -config config.yaml    # or: Alerts page → Send test
 ```
-A failure shows shoutrrr's error with the URL removed.
+A failure shows the service's error with the URL (and its token) removed.
 
 **What to expect.** A stopped service is detected in under 2 minutes (§11). Rackward then takes a
 fresh look before it sends anything: it runs a collection cycle and re-runs the checks on the same
@@ -3278,6 +3570,47 @@ ends, and the **next free address outside the pool** (for a static address), wit
 the ISP's: only the router's address is shown. Addresses no subnet explains are listed under *Outside every known
 subnet*.
 
+**Name a subnet** with *Add a name* or the pencil next to its name. It's used instead of the one your router or DHCP
+server gives it, which you still see when you open the subnet. Empty the field to go back to that one. Nothing changes on
+the router.
+
+**All addresses** is one list of every address, with its name, description, use, subnet, asset record and where
+Rackward knows it from. Search it, filter it (*Discovered*, *By hand*, *Planned*, *Not written down*, *To check*, one subnet), or
+take it along as a CSV file for a spreadsheet.
+
+**Write an address down** (optional) when Rackward can't see it, or to say what it's for:
+- *Add address* starts with the next free address of a subnet. Give it a name or a description, and if you like who to
+  ask, a device with its interface, or a MAC address. It saves by itself.
+- *Add a description* does the same for a discovered address.
+- *Planned* keeps an address for later: it isn't offered as free, and doesn't count as in use. When something shows up on
+  it, the list says so and you can mark it as in use.
+- For an address that DHCP hands out, what you write stays with the address, not with the device that has it today.
+
+It's kept in Rackward only. Your router and DHCP server aren't changed, and a scan never changes what you wrote: if
+another device is on the address, the list shows both. View-only users can read it all; API tokens and AI assistants get
+only the name and whether it's in use or planned.
+
+**To check** lists the addresses where what you wrote down and the network disagree. The filter, and its count at the top
+of the page, are only there when there is something:
+- **Another device is there** than the one you wrote down, or one with another MAC address.
+- **Planned, but in use.** *Mark as in use* settles it.
+- **The device moved** to another address.
+- **The device isn't in the inventory any more**, such as a virtual machine that was deleted.
+- **The device hasn't been seen for 30 days.** One that is switched off shows up too, unless it's marked *Fine when it's off* on its
+  page (a switch, router or access point can't be). A device you added by hand never does: no source reads it, so Rackward can't tell.
+
+*Change the record* opens what you wrote, with the device or address that was found one click away. Nothing changes until
+you do, and a line goes away once the two agree. It says nothing about an address without a device or MAC address in its
+record (whoever is there is fine: a failover address, a panel Rackward can't see), or about DHCP giving an address to
+the next device. There are no alerts about it.
+
+**A subnet's VLAN:** open the subnet and type it in when no source knows it, or to correct it, then *Assign*. What the sources report stays
+beside it, and *Remove assignment* goes back to that. Your router and switches aren't changed.
+
+**Virtual IPs:** an address that is meant to move between devices (keepalived, VRRP, a cluster) isn't a conflict. Press
+*It's a virtual IP* beside it under *IP conflicts*, or check *Virtual IP* in what you write down about it. From the next
+scan on, it isn't reported as a conflict or as a changed address.
+
 **IP conflicts:** when two or more devices seen in the same cycle (and not reported down: a stopped VM's
 configured address isn't on the network) carry one address, Rackward raises **`ip_conflict`** at once, and
 **`ip_conflict_cleared`** once it's been gone for `gone_after_cycles` cycles. Both are notices, one
@@ -3625,6 +3958,7 @@ rest.
 | UPS or PDU with a network card, as an **SNMP device** (§9) | UPS: on mains / on battery, charge, runtime, load, watts (if it measures them), mains volts, self-test, outlet groups. PDU: total watts, energy, each outlet's state and watts | SNMP on the card, a read-only community or v3 user |
 | **NUT** server (`nut`) | every UPS it watches (a UPS on USB to the NAS, the Proxmox host or a Pi), the same figures, and the machines set to shut down on it | upsd listening on the network (port 3493); no account |
 | **Smart plug** (`smartplug`): Shelly Gen1/Gen2+, Tasmota | what the thing plugged into it draws, its energy counter, the relay | its local HTTP API on; its password if it has one |
+| **HP iLO 3** (`ilo`): ProLiant G7 | the same, and its processors, memory and drives | an iLO account without privileges |
 | **Server controller** (`redfish`): iDRAC, iLO, XClarity, Supermicro, ASRock Rack… | what the server draws, its temperatures, fans and power supplies (Health page, with alerts), on / off | a Read Only (iDRAC) / Login-only (iLO) account |
 
 ### UPS or PDU over SNMP
@@ -3692,6 +4026,20 @@ a unique system serial to the one the OS reports. A controller may give the boar
 different value leaves the network match alone. IPMI over LAN isn't read: Redfish replaced it on every controller sold in
 the last decade (iDRAC 7+ with firmware 2.40+, iLO 4 2.30+, Supermicro X10+).
 
+### HP iLO 3 (ProLiant G7)
+An iLO 3 has no Redfish. Rackward reads its older XML interface instead.
+1. In the iLO: *Administration → User Administration → New*. Login name `rackward`, a long password, **no privilege ticked**.
+   Can't log in any more, or your browser refuses the page? Restart the server and press **F8** when it mentions iLO: users
+   can be added there.
+2. Update the iLO 3 to its newest firmware if you can: old versions leave out parts of the health data, and the oldest only
+   speak SSL 3.0, which Rackward doesn't.
+3. Add an **HP iLO 3 (ProLiant G7)** source → **Test** → Save.
+
+Rackward sends two fixed questions to `/ribcl`, both with `MODE="read"`: the server's name, power state, watts and hardware
+description every cycle, and `GET_EMBEDDED_HEALTH` every `schedule.health`. The same address can also power the server off, so any
+other request is refused before it's sent. Each read shows up in the iLO's event log. Rackward accepts TLS 1.0 and 1.1 from this
+source: that encryption is weak, so use a password you use nowhere else.
+
 ### The Power page
 - **What's on each UPS, PDU and plug** is typed in on the page (*Say what's plugged in*): tick devices or rack items,
   and the outlet if you know it. Nothing can discover a power cable. A PDU or plug on a UPS brings what it powers along.
@@ -3724,6 +4072,8 @@ collectors:
     - { name: nut-nas, enabled: true, target: "10.0.0.5" }
   smartplug:
     - { name: plug-desk, enabled: true, url: "http://10.0.0.40", type: auto }
+  ilo:
+    - { name: ilo-g7, enabled: true, url: "https://10.0.0.22", username: rackward, password: "${RACKWARD_ILO_PASSWORD}", insecure: true }
   redfish:
     - { name: idrac-nas, enabled: true, url: "https://10.0.0.21", username: rackward, password: "${RACKWARD_REDFISH_PASSWORD}", insecure: true }
 power:

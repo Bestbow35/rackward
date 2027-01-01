@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rackSize } from "./rackView";
 import { betweenRacks, exitPath, exitY, inRack, leavesUp, type Box, type End } from "./rackPaths";
 
 /** A media box's bay and a switch lying flat on its bottom holes. */
@@ -9,6 +10,20 @@ const port = (x: number, y: number, box: Box, edge?: End["edge"]): End => ({ p: 
 /** The points a path passes, corners included. */
 const points = (d: string) => [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
 const last = (d: string) => points(d).at(-1)!;
+
+it("joins the same ports on 19″ and 10″ racks at either unit pitch", () => {
+  for (const compact of [false, true]) {
+    const left = rackSize({ width: 19 }, compact);
+    const right = rackSize({ width: 10 }, compact);
+    const a = port(300, left.U / 2, { l: 1, r: left.bayW - 1, t: 1, b: left.U - 1 });
+    const b = port(700, 7.5 * right.U, { l: 601, r: 600 + right.bayW - 1, t: 7 * right.U + 1, b: 8 * right.U - 1 });
+    const A = { l: 0, r: left.bayW, t: 0, b: 12 * left.U };
+    const B = { l: 600, r: 600 + right.bayW, t: 0, b: 8 * right.U };
+    const d = betweenRacks(a, b, A, B, 0);
+    expect(points(d)[0]).toEqual(a.p);
+    expect(last(d)).toEqual(b.p);
+  }
+});
 
 describe("leaving a media box", () => {
   it("goes by the nearer end", () => {

@@ -3,7 +3,7 @@ import type { MapZone, TopoNode } from "./api";
 import { t, tn } from "./i18n";
 import { Icon } from "./Icons";
 import { KindIcon } from "./KindIcon";
-import { ancestors, zoneTree } from "./mapZones";
+import { ancestors, zonePath, zoneTree } from "./mapZones";
 import "./zoneEditor.css";
 
 const colors = {
@@ -12,17 +12,21 @@ const colors = {
 };
 
 interface Props {
-  draft: MapZone;
+  draft: MapZone; // with only the devices put in it by hand
+  out?: string[]; // unchecked the last time, though they follow their switch
   zones: MapZone[];
+  follows: ReadonlyMap<string, string>; // devices that follow their switch, and the zone that puts them in (decision 0205)
   devices: TopoNode[];
-  onSave: (zone: MapZone) => void;
+  error?: string; // why it wasn't saved the last time
+  onSave: (zone: MapZone, out: string[]) => void; // `out` follow their switch into it, and were unchecked
   onRemove: () => void;
   onClose: () => void;
 }
 
 /** Only direct members are edited here. Keep assignments that the current map filters hide. */
-export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }: Props) {
+export function ZoneEditor({ draft, out: wasOut = [], zones, follows, devices, error, onSave, onRemove, onClose }: Props) {
   const [zone, setZone] = useState(draft);
+  const [out, setOut] = useState(new Set(wasOut));
   const [query, setQuery] = useState("");
   const [removing, setRemoving] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -37,21 +41,25 @@ export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }:
   const title = removing ? t("Remove {zone}?", { zone: draft.name }) : original ? t("Edit zone") : t("Create zone");
   const parents = useMemo(() => zones.flatMap((z) => {
     const path = [z, ...ancestors(zones, z.id)];
-    return path.some((p) => p.id === draft.id) ? [] : [{ ...z, path: path.reverse().map((p) => p.name).join(" › ") }];
+    return path.some((p) => p.id === draft.id) ? [] : [{ ...z, path: zonePath(zones, z) }];
   }), [zones, draft.id]);
   const owner = useMemo(() => zoneTree(zones).owner, [zones]);
   const selected = new Set(zone.members.filter((id) => !owner.get(id)?.locked));
+  const comes = (id: string) => !!zone.follow && follows.get(id) === draft.id;
+  const checked = new Set([...selected, ...[...follows.keys()].filter((id) => comes(id) && !out.has(id))]);
   const rows = useMemo(() => {
     // Keep the list still while checking boxes, even under a search.
-    const first = new Set(draft.members);
+    const first = new Set([...draft.members, ...[...follows].filter(([, z]) => z === draft.id).map(([id]) => id)]);
     return [...devices].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id))
       || a.name.localeCompare(b.name, undefined, { numeric: true }));
-  }, [devices, draft.members]);
+  }, [devices, draft, follows]);
   const q = query.trim().toLowerCase();
   const matches = q ? rows.filter((d) => [d.name, d.mgmt_ip, d.model, d.kind, owner.get(d.id)?.name].some((s) => s?.toLowerCase().includes(q))) : rows;
   const toggle = (id: string) => {
-    if (selected.has(id)) selected.delete(id);
-    else selected.add(id);
+    const on = !checked.has(id);
+    if (comes(id)) setOut(new Set(on ? [...out].filter((k) => k !== id) : [...out, id]));
+    if (on && !comes(id)) selected.add(id);
+    else selected.delete(id);
     setZone({ ...zone, members: [...selected] });
   };
 
@@ -73,7 +81,7 @@ export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }:
         ) : (
           <form onSubmit={(e) => {
             e.preventDefault();
-            if (zone.name.trim() && !original?.locked) onSave({ ...zone, name: zone.name.trim(), members: [...selected] });
+            if (zone.name.trim() && !original?.locked) onSave({ ...zone, name: zone.name.trim(), members: [...selected] }, [...out]);
           }}>
             <div className="form-grid">
               <label className={parents.length ? "" : "wide"}>
@@ -109,7 +117,7 @@ export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }:
 
             <div className="zone-search">
               <label htmlFor="zone-search">{t("Devices")}</label>
-              <span className="small muted" aria-live="polite">{tn(selected.size, "{n} device selected", "{n} devices selected")}</span>
+              <span className="small muted" aria-live="polite">{tn(checked.size, "{n} device selected", "{n} devices selected")}</span>
             </div>
             <p className="small muted zone-hint" id="zone-members-help">
               {t("Check the devices that belong here. Dragging a device across a border keeps it in its original zone. Wi-Fi-only devices follow their access point.")}
@@ -125,9 +133,10 @@ export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }:
                 const name = d.name || d.mgmt_ip || d.id;
                 return (
                   <label key={d.id}>
-                    <input type="checkbox" checked={selected.has(d.id)} disabled={from?.locked} onChange={() => toggle(d.id)} />
+                    <input type="checkbox" checked={checked.has(d.id)} disabled={from?.locked} onChange={() => toggle(d.id)} />
                     <KindIcon kind={d.kind} />
                     <span>{name}{d.mgmt_ip && d.mgmt_ip !== name && <small className="muted">{d.mgmt_ip}</small>}</span>
+                    {comes(d.id) && !selected.has(d.id) && <small className="muted">{t("Follows its switch")}</small>}
                     {from && from.id !== draft.id && (
                       <small className="muted">
                         {from.locked ? t("{name} (locked)", { name: from.name }) :
@@ -138,14 +147,21 @@ export function ZoneEditor({ draft, zones, devices, onSave, onRemove, onClose }:
                 );
               })}
             </div>
+            <label className="zone-follow">
+              <input type="checkbox" checked={!!zone.follow} aria-describedby="zone-follow-help" onChange={(e) => setZone({ ...zone, follow: e.target.checked })} />
+              <span>{t("Devices plugged into this zone's switches belong to it too")}
+                <small className="muted" id="zone-follow-help">{t("Also those you plug in later. Only clients with a cable straight to a switch, and a zone you choose for a device always wins.")}</small></span>
+            </label>
             <details className="small zone-help">
               <summary>{t("How to arrange zones")}</summary>
               <ul>
+                <li>{t("Select the zone name on the map to collapse or expand it. Select a cable leaving a collapsed zone to see both ends. Choose Previous view to return.")}</li>
                 <li>{t("Drag the grip beside the name to move a zone and its contents. Drag the bottom-right corner to resize it.")}</li>
                 <li>{t("Lock a zone to keep it in place. Unlock it before editing it or moving its devices.")}</li>
                 <li>{t("Removing a zone moves its contents up one level. Choose Undo on the map to reverse the last change.")}</li>
               </ul>
             </details>
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="form-actions">
               {original && <button type="button" className="danger" disabled={original.locked} onClick={() => setRemoving(true)}>
                 <Icon name="trash" size={15} />{t("Remove zone")}

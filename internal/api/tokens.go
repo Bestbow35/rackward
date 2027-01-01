@@ -52,8 +52,8 @@ type TokenScope struct {
 // tokenScopes are the scopes that exist now, in the order the page shows them.
 var tokenScopes = []TokenScope{
 	{Name: ScopeRead, Label: "Read", About: "The same lab data the pages show, as JSON: devices, the map, services and their " +
-		"uptime, alerts, health, domains, networks, exposure, backups, power, updates, racks and assets. Never notes, config " +
-		"backups, logs, sources, alert targets, accounts or settings, and never a change of any kind."},
+		"uptime, alerts, health, domains, networks, exposure, backups, power, updates, racks and assets. Never notes, what is " +
+		"written about an IP address besides its name, config backups, logs, sources, alert targets, accounts or settings, and never a change of any kind."},
 	{Name: ScopeMetrics, Label: "Metrics", About: "The lab as Prometheus metrics at /metrics: whether each device, service and link is up, " +
 		"UPS and power readings, disk and pool health, backup age, certificate expiry and how Rackward itself is running. Nothing else."},
 	{Name: ScopeMCP, Label: "MCP (AI assistants)", About: "An AI assistant asks about the lab through Rackward's MCP server at /mcp: " +
@@ -189,7 +189,7 @@ func (a *auth) tokenRequest(w http.ResponseWriter, r *http.Request, secret strin
 			return
 		}
 		a.touchToken(r, tok)
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey, "token:"+tok.Name)))
+		next.ServeHTTP(w, r.WithContext(forProgram(context.WithValue(r.Context(), sessionKey, "token:"+tok.Name))))
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -205,7 +205,7 @@ func (a *auth) tokenRequest(w http.ResponseWriter, r *http.Request, secret strin
 		return
 	}
 	a.touchToken(r, tok)
-	ctx := context.WithValue(r.Context(), sessionKey, "token:"+tok.Name)
+	ctx := forProgram(context.WithValue(r.Context(), sessionKey, "token:"+tok.Name))
 	next.ServeHTTP(w, r.WithContext(ctx))
 }
 

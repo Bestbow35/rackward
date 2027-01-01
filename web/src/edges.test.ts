@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TopoLink } from "./api";
-import { buildEdges, midText, portText } from "./edges";
+import { buildEdges, midText, portText, usbEdges } from "./edges";
 
 const link = (id: string, port: string, status: "up" | "down", x: Partial<TopoLink> = {}) =>
   ({ id, a: { device_id: "sw", interface: port, label: port, bond: "bond0" }, b: { device_id: "nas", interface: "", label: "" }, status, source: "lacp", speed_mbps: 10000, ...x }) as TopoLink;
@@ -33,5 +33,12 @@ describe("cables heard on a trunk", () => {
     expect(portText(big)).toBe("4GNS-0");
     expect(portText({ device_id: "sw", interface: "port1", label: "port1 (uplink)" })).toBe("port1 (uplink)");
     expect(portText({ device_id: "sw", interface: "", label: "" })).toBe("");
+  });
+});
+
+describe("USB", () => {
+  it("joins a device to its machine, and can't be selected", () => {
+    const usb = { device_id: "prn", device_name: "printer-01", host_id: "pi", host_name: "pi-01", type: "usb" as const };
+    expect(usbEdges([usb])).toEqual([{ id: "u:prn", type: "usb", source: "pi", target: "prn", selectable: false, data: {} }]);
   });
 });

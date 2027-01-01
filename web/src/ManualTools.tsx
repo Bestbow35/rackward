@@ -2,7 +2,7 @@
 // decision 0017). Discovery never changes or removes what is added here.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { api, manualKinds, type DeviceDetail, type DeviceDTO, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
+import { api, manualKinds, retypeKinds, type DeviceDetail, type DeviceDTO, type DeviceKind, type ManualDeviceInput, type SuggestionDTO, type TopoNode } from "./api";
 import { gearLibrary, gearName, isNetwork, sockets, type Gear } from "./gear";
 import { deviceKindOf, isDevice, PickStep } from "./GearPicker";
 import { t, tc, tn } from "./i18n";
@@ -153,6 +153,19 @@ export function PortPick({ id, deviceID, value, onChange }: { id: string; device
   );
 }
 
+/** A device the form has added, and what it was added with. */
+export interface Added {
+  id: string;
+  as: string;
+}
+/** Adds the device. When an earlier try did and only its cable failed, it is the same one, with what was changed since. */
+export async function addOnce(added: Added | null, d: ManualDeviceInput): Promise<Added> {
+  const as = JSON.stringify(d);
+  if (!added) return { id: (await api.addDevice(d)).id, as };
+  if (added.as !== as) await api.editDevice(added.id, d);
+  return { id: added.id, as };
+}
+
 /** Add (or edit) a device by hand, optionally cabled to a port right away. */
 /** A device added by hand. Editing one saves by itself; a new one is added with Add, and what was typed is kept as
  *  a draft until then (decision 0075). */
@@ -202,10 +215,12 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
     },
     { delay: 800, enabled: !!edit, valid: (v) => v.name.trim() !== "" },
   );
-  const draft = useDraft(edit ? null : from ? `manual-device-rack-${from.item}` : "manual-device-new", { d, to, toPort, myPort, air, on }, (x) => (setD(x.d), setTo(x.to), setToPort(x.toPort), setMyPort(x.myPort), setAir(!!x.air), setOn(x.on ?? "")));
+  const [added, setAdded] = useState<Added | null>(null); // it is there, but not its cable or Wi-Fi yet
+  const draft = useDraft(edit || added ? null : from ? `manual-device-rack-${from.item}` : "manual-device-new", { d, to, toPort, myPort, air, on }, (x) => (setD(x.d), setTo(x.to), setToPort(x.toPort), setMyPort(x.myPort), setAir(!!x.air), setOn(x.on ?? "")));
   const close = () => {
     if (edit) void saver.flush();
-    onClose();
+    if (added) onDone(added.id);
+    else onClose();
   };
 
   const save = async (e: FormEvent) => {
@@ -218,8 +233,10 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
     setBusy(true);
     setErr("");
     try {
-      const { id } = await api.addDevice(d);
+      const now = await addOnce(added, d);
+      const { id } = now;
       draft.clear();
+      setAdded(now);
       if (air && on) {
         try {
           await api.setWiFi(id, on);
@@ -289,7 +306,7 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
           <input id="md-name" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} required maxLength={100} autoFocus />
         </label>
         <label htmlFor="md-kind">
-          {t("Kind")}
+          {t("Type")}
           <select id="md-kind" value={d.kind} onChange={(e) => setD({ ...d, kind: e.target.value as DeviceKind })}>
             {manualKinds.map((k) => (
               <option key={k} value={k}>
@@ -370,11 +387,17 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
           ) : (
             <>
               <button type="submit" className="primary" disabled={busy || !d.name.trim()}>
-                {busy ? t("Saving…") : t("Add")}
+                {busy ? t("Saving…") : added ? t("Try again") : t("Add")}
               </button>
-              <button type="button" onClick={() => (draft.clear(), onClose())} title={t("Close and forget what was typed")}>
-                {t("Discard")}
-              </button>
+              {added ? (
+                <button type="button" onClick={close} disabled={busy}>
+                  {t("Close")}
+                </button>
+              ) : (
+                <button type="button" onClick={() => (draft.clear(), onClose())} title={t("Close and forget what was typed")}>
+                  {t("Discard")}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -643,6 +666,79 @@ function Rename({ d, onDone }: { d: DeviceDetail; onDone: () => void }) {
   );
 }
 
+/** The user chose what it is: discovery leaves its type alone (decision 0209). */
+export const isRetyped = (d: Pick<DeviceDetail, "source" | "manual_fields">) => d.source !== "manual" && d.manual_fields.includes("kind");
+
+export function TypeForm({ d, onClose, onDone }: { d: DeviceDetail; onClose: () => void; onDone: () => void }) {
+  const [kind, setKind] = useState<DeviceKind>(d.kind);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const save = (v: DeviceKind | "") => {
+    setBusy(true);
+    setErr("");
+    api
+      .setDeviceKind(d.id, v)
+      .then(onDone)
+      .catch((e: Error) => (setErr(e.message), setBusy(false)));
+  };
+  return (
+    <Modal title={t("What is {name}?", { name: d.name })} onClose={onClose}>
+      <p className="muted small">{t("For a device its source takes for something else, like your provider's router listed as a client. Nothing changes on the device, and scans keep your choice.")}</p>
+      <form
+        className="ms-grid"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save(kind);
+        }}
+      >
+        <label className="ms-wide">
+          {t("Type")}
+          <select value={kind} onChange={(e) => setKind(e.target.value as DeviceKind)} autoFocus>
+            {retypeKinds.map((k) => (
+              <option key={k} value={k}>
+                {kindLabel[k] ?? k}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="ms-wide muted small">
+          {kind === "client"
+            ? t("A client is on the map only while its cable or access point is known, and you aren't told when it leaves.")
+            : t("It is on the map even when its cable isn't known, and you can be told when it is gone. Choose Client for what comes and goes, like a phone or a laptop.")}
+        </p>
+        {isRetyped(d) && d.reported_kind && <p className="ms-wide muted small">{t("Its source says: {type}.", { type: kindLabel[d.reported_kind] ?? d.reported_kind })}</p>}
+        {err && <p className="error ms-wide">{err}</p>}
+        <div className="svc-actions ms-wide">
+          <button className="primary" disabled={busy || kind === d.kind}>
+            {busy ? t("Saving…") : t("Save")}
+          </button>
+          {isRetyped(d) && (
+            <button type="button" disabled={busy} onClick={() => save("")}>
+              {t("Use the source's type")}
+            </button>
+          )}
+          <button type="button" onClick={onClose}>
+            {t("Cancel")}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Says what a device a source found really is (side panel, device page). One added by hand has Edit; a guest's host knows. */
+export const TypeButton = forAdmins(ChangeType);
+function ChangeType({ d, onDone }: { d: DeviceDetail; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (d.source === "manual" || d.guest_kind) return null;
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>{t("Change type…")}</button>
+      {open && createPortal(<TypeForm d={d} onClose={() => setOpen(false)} onDone={() => (setOpen(false), onDone())} />, document.body)}
+    </>
+  );
+}
+
 /** Edit / remove buttons for a device added by hand (side panel, device page). */
 export const ManualDeviceActions = forAdmins(ManualActions);
 function ManualActions({ d, nodes, onChanged, onRemoved }: { d: DeviceDetail; nodes: TopoNode[]; onChanged: () => void; onRemoved: () => void }) {
@@ -667,7 +763,7 @@ function ManualActions({ d, nodes, onChanged, onRemoved }: { d: DeviceDetail; no
       {removing && (
         <Confirm
           title={t("Remove {name}?", { name: d.name })}
-          text={t("Its cables and Wi-Fi added by hand go with it.")}
+          text={t("Its cables on the map and Wi-Fi added by hand go with it. If it is in a rack, its gear stays there, with the cables on it.")}
           action={t("Remove")}
           onYes={() => api.removeDevice(d.id).then(onRemoved)}
           onClose={() => setRemoving(false)}

@@ -77,7 +77,7 @@ func New(c config.UniFiDrive, log *slog.Logger) (*Collector, error) {
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return nil, fmt.Errorf("url must be http(s)://host[:port], got %q", c.URL)
 	}
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 20 * time.Second, Cookies: true, AllowWrite: []string{"POST " + loginPath, "POST " + logoutPath}})
 	if err != nil {
 		return nil, err

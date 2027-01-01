@@ -101,7 +101,7 @@ func New(c config.PBS, log *slog.Logger) (*Collector, error) {
 		log = slog.Default()
 	}
 	auth := "PBSAPIToken=" + c.TokenID + ":" + c.TokenSecret
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: callTimeout,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: callTimeout,
 		Auth: func(r *http.Request) { r.Header.Set("Authorization", auth) }})
 	if err != nil {
 		return nil, err

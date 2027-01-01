@@ -10,15 +10,16 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   entries go too (`removed.go`; config services stay, without a device) and whose MACs are kept in `removed_mac`
   (migration `00038`). Check results and finds for a service or device removed meanwhile are ignored. `LoadState` reads it back for the next diff.
 - Upserts never overwrite columns listed in a row's `manual_fields`, enforced in SQL. Only
-  `SetManualFields` and `RenameDevice` change the list. Every row carries `source`.
+  `SetManualFields`, `RenameDevice` and `SetDeviceKind` change the list. Every row carries `source`.
 - `device.reported_name` (migration `00073`, decision 0142; a test build had it as 72, see `adoptRenameBuild`): the source's name, always the latest. `RenameDevice` puts the user's in
   `name` and locks it; a cycle only ever writes the source's name, so one that began before a rename or a reset can't undo it.
+- `device.reported_kind` (migration `00097`, decision 0209): the same for its type. `SetDeviceKind` sets and resets it.
 - `updated_at` changes only when content changes (not on every cycle's `last_seen`).
 - `device.image` / `image_digest` (migration 00022, M14): a container's image and registry digest. Not lockable;
   always the latest discovered value. Kept for the update tracker (M19).
 - IDs: devices/links use stable TEXT IDs from `internal/diff`; interface = `<device>/<name>`.
 - `layout(device_id, x, y, anchor_id)`: map positions (M3); `anchor_id` (migration `00039`, decision 0054) is the access point a pinned
-  Wi-Fi device was on when it was put there. `ClearLayout` forgets positions (`PUT /api/layout` `clear`). Written only via `EditLayout` from the API,
+  Wi-Fi device was on when it was put there, or the zone a client that follows its switch got its place in (decision 0205). `ClearLayout` forgets positions (`PUT /api/layout` `clear`). Written only via `EditLayout` from the API,
   never by discovery. Unknown device IDs are skipped. Rows cascade when a device is deleted.
 - Map zones (migration `00089`). `map_zone` holds frames in canvas order with absolute coordinates, dimensions,
   parent, name, color and lock. `map_zone_member` assigns a device directly to one zone per view by ID.
@@ -26,7 +27,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   transaction as the positions and card changes. A device that goes missing or changes ports keeps its position and
   membership. Deleting the device removes both and leaves the zone in place. During a zone edit, moving an access point
   with a saved position moves its pinned Wi-Fi clients by the same amount, even when hidden. The relative Wi-Fi grid
-  stays untouched. Trees are limited to 512 zones and 5,000 members. Duplicate assignments, missing parents and cycles
+  stays untouched. `follow` (migration `00095`, decision 0205) lets the clients of a zone's switches belong to it without being
+  members, and `map_zone_none` has the devices set to no zone by hand, which don't (`NoZone`). Trees are limited to 512 zones and 5,000 members. Duplicate assignments, missing parents and cycles
   are refused.
 - `wifi_group(ap_id, by, count, gap_x, gap_y, dx, dy)` and `wifi_group_out(ap_id, device_id)` (migration
   `00042`, decision 0059): an access point's Wi-Fi group on the map, the grid its Wi-Fi devices are set out in and
@@ -83,12 +85,20 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - Media boxes (migration `00075`, decision 0154): a `rack` with `form = 'box'`, whose units are the numbered holes of its
   backboard. Its items also have `mount` ('' flat, `upright`), `across` (`left` / '' middle / `right`), `cols` (thirds of the
   width, 1–3) and `edge` (where the ports face). Items share holes when their thirds differ.
+- DIN rails (migration `00091`, decision 0195): a `rack` with `form = 'din'`, whose units are the rails (at most `MaxRails`). Each rail is a `rack_item` of the
+  kind `shelf` with the preset `din-rail`, made and removed with the rack's size only; what is clipped on it has it as `shelf_id`.
 - Racks (`rack.go`, migrations `00012` + `00013`, decision 0019): `rack(id, name, units, width 19|10)` and
   `rack_item(rack_id, kind, device_id NULL, label, model, preset, ports, position, height)`, written **only** by the API
-  (`AddRack`, `UpdateRack`, `DeleteRack`, `AddRackItem`, `UpdateRackItem`, `DeleteRackItem`); discovery never touches them.
+  (`AddRack`, `UpdateRack`, `DeleteRack`, `AddRackItem`, `UpdateRackItem`, `DeleteRackItem`). Discovery never
+  touches them, except to unlink the item of a device that leaves (`keepGear`, below).
   `kind` is the hardware type; any item may link one device. U1 is the bottom; `position` is an item's lowest unit.
   Overlaps, items past the top, a device linked twice and shrinking a rack below what is mounted are refused.
-  Items cascade with their rack or device. `rack_cable` (migrations `00014` + `00015`): cables from a drawn port to a
+  New links to guests or management controllers are refused. A mounted device must be unlinked from its rack
+  item before assigning it as a controller. Existing layouts remain editable and undoable, even if a guest or a
+  controller was already mounted.
+  Items cascade with their rack. When a device leaves the inventory, for any reason, its item stays (`keepGear` in `gear_stays.go`, decision 0207): unlinked,
+  with the device's name, model and parts, its power feeds and its controller; its cables stay and lose their `link_id`. Call `keepGear` before deleting a
+  `device` row, or the foreign key takes the item. `SetGearIDs` names a device's model as gear. `rack_cable` (migrations `00014` + `00015`): cables from a drawn port to a
   port in any rack, or out of the rack (`exit`), one per port, with media/speed and the discovered `link_id` they
   carry (`AddRackCable`, `AddRackRoute` (one transaction), `UpdateRackCable` (also replugs an end), `DeleteRackCable`,
   `DeleteRackRoute`). They never feed discovery. Migration `00057` (decision 0111): an item may stand on a shelf
@@ -99,7 +109,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `device_bmc` (migration `00016`): a device that is another machine's management controller (iLO / iDRAC / IPMI);
   the host is a device, or a rack item not linked to one (a server that is off). One per host, set by the user only
   (`BMCs`, `SetBMC` (a linked item is stored as its device; replaces the controller's or host's old one),
-  `DeleteBMC`). Cascades with the device or the item.
+  `DeleteBMC`). Cascades with the controller and the item; a host in a rack that leaves passes it on to its item.
 - Logs (`logs.go`, migration `00017`, decision 0021): `log_entry`, written **only** through `SaveLogs` (by
   `internal/logs`), in one transaction. An entry with a key upserts by (origin, source, key) and is returned only
   when its message, outcome or severity changed; an entry with an event ID is stored once. `Logs` (filters,
@@ -153,6 +163,12 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
 - IPAM (M16, migration `00024`, decision 0031): `interface.vlan_all` (the port passes every VLAN tag); `ip_conflict`
   (ip, sorted device IDs, since, last seen, missing cycles) rewritten whole by `SaveCycle` from `State.Conflicts`, read
   back by `LoadState`. The IP addresses page itself is computed (`internal/ipam`), not stored.
+- Subnet VLANs and virtual addresses (`subnet_vlans.go`, migration `00096`, decision 0208): `subnet_vlan` and
+  `ip_record.virtual`, written only by the API, read by `LoadState` into `State.SubnetVLANs` / `State.VirtualIPs`.
+- Address records (`ip_records.go`, migration `00092`, decision 0199): `ip_record` (one per address: name, description, contact, status `in_use | planned`, and optionally
+  a device without a foreign key, its name when saved, its interface, a MAC). Written **only** by the API (`AddIPRecord`, `UpdateIPRecord`, `DeleteIPRecord`), never by a
+  cycle and not part of `LoadState`. The status has no `CHECK`, so another one needs no table rebuild. `LeftAt` isn't stored: `IPRecords` reads from the events when the device left the address.
+- Subnet names (`ip_subnets.go`, migration `00094`, decision 0200): `ip_subnet` (the network, its name). `SubnetNames`, `NameSubnet` (an empty name removes it); written **only** by the API.
 - Exposure (M17, migration `00025`, decision 0032): `router.vpn_servers` (JSON) and `router.upnp` (JSON, NULL = not
   read); `exposure` (key, kind, source, label, since, last seen, missing cycles) and `exposure_source` (the sources
   whose exposures are tracked), both rewritten whole by `SaveCycle` from the diff state.
@@ -185,7 +201,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `SaveCycle`), `power_rollup` (per reading and hour: samples, sum / max watts, sum of load %, added by `SaveCycle` from
   fresh reads only, pruned with check rollups by `PruneChecks`), `power_feed` (a device or an unlinked rack item on a
   UPS / PDU / plug reading, at an outlet; written **only** by `SetPowerFeeds` from the API, one feed's list in one
-  transaction; a linked rack item is stored as its device; cascades with the device or item). Price, currency and rated
+  transaction; a linked rack item is stored as its device, and moves to the item when the device leaves; cascades with the item, or a device in no rack). Price, currency and rated
   watts per UPS are `setting` rows (`power.*`).
 - Notes (M22, `notes.go`, migration `00030`, decision 0037): `note` (subject `device:<id>` | `service:<id>` | `""` = the
   lab, kind `note` | `runbook`, title, Markdown body, version), `note_version` (every save, all kept; saving the same

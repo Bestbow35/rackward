@@ -13,7 +13,8 @@ import { timeAgo } from "./time";
 import { ButtonIsOn, UpdateButton, UpdateSteps } from "./UpdateNotice";
 import { useCanEdit } from "./role";
 
-// The project's chat: questions, problems and ideas. Only a link; Rackward sends nothing there.
+// The project's Discord server and Telegram chat: questions, problems and ideas. Only links; Rackward sends nothing there.
+const DISCORD_URL = "https://discord.gg/JwuEU7hmTB";
 const CHAT_URL = "https://t.me/+BjS_6yiBFb45Yjhh";
 
 /** "v1.2.0" for a release, the short build string otherwise. */
@@ -292,9 +293,14 @@ export function AboutPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   what gear you run, so we know which sources matter most.
                 </p>
               </div>
-              <a className="button primary" href={CHAT_URL} target="_blank" rel="noreferrer">
-                Open the Telegram chat
-              </a>
+              <div className="ab-chat-links">
+                <a className="button primary" href={DISCORD_URL} target="_blank" rel="noreferrer">
+                  Join the Discord server
+                </a>
+                <a className="button" href={CHAT_URL} target="_blank" rel="noreferrer">
+                  Open the Telegram chat
+                </a>
+              </div>
             </section>
 
             <section className="card ab-card">

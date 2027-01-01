@@ -7,12 +7,12 @@ import { Modal } from "./ManualTools";
 import { useCanEdit } from "./role";
 import { useDevices } from "./WifiForm";
 
-type NAS = Pick<DeviceDetail, "id" | "kind" | "source" | "serial" | "name" | "nas_ports">;
+type NAS = Pick<DeviceDetail, "id" | "kind" | "reported_kind" | "source" | "serial" | "name" | "nas_ports">;
 
 export function NASPortsButton({ device, onChanged }: { device: NAS; onChanged: () => void }) {
   const edits = useCanEdit();
   const [open, setOpen] = useState(false);
-  if (!edits || device.kind !== "nas" || device.source !== "synology" || !device.serial) return null;
+  if (!edits || (device.reported_kind ?? device.kind) !== "nas" || device.source !== "synology" || !device.serial) return null;
   return (
     <>
       <button onClick={() => setOpen(true)}>{t("Match LAN ports…")}</button>

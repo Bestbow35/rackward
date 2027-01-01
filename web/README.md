@@ -20,8 +20,18 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
 - [Map zones](../docs/decisions/0191-map-zones.md) are optional. Editors can use **Add → Create zone** or
   start from selected cards. `src/ZoneEditor.tsx` edits direct membership and nesting. `src/mapZones.ts`
   works out which devices belong in each frame, including Wi-Fi-only clients through their access point.
+  With a zone's **Devices plugged into this zone's switches belong to it too** its wired clients come along
+  ([0205](../docs/decisions/0205-zones-follow-switch.md)): `plugged` says who, `zonesOf` has the zones with them in it, which
+  are never saved, and `replugged` finds whose cable was moved. One without a place that leaves the frame clear of other
+  cards stays out (`no_room`, worked out by the browser), and every refresh tries it again.
   `src/ZoneNodeView.tsx` draws each frame and handles moving and resizing it. The `useMapZones` hook
   connects these edits to the map and Undo. **Tidy up** leaves assigned cards in place.
+  `src/ZoneField.tsx` shows and sets the zone in a device's panel, and has the menu that adds several devices to one. `spotInZone` finds the card's new place.
+  Click the name to collapse a zone. This browser remembers the choice (`rackward.foldedZones`).
+  Each external link stays visible, including each connection to a folded client card. Hover to see
+  the endpoints, or click or tap to reveal them. **Previous view** or Escape restores the map.
+  Bonds stay together. The tooltip, trace and cable card list members separately when the reported
+  endpoint is an aggregate (`is_bond`) and the physical port pairing is unknown.
 - `src/serverCards.ts` (decision 0176): **Server cards** groups eligible hosts with their management controllers.
   **Real fronts** shows their network ports. **Lists on cards** controls guest rows independently of both.
 - `src/DeviceNodeView.tsx`: infrastructure as a card (kind color, status, cables, top speed, guests, health),
@@ -72,6 +82,10 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
 - Every port in the rack drawings has its number or name printed by it. Cabling mode's **New cable route** builder
   (`RouteBuilder` in `src/RackCables.tsx`) lays a run by hand: start port, patch panels, end port or out of the
   rack, picked from lists or by clicking ports in the rack.
+- IP addresses (`src/IPAMPage.tsx`; `src/IPRecords.tsx` and `src/ipRows.ts`, decision 0199): `ipRows.ts` has the plain logic with its tests (the list's rows, search
+  and filters, which subnet an address is in, what the form starts with and says about an address), `IPRecords.tsx` the list, the form and how an address
+  is shown, also in the subnets. Where a record and the network disagree (decision 0206), `AddressCheck` says so under the name and `fixFor` is what the form offers.
+- `src/SubnetName.tsx` (decision 0200): a subnet's name with a field to change it in place: Enter or leaving it saves, Escape leaves it as it was, an empty one goes back to the reported name.
 - `src/MediaPage.tsx`: the media pipeline as a board: headline figures (in flight, stuck, apps answering, playing),
   each stage a numbered node on an animated pipe (moving while requests are in flight, red where a stage is
   down), its apps as brand-colored cards (live status light, figures that count up, disks by folder, links as

@@ -33,6 +33,7 @@ export interface DeviceNodeData extends Record<string, unknown> {
   port?: { tag: string; title: string }; // where it is plugged in
   fold?: Fold; // not a device: the clients of one
   server?: ServerPanel;
+  thumbnail?: React.ReactNode;
   front?: Front; // a router or switch drawn as the hardware it is
   frontX?: number; // where that card starts, from the node's own left
   details?: CardDetails; // what's running on it, its pools and drives
@@ -216,7 +217,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
       {handles}
       {data.server && <ServerPorts panel={data.server} width={card?.w} />}
       <div className="node-top">
-        <DeviceIcon d={d} />
+        {data.thumbnail ?? <DeviceIcon d={d} />}
         <div className="node-body">
           <div className="node-name">{d.name || d.mgmt_ip}</div>
           {/* Zoomed out, only the one fact that matters most. */}

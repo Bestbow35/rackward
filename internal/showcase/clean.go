@@ -46,6 +46,7 @@ func (n *Names) Clean(route string, body []byte, o Options) (Cleaned, error) {
 		if top, ok := v.(map[string]any_); ok {
 			delete(top, "zones")
 			delete(top, "zone_positions")
+			delete(top, "no_zone")
 		}
 	}
 	n.mu.Lock()
@@ -173,6 +174,9 @@ func (c *cleaner) rule(path []string) rule {
 		if r, ok := rules[q]; ok {
 			return r
 		}
+	}
+	if c.route == "racks" && len(path) > 1 && path[len(path)-2] == "parts" {
+		return rKeep // slot → part, both from the gear library
 	}
 	c.undecided[c.route+": "+strings.Join(path, ".")] = true
 	return rDrop

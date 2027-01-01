@@ -88,14 +88,14 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	st := &diff.State{}
 	err := s.each(ctx, "devices", `SELECT id, COALESCE(correlate_id,''), kind, name, hostname, vendor, model,
 		model_code, serial, os, os_version, mgmt_ip, chassis_id, macs, COALESCE(parent_device_id,''), guest_kind,
-		guest_id, status, image, image_digest, home_labels, port_note, install, reported_name, observed, source, sources, manual_fields, present,
+		guest_id, status, image, image_digest, home_labels, port_note, install, attached_id, reported_name, reported_kind, observed, source, sources, manual_fields, present,
 		missing_cycles, unlisted, first_seen, last_seen FROM device ORDER BY id`, func(rows *sql.Rows) error {
 		var d diff.Device
 		var macs, sources, manual, first, last, kind, status, gk, labels, install string
 		var observed, present, unlisted int
 		if err := rows.Scan(&d.ID, &d.CorrelateID, &kind, &d.Name, &d.Hostname, &d.Vendor, &d.Model, &d.ModelCode,
 			&d.Serial, &d.OS, &d.OSVersion, &d.MgmtIP, &d.ChassisID, &macs, &d.ParentID, &gk, &d.GuestID,
-			&status, &d.Image, &d.ImageDigest, &labels, &d.PortNote, &install, &d.ReportedName, &observed, &d.Source, &sources, &manual, &present, &d.Missing, &unlisted,
+			&status, &d.Image, &d.ImageDigest, &labels, &d.PortNote, &install, &d.AttachedID, &d.ReportedName, &d.ReportedKind, &observed, &d.Source, &sources, &manual, &present, &d.Missing, &unlisted,
 			&first, &last); err != nil {
 			return err
 		}
@@ -304,7 +304,7 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 	if err != nil {
 		return nil, err
 	}
-	if st.Versions, err = s.Versions(ctx); err != nil {
+	if st.Versions, err = s.versions(ctx, ""); err != nil {
 		return nil, err
 	}
 	if st.Configs, err = s.loadConfigs(ctx); err != nil {
@@ -329,6 +329,9 @@ func (s *Store) LoadState(ctx context.Context) (*diff.State, error) {
 		return nil, err
 	}
 	if st.NASPorts, err = s.loadNASPorts(ctx, st.Devices); err != nil {
+		return nil, err
+	}
+	if st.SubnetVLANs, st.VirtualIPs, err = s.loadAddressMarks(ctx); err != nil {
 		return nil, err
 	}
 	err = s.each(ctx, "exposure sources", `SELECT source FROM exposure_source ORDER BY source`, func(rows *sql.Rows) error {
@@ -409,11 +412,11 @@ var lockable = []string{"kind", "name", "hostname", "vendor", "model", "model_co
 	"os_version", "mgmt_ip", "chassis_id", "macs", "parent_device_id", "guest_kind", "guest_id", "status"}
 
 var deviceCols = append(append([]string{"id", "correlate_id"}, lockable...),
-	"image", "image_digest", "home_labels", "port_note", "install", "reported_name", "observed", "source", "sources", "present", "missing_cycles", "unlisted",
+	"image", "image_digest", "home_labels", "port_note", "install", "attached_id", "reported_name", "reported_kind", "observed", "source", "sources", "present", "missing_cycles", "unlisted",
 	"first_seen", "last_seen")
 
 // Content columns: a change bumps updated_at (tracking columns alone don't).
-var deviceContent = append(append([]string{}, lockable...), "image", "image_digest", "reported_name", "observed", "source", "present")
+var deviceContent = append(append([]string{}, lockable...), "image", "image_digest", "attached_id", "reported_name", "reported_kind", "observed", "source", "present")
 
 var deviceUpsert = func() string {
 	var set, changed []string
@@ -489,12 +492,12 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 		if status == "" {
 			status = string(model.StatusUnknown)
 		}
-		// The user's name is in the row, behind its lock. The state may be older than
-		// a rename or a reset done while the cycle ran, so only the source's name is written.
-		name := d.SourceName()
-		if _, err := tx.ExecContext(ctx, deviceUpsert, d.ID, cid, string(d.Kind), name, d.Hostname, d.Vendor,
+		// The user's name and type are in the row, behind their locks. The state may be older than
+		// a change or a reset done while the cycle ran, so only what the source says is written.
+		name, devKind := d.SourceName(), string(d.SourceKind())
+		if _, err := tx.ExecContext(ctx, deviceUpsert, d.ID, cid, devKind, name, d.Hostname, d.Vendor,
 			d.Model, d.ModelCode, d.Serial, d.OS, d.OSVersion, d.MgmtIP, d.ChassisID, js(d.MACs), parent,
-			string(d.GuestKind), d.GuestID, status, d.Image, d.ImageDigest, labelsJSON(d.HomeLabels), d.PortNote, installJSON(d.Install), name, b2i(d.Observed), d.Source,
+			string(d.GuestKind), d.GuestID, status, d.Image, d.ImageDigest, labelsJSON(d.HomeLabels), d.PortNote, installJSON(d.Install), d.AttachedID, name, devKind, b2i(d.Observed), d.Source,
 			js(d.Sources),
 			b2i(d.Present), d.Missing, b2i(d.Unlisted), ts(d.FirstSeen), ts(d.LastSeen)); err != nil {
 			return nil, fmt.Errorf("store: device %s: %w", d.ID, err)
@@ -502,7 +505,7 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 	}
 	// Gone devices stay in the state (and keep their history); one dropped from
 	// it on purpose, a deleted guest, app or UniFi device (decisions 0048, 0124, 0128), is removed.
-	if err := dropDevices(ctx, tx, known); err != nil {
+	if err := s.dropDevices(ctx, tx, known); err != nil {
 		return nil, err
 	}
 	if err := saveRemovedMACs(ctx, tx, next.Removed); err != nil {
@@ -877,6 +880,54 @@ func (s *Store) RenameDevice(ctx context.Context, id, name string) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE device SET name = ?, manual_fields = ?,
 			updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`, name, js(locked), id); err != nil {
 			return fmt.Errorf("store: rename device: %w", err)
+		}
+		return nil
+	})
+}
+
+// RetypeKinds are the kinds a user can say a discovered device is: those of a
+// device added by hand, without the switch that no source can see.
+var RetypeKinds = slices.DeleteFunc(slices.Clone(ManualKinds), func(k model.DeviceKind) bool { return k == model.KindUnmanaged })
+
+// SetDeviceKind says what kind of device a discovered one is and locks that
+// against discovery. "", or the kind its source reports, takes the source's
+// back and unlocks it (decision 0209).
+func (s *Store) SetDeviceKind(ctx context.Context, id string, kind model.DeviceKind) error {
+	if kind != "" && !slices.Contains(RetypeKinds, kind) {
+		return invalid("kind: one of %v", RetypeKinds)
+	}
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		var source, guest, manual string
+		var reported model.DeviceKind
+		err := tx.QueryRowContext(ctx, `SELECT source, guest_kind, reported_kind, manual_fields FROM device WHERE id = ?`, id).
+			Scan(&source, &guest, &reported, &manual)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			return ErrNotFound
+		case err != nil:
+			return fmt.Errorf("store: change a device's type: %w", err)
+		case source == model.SourceManual:
+			return invalid("kind: this device was added by hand: edit it instead")
+		case guest != "":
+			return invalid("kind: this is a %s: its host says so", guest)
+		}
+		var locked []string
+		_ = json.Unmarshal([]byte(manual), &locked)
+		locked = slices.DeleteFunc(locked, func(f string) bool { return f == "kind" })
+		if kind == "" || kind == reported {
+			kind = reported
+		} else {
+			locked = append(locked, "kind")
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE device SET kind = ?, manual_fields = ?,
+			updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`, string(kind), js(locked), id); err != nil {
+			return fmt.Errorf("store: change a device's type: %w", err)
+		}
+		// What the network hangs on can't be fine when it's off (decision 0190).
+		if !diff.CanBeOff(&model.Device{Kind: kind}) {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM guest_fine_off WHERE device_id = ?`, id); err != nil {
+				return fmt.Errorf("store: change a device's type: %w", err)
+			}
 		}
 		return nil
 	})

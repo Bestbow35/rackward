@@ -87,6 +87,7 @@ func New(c config.UniFi, log *slog.Logger) (*Collector, error) {
 		Collector:  c.Name,
 		Insecure:   c.Insecure,
 		CAFile:     c.CAFile,
+		CertSHA256: c.CertSHA256,
 		Log:        log,
 		Timeout:    20 * time.Second,
 		Cookies:    true,

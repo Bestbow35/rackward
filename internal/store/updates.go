@@ -10,10 +10,18 @@ import (
 	"github.com/Bestbow35/rackward/internal/diff"
 )
 
-// Versions returns what every device, container and app runs (M19).
+// Versions returns what every device, container and app runs now (M19). A
+// device that is gone keeps its place and notes, but it runs nothing: the
+// first entry of one that was found twice was listed under Updates for good.
 func (s *Store) Versions(ctx context.Context) ([]diff.VersionState, error) {
+	return s.versions(ctx, `WHERE device_id IN (SELECT id FROM device WHERE present = 1)`)
+}
+
+// versions reads the stored versions. The state has those of gone devices too:
+// one that comes back is compared with what it ran.
+func (s *Store) versions(ctx context.Context, where string) ([]diff.VersionState, error) {
 	var out []diff.VersionState
-	err := s.each(ctx, "versions", `SELECT key, device_id, kind, name, version, digest, since FROM version_state ORDER BY key`,
+	err := s.each(ctx, "versions", `SELECT key, device_id, kind, name, version, digest, since FROM version_state `+where+` ORDER BY key`,
 		func(rows *sql.Rows) error {
 			var v diff.VersionState
 			var since string

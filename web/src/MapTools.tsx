@@ -2,10 +2,10 @@
 // what the map is pointing out, and the card of a clicked cable.
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type IPAMReport, type RackItem, type TopoNode, type VLANDTO } from "./api";
-import { formatSpeed, portText, type LinkEdgeData } from "./edges";
+import { formatSpeed, type LinkEdgeData } from "./edges";
 import { t, tc, tn } from "./i18n";
 import { Icon } from "./Icons";
-import { Tip } from "./LinkEdgeView";
+import { CablePorts, Tip } from "./LinkEdgeView";
 import { RemoveCableButton } from "./ManualTools";
 import { sourceHelp } from "./linkText";
 import { Menu } from "./Menu";
@@ -75,12 +75,13 @@ export function ViewMenu({ switches, vlans, vlan, onVLAN, children }: {
 export const vlanName = (v: VLANDTO) => (v.name ? `${v.name} (${v.id})` : `VLAN ${v.id}`);
 
 /** Says what the map is pointing out, with a way to step through it and to stop. */
-export function LensBar({ tone, title, children, onStep, at, of, onClose }: {
+export function LensBar({ tone, title, children, action, onStep, at, of, onClose }: {
   tone: "bad" | "warn" | "on";
   title: ReactNode;
   children?: ReactNode;
+  action?: ReactNode;
   onStep?: (by: 1 | -1) => void;
-  at?: number;
+  at?: number; // none yet: it starts with the first
   of?: number;
   onClose: () => void;
 }) {
@@ -90,14 +91,17 @@ export function LensBar({ tone, title, children, onStep, at, of, onClose }: {
         <strong>{title}</strong>
         {children && <span className="lens-about">{children}</span>}
       </div>
-      {onStep && (of ?? 0) > 1 && (
+      {action && <span className="lens-act">{action}</span>}
+      {onStep && (of ?? 0) > (at === undefined ? 0 : 1) && (
         <span className="lens-step">
           <button className="ghost icon-btn" onClick={() => onStep(-1)} aria-label={t("Previous")} title={t("Previous")}>
             <Icon name="arrowLeft" size={16} />
           </button>
-          <span className="muted small">
-            {t("{n} of {all}", { n: (at ?? 0) + 1, all: of ?? 0 })}
-          </span>
+          {at !== undefined && (
+            <span className="muted small">
+              {t("{n} of {all}", { n: at + 1, all: of ?? 0 })}
+            </span>
+          )}
           <button className="ghost icon-btn" onClick={() => onStep(1)} aria-label={t("Next")} title={t("Next")}>
             <Icon name="arrowRight" size={16} />
           </button>
@@ -164,13 +168,7 @@ export function CableCard({ data, at, color, from, to, ipam, onOpen, onRemoved, 
           <button className="linklike" onClick={() => onOpen(to.id)}>
             {name(to)}
           </button>
-          {data.links.map((l) => (
-            <div key={l.id} className={`lt-row ${l.status === "down" ? "down" : ""}`}>
-              <span className="lt-port">{portText(l.a) || "—"}</span>
-              <span className="lt-join" />
-              <span className="lt-port">{portText(l.b) || "—"}</span>
-            </div>
-          ))}
+          <CablePorts links={data.links} />
         </div>
         <dl className="cc-facts">
           <div>

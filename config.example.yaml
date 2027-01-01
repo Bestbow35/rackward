@@ -102,7 +102,8 @@ collectors:
       username: rackward
       password: ${RACKWARD_MIKROTIK_PASSWORD}
       insecure: true
-      # ca_file: /etc/rackward/mikrotik-ca.pem   # preferred over insecure
+      # cert_sha256: "AB:CD:…"                    # instead of insecure: accept only this certificate (setup guide §1)
+      # ca_file: /etc/rackward/mikrotik-ca.pem   # or its authority's
 
   # MikroTik switch running SwitchOS (instead of RouterOS). No API and no HTTPS:
   # Rackward reads the web UI's data files over HTTP with digest auth. No LLDP, so
@@ -124,6 +125,14 @@ collectors:
       url: "http://10.0.0.8"
       username: admin          # the switch has a single admin account
       password: ${RACKWARD_EASYSMART_PASSWORD}
+
+  # CUPS print server: its USB printers show on the map with their machine. Rackward asks
+  # only for the list of printers. The address is that machine's, not localhost (setup guide §7b).
+  cups:
+    - name: print-01
+      enabled: false
+      url: "http://10.0.0.11:631"
+      # username / password: only if CUPS asks for them
 
   proxmox:
     - name: pve-cluster
@@ -169,6 +178,15 @@ collectors:
       password: ${RACKWARD_EDGEOS_PASSWORD}
       # snmp_community: ${RACKWARD_EDGEOS_COMMUNITY}   # optional: also finds the devices behind it (SNMP v2c)
       insecure: true
+
+  # A router with TR-069 management, read from the GenieACS server it reports to (setup guide §5h). GET only.
+  genieacs:
+    - name: tr069-router
+      enabled: false
+      url: "http://10.0.0.5:7557"              # GenieACS's API, not its web page (3000) or router port (7547)
+      # device_id: "00AABB-Router-SERIAL0001"  # needed when GenieACS has more than one device
+      # username: rackward                     # only for a proxy in front of the API
+      # password: ${RACKWARD_GENIEACS_PASSWORD}
 
   # pfSense with the REST API package v2: a key with only its -get privileges (setup guide §5c). GET only.
   pfsense:
@@ -360,6 +378,30 @@ collectors:
       type: auto                     # auto | shelly | tasmota
       # username: admin              # only if the plug has a password
       # password: ${RACKWARD_PLUG_DESK_PASSWORD}
+  # HP iLO 3 (ProLiant G7), which has no Redfish (setup guide §14g).
+  ilo:
+    - name: ilo-g7
+      enabled: false
+      url: "https://10.0.0.22"
+      username: rackward
+      password: ${RACKWARD_ILO_PASSWORD}
+      insecure: true
+  # HP P2000 / MSA disk array (setup guide §6e).
+  msa:
+    - name: san-01
+      enabled: false
+      url: "https://10.0.0.41"
+      username: rackward
+      password: ${RACKWARD_MSA_PASSWORD}
+      insecure: true
+  # IBM Storwize over SSH (setup guide §6f).
+  storwize:
+    - name: san-02
+      enabled: false
+      target: "10.0.0.51"
+      username: rackward
+      password: ${RACKWARD_STORWIZE_PASSWORD}
+      host_key: "SHA256:..."
   redfish:
     - name: idrac-nas
       enabled: false
@@ -541,11 +583,14 @@ media:
 # message per service on it. Each incident gets one recovery message when it clears.
 alerts:
   # name → shoutrrr URL (https://shoutrrr.nickfedor.com — ntfy, Telegram, Discord, Slack, Gotify,
-  # email, a generic webhook…). URLs carry tokens: keep them in env vars. The UI only ever shows
-  # the name and the service. Test one with:  rackward alerts test ntfy   (or the Alerts page)
+  # email, a generic webhook…), or a native group-robot URL shoutrrr does not cover:
+  # wecom://<key> (WeCom 企业微信), feishu://<token>[?secret=…] (Feishu 飞书),
+  # dingtalk://<token>[?secret=…] (DingTalk 钉钉). URLs carry tokens: keep them in env vars.
+  # The UI only ever shows the name and the service. Test:  rackward alerts test ntfy
   targets:
     ntfy: ${RACKWARD_NOTIFY_NTFY}          # e.g. ntfy://ntfy.sh/your-topic
     # telegram: ${RACKWARD_NOTIFY_TELEGRAM} # telegram://<token>@telegram?chats=<chat id>
+    # wecom: ${RACKWARD_NOTIFY_WECOM}       # wecom://<key from the robot's webhook URL>
   rules:
     # Critical services: sent the moment they're reported down (no fresh look, no group wait).
     # Faster, but if their whole host dies you also get the host's message a minute later.

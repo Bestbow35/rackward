@@ -1,0 +1,77 @@
+brand: Rockwell Automation
+model: 1783-CMS20DN
+name: Allen-Bradley Stratix 5200, 20 ports
+category: network
+kind: switch
+look: black desk
+u: 0
+mm: [109.2, 129, 127]
+mount: din
+watts: 36.7
+front:
+  checked: true
+  groups:
+    - {type: sfp, speed: 1G, count: 2, start: 1, shared: true}
+    - {type: rj45, speed: 1G, count: 2, start: 1, names: "Gi1/{n}", below: true}
+    - {type: rj45, speed: 1G, count: 8, rows: 4, order: sequential, start: 3, names: "Gi1/{n}", below: true}
+    - {type: rj45, speed: 1G, count: 10, rows: 5, order: sequential, start: 11, names: "Gi1/{n}"}
+    - {type: dc, count: 2, rows: 2, labels: [Pwr A, Pwr B]}
+    - {type: console-rj45, below: true}
+    - {type: console-usb, below: true}
+    - {type: card, label: SD, below: true}
+panel:
+  color: "#28292c"
+  radius: 3
+  lamp: bar
+  sockets:
+    - {of: [s1-s2], at: [12.5, 10], size: [25.9, 15.1], cols: 2, turn: in, num: [[8.2, 14.3], [8.2, 18.6]], lamps: [[10.5, 14.3], [10.5, 18.6]]}
+    - {of: [p1-p2], at: [12.5, 32], size: [25.9, 17.6], cols: 2, turn: out, num: [[8.2, 37.5], [8.2, 44]], lamps: [[10.5, 37.5], [10.5, 44]]}
+    - {of: [p3-p10], at: [12.5, 53.5], size: [25.9, 58.1], cols: 2, turn: out, num: [[8.2, 59.1], [8.2, 65.4], [8.2, 73.2], [8.2, 79.4], [8.2, 87], [8.2, 93.3], [8.2, 100.9], [8.2, 107.1]], lamps: [[10.5, 59.1], [10.5, 65.4], [10.5, 73.2], [10.5, 79.4], [10.5, 87], [10.5, 93.3], [10.5, 100.9], [10.5, 107.1]]}
+    - {of: [p11-p12], at: [45.8, 31.9], size: [25.5, 17.9], cols: 2, turn: out, num: [[41, 37.5], [41, 44]], lamps: [[43.8, 37.5], [43.8, 44]]}
+    - {of: [p13-p20], at: [45.8, 53.5], size: [25.5, 58.1], cols: 2, turn: out, num: [[41, 59.1], [41, 65.4], [41, 73.2], [41, 79.4], [41, 87], [41, 93.3], [41, 100.9], [41, 107.1]], lamps: [[43.8, 59.1], [43.8, 65.4], [43.8, 73.2], [43.8, 79.4], [43.8, 87], [43.8, 93.3], [43.8, 100.9], [43.8, 107.1]]}
+    - {of: [in1], at: [90.1, 14.3], size: [10.9, 19.1]}
+    - {of: [in2], at: [89.6, 35.4], size: [10.5, 18.6]}
+    - {of: [c1], at: [83.5, 56.4], size: [13.5, 16.3], turn: left}
+    - {of: [c2], at: [79.6, 77], size: [5.1, 15.6], bare: true}
+    - {of: [d1], at: [79.6, 100.9], size: [5.1, 22.7], bare: true}
+  marks:
+    - {draw: text, at: [4.3, 14.3], text: LINK, size: [4, 2.4]}
+    - {draw: text, at: [4.3, 37.5], text: LINK, size: [4, 2.4]}
+    - {draw: text, at: [4.3, 59.1], text: LINK, size: [4, 2.4]}
+    - {draw: disc, at: [55.3, 6.6], size: [6.4, 6.4]}
+    - {draw: text, at: [55.3, 14.1], text: STRATIX 5200, size: [17, 2.9], bold: true}
+    - {draw: text, at: [55.3, 17.4], text: "1783-CMS20DN", size: [16.5, 2.8], dim: true}
+    - {draw: hot, at: [105.1, 6.5], size: [4.6, 4.6]}
+    - {draw: lamp, at: [100, 29.6], size: [1.2, 2.5]}
+    - {draw: lamp, at: [99.5, 49.8], size: [1.2, 2.3]}
+    - {draw: text, at: [102.1, 30.7], text: PWR A, size: [6.4, 2.4], from: start}
+    - {draw: text, at: [101.6, 51], text: PWR B, size: [6.4, 2.4], from: start}
+    - {draw: text, at: [102.8, 64.4], text: CONSOLE, size: [9.6, 2.6]}
+    - {draw: text, at: [95.9, 75], text: EXPRESS SETUP, size: [15.3, 2.6]}
+    - {draw: hole, at: [92.6, 79], size: [2.2, 2.2]}
+    - {draw: line, path: M95.4 77.9H98.5}
+    - {draw: lamp, at: [99, 76.7], size: [1, 2.3]}
+    - {draw: slot, at: [79.6, 77], size: [5.1, 46.6]}
+    - {draw: usb, at: [82.5, 80.4], size: [6, 6]}
+    - {draw: knob, at: [77.2, 97.1], size: [7.4, 7.4]}
+    - {draw: text, at: [82, 102.9], text: SD, size: [0, 2.2], bold: true, italic: true}
+    - {draw: hole, at: [81.5, 122], size: [2, 2]}
+    - {draw: terminal, at: [89.6, 85.5], size: [10.2, 34.5], poles: 6}
+    - {draw: text, at: [88.8, 93.6], text: "┤├", from: end, dim: true}
+    - {draw: text, at: [88.8, 97], text: COM, from: end, dim: true}
+    - {draw: text, at: [88.8, 100.1], text: "┤/├", from: end, dim: true}
+    - {draw: text, at: [88.8, 103.3], text: IN 2, from: end, dim: true}
+    - {draw: text, at: [88.8, 106.4], text: REF, from: end, dim: true}
+    - {draw: text, at: [88.8, 109.2], text: IN 1, from: end, dim: true}
+    - {draw: text, at: [100.6, 84], text: MOD, size: [0, 2.6], from: start}
+    - {draw: text, at: [100.6, 90.1], text: NET, size: [0, 2.6], from: start}
+    - {draw: text, at: [100.6, 100.9], text: IN 1, size: [0, 2.6], from: start}
+    - {draw: text, at: [100.6, 107.1], text: IN 2, size: [0, 2.6], from: start}
+    - {draw: text, at: [100.6, 113.2], text: OUT, size: [0, 2.6], from: start}
+    - {draw: lamp, at: [98.7, 82.8], size: [1.2, 2.3]}
+    - {draw: lamp, at: [98.7, 89], size: [1.2, 2.3]}
+    - {draw: chassis, at: [48.1, 119], size: [4.6, 4.6]}
+    - {draw: strip, at: [51.1, 112.6], size: [24.2, 9.6], points: [[55.5, 118], [70.8, 117.9]]}
+    - {draw: warn, at: [86.3, 122], size: [4, 4]}
+source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+seen: photo

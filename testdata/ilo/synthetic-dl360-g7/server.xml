@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<RIBCL VERSION="2.22">
+<RESPONSE
+    STATUS="0x0000"
+    MESSAGE='No error'
+     />
+</RIBCL>
+<?xml version="1.0"?>
+<RIBCL VERSION="2.22">
+<RESPONSE
+    STATUS="0x0000"
+    MESSAGE='No error'
+     />
+<SERVER_NAME VALUE="srv-01" />
+</RIBCL>
+<?xml version="1.0"?>
+<RIBCL VERSION="2.22">
+<RESPONSE
+    STATUS="0x0000"
+    MESSAGE='No error'
+     />
+<GET_HOST_POWER
+ HOST_POWER="ON"
+/>
+</RIBCL>
+<?xml version="1.0"?>
+<RIBCL VERSION="2.22">
+<RESPONSE
+    STATUS="0x0000"
+    MESSAGE='No error'
+     />
+<GET_POWER_READINGS>
+<PRESENT_POWER_READING VALUE="168" UNIT="Watts"/>
+</GET_POWER_READINGS>
+</RIBCL>
+<?xml version="1.0"?>
+<RIBCL VERSION="2.22">
+<RESPONSE
+    STATUS="0x0000"
+    MESSAGE='No error'
+     />
+<GET_HOST_DATA>
+<SMBIOS_RECORD TYPE="1" B64_DATA="AAAA">
+<FIELD NAME="Product Name" VALUE="ProLiant DL360 G7"/>
+<FIELD NAME="Serial Number" VALUE="SYNTH00001      "/>
+</SMBIOS_RECORD>
+<SMBIOS_RECORD TYPE="3" B64_DATA="AAAA" />
+<SMBIOS_RECORD TYPE="209" B64_DATA="AAAA">
+<FIELD NAME="Port" VALUE="1"/>
+<FIELD NAME="MAC" VALUE="02-00-00-00-07-01"/>
+<FIELD NAME="Port" VALUE="2"/>
+<FIELD NAME="MAC" VALUE="02-00-00-00-07-02"/>
+<FIELD NAME="Port" VALUE="iLO"/>
+<FIELD NAME="MAC" VALUE="02-00-00-00-07-0F"/>
+</SMBIOS_RECORD>
+</GET_HOST_DATA>
+</RIBCL>
+<?xml version="1.0"?>
+<RIBCL VERSION="2.22">
+<RESPONSE
+    STATUS="0x0000"
+    MESSAGE='No error'
+     />
+</RIBCL>

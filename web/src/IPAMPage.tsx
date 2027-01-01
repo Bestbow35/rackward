@@ -1,55 +1,34 @@
 // IP addresses (M16, decision 0031): every subnet with its addresses, what
 // holds each one (static, reserved, dynamic), free ranges and the next free
 // address outside the DHCP pool; IP conflicts and addresses outside every
-// subnet; the VLAN matrix (switch ports × VLANs) with each VLAN's devices.
+// subnet; the VLAN matrix (switch ports × VLANs) with each VLAN's devices; and
+// one list of every address with what is written down about it (decision 0199).
+// A subnet can be given a name of its own (decision 0200).
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { api, HttpError, type IPAMReport, type IPDeviceRef, type IPRow, type IPUse, type SubnetDTO, type VLANPort } from "./api";
+import { api, HttpError, type AssetsReport, type DeviceDTO, type IPAMReport, type IPRow, type SubnetDTO, type VLANPort } from "./api";
+import { errText } from "./autosave";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
+import { AddressDescription, AddressForm, AddressName, AddressUse, AllAddresses, DeviceLink, Devices, useText, WrittenFor } from "./IPRecords";
+import { allRows, hay, isToCheck, rowAt, startAt, startNew, wordsOf, worthShowing, type Filter, type FormStart } from "./ipRows";
+import { t, tn } from "./i18n";
+import { rich } from "./rich";
 import { PageBar, PageHeader } from "./Shell";
-import { href } from "./route";
+import { SubnetName } from "./SubnetName";
+import { href, type Route } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
-import { AdminLink } from "./role";
+import { AdminLink, useCanEdit } from "./role";
 
-const useText: Record<IPUse, string> = {
-  gateway: "gateway",
-  reserved: "reserved",
-  dynamic: "dynamic",
-  pool: "in pool",
-  static: "static",
-};
-const useHelp: Record<IPUse, string> = {
-  gateway: "The router's own address in this subnet",
-  reserved: "A DHCP reservation: the server always hands this address to the same device",
-  dynamic: "A DHCP lease",
-  pool: "Inside the DHCP pool, with no lease Rackward can see: most likely DHCP (a static address here can clash)",
-  static: "Outside every DHCP pool and no lease: set on the device itself",
-};
 const roleText: Record<string, string> = { lan: "LAN", wan: "WAN", vpn: "VPN", other: "other", "": "" };
 
-function DeviceLink({ d }: { d: IPDeviceRef }) {
-  return (
-    <a href={href({ page: "device", id: d.id })} className={d.present ? "" : "muted"} title={d.present ? "" : `not seen since ${timeAgo(d.last_seen)}`}>
-      {d.name}
-    </a>
-  );
-}
-
-function Devices({ list }: { list: IPDeviceRef[] }) {
-  if (list.length === 0) return <span className="muted">—</span>;
-  return (
-    <>
-      {list.map((d, i) => (
-        <Fragment key={d.id}>
-          {i > 0 && ", "}
-          <DeviceLink d={d} />
-          {d.interface && <span className="muted small"> {d.interface}</span>}
-          {d.from_lease && <span className="muted small"> (by its lease)</span>}
-        </Fragment>
-      ))}
-    </>
-  );
+/** What someone who may change things can do with an address or a subnet; nothing for a view-only user. */
+interface Edit {
+  about: (r: IPRow, s?: SubnetDTO) => void;
+  add: (s: SubnetDTO) => void;
+  inUse: (r: IPRow) => void;
+  name: (s: SubnetDTO, name: string) => Promise<void>;
+  vlan: (s: SubnetDTO, vlan: number) => void;
 }
 
 function Usage({ s }: { s: SubnetDTO }) {
@@ -70,20 +49,54 @@ function Usage({ s }: { s: SubnetDTO }) {
 }
 
 function countsText(s: SubnetDTO): string {
-  return (["static", "reserved", "dynamic", "pool"] as IPUse[])
-    .filter((u) => s.counts[u] > 0)
-    .map((u) => `${s.counts[u]} ${useText[u]}`)
+  const n = { ...s.counts, planned: s.planned ?? 0 };
+  return (["static", "reserved", "dynamic", "pool", "planned"] as const)
+    .filter((u) => n[u] > 0)
+    .map((u) => `${n[u]} ${useText[u]}`)
     .join(" · ");
 }
 
-function SubnetDetail({ s }: { s: SubnetDTO }) {
+/** The VLAN a subnet is on: what the sources report, or what someone says instead (decision 0208). */
+function SubnetVLAN({ s, save }: { s: SubnetDTO; save: (vlan: number) => void }) {
+  const [v, setV] = useState(String(s.vlan ?? ""));
+  useEffect(() => setV(String(s.vlan ?? "")), [s.vlan]);
+  const n = Number(v);
+  const valid = Number.isInteger(n) && n >= 1 && n <= 4094;
+  return (
+    <form
+      className="ip-vlan"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) save(n);
+      }}
+    >
+      <label>
+        VLAN <input type="number" min={1} max={4094} value={v} onChange={(e) => setV(e.target.value)} placeholder="20" />
+      </label>
+      <button type="submit" disabled={!valid || (n === s.vlan && !!s.vlan_by_hand)}>
+        {t("Assign")}
+      </button>
+      {s.vlan_by_hand && (
+        <>
+          <button type="button" className="linklike small" onClick={() => save(0)}>
+            {t("Remove assignment")}
+          </button>
+          {!!s.vlan_found && <span className="muted small">{t("Discovered: VLAN {id}", { id: s.vlan_found })}</span>}
+        </>
+      )}
+    </form>
+  );
+}
+
+function SubnetDetail({ s, edit }: { s: SubnetDTO; edit?: Edit }) {
   const [all, setAll] = useState(false);
-  const rows = all ? s.ips : s.ips.filter((r) => r.active || r.devices.length > 0);
+  const rows = all ? s.ips : s.ips.filter(worthShowing);
   const outside = s.free.filter((f) => !f.in_pool);
   const inPool = s.free.filter((f) => f.in_pool).reduce((n, f) => n + f.count, 0);
   return (
     <div className="ip-detail">
       <div className="ip-detail-head">
+        {edit && <SubnetVLAN s={s} save={(v) => edit.vlan(s, v)} />}
         {s.gateway && (
           <span>
             Gateway <span className="mono">{s.gateway}</span>
@@ -97,10 +110,16 @@ function SubnetDetail({ s }: { s: SubnetDTO }) {
         ))}
         {s.next_free && (
           <span>
-            Next free outside the pool <span className="mono">{s.next_free}</span> <CopyButton text={s.next_free} title={`Copy ${s.next_free}`} className="ip-copy" iconOnly />
+            Next free outside the pool <span className="mono">{s.next_free}</span> <CopyButton text={s.next_free} title={`Copy ${s.next_free}`} className="ip-copy" iconOnly />{" "}
+            {edit && (
+              <button type="button" className="linklike small" onClick={() => edit.add(s)}>
+                {t("Add it")}
+              </button>
+            )}
           </span>
         )}
         <span className="muted small">From: {s.sources.join(", ")}</span>
+        {s.named && s.reported && s.reported !== s.name && <span className="muted small">{t("Its source calls it “{name}”.", { name: s.reported })}</span>}
         {s.also && s.also.length > 0 && <span className="muted small">Also called: {s.also.join(", ")}</span>}
       </div>
       <div className="ip-detail-grid">
@@ -111,17 +130,18 @@ function SubnetDetail({ s }: { s: SubnetDTO }) {
                 <th>Address</th>
                 <th>Use</th>
                 <th>Device</th>
+                <th>{t("Description")}</th>
                 <th>DHCP</th>
                 <th>Last seen</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <IPLine key={r.ip} r={r} />
+                <IPLine key={r.ip} r={r} edit={edit} onAbout={() => edit?.about(r, s)} />
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="muted">
+                  <td colSpan={6} className="muted">
                     No address in use that Rackward can see.
                   </td>
                 </tr>
@@ -169,20 +189,21 @@ function rangeText(a: string, b: string): string {
   return `${a} – ${b}`;
 }
 
-function IPLine({ r }: { r: IPRow }) {
+function IPLine({ r, edit, onAbout }: { r: IPRow; edit?: Edit; onAbout: () => void }) {
   return (
-    <tr className={r.conflict ? "row-down" : r.active ? "" : "row-off"}>
+    <tr className={r.conflict ? "row-down" : r.active || r.record ? "" : "row-off"}>
       <td className="mono">
         {r.ip}
         {r.conflict && <span className="badge badge-bad">conflict</span>}
       </td>
       <td>
-        <span className={`ip-use ip-use-${r.use}`} title={useHelp[r.use]}>
-          {useText[r.use]}
-        </span>
+        <AddressUse r={r} />
       </td>
       <td>
-        <Devices list={r.devices} />
+        <AddressName r={r} onEdit={edit && onAbout} onInUse={edit?.inUse} />
+      </td>
+      <td>
+        <AddressDescription r={r} onEdit={edit && onAbout} />
       </td>
       <td className="small">
         {r.lease ? (
@@ -202,16 +223,14 @@ function IPLine({ r }: { r: IPRow }) {
   );
 }
 
-function Subnets({ rep, q }: { rep: IPAMReport; q: string }) {
+function Subnets({ rep, q, edit }: { rep: IPAMReport; q: string; edit?: Edit }) {
   const [open, setOpen] = useState<string | null>(null);
   const shown = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = wordsOf(q);
     if (words.length === 0) return rep.subnets;
     return rep.subnets.filter((s) => {
-      const hay = [s.cidr, s.name, s.vlan ? `vlan ${s.vlan}` : "", ...s.ips.flatMap((r) => [r.ip, r.lease?.hostname ?? "", ...r.devices.map((d) => d.name)])]
-        .join(" ")
-        .toLowerCase();
-      return words.every((w) => hay.includes(w));
+      const all = [`${s.cidr} ${s.name ?? ""} ${s.reported ?? ""} ${s.vlan ? `vlan ${s.vlan}` : ""}`.toLowerCase(), ...s.ips.map(hay)].join(" ");
+      return words.every((w) => all.includes(w));
     });
   }, [rep, q]);
   return (
@@ -234,11 +253,14 @@ function Subnets({ rep, q }: { rep: IPAMReport; q: string }) {
                   <span className="mono">{s.cidr}</span>
                   {s.ips.some((r) => r.conflict) && <span className="badge badge-bad">conflict</span>}
                   <div className="small">
-                    {s.name || <span className="muted">no name</span>}
+                    <SubnetName s={s} onSave={edit && ((name) => edit.name(s, name))} />
                     {s.role && <span className="muted"> · {roleText[s.role]}</span>}
                   </div>
                 </td>
-                <td>{s.vlan ? s.vlan : <span className="muted">—</span>}</td>
+                <td>
+                  {s.vlan ? s.vlan : <span className="muted">—</span>}
+                  {s.vlan_by_hand && <div className="small muted">{t("by hand")}</div>}
+                </td>
                 <td>
                   <Usage s={s} />
                 </td>
@@ -256,7 +278,7 @@ function Subnets({ rep, q }: { rep: IPAMReport; q: string }) {
               {open === s.cidr && (
                 <tr className="row-detail">
                   <td colSpan={5}>
-                    <SubnetDetail s={s} />
+                    <SubnetDetail s={s} edit={edit} />
                   </td>
                 </tr>
               )}
@@ -384,24 +406,74 @@ function VLANs({ rep }: { rep: IPAMReport }) {
   );
 }
 
-export function IPAMPage({ tab, onLoggedOut }: { tab?: "vlans"; onLoggedOut: () => void }) {
+type Tab = Extract<Route, { page: "ipam" }>["tab"];
+
+export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => void }) {
+  const edits = useCanEdit();
   const [rep, setRep] = useState<IPAMReport | null>(null);
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
-  const load = useCallback(() => {
-    api
-      .ipam()
-      .then((r) => (setRep(r), setErr("")))
-      .catch((x) => {
-        if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not load the IP addresses.");
-      });
-  }, [onLoggedOut]);
-  useEffect(load, [load]);
+  const [cidr, setCidr] = useState(""); // the subnet the list of every address shows
+  const [filter, setFilter] = useState<Filter>("all"); // and which of them
+  const [form, setForm] = useState<{ start: FormStart; row?: IPRow } | null>(null);
+  const [assets, setAssets] = useState<AssetsReport | null>(null);
+  const [devices, setDevices] = useState<DeviceDTO[] | null>(null);
+  const load = useCallback(
+    () =>
+      api
+        .ipam()
+        .then((r) => (setRep(r), setErr("")))
+        .catch((x) => {
+          if (x instanceof HttpError && x.status === 401) onLoggedOut();
+          else setErr(x instanceof HttpError ? x.message : "Could not load the IP addresses.");
+        }),
+    [onLoggedOut],
+  );
+  useEffect(() => void load(), [load]);
   const stream = useStream({ onEvents: load, onCycle: load, onError: () => undefined });
-  const go = (t?: "vlans") => (window.location.hash = href({ page: "ipam", tab: t }));
+  const go = (tab?: Tab) => (window.location.hash = href({ page: "ipam", tab }));
+
+  // The list also says what kind of device it is and where its asset record puts it; the form lets one be chosen.
+  const more = tab === "all";
+  const choosing = !!form;
+  useEffect(() => {
+    if (more) api.assets().then(setAssets, () => undefined); // without them the list has no such column
+  }, [more]);
+  useEffect(() => {
+    if (more || choosing) api.deviceList().then(setDevices, () => undefined);
+  }, [more, choosing]);
+
+  const about = (row: IPRow, subnet?: SubnetDTO) => setForm({ start: startAt({ subnet, ...row }), row });
+  const edit: Edit | undefined = edits
+    ? {
+        about,
+        add: (s) => rep && setForm({ start: startNew(rep, s.cidr) }),
+        inUse: (r) => {
+          const { id, input } = startAt(r);
+          if (id) api.saveIPRecord(id, { ...input, status: "in_use" }).then(load, (x: unknown) => setErr(errText(x, t("Could not save."))));
+        },
+        name: (s, name) => api.nameSubnet(s.cidr, name).then(load),
+        vlan: (s, vlan) => api.setSubnetVLAN(s.cidr, vlan).then(load, (x: unknown) => setErr(errText(x, t("Could not save.")))),
+      }
+    : undefined;
+
+  const markVirtual = (ip: string) => {
+    const row = rep && rowAt(rep, ip);
+    if (!row) return;
+    const { id, input } = startAt(row);
+    const next = { ...input, virtual: true };
+    (id ? api.saveIPRecord(id, next) : api.addIPRecord(next)).then(load, (x: unknown) => setErr(errText(x, t("Could not save."))));
+  };
 
   const used = rep?.subnets.reduce((n, s) => n + s.used, 0) ?? 0;
+  const planned = rep?.subnets.reduce((n, s) => n + (s.planned ?? 0), 0) ?? 0;
+  const toCheck = useMemo(() => (rep ? allRows(rep).filter(isToCheck).length : 0), [rep]);
+  const showToCheck = () => {
+    setQ("");
+    setCidr("");
+    setFilter("check");
+    go("all");
+  };
   return (
     <div className="page">
       <PageBar stream={stream} current="ipam" />
@@ -411,7 +483,7 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: "vlans"; onLoggedOut: () 
           sub={
             rep && (
               <>
-                {rep.subnets.length} subnet{rep.subnets.length === 1 ? "" : "s"} · {used} addresses in use · {rep.vlans.length} VLAN
+                {rep.subnets.length} subnet{rep.subnets.length === 1 ? "" : "s"} · {used} addresses in use{planned > 0 && ` · ${tn(planned, "{n} planned", "{n} planned")}`} · {rep.vlans.length} VLAN
                 {rep.vlans.length === 1 ? "" : "s"}
                 {rep.conflicts.length > 0 && (
                   <>
@@ -421,12 +493,23 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: "vlans"; onLoggedOut: () 
                     </span>
                   </>
                 )}
+                {toCheck > 0 && (
+                  <>
+                    {" · "}
+                    <button type="button" className="linklike warn-text" onClick={showToCheck} title={t("Addresses where what is written down and the network disagree")}>
+                      {tn(toCheck, "{n} to check", "{n} to check")}
+                    </button>
+                  </>
+                )}
               </>
             )
           }
         >
           <span className="seg" role="group" aria-label="Show">
-            <button aria-pressed={tab !== "vlans"} onClick={() => go()}>
+            <button aria-pressed={tab === "all"} onClick={() => go("all")}>
+              {t("All addresses")}
+            </button>
+            <button aria-pressed={!tab} onClick={() => go()}>
               Subnets
             </button>
             <button aria-pressed={tab === "vlans"} onClick={() => go("vlans")}>
@@ -439,6 +522,11 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: "vlans"; onLoggedOut: () 
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search addresses, names" aria-label="Search" />
             </label>
           )}
+          {edits && rep && tab !== "vlans" && (
+            <button className="primary" onClick={() => setForm({ start: startNew(rep, tab === "all" ? cidr : undefined) })}>
+              <Icon name="plus" size={16} /> {t("Add address")}
+            </button>
+          )}
         </PageHeader>
         {err && <p className="error">{err}</p>}
 
@@ -446,17 +534,29 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: "vlans"; onLoggedOut: () 
           <section className="card ip-conflicts">
             <h3 className="bad">IP conflicts</h3>
             <ul>
-              {rep.conflicts.map((c) => (
-                <li key={c.ip}>
-                  <span className="mono">{c.ip}</span> is used by <Devices list={c.devices} />{" "}
-                  <span className="muted small">
-                    since {timeAgo(c.since)}
-                    {c.fading ? " · not seen in the last cycle" : ""}
-                  </span>
-                </li>
-              ))}
+              {rep.conflicts.map((c) => {
+                const row = rowAt(rep, c.ip);
+                return (
+                  <li key={c.ip}>
+                    <span className="mono">{c.ip}</span> is used by <Devices list={c.devices} />{" "}
+                    <span className="muted small">
+                      since {timeAgo(c.since)}
+                      {c.fading ? " · not seen in the last cycle" : ""}
+                    </span>
+                    {row?.record?.device_id && <span className="small"> · {rich("written down for {device}", { device: <WrittenFor r={row} /> })}</span>}
+                    {edits && (
+                      <>
+                        {" · "}
+                        <button type="button" className="linklike small" onClick={() => markVirtual(c.ip)}>
+                          {t("It's a virtual IP")}
+                        </button>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
-            <p className="muted small">Usually a static address inside the DHCP pool, or a device cloned from another. Give one of them another address.</p>
+            <p className="muted small">Usually a static address inside the DHCP pool, or a device cloned from another. Give one of them another address. {t("An address that is meant to move between devices (keepalived, VRRP, a cluster) can be marked as a virtual IP.")}</p>
           </section>
         )}
 
@@ -479,20 +579,26 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: "vlans"; onLoggedOut: () 
           </section>
         )}
 
-        {rep && tab !== "vlans" && <Subnets rep={rep} q={q} />}
-        {rep && tab !== "vlans" && rep.outside.length > 0 && (
+        {rep && tab === "all" && (
+          <AllAddresses rep={rep} q={q} filter={filter} onFilter={setFilter} cidr={cidr} onSubnet={setCidr} assets={assets} devices={devices} onEdit={edit?.about} onInUse={edit?.inUse} />
+        )}
+        {rep && !tab && <Subnets rep={rep} q={q} edit={edit} />}
+        {rep && !tab && rep.outside.length > 0 && (
           <section className="card ip-card">
             <h3>Outside every known subnet</h3>
-            <p className="muted small">Addresses devices carry that no router, DHCP server or interface prefix explains: a wrong mask, a leftover static address, or a network Rackward doesn't read.</p>
+            <p className="muted small">Addresses devices carry, or that are written down, that no router, DHCP server or interface prefix explains: a wrong mask, a leftover static address, or a network Rackward doesn't read.</p>
             <table className="tbl ip-tbl">
               <tbody>
                 {rep.outside.map((r) => (
                   <tr key={r.ip}>
                     <td className="mono">{r.ip}</td>
                     <td>
-                      <Devices list={r.devices} />
+                      <AddressName r={r} onEdit={edit?.about} onInUse={edit?.inUse} />
                     </td>
-                    <td className="small muted">{r.sources.join(", ")}</td>
+                    <td>
+                      <AddressDescription r={r} onEdit={edit?.about} />
+                    </td>
+                    <td className="small muted">{[...r.sources, ...(r.record ? [t("by hand")] : [])].join(", ")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -500,6 +606,20 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: "vlans"; onLoggedOut: () 
           </section>
         )}
         {rep && tab === "vlans" && (rep.vlans.length > 0 || rep.switches.length > 0) && <VLANs rep={rep} />}
+        {rep && form && (
+          <AddressForm
+            key={form.start.id ?? `${form.start.cidr} ${form.start.input.ip}`}
+            rep={rep}
+            start={form.start}
+            row={form.row}
+            devices={devices}
+            onOpen={(r) => about(r)}
+            onDone={(changed) => {
+              setForm(null);
+              if (changed) load();
+            }}
+          />
+        )}
       </main>
     </div>
   );

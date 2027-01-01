@@ -15,9 +15,11 @@ import {
   type SourceTestResult,
 } from "./api";
 import { CodeBlock } from "./CopyButton";
+import { t, tn } from "./i18n";
 import { Icon, type IconName } from "./Icons";
 import { iconVars } from "./mediaIcons";
 import { DraftNote, useDraft } from "./autosave";
+import { rich } from "./rich";
 import { PageBar, PageHeader } from "./Shell";
 import { closeTo, navigate } from "./route";
 import { timeAgo } from "./time";
@@ -27,30 +29,39 @@ function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** What a source reported, by the names the server counts under. */
+const COUNTED: Record<string, (n: number) => string> = {
+  devices: (n) => tn(n, "{n} device", "{n} devices"),
+  ports: (n) => tn(n, "{n} port", "{n} ports"),
+  neighbors: (n) => tn(n, "{n} neighbor", "{n} neighbors"),
+  mac_table: (n) => tn(n, "{n} mac table", "{n} mac table"),
+  guests: (n) => tn(n, "{n} guest", "{n} guests"),
+  addresses: (n) => tn(n, "{n} address", "{n} addresses"),
+  routes: (n) => tn(n, "{n} route", "{n} routes"),
+  power_readings: (n) => tn(n, "{n} power reading", "{n} power readings"),
+  dns_records: (n) => tn(n, "{n} dns record", "{n} dns records"),
+  dhcp_leases: (n) => tn(n, "{n} dhcp lease", "{n} dhcp leases"),
+  backup_jobs: (n) => tn(n, "{n} backup job", "{n} backup jobs"),
+  backup_copies: (n) => tn(n, "{n} backup copy", "{n} backup copies"),
+};
+const counted = (k: string, n: number) => COUNTED[k]?.(n) ?? `${n} ${k.replace("_", " ")}`;
+
 type Tone = "up" | "down" | "off" | "wait";
 
 /** How a source is doing, for its card. */
 function runOf(s: SourceInfo): { tone: Tone; text: string } {
   const r = s.last_run;
-  if (!s.enabled) return { tone: "off", text: "Turned off" };
-  if (!r) return { tone: "wait", text: "Not read yet" };
-  if (!r.ok) return { tone: "down", text: r.error ?? "Failed" };
+  if (!s.enabled) return { tone: "off", text: t("Turned off") };
+  if (!r) return { tone: "wait", text: t("Not read yet") };
+  if (!r.ok) return { tone: "down", text: r.error ?? t("Failed") };
   const c = r.counts ?? {};
-  const parts = (
-    [
-      ["devices", "device", "devices"],
-      ["guests", "guest", "guests"],
-      ["neighbors", "neighbor", "neighbors"],
-    ] as const
-  )
-    .filter(([k]) => c[k])
-    .map(([k, one, many]) => `${c[k]} ${c[k] === 1 ? one : many}`);
+  const parts = ["devices", "guests", "neighbors"].filter((k) => c[k]).map((k) => counted(k, c[k]!));
   return { tone: "up", text: [...parts, timeAgo(r.finished)].join(" · ") };
 }
 
 /** Kinds that are no single product get a drawn icon. */
 const drawn: Record<string, IconName> = {
-  snmp: "cable", kea: "ip", telltaledns: "ip", smartplug: "power", redfish: "rack", backup_status: "backup",
+  snmp: "cable", kea: "ip", telltaledns: "ip", smartplug: "power", redfish: "rack", ilo: "rack", msa: "disks", storwize: "disks", backup_status: "backup",
 };
 
 function KindLogo({ kind }: { kind?: SourceKind }) {
@@ -135,7 +146,7 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
   const failed = (e: unknown) => setErr(errText(e));
   const turn = (s: SourceInfo) => void api.editSource(s.name, { enabled: !s.enabled }).then(load).catch(failed);
   const remove = (s: SourceInfo) => {
-    if (!window.confirm(`Remove ${s.name}? Devices only it reported are marked gone after two scans.`)) return;
+    if (!window.confirm(t("Remove {name}? Devices only it reported are marked gone after two scans.", { name: s.name }))) return;
     void api.removeSource(s.name).then(load).catch(failed);
   };
 
@@ -157,42 +168,43 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
       <PageBar stream={stream} current="sources" />
       <main className="page-body">
         <PageHeader
-          title="Sources"
+          title={t("Sources")}
           sub={
             shown.length > 0 ? (
               <>
-                {shown.length} {shown.length === 1 ? "source" : "sources"}
+                {tn(shown.length, "{n} source", "{n} sources")}
                 {bad > 0 && (
                   <>
                     {" · "}
-                    <b className="bad">{bad} not answering</b>
+                    <b className="bad">{t("{n} not answering", { n: bad })}</b>
                   </>
                 )}
-                {off > 0 && ` · ${off} turned off`}
+                {off > 0 && ` · ${t("{n} turned off", { n: off })}`}
               </>
             ) : (
-              "Where Rackward reads your network from. Read-only access is enough."
+              t("Where Rackward reads your network from. Read-only access is enough.")
             )
           }
         />
         {err && <p className="error">{err}</p>}
         {demo && (
           <section className="card">
-            <h3>This is the demo lab</h3>
+            <h3>{t("This is the demo lab")}</h3>
             <p className="muted">
-              Its sources are built in, so there's nothing to set up, and nothing on your network is contacted. To add your own,
-              run <code>rackward serve</code> without <code>--demo</code>.
+              {rich("Its sources are built in, so there's nothing to set up, and nothing on your network is contacted. To add your own, run {command} without {option}.", {
+                command: <code>rackward serve</code>,
+                option: <code>--demo</code>,
+              })}
             </p>
           </section>
         )}
         {form && <SourceForm draft={draft} kind={form} onCancel={cancel} onSaved={saved} />}
         {!demo && (
           <section className="card">
-            <h3>Your sources</h3>
+            <h3>{t("Your sources")}</h3>
             {list && list.length === 0 && (
               <p className="muted">
-                None yet. Pick one below: start with your network (router, switches, Wi-Fi), then your servers and NAS. Each
-                one has a step-by-step guide, and the map fills in on the first scan after you save.
+                {t("None yet. Pick one below: start with your network (router, switches, Wi-Fi), then your servers and NAS. Each one has a step-by-step guide, and the map fills in on the first scan after you save.")}
               </p>
             )}
             {shown.length > 0 && (
@@ -218,15 +230,15 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
                       <div className="src-acts">
                         {s.from === "ui" ? (
                           <>
-                            <button onClick={() => edit(s)}>Edit</button>
-                            <button onClick={() => turn(s)}>{s.enabled ? "Turn off" : "Turn on"}</button>
+                            <button onClick={() => edit(s)}>{t("Edit")}</button>
+                            <button onClick={() => turn(s)}>{s.enabled ? t("Turn off") : t("Turn on")}</button>
                             <button className="src-remove" onClick={() => remove(s)}>
-                              Remove
+                              {t("Remove")}
                             </button>
                           </>
                         ) : (
                           <span className="muted small">
-                            Set in <code>config.yaml</code>
+                            {rich("Set in {file}", { file: <code>config.yaml</code> })}
                           </span>
                         )}
                       </div>
@@ -236,8 +248,9 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
               </ul>
             )}
             <p className="muted small src-note">
-              Read-only access is enough. Passwords, tokens and keys are stored encrypted (with <code>secret.key</code> next to the
-              database: back it up with the database) and never shown again. A change applies on the next scan, which starts right away.
+              {rich("Read-only access is enough. Passwords, tokens and keys are stored encrypted (with {file} next to the database: back it up with the database) and never shown again. A change applies on the next scan, which starts right away.", {
+                file: <code>secret.key</code>,
+              })}
             </p>
           </section>
         )}
@@ -245,13 +258,12 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
           <section className="card">
             <div className="src-bar">
               <div>
-                <h3>Add a source</h3>
+                <h3>{t("Add a source")}</h3>
                 <p className="muted small">
-                  Add them in this order. Rackward finds the rest from these: VMs and containers from your servers, web apps from
-                  those, and cables from your switches.
+                  {t("Add them in this order. Rackward finds the rest from these: VMs and containers from your servers, web apps from those, and cables from your switches.")}
                 </p>
               </div>
-              <input type="search" placeholder="Find a source" aria-label="Find a source" value={find} onChange={(e) => setFind(e.target.value)} />
+              <input type="search" placeholder={t("Find a source")} aria-label={t("Find a source")} value={find} onChange={(e) => setFind(e.target.value)} />
             </div>
             {(cats.length ? cats : [{ id: "", label: "", help: "" }]).map((c, i) => {
               const ks = kinds.filter((k) => (!c.id || k.category === c.id) && found(k));
@@ -274,7 +286,7 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
                             <strong>{k.label}</strong>
                             <span className="muted small">{k.short}</span>
                           </span>
-                          {have > 0 && <span className="badge">{have === 1 ? "added" : `${have} added`}</span>}
+                          {have > 0 && <span className="badge">{have === 1 ? t("added") : t("{n} added", { n: have })}</span>}
                         </button>
                       );
                     })}
@@ -282,10 +294,9 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
                 </div>
               );
             })}
-            {q && !kinds.some(found) && <p className="muted">Nothing here is called “{find.trim()}”.</p>}
+            {q && !kinds.some(found) && <p className="muted">{t("Nothing here is called “{text}”.", { text: find.trim() })}</p>}
             <p className="muted small src-note">
-              Not listed? A switch or router that speaks SNMP works as an <em>SNMP device</em>. A dumb switch can be added
-              by hand on the map (Add → Device).
+              {rich("Not listed? A switch or router that speaks SNMP works as an {kind}. A dumb switch can be added by hand on the map (Add → Device).", { kind: <em>SNMP device</em> })}
             </p>
           </section>
         )}
@@ -314,8 +325,9 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
     document.querySelector(".sp-setup")?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [draft]);
   const editing = d.editing !== undefined;
+  const title = editing ? t("Edit {name}", { name: d.editing! }) : t("Add {name}", { name: kind.label });
 
-  const input = (insecure?: boolean) => {
+  const input = (box: Box) => {
     const secrets: Record<string, string> = {};
     for (const [k, v] of Object.entries(d.secrets)) if (v !== "") secrets[k] = v;
     const fields: Record<string, string | boolean> = {};
@@ -325,8 +337,11 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
       if (v !== undefined && v !== "" && v !== false) fields[f.name] = v;
     }
     // The certificate check may have set the box after this draw.
-    if (insecure === true) fields.insecure = true;
-    else if (insecure === false) delete fields.insecure;
+    if (box.set) {
+      delete fields.insecure;
+      delete fields.cert_sha256;
+      if (box.set.pin) fields.cert_sha256 = box.set.pin;
+    }
     return { name: d.name.trim(), kind: d.kind, fields, secrets };
   };
   const problemFor = (name: string) => problems.find((p) => p.field === name)?.message;
@@ -336,7 +351,7 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
     setProblems([]);
     try {
       const box = await cert.settle(String(d.fields.url ?? ""));
-      const r = await api.testSource(input(box.insecure));
+      const r = await api.testSource(input(box));
       setTest(r);
       setProblems(r.problems ?? []);
       const name = r.name;
@@ -358,10 +373,10 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
     setProblems([]);
     try {
       const box = await cert.settle(String(d.fields.url ?? ""));
-      // Verification is never turned off unseen: show why first, save on the next press.
-      if (box.turnedOff) return;
-      if (editing) await api.editSource(d.editing!, input(box.insecure));
-      else await api.addSource(input(box.insecure));
+      // A certificate is never remembered unseen: show it first, save on the next press.
+      if (box.look) return;
+      if (editing) await api.editSource(d.editing!, input(box));
+      else await api.addSource(input(box));
       kept.clear();
       onSaved();
     } catch (x) {
@@ -372,20 +387,22 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
   };
 
   return (
-    <section className="card sp-setup" aria-label={editing ? `Edit ${d.editing}` : `Add ${kind.label}`}>
+    <section className="card sp-setup" aria-label={title}>
     <form className="ms-form sp-form" onSubmit={save}>
-      <h3>{editing ? `Edit ${d.editing}` : `Add ${kind.label}`}</h3>
+      <h3>{title}</h3>
       {kept.restored && (
         <DraftNote onDiscard={() => (kept.clear(), setD(draft))}>
-          Put back what you typed last time and didn't save{kind.fields.some((f) => f.secret) ? " (passwords and keys aren't kept)" : ""}.
+          {kind.fields.some((f) => f.secret)
+            ? t("Put back what you typed last time and didn't save (passwords and keys aren't kept).")
+            : t("Put back what you typed last time and didn't save.")}
         </DraftNote>
       )}
       <p className="muted small">{kind.help}</p>
       <div className="ms-grid">
         <label className="ms-wide">
-          Name
+          {t("Name")}
           <input value={d.name} disabled={editing} onChange={(e) => setD({ ...d, name: e.target.value })} required />
-          {!editing && <span className="muted small">Test fills in the device's own name when it reads just one. It can't be changed after saving.</span>}
+          {!editing && <span className="muted small">{t("Test fills in the device's own name when it reads just one. It can't be changed after saving.")}</span>}
           {problemFor("name") && <span className="small bad">{problemFor("name")}</span>}
         </label>
         {kind.fields.map((f) => {
@@ -400,22 +417,33 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
                     type="checkbox"
                     checked={d.fields[f.name] === true}
                     onChange={(e) => {
-                      if (tls) cert.chose();
-                      setD({ ...d, fields: { ...d.fields, [f.name]: e.target.checked } });
+                      const fields = { ...d.fields, [f.name]: e.target.checked };
+                      if (tls) {
+                        cert.chose();
+                        // A remembered certificate would count instead of the box.
+                        if (e.target.checked) delete fields.cert_sha256;
+                      }
+                      setD({ ...d, fields });
                     }}
                   />{" "}
                   {f.label}
                   {f.help && <span className="muted"> · {f.help}</span>}
                 </label>
                 {tls && (
-                  <p className={`small sp-cert ${cert.tone}`} role="status">
-                    {cert.checking ? "Checking the certificate…" : cert.message}
-                  </p>
+                  <CertificateNote
+                    cert={cert}
+                    pin={String(d.fields.cert_sha256 ?? "")}
+                    off={d.fields.insecure === true}
+                    onRemember={(pin) => {
+                      cert.took();
+                      setD((cur) => ({ ...cur, fields: { ...cur.fields, insecure: false, cert_sha256: pin } }));
+                    }}
+                  />
                 )}
               </div>
             );
           }
-          const wide = f.name === "url" || f.name === "target" || f.secret;
+          const wide = f.name === "url" || f.name === "cert_sha256" || f.name === "target" || f.secret;
           return (
             <label key={f.name} className={wide ? "ms-wide" : ""} htmlFor={id}>
               {f.label}
@@ -428,7 +456,7 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
                 >
                   {f.options?.map((o) => (
                     <option key={o} value={o}>
-                      {o || "(none)"}
+                      {o || t("(none)")}
                     </option>
                   ))}
                 </select>
@@ -438,7 +466,7 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
                   type="password"
                   autoComplete="off"
                   value={d.secrets[f.name] ?? ""}
-                  placeholder={editing ? "leave empty to keep the current one" : ""}
+                  placeholder={editing ? t("leave empty to keep the current one") : ""}
                   onChange={(e) => setD({ ...d, secrets: { ...d.secrets, [f.name]: e.target.value } })}
                 />
               ) : (
@@ -449,7 +477,14 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
                   placeholder={f.placeholder ?? (f.type === "number" && f.default !== undefined ? String(f.default) : undefined)}
                   onChange={(e) => {
                     const fields = { ...d.fields, [f.name]: e.target.value };
-                    if (f.name === "url" && cert.moved(e.target.value)) delete fields.insecure;
+                    if (f.name === "url" && cert.moved(e.target.value)) {
+                      delete fields.insecure;
+                      delete fields.cert_sha256;
+                    }
+                    if (f.name === "cert_sha256") {
+                      cert.chose();
+                      if (e.target.value.trim() !== "") fields.insecure = false;
+                    }
                     setD({ ...d, fields });
                   }}
                   onBlur={f.name === "url" ? (e) => void cert.settle(e.target.value) : undefined}
@@ -467,16 +502,18 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
       {test && test.ok && (
         <div role="status">
         <p className="ok">
-          Read it in {(test.took_ms / 1000).toFixed(1)} s:{" "}
-          {Object.entries(test.counts ?? {})
-            .filter(([, n]) => n > 0)
-            .map(([k, n]) => `${n} ${k.replace("_", " ")}`)
-            .join(", ") || "nothing reported"}
-          .
+          {t("Read it in {time} s: {counts}.", {
+            time: (test.took_ms / 1000).toFixed(1),
+            counts:
+              Object.entries(test.counts ?? {})
+                .filter(([, n]) => n > 0)
+                .map(([k, n]) => counted(k, n))
+                .join(", ") || t("nothing reported"),
+          })}
         </p>
         {test.warnings && test.warnings.length > 0 && (
           <>
-            <p className="small warn-text">It works, with these warnings. The guide says what to change:</p>
+            <p className="small warn-text">{t("It works, with these warnings. The guide says what to change:")}</p>
             <ul className="small sp-warnings">
               {test.warnings.map((w, i) => (
                 <li key={i}>{w}</li>
@@ -488,23 +525,23 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
       )}
       {test && !test.ok && (
         <p className="bad" role="status">
-          Didn't work: {test.error}
+          {t("Didn't work: {error}", { error: test.error ?? "" })}
         </p>
       )}
       {err && <p className="error">{err}</p>}
       <div className="svc-actions">
         <button type="button" onClick={runTest} disabled={busy !== ""}>
-          {busy === "test" ? "Reading…" : "Test"}
+          {busy === "test" ? t("Reading…") : t("Test")}
         </button>
         <button type="submit" className="primary" disabled={busy !== ""}>
-          {busy === "save" ? "Saving…" : "Save"}
+          {busy === "save" ? t("Saving…") : t("Save")}
         </button>
-        <button type="button" onClick={() => (kept.clear(), onCancel())} title="Close and forget what was typed">
-          {editing ? "Discard changes" : "Discard"}
+        <button type="button" onClick={() => (kept.clear(), onCancel())} title={t("Close and forget what was typed")}>
+          {editing ? t("Discard changes") : t("Discard")}
         </button>
       </div>
       {test && !test.ok && kind.guide?.tips && kind.guide.tips.length > 0 && (
-        <p className="muted small">Common causes are listed under “If it doesn't work” in the guide.</p>
+        <p className="muted small">{t("Common causes are listed under “If it doesn't work” in the guide.")}</p>
       )}
     </form>
     {kind.guide && <GuidePanel kind={kind} guide={kind.guide} />}
@@ -513,15 +550,16 @@ function SourceForm({ draft, kind, onCancel, onSaved }: { draft: Draft; kind: So
 }
 
 interface Box {
-  /** What the checkbox is now to be; undefined = as it is drawn. */
-  insecure?: boolean;
-  /** This call's wait ended with verification being turned off. */
-  turnedOff: boolean;
+  /** What the check just made of the certificate settings; undefined = as drawn. */
+  set?: { pin: string };
+  /** The check ended during this call with a certificate to remember: show it before saving. */
+  look: boolean;
 }
 
-/** Sets "Don't verify the TLS certificate" from what the address presents
- *  (decision 0049): when the address is typed or changed, never over a tick
- *  made by hand, and not for a saved source until its address changes. */
+/** Reads the certificate an address presents (decisions 0049, 0204): when the
+ *  address is typed or changed, one this host can't trust is remembered. Never
+ *  over a choice made by hand, and not for a saved source until its address
+ *  changes or its certificate is asked for. */
 function useCertificate(draft: Draft, kind: SourceKind, setD: Dispatch<SetStateAction<Draft>>) {
   const applies = kind.fields.some((f) => f.name === "insecure") && kind.fields.some((f) => f.name === "url");
   const [result, setResult] = useState<CertificateCheck | null>(null);
@@ -535,50 +573,64 @@ function useCertificate(draft: Draft, kind: SourceKind, setD: Dispatch<SetStateA
     setChecking(false);
   }, [draft]);
 
-  const settle = (address: string): Promise<Box> => {
-    const url = address.trim();
+  const read = (url: string, apply: boolean): Promise<Box> => {
     const s = state.current;
-    if (!applies || url === "") return Promise.resolve({ turnedOff: false });
-    if (url === s.url) return s.pending ?? Promise.resolve({ turnedOff: false });
     s.url = url;
     setChecking(true);
     const current = () => state.current === s && s.url === url; // not overtaken by another address
-    const pending = api.checkCertificate(url).then(
+    const pending = api.checkCertificate(kind.kind, url).then(
       (r): Box => {
-        if (!current()) return { turnedOff: false };
+        if (!current()) return { look: false };
         s.pending = null;
         setResult(r);
         setChecking(false);
-        if (r.insecure === null || s.byHand) return { turnedOff: false };
-        const on = r.insecure;
-        s.auto = on;
-        setD((prev) => ({ ...prev, fields: { ...prev.fields, insecure: on } }));
-        return { insecure: on, turnedOff: on };
+        if (!apply || r.insecure === null || s.byHand) return { look: false };
+        const pin = r.remember ? (r.sha256 ?? "") : "";
+        s.auto = pin !== "";
+        setD((prev) => ({ ...prev, fields: { ...prev.fields, insecure: false, cert_sha256: pin } }));
+        return { set: { pin }, look: pin !== "" };
       },
-      // The check is a help: when it fails, the box is left to the person.
+      // The check is a help: when it fails, the settings are left to the person.
       (): Box => {
         if (current()) {
           s.pending = null;
-          s.url = "";
+          if (apply) s.url = "";
           setChecking(false);
         }
-        return { turnedOff: false };
+        return { look: false };
       },
     );
     s.pending = pending;
     return pending;
   };
+  const settle = (address: string): Promise<Box> => {
+    const url = address.trim();
+    const s = state.current;
+    if (!applies || url === "") return Promise.resolve({ look: false });
+    if (url === s.url) return s.pending ?? Promise.resolve({ look: false });
+    return read(url, true);
+  };
 
   return {
     settle,
+    /** Read the certificate again, only to show it. */
+    look: () => void read(state.current.url, false),
+    /** There's an https address to read it from. */
+    canLook: applies && !checking && /^https:/i.test(state.current.url),
+    result,
     checking,
-    message: result?.message ?? (applies && draft.editing === undefined ? "Set for you once you've typed the address." : ""),
+    message: result?.message ?? (applies && draft.editing === undefined ? t("Set for you once you've typed the address.") : ""),
     tone: checking || !result ? "muted" : result.state === "trusted" ? "ok" : result.state === "none" ? "muted" : "warn-text",
-    /** The box was clicked: it's theirs from now on. */
+    /** The settings were changed by hand: they're theirs from now on. */
     chose: () => {
       state.current.byHand = true;
     },
-    /** The address is being changed. True = the box was set for the old one: clear it. */
+    /** The certificate shown was taken: it belongs to this address, like one the check remembered. */
+    took: () => {
+      state.current.byHand = false;
+      state.current.auto = true;
+    },
+    /** The address is being changed. True = the settings were made for the old one: clear them. */
     moved: (address: string) => {
       const s = state.current;
       if (address.trim() === s.url) return false;
@@ -593,21 +645,76 @@ function useCertificate(draft: Draft, kind: SourceKind, setD: Dispatch<SetStateA
   };
 }
 
+/** What is known about the address's certificate, with what can be done about it. */
+export function CertificateNote({ cert, pin, off, onRemember }: {
+  cert: { checking: boolean; canLook: boolean; message: string; tone: string; result: CertificateCheck | null; look: () => void };
+  pin: string;
+  /** "Don't verify" is ticked. */
+  off: boolean;
+  onRemember: (pin: string) => void;
+}) {
+  const seen = cert.result?.sha256 ?? "";
+  const same = seen !== "" && plainHex(seen) === plainHex(pin);
+  // Remembered before, and the server now shows another one: say so before anything else.
+  const changed = pin !== "" && seen !== "" && !same;
+  const trusted = cert.result?.state === "trusted";
+  const offer = !cert.checking && !trusted && seen !== "" && !same;
+  return (
+    <div className="sp-cert small">
+      <p className={changed && !trusted ? "bad" : off && seen !== "" ? "warn-text" : cert.tone} role="status">
+        {cert.checking
+          ? t("Checking the certificate…")
+          : changed && trusted
+            ? t("The server now has a certificate this host trusts, so the remembered one isn't needed any more.")
+            : changed
+              ? t("The server presents another certificate than the remembered one. Remember the new one only if you know why it changed: it was renewed, or the device was reset or replaced.")
+              : same && cert.result?.state !== "untrusted"
+                ? t("The server presents the remembered certificate.")
+                : off && seen !== ""
+                  ? t("Any certificate is accepted now, so Rackward can't tell this server from an impostor. Remembering the certificate is safer.")
+                  : cert.message}
+      </p>
+      {!cert.checking && !trusted && seen !== "" && (
+        <p>
+          {rich("It presents {fingerprint}", { fingerprint: <code className="sp-fingerprint">{seen}</code> })}
+        </p>
+      )}
+      {offer && (
+        <button type="button" onClick={() => onRemember(seen)}>
+          {t("Remember this certificate")}
+        </button>
+      )}
+      {changed && trusted && !cert.checking && (
+        <button type="button" onClick={() => onRemember("")}>
+          {t("Verify it as usual")}
+        </button>
+      )}
+      {!cert.result && cert.canLook && (
+        <button type="button" onClick={cert.look}>
+          {t("Check the certificate")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const plainHex = (s: string) => s.replace(/[^0-9a-f]/gi, "").toLowerCase();
+
 /** The step-by-step guide beside the form (decision 0027). */
 function GuidePanel({ kind, guide }: { kind: SourceKind; guide: SourceGuide }) {
   return (
-    <aside className="sp-guide" aria-label={`How to set up ${kind.label}`}>
+    <aside className="sp-guide" aria-label={t("How to set up {name}", { name: kind.label })}>
       <h4>
-        <Icon name="book" size={16} /> How to set up {kind.label}
+        <Icon name="book" size={16} /> {t("How to set up {name}", { name: kind.label })}
       </h4>
       {kind.adds && <p className="small">{kind.adds}</p>}
-      <h5>You need</h5>
+      <h5>{t("You need")}</h5>
       <ul className="small">
         {guide.needs.map((n) => (
           <li key={n}>{n}</li>
         ))}
       </ul>
-      <h5>Steps</h5>
+      <h5>{t("Steps")}</h5>
       <ol className="sp-steps small">
         {guide.steps.map((st, i) => (
           <li key={i}>
@@ -632,22 +739,22 @@ function GuidePanel({ kind, guide }: { kind: SourceKind; guide: SourceGuide }) {
       ))}
       {guide.check && (
         <>
-          <h5>Read-only?</h5>
+          <h5>{t("Read-only?")}</h5>
           <p className="small">{guide.check}</p>
         </>
       )}
       {guide.tips && guide.tips.length > 0 && (
         <>
-          <h5>If it doesn't work</h5>
+          <h5>{t("If it doesn't work")}</h5>
           <ul className="small">
-            {guide.tips.map((t) => (
-              <li key={t}>{t}</li>
+            {guide.tips.map((tip) => (
+              <li key={tip}>{tip}</li>
             ))}
           </ul>
         </>
       )}
       <p className="muted small">
-        Full version, with commands to check the access: <code>docs/setup-guide.md</code> {guide.doc}.
+        {rich("Full version, with commands to check the access: {file} {section}.", { file: <code>docs/setup-guide.md</code>, section: guide.doc })}
       </p>
     </aside>
   );

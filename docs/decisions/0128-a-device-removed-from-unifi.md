@@ -2,6 +2,7 @@
 Status: accepted (owner's request, 2026-12-24)
 Date: 2026-12-24
 Amends: 0008 and 0048 (which devices leave the inventory)
+Amended by: 0207 (its gear stays in the rack)
 
 ## Context
 An access point taken off the network and removed in UniFi stayed on the map as "gone" for weeks, with no way to take it away.

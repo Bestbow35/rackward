@@ -162,6 +162,7 @@ func build(d Deps) (http.Handler, []string) {
 	if d.Web == nil {
 		d.Web = fstest.MapFS{} // serves the fallback page
 	}
+	d.Log = quietGone(d.Log)
 	s := &server{log: d.Log, data: d.Data, auth: newAuth(d.Auth), broker: d.Broker, trigger: d.Trigger, scanNow: d.Scan,
 		collectorList: d.Collectors, fp: d.Faceplates, gear: d.Gear, alerter: d.Alerts, alertSettings: d.AlertSettings, mediaSet: d.Media, sources: d.Sources,
 		logs: d.Logs, logSetup: d.LogSetup, homeSet: d.Home, widgets: d.Widgets, resolver: newResolver(), rules: d.Health,
@@ -211,6 +212,12 @@ func build(d Deps) (http.Handler, []string) {
 	api("GET /api/routers", s.routers)
 	api("GET /api/private-nets", s.privateNets) // decision 0178
 	api("GET /api/ipam", s.ipam)
+	api("GET /api/ipam.csv", s.ipamCSV)
+	api("POST /api/ip-records", s.addIPRecord)
+	api("PUT /api/ip-records/{id}", s.putIPRecord)
+	api("DELETE /api/ip-records/{id}", s.deleteIPRecord)
+	api("PUT /api/ip-subnets", s.nameSubnet)
+	api("PUT /api/subnet-vlans", s.putSubnetVLAN)
 	api("GET /api/exposure", s.exposure)
 	api("PUT /api/exposure/accepted", s.acceptExposure)
 	api("GET /api/backups", s.backups)

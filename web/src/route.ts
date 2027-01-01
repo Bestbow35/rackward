@@ -1,4 +1,4 @@
-// Tiny hash router: #/ (the start page), #/start, #/account, #/access, #/settings, #/sources[/<kind>], #/map[?device=], #/home, #/device/<id>, #/racks[?item= | ?device= | ?rack= | ?mount=<device>], #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id> | /choose[/<topic>]], #/health[/space], #/ipam[/vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
+// Tiny hash router: #/ (the start page), #/start, #/account, #/access, #/settings, #/sources[/<kind>], #/map[?device=], #/home, #/device/<id>, #/racks[?item= | ?device= | ?rack= | ?mount=<device>], #/floors[/<floor>[/<item>]], #/models, #/services[/<id>], #/alerts[/<id> | /choose[/<topic>]], #/health[/space], #/ipam[/all | /vlans], #/exposure, #/backups, #/power, #/updates, #/about, #/configs[?key=&to=&from=], #/notes[/<id> | /new[/<subject>][?title=] | ?due=1], #/recovery, #/assets[/<id> | /new[/<device>]], #/labels[?device=&kind=], #/showcase[?what=],
 // #/logs[?filters]. No dependency needed.
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -21,7 +21,7 @@ export type Route =
   | { page: "access" } // view-only users, API tokens, connect a program (decision 0145)
   | { page: "settings" } // every page, what's pinned, the start page, appearance, exports
   | { page: "health"; tab?: "space" } // tab: how full everything is (decision 0097)
-  | { page: "ipam"; tab?: "vlans" } // M16
+  | { page: "ipam"; tab?: "all" | "vlans" } // M16
   | { page: "exposure" } // M17
   | { page: "backups" } // M18
   | { page: "power" } // M21
@@ -109,7 +109,7 @@ export function parseRoute(hash: string): Route {
   }
   if (parts[0] === "updates") return { page: "updates" };
   if (parts[0] === "about") return { page: "about" };
-  if (parts[0] === "ipam") return { page: "ipam", tab: parts[1] === "vlans" ? "vlans" : undefined };
+  if (parts[0] === "ipam") return { page: "ipam", tab: parts[1] === "vlans" || parts[1] === "all" ? parts[1] : undefined };
   if (parts[0] === "media") {
     const q = new URLSearchParams(query ?? "");
     const add = q.get("add") || undefined;

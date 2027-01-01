@@ -27,6 +27,11 @@ applied (`names()`): to the device with the hint's MAC, else the only device wit
 higher than the name it has. Hints never make or merge devices. Manual names stay locked in diff.
 Guests: a guest's MAC resolves to its host for link purposes; guests never get links.
 
+## Plugged into (USB)
+`Device.AttachedIP` (from `cups`: its server's address) becomes `AttachedID`, the one machine with that address; a VM's or
+container's address means its physical host, and a guest whose host isn't known doesn't count. None or several: empty, meaning not found this scan. It is never a link,
+never merges devices and never makes one.
+
 ## Links (one per physical port; decision 0006)
 | Evidence | Source | Conf |
 |---|---|---|
@@ -37,10 +42,14 @@ Guests: a guest's MAC resolves to its host for link purposes; guests never get l
 | MAC table holds exactly one known device (guests count as host) and no unknown MACs | fdb | 50 |
 | Manual (M8): a cable added by hand (takes its ports first) | manual | 100 |
 | A switch that never shows a MAC table (`aroundTableless`, decision 0188): the only port of all switches that holds it and no other switch, router, AP or unknown MAC, when the other switches' tables agree; the other devices there are behind it | fdb | 50 |
-| Behind a manual unmanaged switch: the known devices in its switch port's MAC table (not an uplink) | fdb | 50 |
+| Behind a manual unmanaged switch: the known devices in its switch port's MAC table (not an uplink), except those with a cable of their own added by hand | fdb | 50 |
 A MAC table entry on a port its device doesn't have (`FDBEntry.NoSuchPort`) makes no link and no suggestion; `Result.NoSuchPorts` lists them.
+A device whose MACs behind a port are all clients of an access point (`Snapshot.WiFi`) gets no fdb link: the access point is behind that port. `Result.WiFiBehind` lists them.
+An access point on another one's Wi-Fi is not left out: it can have a cable on its other side.
 When learned MACs identify one host but match several of its ports, the link keeps the host and leaves its port unknown unless all matches belong to the same bond.
 A switch's VLAN interface has the switch's own MAC and is never the end of such a link (decision 0193).
+Several devices on one port that cables added by hand join, such as a door reader behind its hub, make no new link (which one is plugged in isn't said) and no suggestion.
+`Result.SharedPorts` lists them, so that diff keeps a link drawn before.
 Weaker agreeing evidence is merged into the link's `evidence`; disagreeing evidence → `notes`.
 
 ## Manual input and suggestions (M8, decision 0017)
@@ -51,7 +60,8 @@ Weaker agreeing evidence is merged into the link's `evidence`; disagreeing evide
   ID `manual/<stable id>`, never merged with anything (veto). Manual links' discovered ends are found through
   `Manual.CorrelateIDs` (last cycle's correlate ID); a link whose end isn't present is skipped (the store keeps it).
 - `Result.Suggestions`: possible unmanaged switches — a port with no link, no manual/LLDP/LACP evidence, no LLDP
-  neighbour, holding MACs of ≥ 2 devices (known or unknown) none of which is a switch/router/AP/MAC-table device.
+  neighbour, holding MACs of ≥ 2 devices (known or unknown) none of which is a switch/router/AP/MAC-table device. Never a radio: those are its
+  Wi-Fi clients.
 Bond grouping: each endpoint carries `bond` (its BondParent); member links are listed individually.
 
 Neighbour port resolution: name → alias (ifname/altname) → port MAC → "port ID is the chassis

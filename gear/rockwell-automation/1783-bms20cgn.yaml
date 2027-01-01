@@ -1,0 +1,107 @@
+brand: Rockwell Automation
+model: 1783-BMS20CGN
+name: Allen-Bradley Stratix 5700, 20 ports
+category: network
+kind: switch
+netbox: rockwell-automation-1783-bms20cgn
+look: grey desk
+u: 0
+mm: [127, 135.8, 129.5]
+mount: din
+watts: 30
+front:
+  checked: true
+  groups:
+    - {type: rj45, speed: 100M, count: 8, rows: 4, order: sequential, names: "Fa1/{n}"}
+    - {type: rj45, speed: 100M, count: 8, rows: 4, order: sequential, names: "Fa1/{n}"}
+    - {type: console-rj45}
+    - {type: console-usb, below: true}
+    - {type: dc, count: 2, rows: 2, labels: [Pwr A, Pwr B]}
+    - {type: sfp, speed: 100M, count: 2, rows: 2, start: 17, names: "Fa1/{n}", break: true, gap: 1}
+    - {type: sfp, speed: 1G, count: 2, rows: 2, start: 1, shared: true}
+    - {type: rj45, speed: 1G, count: 2, rows: 2, start: 1, names: "Gi1/{n}"}
+    - {type: card, label: SD}
+panel:
+  color: "#b2b2a8"
+  radius: 4
+  sockets:
+    - {of: [p1-p8], at: [13.1, 13.2], size: [26.1, 59.5], cols: 2, turn: out, num: [[10.4, 21.5], [41.9, 21.5], [10.4, 35.7], [41.9, 35.7], [10.4, 49.9], [41.9, 49.9], [10.4, 63.8], [41.9, 63.8]], lamps: [[20.7, 9], [25.7, 9], [31, 9], [36, 9], [20.7, 76.5], [25.7, 76.5], [31, 76.5], [36.2, 76.5]]}
+    - {of: [p9-p16], at: [51.5, 13.7], size: [25.7, 59.4], cols: 2, turn: out, num: [[48.4, 21.5], [80.2, 21.5], [48.4, 35.7], [80.2, 35.7], [48.4, 49.9], [80.2, 49.9], [48.4, 63.8], [80.2, 63.8]], lamps: [[58.9, 9.3], [64.1, 9.3], [69.3, 9.3], [74.3, 9.3], [58.9, 76.7], [63.9, 76.7], [69.1, 76.7], [74.2, 76.7]]}
+    - {of: [s1], at: [29.3, 80.4], size: [9.4, 14.5], num: [[26.4, 87.7]], lamps: [[31.1, 99.3]]}
+    - {of: [s2], at: [29.3, 103.4], size: [9.4, 14.7], num: [[26.4, 110.9]], lamps: [[36.3, 99.3]]}
+    - {of: [s3], at: [49.6, 80.9], size: [9.8, 14.4], num: [[46.9, 88.1]]}
+    - {of: [s4], at: [49.6, 103.9], size: [9.8, 15], num: [[46.9, 111.4]]}
+    - {of: [p17], at: [63.2, 80.6], size: [13.5, 15.7], turn: right, num: [[79.2, 88.4]]}
+    - {of: [p18], at: [63.2, 103.9], size: [13.5, 15.5], turn: right, num: [[79.2, 111.7]]}
+    - {of: [c1], at: [88.8, 17.8], size: [13.8, 15.5], turn: left}
+    - {of: [c2], at: [88.5, 35.9], size: [14.8, 10.4]}
+    - {of: [in1], at: [105.3, 25.3], size: [10.8, 20.4]}
+    - {of: [in2], at: [105.3, 54.5], size: [10.8, 18.6]}
+    - {of: [d1], at: [85.8, 79.9], size: [9.8, 45.7]}
+  marks:
+    - {draw: text, at: [17.7, 9], text: "1"}
+    - {draw: text, at: [39.5, 9.5], text: "4"}
+    - {draw: text, at: [17.7, 76.5], text: "5"}
+    - {draw: text, at: [39.5, 76.5], text: "8"}
+    - {draw: text, at: [55.3, 9.5], text: "9"}
+    - {draw: text, at: [78.1, 9.8], text: "12"}
+    - {draw: text, at: [55, 76.7], text: "13"}
+    - {draw: text, at: [78.2, 76.8], text: "16"}
+    - {draw: line, path: M31.1 95.2V97.9}
+    - {draw: line, path: M36.3 100.6V102.3H34V103.4}
+    - {draw: line, path: M54.5 95.2V99.5H57.5}
+    - {draw: line, path: M54.5 103.9V102.3H64.3V100.6}
+    - {draw: line, path: M74.2 100.6V103.9}
+    - {draw: line, path: M69.1 97.9V96.2}
+    - {draw: led, at: [59, 99.3]}
+    - {draw: led, at: [64.3, 99.3]}
+    - {draw: led, at: [69.3, 99.3]}
+    - {draw: led, at: [74.3, 99.3]}
+    - {draw: text, at: [108.7, 7.7], text: Allen-Bradley, size: [25.6, 4.6], bold: true, italic: true}
+    - {draw: text, at: [103.5, 11.4], text: Stratix, size: [10.6, 3.4], bold: true}
+    - {draw: text, at: [112.3, 11.4], text: "5700", size: [6.4, 3.4]}
+    - {draw: hole, at: [92.7, 11.6], size: [1.5, 1.5]}
+    - {draw: text, at: [92.7, 13.2], text: Express}
+    - {draw: text, at: [92.7, 15.3], text: Setup}
+    - {draw: text, at: [85.8, 33.3], text: Console, turn: -90}
+    - {draw: led, at: [91.2, 48.6]}
+    - {draw: led, at: [96, 48.6]}
+    - {draw: led, at: [101.1, 48.6]}
+    - {draw: led, at: [106.1, 48.6]}
+    - {draw: text, at: [90.2, 52.2], text: Setup}
+    - {draw: text, at: [96.2, 52.2], text: EIP}
+    - {draw: text, at: [96.2, 54.3], text: Net}
+    - {draw: text, at: [101.3, 52.2], text: EIP}
+    - {draw: text, at: [101.3, 54.3], text: Mod}
+    - {draw: line, path: M107.7 48.6H110.7V45.7}
+    - {draw: text, at: [116.6, 28.9], text: "DC −", from: start}
+    - {draw: text, at: [116.6, 36.2], text: Pwr A, from: start}
+    - {draw: text, at: [116.6, 43.5], text: "DC +", from: start}
+    - {draw: text, at: [116.6, 56.6], text: "DC −", from: start}
+    - {draw: text, at: [116.6, 63.9], text: Pwr B, from: start}
+    - {draw: text, at: [116.6, 71.3], text: "DC +", from: start}
+    - {draw: warn, at: [96.7, 62], size: [6, 6]}
+    - {draw: line, path: M88.8 71.6V69H92.9}
+    - {draw: line, path: M100.6 69H104.5V71.6}
+    - {draw: text, at: [96.7, 69.6], text: Alarm}
+    - {draw: text, at: [91, 72.9], text: IN1}
+    - {draw: text, at: [96.2, 72.9], text: IN2}
+    - {draw: text, at: [101.3, 72.9], text: OUT}
+    - {draw: led, at: [91, 76.3]}
+    - {draw: led, at: [96, 76.3]}
+    - {draw: led, at: [101.1, 76.3]}
+    - {draw: led, at: [106.3, 76.3]}
+    - {draw: line, path: M108 76.3H110.7V73.1}
+    - {draw: line, path: M101.3 77.8V84.8}
+    - {draw: terminal, at: [96.2, 84.8], size: [11.9, 34.3], poles: 6}
+    - {draw: text, at: [108.5, 92.2], text: "┤├", from: start}
+    - {draw: text, at: [108.5, 96.2], text: Com, from: start}
+    - {draw: text, at: [108.5, 100], text: "┤/├", from: start}
+    - {draw: text, at: [108.5, 104.1], text: IN2, from: start}
+    - {draw: text, at: [108.5, 108.1], text: Ref, from: start}
+    - {draw: text, at: [108.5, 111.9], text: IN1, from: start}
+    - {draw: plate, at: [112.9, 100.8], size: [7.2, 23.5], points: [[116.6, 106.8], [116.6, 119.4]]}
+    - {draw: earth, at: [109.5, 123], size: [4, 4]}
+    - {draw: badge, at: [112.5, 80.1], size: [8.9, 7.8]}
+source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+seen: datasheet

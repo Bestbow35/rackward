@@ -83,7 +83,7 @@ func New(c config.TrueNAS, log *slog.Logger) (*Collector, error) {
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return nil, fmt.Errorf("url must be http(s)://host, got %q", c.URL)
 	}
-	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: 15 * time.Second}
+	o := httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: 15 * time.Second}
 	hc, err := httpx.New(o)
 	if err != nil {
 		return nil, err

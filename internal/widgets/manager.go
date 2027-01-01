@@ -32,11 +32,12 @@ type Store interface {
 // Lent is a source's or media app's address and settings, secrets opened,
 // for one read. Never stored by the widget (decision 0065: no copy).
 type Lent struct {
-	Name     string // the source's, media app's or widget's name (M35: the calendar names them)
-	Kind     string
-	URL      string
-	Insecure bool
-	Fields   map[string]string
+	Name       string // the source's, media app's or widget's name (M35: the calendar names them)
+	Kind       string
+	URL        string
+	Insecure   bool
+	CertSHA256 string // the only certificate accepted (decision 0204); "" = as Insecure says
+	Fields     map[string]string
 }
 
 // Lender lends a source's (from = "source") or media app's ("media")
@@ -778,7 +779,7 @@ func (m *Manager) conf(ctx context.Context, d *Def, c Config, plain map[string]s
 		if b == nil {
 			return nil, fmt.Errorf("%s can't use a %s %s", d.Name, l.Kind, c.Borrow.From)
 		}
-		conf.URL, conf.Insecure = l.URL, l.Insecure
+		conf.URL, conf.Insecure, conf.CertSHA256 = l.URL, l.Insecure, l.CertSHA256
 		for in, from := range b.Inputs {
 			if v := l.Fields[from]; v != "" {
 				conf.Inputs[in] = v
@@ -796,11 +797,12 @@ func (m *Manager) conf(ctx context.Context, d *Def, c Config, plain map[string]s
 
 func fingerprint(conf *Conf) string {
 	b, _ := json.Marshal(struct {
-		URL      string
-		Insecure bool
-		Inputs   map[string]string
-		Store    bool
-	}{conf.URL, conf.Insecure, conf.Inputs, conf.UseStore})
+		URL        string
+		Insecure   bool
+		CertSHA256 string
+		Inputs     map[string]string
+		Store      bool
+	}{conf.URL, conf.Insecure, conf.CertSHA256, conf.Inputs, conf.UseStore})
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:])
 }

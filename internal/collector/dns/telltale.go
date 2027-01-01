@@ -138,7 +138,7 @@ func NewTelltale(c config.TelltaleDNS, log *slog.Logger) (*Telltale, error) {
 		return nil, err
 	}
 	token := c.Token
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 10 * time.Second, Auth: func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) }})
 	if err != nil {
 		return nil, err

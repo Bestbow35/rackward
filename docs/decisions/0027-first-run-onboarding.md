@@ -66,3 +66,12 @@ network and the servers the apps run on, and the apps then appear under *Found o
 - New tables: `admin_account`, `alert_rule` (migration 00020).
 - A new collector needs, besides fixtures and a parser test: its form in `sources.go`, its guide in `guides.go`,
   and its setup-guide section (CONTRIBUTING.md).
+
+## Amendment (2026-12-31) — Skipping a step, and what ticks one
+- Steps 1, 2 and 4 can be skipped and put back. Without it, someone whose router Rackward can't read kept an unfinished
+  *Get started* on top of the sidebar for good. A skipped step isn't counted; done anyway, it counts as done. The
+  choice is a UI setting (`setup_skipped`, no migration), so every browser gets the same.
+- A source that only adds names, addresses or printers (Pi-hole, AdGuard Home, Technitium, TelltaleDNS, Kea, Headscale,
+  NetBird, CUPS) no longer ticks step 1 or 2; `web/src/setup.ts` lists them. A new one of that sort is added there. An
+  install that finished step 1 that way sees the step again, with a line saying why.
+- When every source failed, step 3 says so instead of "Reading your sources now".

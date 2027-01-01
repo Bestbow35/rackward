@@ -70,7 +70,7 @@ func (s *server) sourceList(w http.ResponseWriter, r *http.Request) {
 // sourceLogos: the bundled icon of each source kind that is one product; the others get a drawn one in the UI.
 var sourceLogos = map[string]string{
 	"adguard": "adguard", "caddy": "caddy", "cisco": "cisco", "cloudflare": "cloudflared", "docker": "docker", "esxi": "esxi", "fritzbox": "fritzbox",
-	"kubernetes": "kubernetes", "mikrotik": "routeros", "node_exporter": "prometheus", "npm": "nginx-proxy-manager", "nut": "nut", "omada": "omada", "headscale": "headscale", "netbird": "netbird", "duplicati": "duplicati", "kopia": "kopia", "backrest": "backrest", "urbackup": "urbackup", "openwrt": "openwrt",
+	"kubernetes": "kubernetes", "mikrotik": "routeros", "node_exporter": "prometheus", "npm": "nginx-proxy-manager", "nut": "nut", "cups": "cups", "omada": "omada", "headscale": "headscale", "netbird": "netbird", "duplicati": "duplicati", "kopia": "kopia", "backrest": "backrest", "urbackup": "urbackup", "openwrt": "openwrt",
 	"opnsense": "opnsense", "pbs": "proxmox-backup", "pangolin": "pangolin", "komodo": "komodo", "arcane": "arcane", "dockhand": "dockhand", "pfsense": "pfsense", "pihole": "pihole", "portainer": "portainer",
 	"proxmox": "proxmox", "swos": "swos", "synology": "synology", "technitium": "technitium", "traefik": "traefik",
 	"qnap": "qnap", "truenas": "truenas", "unifi": "unifi", "unifi_drive": "unifi-drive", "unraid": "unraid", "velop": "linksys",
@@ -197,18 +197,19 @@ func (s *server) testSource(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, ss.Test(ctx, in))
 }
 
-// sourceCertificate is POST /api/sources/certificate {url}: whether that
-// address needs "Don't verify the TLS certificate" (decision 0049). Only a TLS
-// handshake; nothing is saved.
+// sourceCertificate is POST /api/sources/certificate {kind, url}: whether that
+// address's certificate verifies or is to be remembered (decisions 0049, 0204).
+// Only a TLS handshake; nothing is saved.
 func (s *server) sourceCertificate(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.sourceSetup(w); !ok {
 		return
 	}
 	var b struct {
-		URL string `json:"url"`
+		Kind string `json:"kind"`
+		URL  string `json:"url"`
 	}
 	if !decodeStrict(w, r, &b) {
 		return
 	}
-	writeJSON(w, http.StatusOK, sources.CheckCertificate(r.Context(), b.URL))
+	writeJSON(w, http.StatusOK, sources.CheckCertificate(r.Context(), b.Kind, b.URL))
 }

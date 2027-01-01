@@ -26,6 +26,11 @@ describe("foldClients", () => {
     expect(f!.ids).toEqual(["c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12"]);
     expect(f!.more).toBe(true);
   });
+  it("leaves out a client on either end of a USB connection", () => {
+    const usb = (device_id: string, host_id: string) => ({ device_id, host_id, device_name: device_id, host_name: host_id, type: "usb" as const });
+    const t = { ...lab(12), attached: [usb("c2", "sw"), usb("prn", "c3")] };
+    expect(foldClients(t, new Set())[0]!.ids).toEqual(["c1", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12"]);
+  });
   it("stands where one of its clients was", () => {
     const t = lab(9, [], [], (i) => (i === 4 ? { position: { x: 5, y: 6 } } : {}));
     const fs = foldClients(t, new Set());

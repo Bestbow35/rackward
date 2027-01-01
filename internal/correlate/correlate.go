@@ -84,6 +84,9 @@ type Result struct {
 	// NoSuchPorts are ports a MAC table named that their device doesn't have
 	// (FDBEntry.NoSuchPort). No link ends there.
 	NoSuchPorts []model.Endpoint `json:"no_such_ports,omitempty"`
+	// WiFiBehind are devices a MAC table has on a port although they are on Wi-Fi:
+	// their access point is somewhere behind it, so there is no cable to them.
+	WiFiBehind []WiFiBehind `json:"wifi_behind,omitempty"`
 	// Collectors maps each snapshot's collector name to its kind.
 	Collectors map[string]string `json:"collectors"`
 	// GuestsComplete are the collectors whose empty guest list is the truth
@@ -97,6 +100,10 @@ type Result struct {
 	// Unresolved lists evidence that points at nothing known (an LLDP
 	// neighbour or LACP partner no source reports as a device).
 	Unresolved []Unresolved `json:"unresolved,omitempty"`
+	// SharedPorts are the devices of ports whose MAC table holds several, all cabled
+	// to each other by hand. One of them is plugged in there, but not said which: no
+	// link, but one drawn before is still there.
+	SharedPorts []SharedPort `json:"shared_ports,omitempty"`
 	// Suggestions are switch ports that look like they lead to an unmanaged
 	// switch (M8): the user accepts or dismisses each one.
 	Suggestions []Suggestion `json:"suggestions,omitempty"`
@@ -118,6 +125,13 @@ type Suggestion struct {
 }
 
 const maxSuggestionMACs = 20
+
+// SharedPort is one device of such a port (Result.SharedPorts).
+type SharedPort struct {
+	Port     model.Endpoint `json:"port"`
+	DeviceID string         `json:"device_id"`
+	Evidence string         `json:"evidence"`
+}
 
 // Manual is what the user added by hand (M8), as stored: stable device IDs.
 type Manual struct {
@@ -210,6 +224,15 @@ type state struct {
 	traffic  []stretch        // what went through ports in a bond, the shortest time first
 	fdbViews map[end]*fdbView // MAC table per switch port
 	fdbKeys  []end            // fdbViews keys, sorted
+	wifiMACs map[string]bool  // the clients access points report
+	behind   []WiFiBehind     // Result.WiFiBehind
+}
+
+// WiFiBehind is a device on Wi-Fi that a MAC table has behind a port. The port is
+// unknown behind a switch without a MAC table.
+type WiFiBehind struct {
+	From     model.Endpoint `json:"from"`
+	DeviceID string         `json:"device_id"`
 }
 
 // Correlate merges snapshots into one Result. Input order does not matter.
@@ -333,21 +356,10 @@ func (r *record) macs() []string {
 	return out
 }
 
-var junkSerials = map[string]bool{
-	"": true, "0": true, "NONE": true, "N/A": true, "NA": true, "DEFAULT STRING": true,
-	"TO BE FILLED BY O.E.M.": true, "SYSTEM SERIAL NUMBER": true, "0123456789": true,
-}
-
 func serial(d *model.Device) string { return SerialKey(d.Serial) }
 
-// SerialKey is a serial number to compare by, "" for what boards say that have none.
-func SerialKey(s string) string {
-	s = strings.ToUpper(strings.TrimSpace(s))
-	if junkSerials[s] {
-		return ""
-	}
-	return s
-}
+// SerialKey is model.SerialKey.
+func SerialKey(s string) string { return model.SerialKey(s) }
 
 // --- identity merge (union-find with veto rules) ---
 
@@ -859,6 +871,7 @@ func (s *state) build() {
 		}
 	}
 	s.names()
+	s.attach()
 	sort.SliceStable(s.order, func(a, b int) bool { return s.less(s.order[a], s.order[b]) })
 }
 
@@ -904,6 +917,26 @@ func (s *state) less(a, b string) bool {
 	return a < b
 }
 
+// attach finds the machine a USB device is plugged into: the one that has the
+// address its source reports (a VM's or container's: its host, and none when
+// that isn't known). Not exactly one such machine, or only the device itself:
+// none.
+func (s *state) attach() {
+	hosts := map[string][]string{} // device id → machines at its AttachedIP
+	for _, r := range s.recs {
+		for _, id := range s.byIP[usableIP(r.dev.AttachedIP)] {
+			if h := s.physical(id); h != r.id && !s.devs[h].IsGuest() && !slices.Contains(hosts[r.id], h) {
+				hosts[r.id] = append(hosts[r.id], h)
+			}
+		}
+	}
+	for id, h := range hosts {
+		if len(h) == 1 {
+			s.devs[id].AttachedID = h[0]
+		}
+	}
+}
+
 // fill copies empty fields of dst from src.
 func fill(dst, src *model.Device) {
 	str := func(d *string, v string) {
@@ -929,6 +962,7 @@ func fill(dst, src *model.Device) {
 	str(&dst.Image, src.Image)
 	str(&dst.ImageDigest, src.ImageDigest)
 	str(&dst.PortNote, src.PortNote)
+	str(&dst.AttachedIP, src.AttachedIP)
 	if dst.Install == nil {
 		dst.Install = src.Install
 	}

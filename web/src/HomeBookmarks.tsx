@@ -242,9 +242,12 @@ export function BookmarkDrawer({ bookmark, groups, group, onDraft, onChanged, on
     await saver.flush();
     onClose();
   };
-  const discard = () => {
+  const discard = async () => {
     discarded.current = true;
     draft.clear();
+    await saver.drop();
+    // It was being added at that moment.
+    if (idRef.current && !bookmark) await api.removeBookmark(idRef.current).then(() => onChangedRef.current(), () => undefined);
     onClose();
   };
   const exists = !!id;
@@ -269,7 +272,7 @@ export function BookmarkDrawer({ bookmark, groups, group, onDraft, onChanged, on
             <button type="submit" form="bm-new" className="primary" disabled={saver.state === "saving"}>
               {t("Add the bookmark")}
             </button>
-            <button type="button" onClick={discard} title={t("Close without adding it, and forget what was typed")}>
+            <button type="button" onClick={() => void discard()} title={t("Close without adding it, and forget what was typed")}>
               {t("Discard")}
             </button>
             <span className="muted small">{invalid ? t("Added by itself once it has a name and an address") : t("Adding…")}</span>

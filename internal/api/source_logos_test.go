@@ -21,7 +21,7 @@ func TestSourceLogos(t *testing.T) {
 		t.Skip("no source kinds registered in this test binary")
 	}
 	slices.Sort(without)
-	if want := []string{"backup_status", "edgeos", "kea", "redfish", "smartplug", "snmp", "telltaledns", "tplink_easysmart"}; !slices.Equal(without, want) {
+	if want := []string{"backup_status", "edgeos", "genieacs", "ilo", "kea", "msa", "redfish", "smartplug", "snmp", "storwize", "telltaledns", "tplink_easysmart"}; !slices.Equal(without, want) {
 		t.Errorf("kinds without a logo: %v, want %v", without, want)
 	}
 	for kind, slug := range sourceLogos {

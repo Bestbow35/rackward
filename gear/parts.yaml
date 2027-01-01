@@ -49,3 +49,70 @@
    front: {checked: false, groups: [{type: rj45, speed: 1G, role: mgmt}, {type: usb-micro}]}}
 - {id: apc-ap9641, brand: APC, name: "Network Management Card 3 with sensors (AP9641)", fits: smartslot, source: "https://github.com/netbox-community/devicetype-library/blob/master/module-types/APC/AP9641.yaml", seen: page,
    front: {checked: false, groups: [{type: rj45, speed: 1G, role: mgmt}, {type: usb-micro}, {type: rj45, role: serial, count: 2}]}}
+- {id: rockwell-1783-mmx8t, brand: Rockwell Automation, name: "1783-MMX8T, MMX8TA (8× 1G)", fits: stratix-5800, mm: [51.9, 134.6, 152.4], source: "https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf", seen: datasheet,
+   front: {checked: true, groups: [{type: rj45, speed: 1G, count: 8, rows: 8, names: "Gi2/{n}"}]},
+   panel: {color: "#b2b2a8", radius: 4, left: 11.3,
+     sockets: [
+       {of: [p1-p4], at: [25.8, 13.4], size: [13.4, 62.1], turn: left, num: [[42.1, 23.3], [42.1, 37.7], [42.1, 52.4], [42.1, 66.7]], lamps: [[23.4, 23.3], [23.4, 37.7], [23.4, 52.4], [23.4, 66.7]]},
+       {of: [p5-p8], at: [25.8, 81.2], size: [13.4, 59.5], turn: left, num: [[42.1, 90.1], [42.1, 103.8], [42.1, 117.7], [42.1, 131.6]], lamps: [[23.1, 90.1], [23.1, 103.8], [23.1, 117.7], [23.1, 131.5]]}],
+     marks: [
+       {draw: text, at: [34.7, 4.4], text: Allen-Bradley, size: [25.8, 4.6], bold: true, italic: true},
+       {draw: text, at: [29.7, 9], text: Stratix, size: [11.1, 3.4], bold: true},
+       {draw: text, at: [39, 9], text: "5800", size: [6.7, 3.4]},
+       {draw: warn, at: [18.4, 78.4], size: [6, 6]},
+       {draw: text, at: [22.4, 149.6], text: "1783-MMX8T", size: [17.2, 3.4], bold: true},
+       {draw: chassis, at: [38, 146], size: [3.6, 3.6]},
+       {draw: screw, at: [45.3, 146], size: [6, 6]}]}}
+- {id: rockwell-1783-mmx8e, brand: Rockwell Automation, name: "1783-MMX8E, MMX8EA (8× 1G PoE+)", fits: stratix-5800, mm: [51.9, 134.6, 152.4], source: "https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf", seen: datasheet,
+   front: {checked: true, groups: [{type: rj45, speed: 1G, poe: poe+, count: 8, rows: 8, names: "Gi2/{n}"}]},
+   panel: {color: "#b2b2a8", radius: 4, left: 11.3,
+     sockets: [
+       {of: [p1-p4], at: [25.8, 13.4], size: [13.4, 62.1], turn: left, num: [[42.1, 23.3], [42.1, 37.7], [42.1, 52.4], [42.1, 66.7]], lamps: [[23.4, 23.3], [23.4, 37.7], [23.4, 52.4], [23.4, 66.7]]},
+       {of: [p5-p8], at: [25.8, 81.2], size: [13.4, 59.5], turn: left, num: [[42.1, 90.1], [42.1, 103.8], [42.1, 117.7], [42.1, 131.6]], lamps: [[23.1, 90.1], [23.1, 103.8], [23.1, 117.7], [23.1, 131.5]]}],
+     marks: [
+       {draw: text, at: [34.7, 4.4], text: Allen-Bradley, size: [25.8, 4.6], bold: true, italic: true},
+       {draw: text, at: [29.7, 9], text: Stratix, size: [11.1, 3.4], bold: true},
+       {draw: text, at: [39, 9], text: "5800", size: [6.7, 3.4]},
+       {draw: warn, at: [18.4, 78.4], size: [6, 6]},
+       {draw: line, path: M42.1 13.7H46.7V41.5},
+       {draw: line, path: M46.7 47.6V75H42.1},
+       {draw: line, path: M42.1 81.4H46.7V108.5},
+       {draw: line, path: M46.7 114.6V140.3H42.1},
+       {draw: text, at: [46.6, 44.5], text: PoE, turn: -90},
+       {draw: text, at: [46.6, 111.5], text: PoE, turn: -90},
+       {draw: text, at: [22.4, 149.6], text: "1783-MMX8E", size: [17.2, 3.4], bold: true},
+       {draw: chassis, at: [38, 146], size: [3.6, 3.6]},
+       {draw: screw, at: [45.3, 146], size: [6, 6]}]}}
+- {id: rockwell-1783-mmx8s, brand: Rockwell Automation, name: "1783-MMX8S, MMX8SA (8× SFP)", fits: stratix-5800, mm: [77.3, 134.6, 152.4], source: "https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf", seen: photo,
+   front: {checked: true, groups: [{type: sfp, speed: 1G, count: 8, rows: 8, names: "Gi2/{n}"}]},
+   panel: {color: "#b2b2a8", radius: 4, left: 11.3,
+     sockets: [
+       {of: [s1-s4], at: [26.3, 12.4], size: [10.7, 58.8], num: [[42.8, 21.4], [42.8, 35.3], [42.8, 49.2], [42.8, 63.6]], lamps: [[22.8, 21.4], [22.8, 35.3], [22.8, 49.2], [22.8, 63.6]]},
+       {of: [s5-s8], at: [26.3, 78.4], size: [10.7, 59.6], num: [[42.8, 86.5], [42.8, 100.6], [42.8, 115.1], [42.8, 129.9]], lamps: [[22.6, 86], [22.6, 100.6], [22.6, 115.1], [22.6, 129.9]]}],
+     marks: [
+       {draw: text, at: [59.3, 4.1], text: Allen-Bradley, size: [26.2, 4.6], bold: true, italic: true},
+       {draw: text, at: [55.7, 8.4], text: Stratix, size: [12, 3.4], bold: true},
+       {draw: text, at: [65.7, 8.4], text: "5800", size: [7.2, 3.4]},
+       {draw: warn, at: [48.3, 142.3], size: [6.4, 6.4]},
+       {draw: chassis, at: [62, 142.6], size: [3.6, 3.6]},
+       {draw: screw, at: [70.3, 146.6], size: [6, 6]},
+       {draw: text, at: [25, 148.8], text: "1783-MMX8SA", size: [20.8, 3.6], bold: true}]}}
+- {id: rockwell-1783-mmx6t2s, brand: Rockwell Automation, name: "1783-MMX6T2S (6× 1G and 2× SFP)", fits: stratix-5800, mm: [51.9, 134.6, 152.4], source: "https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf", seen: datasheet,
+   front: {checked: false, groups: [{type: rj45, speed: 1G, count: 6, rows: 6, names: "Gi2/{n}"}, {type: sfp, speed: 1G, count: 2, rows: 2, start: 7, names: "Gi2/{n}", below: true}]}}
+- {id: rockwell-1783-mmx16t, brand: Rockwell Automation, name: "1783-MMX16T (16× 1G)", fits: stratix-5800, mm: [77.3, 134.6, 152.4], source: "https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf", seen: datasheet,
+   front: {checked: false, groups: [{type: rj45, speed: 1G, count: 16, rows: 8, names: "Gi2/{n}"}]}}
+- {id: rockwell-1783-mmx14t2s, brand: Rockwell Automation, name: "1783-MMX14T2S (14× 1G and 2× SFP)", fits: stratix-5800, mm: [77.3, 134.6, 152.4], source: "https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf", seen: datasheet,
+   front: {checked: true, groups: [{type: rj45, speed: 1G, count: 8, rows: 8, names: "Gi2/{n}"}, {type: rj45, speed: 1G, count: 6, rows: 6, names: "Gi2/{n}"}, {type: sfp, speed: 1G, count: 2, rows: 2, start: 15, names: "Gi2/{n}", below: true}]},
+   panel: {color: "#b2b2a8", radius: 4, left: 11.3,
+     sockets: [
+       {of: [p1-p4], at: [25.5, 13.4], size: [14.4, 60.4], turn: right, num: [[22.8, 22.3], [22.8, 36.4], [22.8, 50.4], [22.8, 64.4]], lamps: [[42.7, 22.3], [42.7, 36.4], [42.7, 50.4], [42.7, 64.4]]},
+       {of: [p5-p8], at: [25.5, 78.7], size: [14.4, 60.4], turn: right, num: [[22.8, 87.7], [22.8, 101.7], [22.8, 115.7], [22.8, 129.8]], lamps: [[42.7, 87.7], [42.7, 101.7], [42.7, 115.7], [42.7, 129.8]]},
+       {of: [p9-p14], at: [52, 13.4], size: [14.4, 88.3], turn: left, num: [[69.2, 22.3], [69.2, 36.4], [69.2, 50.4], [69.2, 64.4], [69.2, 78.5], [69.2, 92.5]], lamps: [[49.5, 22.3], [49.5, 36.4], [49.5, 50.4], [49.5, 64.4], [49.5, 78.5], [49.5, 92.5]]},
+       {of: [s1-s2], at: [52.5, 108.5], size: [10.5, 28.3], turn: left, num: [[65.6, 115.9], [65.6, 130.1]], lamps: [[48.6, 115.9], [48.6, 130.1]]}],
+     marks: [
+       {draw: text, at: [59.2, 4.5], text: Allen-Bradley, size: [26.2, 4.6], bold: true, italic: true},
+       {draw: text, at: [54.7, 8.7], text: Stratix, size: [11.5, 3.4], bold: true},
+       {draw: text, at: [64.3, 8.7], text: "5800", size: [6.9, 3.4]},
+       {draw: text, at: [24.4, 146.9], text: "1783-MMX14T2S", size: [22.3, 3.4], bold: true},
+       {draw: chassis, at: [59.8, 144.2], size: [3.6, 3.6]},
+       {draw: screw, at: [70.3, 145.5], size: [6, 6]}]}}

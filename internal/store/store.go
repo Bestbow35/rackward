@@ -29,6 +29,8 @@ var migrationFS embed.FS
 type Store struct {
 	db     *sql.DB
 	schema int64 // the schema version after migrating
+	// gearIDs names a device's chosen model as gear (SetGearIDs); nil = not known.
+	gearIDs func(model string) string
 }
 
 // extraMigrations are added to the embedded ones: only the upgradetest

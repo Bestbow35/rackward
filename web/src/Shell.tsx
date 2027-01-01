@@ -8,6 +8,7 @@ import { t, tc } from "./i18n";
 import { Icon, Logo } from "./Icons";
 import { href, type Route } from "./route";
 import { progressOf, useSetupState } from "./setup";
+import { useUI } from "./uiSettings";
 import { versionLabel } from "./AboutPage";
 import { useAbout } from "./aboutData";
 import type { NavPage } from "./pages";
@@ -72,8 +73,9 @@ export function Shell({ route, page, session, onLoggedOut, children }: {
   const [open, setOpen] = useState(false); // the drawer, on narrow screens
   const [arranging, setArranging] = useState(false); // the tabs show their grips and arrows
   const edits = useCanEdit();
+  const { skipped } = useUI();
   const setup = useSetupState(undefined, !!session.demo, edits);
-  const progress = setup.state && !setup.state.demo ? progressOf(setup.state) : null;
+  const progress = setup.state && !setup.state.demo ? progressOf(setup.state, skipped) : null;
   const unfinished = !showing && progress !== null && progress.done < progress.total;
   const reloadSetup = setup.reload;
 

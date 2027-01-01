@@ -6,6 +6,7 @@
 import type { DeviceDTO, HealthDTO, Impact, IncidentDTO, IPAMReport, ServiceDTO, TopoLink, TopoNode, Topology } from "./api";
 import { tn, tr } from "./i18n";
 import type { Join } from "./layout";
+import { zonesOf } from "./mapZones";
 import { healthWord, noDataText, statusOf } from "./status";
 import { sinceText } from "./time";
 
@@ -22,7 +23,7 @@ export interface Mark {
   note: string;
 }
 
-/** A device's way to the nearest router over cables and Wi-Fi, itself and the router included, and what it is
+/** A device's way to the nearest router over cables, Wi-Fi and USB, itself and the router included, and what it is
  * joined to directly. */
 export function pathToRouter(id: string, nodes: TopoNode[], joins: Join[]): { path: string[]; near: Set<string> } {
   const next = new Map<string, string[]>();
@@ -201,6 +202,15 @@ export function problemView(ps: Problem[]): View {
   return { nodes, links };
 }
 
+/** The devices in no zone. Those on Wi-Fi only go with their access point (decision 0191), so they aren't listed, and
+ * neither is one drawn inside another's card (`within`). */
+export function unzoned(t: Topology, within: ReadonlyMap<string, string>): TopoNode[] {
+  const assigned = new Set(zonesOf(t)?.flatMap((z) => z.members));
+  return t.nodes.filter((n) => !n.wifi_only && !assigned.has(n.id) && !within.has(n.id));
+}
+
+export const unzonedView = (nodes: TopoNode[]): View => ({ nodes: new Map(nodes.map((n) => [n.id, { tone: "on", note: "" }])), links: new Map() });
+
 /** What goes down with a device, on the map. A guest or a service is counted on its host. */
 export function impactView(im: Impact, subject: string, t: Topology, devices: DeviceDTO[]): View {
   const at = onMap(t.nodes, devices);
@@ -208,7 +218,7 @@ export function impactView(im: Impact, subject: string, t: Topology, devices: De
   const nodes = new Map<string, Mark>();
   const guests = new Map<string, number>();
   for (const d of im.devices) {
-    if (here.has(d.id)) nodes.set(d.id, { tone: "bad", note: d.reason === "power" ? tr("loses power") : d.reason === "runs_on" ? tr("stops") : tr("cut off") });
+    if (here.has(d.id)) nodes.set(d.id, { tone: "bad", note: d.reason === "power" ? tr("loses power") : d.reason === "runs_on" ? tr("stops") : d.reason === "attached" ? tr("goes with it") : tr("cut off") });
     else if (at(d.id)) guests.set(at(d.id), (guests.get(at(d.id)) ?? 0) + 1);
   }
   for (const d of im.degraded) if (here.has(d.id) && !nodes.has(d.id)) nodes.set(d.id, { tone: "warn", note: tr("loses a spare") });

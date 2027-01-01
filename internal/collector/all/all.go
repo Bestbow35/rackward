@@ -5,12 +5,15 @@ package all
 import (
 	_ "github.com/Bestbow35/rackward/internal/collector/backupapps"   // Duplicati, Kopia, Backrest, UrBackup (decision 0157)
 	_ "github.com/Bestbow35/rackward/internal/collector/backupfile"   // restic / Borg / Rackward status files (M18)
+	_ "github.com/Bestbow35/rackward/internal/collector/cups"         // CUPS print servers (decision 0202)
 	_ "github.com/Bestbow35/rackward/internal/collector/dns"          // Pi-hole, AdGuard Home, Technitium, TelltaleDNS, Kea (M15)
 	_ "github.com/Bestbow35/rackward/internal/collector/docker"       // Docker Engine API, Portainer (M14), Komodo, Arcane, Dockhand
 	_ "github.com/Bestbow35/rackward/internal/collector/easysmart"    // TP-Link Easy Smart switches (decision 0188)
 	_ "github.com/Bestbow35/rackward/internal/collector/headscale"    // Headscale (decision 0178)
+	_ "github.com/Bestbow35/rackward/internal/collector/ilo"          // HP iLO 3 (decision 0197)
 	_ "github.com/Bestbow35/rackward/internal/collector/kubernetes"   // Kubernetes / K3s REST API
 	_ "github.com/Bestbow35/rackward/internal/collector/mikrotik"     // RouterOS v7 REST
+	_ "github.com/Bestbow35/rackward/internal/collector/msa"          // HP P2000 / MSA arrays (decision 0197)
 	_ "github.com/Bestbow35/rackward/internal/collector/netbird"      // NetBird (decision 0179)
 	_ "github.com/Bestbow35/rackward/internal/collector/nodeexporter" // plain Linux hosts (decision 0156)
 	_ "github.com/Bestbow35/rackward/internal/collector/nut"          // Network UPS Tools (M21)
@@ -23,6 +26,7 @@ import (
 	_ "github.com/Bestbow35/rackward/internal/collector/redfish"    // server BMCs over Redfish (M21)
 	_ "github.com/Bestbow35/rackward/internal/collector/router"     // OpenWrt, OPNsense, pfSense (M13), EdgeOS
 	_ "github.com/Bestbow35/rackward/internal/collector/snmp"       // generic SNMP v1/v2c/v3
+	_ "github.com/Bestbow35/rackward/internal/collector/storwize"   // IBM Storwize (decision 0197)
 	_ "github.com/Bestbow35/rackward/internal/collector/swos"       // MikroTik SwitchOS
 	_ "github.com/Bestbow35/rackward/internal/collector/synology"   // Synology DSM Web API (M12)
 	_ "github.com/Bestbow35/rackward/internal/collector/truenas"    // TrueNAS (JSON-RPC)

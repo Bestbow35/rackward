@@ -12,6 +12,7 @@ const reasonText: Record<ImpactDevice["reason"], string> = {
   runs_on: t("runs on {name}"),
   cut_off: t("cut off behind {name}"),
   power: t("loses power from {name}"),
+  attached: t("attached to {name}"),
 };
 
 export function useImpact(subject: string, refresh?: string): Impact | null {

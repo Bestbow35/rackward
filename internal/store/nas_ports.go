@@ -18,7 +18,7 @@ func (s *Store) loadNASPorts(ctx context.Context, devices []diff.Device) (map[st
 	serials := map[string]string{}
 	for i := range devices {
 		d := &devices[i]
-		if d.Kind == model.KindNAS && d.Source == "synology" && !d.Observed && !d.IsGuest() {
+		if d.SourceKind() == model.KindNAS && d.Source == "synology" && !d.Observed && !d.IsGuest() {
 			serials[d.ID] = correlate.SerialKey(d.Serial)
 		}
 	}
@@ -68,7 +68,7 @@ func (s *Store) SetNASPorts(ctx context.Context, device, serial string, ports []
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		var have string
 		var nas bool
-		err := tx.QueryRowContext(ctx, `SELECT serial, kind = 'nas' AND source = 'synology' AND observed = 0 AND guest_kind = ''
+		err := tx.QueryRowContext(ctx, `SELECT serial, reported_kind = 'nas' AND source = 'synology' AND observed = 0 AND guest_kind = ''
 			FROM device WHERE id = ?`, device).Scan(&have, &nas)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound

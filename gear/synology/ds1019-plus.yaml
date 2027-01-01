@@ -1,0 +1,20 @@
+brand: Synology
+model: DS1019+
+category: storage
+kind: storage
+u: 0
+mm: [230, 223, 166]
+mount: desk
+bays: [{id: std, name: "5× 3.5″", sets: [{side: front, size: "3.5", count: 5}, {side: inside, size: m.2, count: 2}]}]
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 5G}]
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 2}
+    - {type: esata, break: true}
+    - {type: dc, break: true}
+    - {type: usb-a, speed: 5G}
+source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/19-year/DS1019+/enu/Synology_DS1019_Plus_Data_Sheet_enu.pdf
+seen: datasheet

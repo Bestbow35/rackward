@@ -3,10 +3,13 @@
 // cable goes into each. FrontView.tsx draws it.
 import type { Block, Ports } from "./api";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
-import { cage, describe, drawsPoE, panelLines } from "./Faceplate";
+import { cage, describe, drawsPoE, flipped, panelRows } from "./Faceplate";
 import { NODE_W } from "./layout";
 import { frontLook } from "./looks";
 import { panelBlocks } from "./PortPanel";
+import type { PanelMark } from "./gear";
+import type { Face, Lane } from "./panelFront";
+import type { Label } from "./panelLabels";
 import type { Box } from "./snap";
 
 export interface FrontPort {
@@ -25,9 +28,11 @@ export interface FrontPort {
   color?: string; // in use: its cable's
   poe: boolean;
   title: string;
+  lanes?: { bottom: Lane; top: Lane }; // of a drawn panel: where its cable runs, from below and from above
 }
 
 export interface Front {
+  artwork?: import("./faces/compact").CompactFace;
   w: number;
   h: number;
   rack: boolean; // with ears; else a desktop box
@@ -37,6 +42,8 @@ export interface Front {
   pitch: number;
   ports: FrontPort[];
   up: number;
+  /** The model's real front instead (panelFront.ts): its scale, its corner, and the ports with a cable. */
+  panel?: { face: Face; k: number; x: number; y: number; cabled: FrontPort[]; labels: Label[]; plain: PanelMark[][] };
 }
 
 /** A 19-inch front, about its real shape beside a card's text. */
@@ -61,13 +68,34 @@ function short(b: Block, label: string, extra: boolean): string {
   return number ? (extra && number.length < 4 ? "+" : "") + number : label.slice(0, 4);
 }
 
+/** An upright panel (a switch on a DIN rail) laid on its side, so its ports have the room a card gives them: the top at the
+ *  left, or the bottom when the ports count up from there (decision 0195). */
+function lying(lines: Block[][]): Block[][] {
+  const line = lines[0]!;
+  const high = Math.max(...line.map((b) => b.rows));
+  const across = line.reduce((n, b) => n + b.cols, 0);
+  if (lines.length > 1 || high <= 4 || across >= high) return lines;
+  const numbered = line.flatMap((b) => b.ports).filter((s) => s.index).sort((a, b) => a.number - b.number);
+  const up = line.some((b) => { // in one block, the first number is under the last
+    const own = numbered.filter((s) => b.ports.includes(s) && !s.mgmt_only);
+    return own.length > 1 && own[0]!.row > own[own.length - 1]!.row;
+  });
+  let row = 0;
+  const ports = line.flatMap((b) => {
+    const at = row;
+    row += b.cols;
+    return b.ports.map((s) => ({ ...s, row: at + s.col, col: up ? high - 1 - s.row : s.row }));
+  });
+  return [[{ type: "rj45", rows: across, cols: high, ports }]];
+}
+
 /** Its front, `width` px wide or as wide as it wants to be; null when nobody knows its ports. */
 export function frontOf(data: Ports, width?: number): Front | null {
   const byName = new Map(data.ports.map((p) => [p.name, p]));
   const blocks = panelBlocks(data, byName);
   if (!blocks.length) return null;
   const look = frontLook(data.faceplate?.look);
-  let lines = panelLines(blocks).map((l) => l.map((x) => x.b));
+  let lines = lying(panelRows(blocks));
   // Read a desktop router's single column from left to right on the map.
   // Leave the physical panel untouched for the rack and device views.
   if (data.kind === "router" && look?.desk && lines.length === blocks.length && blocks.every((b) => b.cols === 1)) {
@@ -118,7 +146,7 @@ export function frontOf(data: Ports, width?: number): Front | null {
     const x0 = left + (align === "right" ? free : align === "center" || !rack ? free / 2 : 0);
     for (const { s, b, x, step } of c.at) {
       const live = s.interface ? byName.get(s.interface) : undefined;
-      const flip = b.rows > 1 && s.row % 2 === 1;
+      const flip = flipped(b, s);
       // A block with fewer rows than its line stands in the middle of it.
       const top = y + (s.row + (c.rows - b.rows) / 2) * row;
       ports.push({
@@ -160,7 +188,7 @@ export interface Plug {
   edge: number; // along the top or bottom
   path: { x: number; y: number }[]; // from the edge into the socket
   more?: { x: number; y: number }[][]; // the other cables of a bond, from their sockets to this one
-  num?: { x: number; y: number; text: string; light: boolean; name: string }; // its number again, where the cable covers it
+  num?: { x: number; y: number; text: string; light: boolean; name: string; tag?: { w: number; h: number; size: number } }; // its number again, where the cable covers it; on a drawn panel in a tag
 }
 
 /** The way into the port called names[0], with the others of its bond, from below the card, or from above it, clear of the text (up to `text` px from the left).

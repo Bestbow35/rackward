@@ -32,7 +32,7 @@ func TestMapZonesSurviveRediscovery(t *testing.T) {
 	}
 	zones := []MapZone{
 		{ID: "rack-1", Name: "Rack 01", Color: "teal", Parent: "dc", X: -10, Y: 40, W: 320, H: 190, Locked: true, Members: []string{id}},
-		{ID: "dc", Name: "Data center", Color: "blue", X: -60, Y: -30, W: 500, H: 400, Members: []string{}},
+		{ID: "dc", Name: "Data center", Color: "blue", X: -60, Y: -30, W: 500, H: 400, Follow: true, Members: []string{}},
 	}
 	_, err = s.EditLayout(ctx, LayoutEdit{Zones: zones, Positions: []Position{{DeviceID: id, X: 15, Y: 80}}})
 	must(t, err)
@@ -121,7 +121,7 @@ func TestMapZoneEditAtomic(t *testing.T) {
 	z.Parent = z.ID
 	_, err = s.EditLayout(ctx, LayoutEdit{
 		Clear: []string{id}, Positions: []Position{{DeviceID: id, X: 20}},
-		Cards: []MapCard{{DeviceID: id, W: 300}}, Zones: []MapZone{z},
+		Cards: []MapCard{{DeviceID: id, W: 300}}, Zones: []MapZone{z}, NoZone: []string{id},
 	})
 	if err == nil {
 		t.Fatal("accepted a circular parent")
@@ -135,7 +135,18 @@ func TestMapZoneEditAtomic(t *testing.T) {
 	if zones, err := s.MapZones(ctx); err != nil || len(zones) != 1 || zones[0].Parent != "" || !slices.Equal(zones[0].Members, []string{id}) {
 		t.Fatalf("zone after failed edit: %+v, %v", zones, err)
 	}
+	if none, err := s.NoZone(ctx); err != nil || none != nil {
+		t.Errorf("failed edit changed who is in no zone: %v, %v", none, err)
+	}
+	_, err = s.EditLayout(ctx, LayoutEdit{NoZone: []string{id, id, "dev_gone"}})
+	must(t, err)
+	if none, err := s.NoZone(ctx); err != nil || !slices.Equal(none, []string{id}) {
+		t.Errorf("in no zone: %v, %v", none, err)
+	}
 	must(t, s.DeleteManualDevice(ctx, id))
+	if none, err := s.NoZone(ctx); err != nil || none != nil {
+		t.Errorf("in no zone after device deletion: %v, %v", none, err)
+	}
 	if at, err := s.Layout(ctx); err != nil || len(at) != 0 {
 		t.Errorf("positions after device deletion: %+v, %v", at, err)
 	}

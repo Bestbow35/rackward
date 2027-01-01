@@ -14,11 +14,12 @@ export interface Fold {
   more: boolean; // some of the device's clients are on the map themselves
 }
 
-/** The clients to fold: those with one cable, all to a device that has more than FOLD_OVER of them. Those in keep (they
+/** The clients to fold: those with one cable (and nothing over Wi-Fi or USB), all to a device that has more than FOLD_OVER of them. Those in keep (they
  * have a problem) stay on the map, and so does one that would be alone in its card. */
 export function foldClients(t: Topology, keep: ReadonlySet<string>): Fold[] {
   const byId = new Map(t.nodes.map((n) => [n.id, n]));
   const onAir = new Set(t.wireless.map((w) => w.device_id));
+  const usb = new Set((t.attached ?? []).flatMap((a) => [a.device_id, a.host_id]));
   const far = new Map<string, Map<string, string>>(); // client → device → its port there
   for (const l of t.links)
     for (const [me, it] of [[l.a, l.b], [l.b, l.a]] as const) {
@@ -31,7 +32,7 @@ export function foldClients(t: Topology, keep: ReadonlySet<string>): Fold[] {
   for (const [id, to] of far) {
     const n = byId.get(id)!;
     const [dev, port] = [...to][0]!;
-    if (to.size !== 1 || n.wifi_only || n.bmc_of || onAir.has(id) || !byId.has(dev) || byId.get(dev)!.kind === "client") continue;
+    if (to.size !== 1 || n.wifi_only || n.bmc_of || onAir.has(id) || usb.has(id) || !byId.has(dev) || byId.get(dev)!.kind === "client") continue;
     on.set(dev, [...(on.get(dev) ?? []), { n, port }]);
   }
   const out: Fold[] = [];

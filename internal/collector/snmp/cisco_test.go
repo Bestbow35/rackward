@@ -1,8 +1,10 @@
 package snmp
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"net"
 	"slices"
 	"sort"
@@ -195,6 +197,42 @@ func TestCiscoGhostPorts(t *testing.T) {
 	}
 }
 
+// stratix is what an industrial switch says of itself and its ports: ifIndex → name, and ifOperStatus.
+func stratix(code string, ports map[int]string, oper map[int]int64) Walk {
+	w := Walk{sysDescr: text1("Cisco IOS Software [Dublin], IE3x00 Switch Software (IE3x00-UNIVERSALK9-M), Version 17.12.4, RELEASE SOFTWARE (fc1)"),
+		sysObjectID:             {Type: 'o', Str: ".1.3.6.1.4.1.9.1.2977"},
+		entPhysicalClass + ".1": {Type: 'i', Int: 3}, entPhysicalModelName + ".1": text1(code), entPhysicalMfgName + ".1": text1("Cisco Systems, Inc.")}
+	for n, name := range ports {
+		w[fmt.Sprintf("%s.%d", ifName, n)] = text1(name)
+		w[fmt.Sprintf("%s.%d", ifType, n)] = Value{Type: 'i', Int: 6}
+		w[fmt.Sprintf("%s.%d", ifOperStatus, n)] = Value{Type: 'i', Int: cmp.Or(oper[n], 2)}
+	}
+	return w
+}
+
+// A Stratix is Rockwell Automation's, and keeps its empty cages: they are "not present" beside ports that are. A module
+// with nothing present isn't fitted, and the port to the switch's own apps is no socket (decision 0195).
+func TestStratix(t *testing.T) {
+	w := stratix("1783-MMS10AR", map[int]string{1: "Gi1/1", 2: "Gi1/2", 3: "Gi1/3", 4: "Gi1/4", 5: "Ap1/1", 6: "Gi2/1", 7: "Gi2/2", 8: "Gi3/1", 9: "Gi3/2"},
+		map[int]int64{1: 6, 2: 6, 3: 1, 5: 1, 6: 1, 7: 6, 8: 6, 9: 6})
+	s, err := Parse("t", collector.Raw{WalkFile: w.Encode()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := s.Devices[0]; d.Vendor != "Rockwell Automation" || d.Model != "1783-MMS10AR" || d.OS != "IOS XE" {
+		t.Errorf("switch: %+v", d)
+	}
+	var ports []string
+	for _, i := range s.Interfaces {
+		if i.Kind.IsPhysical() {
+			ports = append(ports, fmt.Sprintf("%d %s", i.PortIndex, i.Name))
+		}
+	}
+	if want := []string{"1 Gi1/1", "2 Gi1/2", "3 Gi1/3", "4 Gi1/4", "5 Gi2/1", "6 Gi2/2"}; !slices.Equal(ports, want) {
+		t.Errorf("ports %q", ports)
+	}
+}
+
 func text1(s string) Value { return Value{Type: 's', Bytes: []byte(s)} }
 
 // --- reading, against an agent on this machine ---
@@ -203,6 +241,8 @@ func text1(s string) Value { return Value{Type: 's', Bytes: []byte(s)} }
 // no answer.
 type agent struct {
 	walks map[string]Walk
+	// live, if set, answers instead of walks: what the device has at the time of this request. Called with mu held.
+	live  func(at string) Walk
 	mu    sync.Mutex
 	asked map[string]int
 }
@@ -237,12 +277,23 @@ func (a *agent) start(t *testing.T) string {
 			a.mu.Lock()
 			a.asked[req.Community]++
 			a.mu.Unlock()
+			at := req.Variables[0].Name
 			w, ok := a.walks[req.Community]
+			oids := sorted[req.Community]
+			if a.live != nil {
+				a.mu.Lock()
+				w, ok = a.live(at), true
+				a.mu.Unlock()
+				oids = slices.SortedFunc(maps.Keys(w), func(x, y string) int {
+					if oidLess(x, y) {
+						return -1
+					}
+					return 1
+				})
+			}
 			if !ok {
 				continue
 			}
-			oids := sorted[req.Community]
-			at := req.Variables[0].Name
 			i := sort.Search(len(oids), func(i int) bool { return oidLess(at, oids[i]) })
 			many := 1
 			if req.PDUType == gosnmp.GetBulkRequest {

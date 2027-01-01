@@ -13,6 +13,7 @@ describe("the showcase's frame", () => {
     const s = look("");
     expect(showPath(s, "GET", "/api/topology")).toBe("/api/showcase/data/topology");
     expect(showPath(s, "GET", "/api/devices/dev_1/ports")).toBe("/api/showcase/data/devices/dev_1/ports");
+    expect(showPath(s, "GET", "/api/summary")).toBeNull(); // the server wouldn't answer it
   });
   it("writes nothing, with real names neither", () => {
     for (const s of [look(""), look("?real=1")]) {

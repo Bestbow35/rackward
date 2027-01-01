@@ -2,8 +2,8 @@
 
 A language is one file, `web/src/locales/<language>.json`. The app finds it by itself. You need Node 22 and no other tool.
 
-The choice under *Settings → Language* is hidden until the main pages can be translated. Until then, switch in the browser's
-console: `localStorage.setItem("rackward.language", "fr")`, then reload; `"en"` brings English back.
+Choose **Settings → Language** to switch languages. The page reloads and this browser remembers the choice, even
+for a view-only user. English is the default. A text without a translation still appears in English.
 
 ## Add a language
 
@@ -56,6 +56,10 @@ always fine: other languages show the new English one until someone translates i
 
 In a file where `t` is already something else (a tile, a time, a tab), import `tr`: the same function under another name.
 
-Not translated yet: the pages other than Home, *Get started*, the map, the sign-in and Settings, and what the server says (warnings,
-the sources' guides, the widgets' field names, error messages). A group Rackward names itself (*Media*, *Network*) stays
-English too: its name is stored with your layout.
+The Alerts page also uses fixed notification choices from `internal/alert/topics.go`. The reader picks up their labels,
+help and prerequisites there under `alert topic::`. An early warning has a second, combined label in the incident history.
+Translate both. The choice IDs and the messages people receive stay the same.
+
+Home, *Get started*, the map, the racks, sign-in, Settings, Services, Alerts and Sources use the catalog. Other pages and server output such as raw
+diagnostics, source guides and widget field names can still appear in English. A group Rackward names itself (*Media*,
+*Network*) keeps the name stored with your layout.

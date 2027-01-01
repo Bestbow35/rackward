@@ -51,8 +51,11 @@ type Device struct {
 	// ReportedName is the name its source gives it, kept when the user gave it
 	// another one (Name, locked in ManualFields: decision 0142).
 	ReportedName string `json:"reported_name,omitempty"`
-	Present      bool   `json:"present"`
-	Missing      int    `json:"missing_cycles"`
+	// ReportedKind is the kind its source gives it, kept when the user chose
+	// another one (Kind, locked in ManualFields: decision 0209).
+	ReportedKind model.DeviceKind `json:"reported_kind,omitempty"`
+	Present      bool             `json:"present"`
+	Missing      int              `json:"missing_cycles"`
 	// Unlisted: missing from the last list of the system it runs on, which
 	// could be trusted: probably deleted, removed after GoneAfter (deleted.go).
 	Unlisted  bool      `json:"unlisted,omitempty"`
@@ -72,6 +75,20 @@ func (d *Device) SourceName() string {
 		return d.ReportedName
 	}
 	return d.Name
+}
+
+// Retyped: the user chose what kind of device a discovered one is.
+func (d *Device) Retyped() bool {
+	return d.Source != correlate.ManualSource && slices.Contains(d.ManualFields, "kind")
+}
+
+// SourceKind is the kind the device's source reports, whatever the user chose:
+// what to go by where the kind decides what a source can do with it.
+func (d *Device) SourceKind() model.DeviceKind {
+	if d.Retyped() {
+		return d.ReportedKind
+	}
+	return d.Kind
 }
 
 // Names lists every name a device answers to: the user's, its source's and
@@ -127,6 +144,11 @@ type State struct {
 	// Conflicts are open IP conflicts (M16): addresses two or more devices
 	// carry, until they've been gone GoneAfter cycles.
 	Conflicts []Conflict
+	// VirtualIPs are the addresses the user said move between devices, and
+	// SubnetVLANs the VLAN they put a subnet on, by CIDR (decision 0208). Read
+	// from the store, never written by a cycle.
+	VirtualIPs  map[string]bool
+	SubnetVLANs map[string]int
 	// Exposures are what the internet can reach (M17), with when each
 	// appeared; gone ones are kept until GoneAfter cycles without them.
 	Exposures []Exposure
@@ -490,7 +512,8 @@ func (d *differ) joined(p *Device) bool {
 func (d *differ) add(c *model.Device, parent string) {
 	id := d.mapping[c.ID]
 	n := &Device{Device: *c, CorrelateID: c.ID, Present: true, FirstSeen: d.o.Now, LastSeen: d.o.Now}
-	n.ID, n.Key, n.ParentID, n.ReportedName = id, "", parent, c.Name
+	n.ID, n.Key, n.ParentID, n.ReportedName, n.ReportedKind = id, "", parent, c.Name, c.Kind
+	n.AttachedID, n.AttachedIP = d.mapping[c.AttachedID], ""
 	d.full[id] = true
 	d.next[id] = n
 	d.emit(model.Event{Kind: model.EventDeviceNew, DeviceID: id, Summary: "new " + d.describe(n),
@@ -506,10 +529,14 @@ func (d *differ) update(p *Device, c *model.Device, parent string) {
 		n.Sources = union(p.Sources, c.Sources)
 	} else {
 		d.full[p.ID] = true
-		n.CorrelateID, n.ReportedName = c.ID, c.Name
+		n.CorrelateID, n.ReportedName, n.ReportedKind = c.ID, c.Name, c.Kind
 		apply(&n.Device, c, p.ManualFields)
 		if parent != "" && !slices.Contains(p.ManualFields, "parent_device_id") {
 			n.ParentID = parent
+		}
+		// Not found this time: the machine it was plugged into stays.
+		if id := d.mapping[c.AttachedID]; id != "" {
+			n.AttachedID = id
 		}
 	}
 	d.next[p.ID] = &n
@@ -536,7 +563,8 @@ func (d *differ) update(p *Device, c *model.Device, parent string) {
 		d.emit(model.Event{Kind: kind, DeviceID: p.ID, Summary: d.describe(&n) + " " + verb,
 			Before: map[string]any{"status": was}, After: map[string]any{"status": is}})
 	}
-	if p.MgmtIP != "" && n.MgmtIP != "" && p.MgmtIP != n.MgmtIP {
+	// A virtual address coming or going is what it is for, not a change of the device.
+	if p.MgmtIP != "" && n.MgmtIP != "" && p.MgmtIP != n.MgmtIP && !d.prev.VirtualIPs[p.MgmtIP] && !d.prev.VirtualIPs[n.MgmtIP] {
 		d.emit(model.Event{Kind: model.EventIPChanged, DeviceID: p.ID,
 			Summary: fmt.Sprintf("%s management IP %s → %s", label(&n.Device), p.MgmtIP, n.MgmtIP),
 			Before:  map[string]any{"mgmt_ip": p.MgmtIP}, After: map[string]any{"mgmt_ip": n.MgmtIP}})
@@ -844,6 +872,13 @@ func (d *differ) links(next *State) {
 			}
 			continue
 		}
+		// An address went to another port of the same aggregate, which no cable did (issue 93).
+		if p := d.sameTrunk(n.Link, seen, consumed); p != nil {
+			consumed[p.ID] = true
+			n.FirstSeen = p.FirstSeen
+			out = append(out, n)
+			continue
+		}
 		out = append(out, n)
 		// Moved: an up link that is gone this cycle shared one exact port with this one.
 		var moved *Link
@@ -871,6 +906,10 @@ func (d *differ) links(next *State) {
 		}
 	}
 
+	shared := map[string]string{} // port + device → evidence
+	for _, e := range d.res.SharedPorts {
+		shared[d.mapping[e.Port.DeviceID]+"|"+e.Port.Interface+"|"+d.mapping[e.DeviceID]] = e.Evidence
+	}
 	var manual []model.Link
 	for _, p := range d.prev.Links {
 		if p.Source == model.LinkManual {
@@ -880,6 +919,10 @@ func (d *differ) links(next *State) {
 	noPort := map[string]bool{}
 	for _, e := range d.res.NoSuchPorts {
 		noPort[d.mapping[e.DeviceID]+"|"+e.Interface] = true
+	}
+	onWiFi := map[string]bool{} // near end + device
+	for _, w := range d.res.WiFiBehind {
+		onWiFi[d.mapping[w.From.DeviceID]+"|"+w.From.Interface+"|"+d.mapping[w.DeviceID]] = true
 	}
 	now := out
 	for _, p := range d.prev.Links {
@@ -892,10 +935,30 @@ func (d *differ) links(next *State) {
 		if p.Source == model.LinkFDB && (noPort[p.A.DeviceID+"|"+p.A.Interface] || noPort[p.B.DeviceID+"|"+p.B.Interface]) {
 			continue // drawn to a port its device doesn't have: never was a cable, so not down (issue 7)
 		}
+		if p.Source == model.LinkFDB && (onWiFi[p.A.DeviceID+"|"+p.A.Interface+"|"+p.B.DeviceID] || onWiFi[p.B.DeviceID+"|"+p.B.Interface+"|"+p.A.DeviceID]) {
+			continue // drawn to a device on Wi-Fi: never was a cable either
+		}
 		if p.Source != model.LinkManual && slices.ContainsFunc(now, func(l Link) bool { return d.twice(p.Link, l.Link) }) {
 			continue // that cable is there, by its ports: it was there twice, so not down (issue 59)
 		}
 		n := p
+		ev := cmp.Or(shared[p.A.DeviceID+"|"+p.A.Interface+"|"+p.B.DeviceID], shared[p.B.DeviceID+"|"+p.B.Interface+"|"+p.A.DeviceID])
+		if p.Source != model.LinkFDB {
+			ev = ""
+		}
+		if ev != "" || d.quiet(p.Link, now) {
+			n.Status, n.Missing, n.LastSeen = LinkUp, 0, d.o.Now
+			if ev != "" { // on its port still, with devices that are cabled to it by hand
+				n.Evidence = []string{ev}
+			}
+			if p.Status == LinkDown && !d.isTransient(d.next[p.A.DeviceID]) && !d.isTransient(d.next[p.B.DeviceID]) {
+				d.emit(model.Event{Kind: model.EventLinkUp, DeviceID: p.A.DeviceID, LinkID: p.ID,
+					Summary: d.linkLabel(&p.Link) + " is back up", Before: map[string]any{"status": LinkDown},
+					After: map[string]any{"status": LinkUp}})
+			}
+			out = append(out, n)
+			continue
+		}
 		if p.Source != model.LinkManual && !d.o.Early && d.ok(p.Sources) {
 			n.Missing++
 			if n.Status == LinkUp && n.Missing >= d.o.GoneAfter {
@@ -1013,6 +1076,91 @@ func (d *differ) stillThere(p *Link, l model.Link) bool {
 	return false
 }
 
+// trunk is the bond an end is on now: the bond itself, or the one its port is in. "" without one.
+func (d *differ) trunk(e model.Endpoint) string {
+	if d.isBond(e) {
+		return e.Interface
+	}
+	return d.bonds[e.DeviceID+"|"+e.Interface]
+}
+
+// besideInBond: p is a cable in a port that is up and in a bond, and l one in the same
+// bond that leads to the same place. A switch can learn an address on any port of a bond,
+// so in its MAC table such cables stand for each other (issue 93).
+func (d *differ) besideInBond(p, l model.Link) bool {
+	for _, x := range [][2]model.Endpoint{{p.A, p.B}, {p.B, p.A}} {
+		t := d.trunk(x[0])
+		if t == "" || d.isBond(x[0]) || d.down[x[0].DeviceID+"|"+x[0].Interface] {
+			continue
+		}
+		for _, y := range [][2]model.Endpoint{{l.A, l.B}, {l.B, l.A}} {
+			if x[0].DeviceID != y[0].DeviceID || d.trunk(y[0]) != t || x[1].DeviceID != y[1].DeviceID {
+				continue
+			}
+			if x[1].Interface == "" || y[1].Interface == "" || x[1].Interface == y[1].Interface ||
+				d.trunk(x[1]) != "" && d.trunk(x[1]) == d.trunk(y[1]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// sameTrunk finds the stored cable that l, known only from a MAC table, stands for: one
+// in another port of the same bond, that no link of this cycle names.
+func (d *differ) sameTrunk(l model.Link, seen, consumed map[string]bool) *Link {
+	if l.Source != model.LinkFDB {
+		return nil
+	}
+	for i := range d.prev.Links {
+		p := &d.prev.Links[i]
+		if seen[p.ID] || consumed[p.ID] || p.Source != model.LinkFDB || p.Status != LinkUp || d.inResult(p.ID) {
+			continue
+		}
+		if d.besideInBond(p.Link, l) && !d.bondPortTaken(p.Link, d.foundLinks()) {
+			return p
+		}
+	}
+	return nil
+}
+
+// quiet: p, known only from a MAC table, isn't in it this cycle, but its port is up and
+// in the same bond as another cable to the same place. An address moved, not a cable.
+func (d *differ) quiet(p model.Link, now []Link) bool {
+	if p.Source != model.LinkFDB {
+		return false
+	}
+	links := make([]model.Link, 0, len(now))
+	for _, l := range now {
+		if l.Status == LinkUp && l.LastSeen.Equal(d.o.Now) {
+			links = append(links, l.Link)
+		}
+	}
+	return slices.ContainsFunc(links, func(l model.Link) bool { return d.besideInBond(p, l) }) && !d.bondPortTaken(p, links)
+}
+
+// bondPortTaken: one of links is in the port that p names in a bond.
+func (d *differ) bondPortTaken(p model.Link, links []model.Link) bool {
+	for _, e := range []model.Endpoint{p.A, p.B} {
+		if e.Interface != "" && !d.isBond(e) && slices.ContainsFunc(links, func(l model.Link) bool {
+			return l.A.DeviceID == e.DeviceID && l.A.Interface == e.Interface || l.B.DeviceID == e.DeviceID && l.B.Interface == e.Interface
+		}) {
+			return true
+		}
+	}
+	return false
+}
+
+// foundLinks are this cycle's links, by stable device ID.
+func (d *differ) foundLinks() []model.Link {
+	out := make([]model.Link, 0, len(d.res.Links))
+	for _, l := range d.res.Links {
+		l.A.DeviceID, l.B.DeviceID = d.mapping[l.A.DeviceID], d.mapping[l.B.DeviceID]
+		out = append(out, l)
+	}
+	return out
+}
+
 // isNoPort: the end is an interface its device has, but that has no socket.
 func (d *differ) isNoPort(e model.Endpoint) bool {
 	d.readInterfaces()
@@ -1115,7 +1263,7 @@ func ManualInput(st *State) *correlate.Manual {
 			m.Devices = append(m.Devices, x)
 		} else if dv.CorrelateID != "" {
 			m.CorrelateIDs[dv.ID] = dv.CorrelateID
-			if ports := st.NASPorts[dv.ID]; len(ports) > 0 && dv.Kind == model.KindNAS && dv.Source == "synology" && correlate.SerialKey(dv.Serial) != "" {
+			if ports := st.NASPorts[dv.ID]; len(ports) > 0 && dv.SourceKind() == model.KindNAS && dv.Source == "synology" && correlate.SerialKey(dv.Serial) != "" {
 				if m.NASPorts == nil {
 					m.NASPorts = make(map[string]correlate.NASPorts)
 				}

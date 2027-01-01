@@ -610,9 +610,13 @@ export function AddLinkDrawer({ groups, group, groupOf, onMove, onAdded, onCreat
     await saver.flush();
     onClose();
   };
-  const discard = () => {
+  const discard = async () => {
     discarded.current = true;
     draft.clear();
+    await saver.drop();
+    // It was being added at that moment.
+    const key = keyRef.current;
+    if (key) await api.resetTile(key).then(() => cb.current.onCreated(key), () => undefined);
     onClose();
   };
   return (
@@ -634,7 +638,7 @@ export function AddLinkDrawer({ groups, group, groupOf, onMove, onAdded, onCreat
             <button type="submit" form="link-new" className="primary" disabled={saver.state === "saving"}>
               {tr("Add the link")}
             </button>
-            <button type="button" onClick={discard} title={tr("Close without adding it, and forget what was typed")}>
+            <button type="button" onClick={() => void discard()} title={tr("Close without adding it, and forget what was typed")}>
               {tr("Discard")}
             </button>
             <span className="muted small">

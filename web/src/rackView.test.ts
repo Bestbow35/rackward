@@ -3,7 +3,7 @@ import type { Ports, PowerMeter, Rack, RackCable, RackItem, TopoLink, TopoNode }
 import type { Preset } from "./hardware";
 import type { Wire } from "./RackCables";
 import {
-  canSwap, copyLabel, deviceFrom, findItems, freeStarts, handPort, interfaceAt, knownLink, lampOf, modelText, farEnd, linkOfRun, nudge, originOf, plugIntoLink, portOn, removeItemQuestion, removeRackQuestion, runOf, tintsFor, troubleOf, upsScreen, usedUnits, wiresOf,
+  canSwap, copyLabel, deviceFrom, findItems, freeStarts, handPort, interfaceAt, knownLink, lampOf, modelText, farEnd, linkOfRun, nudge, originOf, plugIntoLink, portOn, rackSize, removeItemQuestion, removeRackQuestion, runOf, tintsFor, troubleOf, unitAt, unitPitch, upsScreen, usedUnits, wiresOf,
 } from "./rackView";
 
 const sw: Preset = { id: "sw", name: "Switch, 24 ports", category: "network", kind: "switch", height: 1, ports: 24, look: { t: "switch", style: "generic", sfp: 0 } };
@@ -11,8 +11,35 @@ const node = (x: Partial<TopoNode> = {}): TopoNode => ({ id: "d", name: "d", kin
 const ups = (x: Partial<PowerMeter>): PowerMeter => ({ device_id: "d", device_name: "d", source: "", kind: "ups", name: "u", read_at: "", ...x });
 const cable = (id: number, a: [number, string], b?: [number, string]): RackCable => ({ id, a_item: a[0], a_port: a[1], b_item: b?.[0], b_port: b?.[1], color: "blue" });
 const wire = (key: string, a: [number, string], b?: [number, string], link?: string): Wire => ({
-  key, a: { item: a[0], port: a[1] }, b: b && { item: b[0], port: b[1] }, physical: "", media: "copper", speed: 0, down: false, idle: false, rear: false, title: "",
+  key, a: { item: a[0], port: a[1] }, b: b && { item: b[0], port: b[1] }, physical: "", media: "copper", speed: 0, down: false, idle: false, rear: false, about: "", title: "",
   link: link ? ({ id: link } as TopoLink) : undefined,
+});
+
+describe("rack proportions", () => {
+  it("scales 1.75 inches to the face in the rack and in the hardware preview", () => {
+    expect(rackSize({ width: 19 }, false)).toEqual({ W: 560, bayW: 488, U: 45 });
+    expect(rackSize({ width: 10 }, false)).toEqual({ W: 314, bayW: 242, U: 42 });
+    expect(unitPitch(19, 500, false)).toBe(46);
+    expect(unitPitch(10, 250, false)).toBe(44);
+  });
+  it("keeps the original compact spacing and never compresses media boxes", () => {
+    expect(rackSize({ width: 19 }, true).U).toBe(30);
+    expect(rackSize({ width: 10 }, true).U).toBe(30);
+    for (const compact of [false, true]) {
+      expect(rackSize({ width: 19, form: "box" }, compact)).toEqual({ W: 478, bayW: 406, U: 13 });
+    }
+  });
+  it("finds the same slot from a scaled pointer position in either view", () => {
+    for (const width of [19, 10] as const) for (const compact of [false, true]) {
+      const { U } = rackSize({ width }, compact);
+      for (const zoom of [0.25, 0.6, 1, 1.25, 4]) {
+        const bay = { height: 12 * U * zoom, bottom: 93 + 12 * U * zoom };
+        for (const n of [1, 7, 12]) expect(unitAt(12, bay, bay.bottom - (n - 0.5) * U * zoom)).toBe(n);
+        expect(unitAt(12, bay, 92)).toBe(12);
+        expect(unitAt(12, bay, bay.bottom + 1)).toBe(1);
+      }
+    }
+  });
 });
 
 describe("modelText", () => {

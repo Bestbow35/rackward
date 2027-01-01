@@ -17,6 +17,7 @@ The collectors Rackward reads: `config.yaml` ones (built once, read-only here) a
   reported and its warnings, or the error.
 - `Kinds()` adds the tips every web address can need (`addressTips`) to each such guide: don't repeat them in
   `guides.go`.
-- `CheckCertificate(url)` (`cert.go`, decision 0049): a TLS handshake that says what the form's "Don't verify the
-  TLS certificate" should be. On only for a certificate this host can't trust; a trusted one with the wrong name
-  or dates leaves it off and says why.
+- `CheckCertificate(kind, url)` (`cert.go`, decisions 0049, 0204): a TLS handshake, where that kind reads, that says what the
+  form makes of the certificate. Remembered (`cert_sha256`) when this host can't trust it; a trusted one with the wrong
+  name or dates isn't, and it says why. Every kind with `insecureField` has `certField` too
+  (`TestEverySourceKeepsToItsRememberedCertificate`).

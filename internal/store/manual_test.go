@@ -11,8 +11,97 @@ import (
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/correlate"
 	"github.com/Bestbow35/rackward/internal/diff"
+	"github.com/Bestbow35/rackward/internal/faceplate"
 	"github.com/Bestbow35/rackward/internal/model"
 )
+
+func TestSaveManualModule(t *testing.T) {
+	ctx, s := context.Background(), open(t)
+	id, err := s.AddManualDevice(ctx, ManualDevice{Name: "Switch", Kind: model.KindSwitch, Ports: 1})
+	must(t, err)
+	peer, err := s.AddManualDevice(ctx, ManualDevice{Name: "Peer"})
+	must(t, err)
+	_, err = s.AddManualLink(ctx, ManualLinkEnd{DeviceID: id, Interface: "Port1"}, ManualLinkEnd{DeviceID: peer})
+	must(t, err)
+	base := faceplate.Override{DeviceID: id, Model: "switch"}
+	fitted := base
+	fitted.Parts = map[string]string{"exp": "fiber"}
+	fitted.Layout = &faceplate.Layout{Model: "custom", Groups: []faceplate.Group{{Type: "rj45", Count: 1}, {Type: "sfp", Count: 1}}}
+	kinds := []model.InterfaceKind{model.IfRJ45, model.IfSFP}
+	must(t, s.SaveManualModule(ctx, fitted, kinds, nil))
+	check := func(want []model.InterfaceKind, module bool) {
+		t.Helper()
+		st, err := s.LoadState(ctx)
+		must(t, err)
+		got := make([]model.InterfaceKind, len(want))
+		for _, x := range st.Interfaces {
+			if x.DeviceID == id {
+				if x.PortIndex < 1 || x.PortIndex > len(got) || x.Name != portName(x.PortIndex) {
+					t.Fatalf("unexpected port: %+v", x)
+				}
+				got[x.PortIndex-1] = x.Kind
+			}
+		}
+		o, err := s.FaceplateOverride(ctx, id)
+		must(t, err)
+		if !slices.Equal(got, want) || o == nil || (o.Parts["exp"] == "fiber") != module || (o.Layout != nil) != module {
+			t.Fatalf("ports %v, faceplate %+v", got, o)
+		}
+	}
+	check(kinds, true)
+	// Writing the override fails after the port changes. Both must roll back.
+	bad := base
+	bad.Parts = map[string]string{"exp": "bad id"}
+	if err := s.SaveManualModule(ctx, bad, kinds[:1], nil); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("invalid part: %v", err)
+	}
+	check(kinds, true)
+	link, err := s.AddManualLink(ctx, ManualLinkEnd{DeviceID: peer}, ManualLinkEnd{DeviceID: id, Interface: "Port2"})
+	must(t, err)
+	for _, next := range [][]model.InterfaceKind{kinds[:1], {model.IfRJ45, model.IfRJ45}} {
+		if err := s.SaveManualModule(ctx, base, next, nil); !errors.Is(err, ErrConflict) {
+			t.Errorf("changing wired Port2 to %v: %v", next, err)
+		}
+		check(kinds, true)
+	}
+	must(t, s.DeleteManualLink(ctx, link))
+	must(t, s.SaveManualModule(ctx, base, kinds[:1], nil))
+	check(kinds[:1], false)
+	if got := linkSet(t, s); !slices.Equal(got, []string{"Switch:Port1-Peer: manual"}) {
+		t.Errorf("chassis cable: %v", got)
+	}
+}
+
+func TestManualModulePhysicalCables(t *testing.T) {
+	ctx, s := context.Background(), open(t)
+	id, err := s.AddManualDevice(ctx, ManualDevice{Name: "Switch", Kind: model.KindSwitch, Ports: 2})
+	must(t, err)
+	rack, err := s.AddRack(ctx, "Rack", 4, 19)
+	must(t, err)
+	item, err := s.AddRackItem(ctx, RackItem{RackID: rack, DeviceID: id, Kind: "switch", Position: 1, Height: 1})
+	must(t, err)
+	o := faceplate.Override{DeviceID: id, Model: "switch"}
+	base := []model.InterfaceKind{model.IfRJ45}
+	blocked := func(port string) {
+		t.Helper()
+		if err := s.SaveManualModule(ctx, o, base, nil); !errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), port) {
+			t.Errorf("removing wired %s: %v", port, err)
+		}
+	}
+	for _, port := range []string{"Port2", "exp.p1"} {
+		cable, err := s.AddRackCable(ctx, RackCable{AItem: item, APort: port, Exit: "Office"})
+		must(t, err)
+		blocked(port)
+		must(t, s.SaveManualModule(ctx, o, []model.InterfaceKind{model.IfRJ45, model.IfRJ45}, map[string]bool{"exp.p1": true}))
+		must(t, s.DeleteRackCable(ctx, cable))
+	}
+	floor, err := s.AddFloor(ctx, "Floor", 6, 8)
+	must(t, err)
+	jack, err := s.AddFloorItem(ctx, FloorItem{FloorID: floor, Kind: "jack", Label: "Outlet", Ports: 1})
+	must(t, err)
+	must(t, s.SetJackPort(ctx, jack, 1, JackWire{DeviceID: id, Iface: "Port2"}))
+	blocked("Port2")
+}
 
 // A tiny lab: a switch whose Port17 MAC table holds two clients and nothing
 // else (a dumb switch nobody sees), Port18 one client.
@@ -238,6 +327,9 @@ func TestManualDeviceAndLink(t *testing.T) {
 	}
 	if err := s.UpdateManualDevice(ctx, swID, ManualDevice{Name: "x"}); !errors.Is(err, ErrNotManual) {
 		t.Errorf("editing a discovered device: %v", err)
+	}
+	if err := s.SaveManualModule(ctx, faceplate.Override{DeviceID: swID, Model: "switch"}, []model.InterfaceKind{model.IfSFP}, nil); !errors.Is(err, ErrNotManual) {
+		t.Errorf("adding manual ports to a discovered device: %v", err)
 	}
 	cycle(t, s, dumbLab(), t0.Add(7*time.Minute))
 	st, _ = s.LoadState(ctx)

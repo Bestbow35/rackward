@@ -1432,6 +1432,17 @@
   side: 1 dc, 2 rj45/2.5G, 1 usb-c, 1 card, 1 dp, 1 hdmi, 2 usb-a/5G, 2 usb-a/480M, 1 audio
   side_panel: DC 1 2 USB-C/microSD DP/HDMI USB/USB USB/USB Audio
   note: Every socket is on the side. The review gives 228, 150 and 185 mm; the photos show which is which.
+- gear: [synology-ds1019-plus]
+  source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/19-year/DS1019+/enu/Synology_DS1019_Plus_Data_Sheet_enu.pdf
+  seen: datasheet
+  u: 0
+  mm: [230, 223, 166]
+  bays: front 5x3.5, inside 2xm.2
+  front: 1 usb-a/5G
+  front_panel: USB
+  rear: 2 rj45/1G, 1 esata, 1 usb-a/5G, 1 dc
+  rear_panel: 1 2 | eSATA | DC USB
+  note: Figure and sizes on page 3. The M.2 slots are on the bottom.
 - gear: [synology-ds923-plus]
   source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/23-year/DS923+/enu/Synology_DS923+_Data_Sheet_enu.pdf
   seen: datasheet
@@ -1591,6 +1602,16 @@
   rear: 2 rj45/pass, 1 console-rj45, 10 nema-5-15r, 1 cord
   rear_panel: Net/Net Data | 1/2/3/4/5 AC 6/7/8/9/10
   note: Figure on page 2. The data socket takes a USB or a serial cable. Outlets 1 to 5 have battery, 6 to 10 only surge protection; the numbers are ours. Two coaxial sockets and the one for a battery pack are left out. The BR1500GI is the 230 V model with other outlets.
+- gear: [eaton-ellipse-pro-850-iec]
+  source: https://docs.rs-online.com/f30c/A700000006584059.pdf
+  seen: manual
+  u: 0
+  mm: [82, 285, 260]
+  watts: 510
+  va: 850
+  rear: 1 usb-b, 2 rj45/pass, 4 c13, 1 c14
+  rear_panel: USB-B In Out | 1/2/3/4 | AC
+  note: Figures on pages 3 and 6, sizes on page 5; figure B shows the FR outlets, figure A that the IEC ones sit in the same column. Outlets are numbered by us, 1 to 3 have battery, 4 only surge protection. The FR and DIN models have other outlets, and the UPS only reports "Ellipse PRO 850" over USB, so that name isn't in match.
 - gear: [cyberpower-cps1215rms]
   source: https://content.etilize.com/Manufacturer-Brochure/10580352.pdf
   seen: datasheet
@@ -1636,6 +1657,160 @@
   seen: definition
   u: 1
   ports: none
+- gear: [racknex-nm-avm-001]
+  source: https://racknex.com/fritzbox-7590-ax-rackmount-kit-nm-avm-001/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 7590, 7590 AX V1, 7590 AX V2. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-004]
+  source: https://racknex.com/fritzbox-6660-cable-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 60]
+  ports: none
+  note: "Holds one FRITZ!Box: 6660 Cable, 6670 Cable. The maker says 1.37U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-005]
+  source: https://racknex.com/fritzbox-6890-lte-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 6890 LTE. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-006]
+  source: https://racknex.com/fritzbox-7530-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 7530, 7530 AX. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-007]
+  source: https://racknex.com/fritzbox-6590-6591-6690-cable-rackmount-kit-19-inch/
+  seen: page
+  u: 2
+  mm: [483, 248, 88]
+  ports: none
+  note: "Holds one FRITZ!Box: 6590 Cable, 6591 Cable, 6690 Cable."
+- gear: [racknex-nm-avm-008]
+  source: https://racknex.com/fritzbox-5530-fiber-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 60]
+  ports: none
+  note: "Holds one FRITZ!Box: 5530 Fiber. The maker says 1.37U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-009]
+  source: https://racknex.com/fritzbox-7580-rackmount-kit-19-inch/
+  seen: page
+  u: 2
+  mm: [483, 210, 88]
+  ports: none
+  note: "Holds one FRITZ!Box: 7580, 7581, 7582, 7583."
+- gear: [racknex-nm-avm-010]
+  source: https://racknex.com/fritzbox-6850-lte-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 6850 5G, 6850 LTE. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-011]
+  source: https://racknex.com/fritzbox-4060-rackmount-kit-19-inch/
+  seen: page
+  u: 2
+  mm: [483, 210, 88]
+  ports: none
+  note: "Holds one FRITZ!Box: 4060."
+- gear: [racknex-nm-avm-012]
+  source: https://racknex.com/fritzbox-5590-fiber-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 5590 Fiber, 5690, 5690 XGS. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-013]
+  source: https://racknex.com/fritzbox-5690-pro-rackmount-kit-nm-avm-013/
+  seen: page
+  u: 3
+  mm: [483, 335, 117]
+  ports: none
+  note: "Holds one FRITZ!Box: 5690 Pro. The maker says 2.66U; 3 because u goes in halves."
+- gear: [racknex-nm-avm-202]
+  source: https://racknex.com/fritzbox-7690-rackmount-kit-19-inch-nm-avm-202/
+  seen: page
+  u: 2
+  mm: [483, 210, 73]
+  ports: none
+  note: "Holds one FRITZ!Box: 7690. The maker says 1.66U; 2 because u goes in halves."
+- gear: [racknex-nm-avm-203]
+  source: https://racknex.com/fritzbox-7490-rackmount-kit-19-inch/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: "Holds one FRITZ!Box: 7490. The maker says 1.33U; 1.5 because u goes in halves."
+- gear: [racknex-nm-avm-215]
+  source: https://racknex.com/fritzbox-4690-rackmount-kit-nm-avm-215/
+  seen: page
+  u: 2
+  mm: [483, 210, 73]
+  ports: none
+  note: "Holds one FRITZ!Box: 4690. The maker says 1.66U; 2 because u goes in halves."
+- gear: [racknex-um-sbc-202]
+  source: https://web.archive.org/web/20260510111848/https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-202/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: Holds up to four Raspberry Pis. The maker says 1.33U; 1.5 because u goes in halves. The page is no longer on the maker's site.
+- gear: [racknex-um-sbc-204]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-204/
+  seen: page
+  u: 1
+  mm: [483, 210, 43]
+  ports: none
+  note: Holds up to four Raspberry Pis.
+- gear: [racknex-um-sbc-207]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-12x-slot-19-inch-um-sbc-207/
+  seen: page
+  u: 2
+  mm: [483, 210, 88]
+  ports: none
+  note: Holds up to twelve Raspberry Pis.
+- gear: [racknex-um-sbc-209]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-209/
+  seen: page
+  u: 1
+  mm: [483, 210, 43]
+  ports: none
+  note: Holds up to four Raspberry Pis. One keystone slot per Pi.
+- gear: [racknex-um-sbc-212]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-212/
+  seen: page
+  u: 2
+  mm: [483, 210, 88]
+  ports: none
+  note: Holds up to four Raspberry Pis. Four keystone slots per Pi, with room for a PCIe card on each.
+- gear: [racknex-um-sbc-213]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-213/
+  seen: page
+  u: 1.5
+  mm: [483, 210, 58]
+  ports: none
+  note: Holds up to four Raspberry Pis. Room for a PCIe card on each. The maker says 1.33U; 1.5 because u goes in halves.
+- gear: [racknex-um-sbc-214]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-12x-slot-19-inch-um-sbc-214/
+  seen: page
+  u: 2
+  mm: [483, 335, 88]
+  ports: none
+  note: Holds up to twelve Raspberry Pis. The rails also attach to the rear posts.
+- gear: [racknex-um-sbc-215]
+  source: https://racknex.com/raspberry-pi-rackmount-kit-4x-slot-19-inch-um-sbc-215/
+  seen: page
+  u: 1.5
+  mm: [483, 310, 58]
+  ports: none
+  note: Holds up to four Raspberry Pis. Room for a PCIe card on each; the rails also attach to the rear posts. The maker says 1.33U; 1.5 because u goes in halves.
 - gear: [uctronics-pi-rack-1u]
   source: https://www.uctronics.com/raspberry-pi/1u-rack-mount.html
   seen: page
@@ -1757,3 +1932,142 @@
 - part: [raspberry-pi-cm4, raspberry-pi-cm5]
   seen: definition
   ports: none
+# --- industrial switches on a DIN rail, and two FortiSwitches (decision 0195) ---
+- gear: [fortinet-fs-124g]
+  source: https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/1c64a2db-dd9e-11ef-8766-ca4255feedd9/FortiSwitch-124G-Series-QSG.pdf
+  seen: manual
+  u: 1
+  front: 1 console-rj45, 24 rj45/2.5G, 1 usb-a, 6 sfp+/10G
+  front_panel: Console 1/2 3/4 .. 23/24 USB 25/26 27/28 29/30
+  rear: 1 c14
+  rear_panel: AC
+- gear: [fortinet-fs-124g-fpoe]
+  source: https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/1c64a2db-dd9e-11ef-8766-ca4255feedd9/FortiSwitch-124G-Series-QSG.pdf
+  seen: manual
+  u: 1
+  poe: 780
+  front: 1 console-rj45, 8 rj45/2.5G/poe++, 16 rj45/2.5G/poe+, 1 usb-a, 6 sfp+/10G
+  front_panel: Console 1/2 3/4 .. 23/24 USB 25/26 27/28 29/30
+  rear: 1 c14
+  rear_panel: AC
+- gear: [fortinet-fsr-112f-poe]
+  source: https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/ee25faa8-375c-11f0-a9d0-d2b0d2e22f7d/FSR-112F-POE-QSG.pdf
+  seen: manual
+  u: 0
+  mm: [66.5, 150, 127]
+  poe: 240
+  front: 1 console-rj45, 8 rj45/1G/poe++, 4 sfp/1G, 1 rj45/1G/mgmt, 1 dc
+  front_panel: Console/7/5/3/1 8/6/4/2 12/11/10/9/MGMT/DC
+  note: The figure shows the switch upright on its rail, its lettering turned a quarter, so the pairs count up from the bottom and "1/2" has 1 at the left. The USB beside the console is under a screwed cover, so its kind can't be seen; it is left out, as is the alarm terminal.
+- gear: [rockwell-automation-1783-mms10ar]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/um/1783-um012_-en-p.pdf
+  seen: manual
+  u: 0
+  mm: [91.4, 134.6, 152.4]
+  watts: 36
+  slots: exp
+  front: 1 console-rj45, 1 console-usb, 2 sfp/1G, 1 card, 8 rj45/1G, 2 dc
+  front_panel: Console/Console/1/2/SD 3/4/5/6/7/8/9/10 Pwr-A/Pwr-B [exp]
+  note: The figure on page 18 is the PoE model's; all 10-port switches share its front, and photos of an AR and of a 1783-MMS10 show the same. The width is the one 1783-TD002 gives on page 57 for all but the PoE ones with advanced features; the photo agrees. The two USB sockets are under a screwed cover, so how they sit can't be seen; they are left out, as is the alarm terminal.
+- gear: [rockwell-automation-1783-bms20cgn]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  u: 0
+  mm: [127, 135.8, 129.5]
+  watts: 30
+  front: 16 rj45/100M, 1 console-rj45, 1 console-usb, 2 dc, 2 sfp/100M, 2 sfp/1G/shared, 2 rj45/1G, 1 card
+  front_panel: 1/3/5/7 2/4/6/8 9/11/13/15 10/12/14/16 Console/Console Pwr-A/Pwr-B | 17/18 1/2 1/2 SD
+  note: Page 46. Ports 1 and 2 have a cage and a copper socket each. The alarm terminal is left out.
+- part: [rockwell-1783-mmx8t]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  mm: [51.9, 134.6, 152.4]
+  front: 8 rj45/1G
+  front_panel: 1/2/3/4/5/6/7/8
+- part: [rockwell-1783-mmx8s]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  mm: [77.3, 134.6, 152.4]
+  front: 8 sfp/1G
+  front_panel: 1/2/3/4/5/6/7/8
+  note: Page 58 draws one of the 8-port modules for all, the one with copper ports. A photo of an MMX8SA beside its switch shows one column of cages.
+- part: [rockwell-1783-mmx6t2s]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  mm: [51.9, 134.6, 152.4]
+  front: 6 rj45/1G, 2 sfp/1G
+  note: Page 58 draws one of the 8-port modules for all, the one with copper ports; that the cages are the last two is taken from the 16-port one.
+- part: [rockwell-1783-mmx16t]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  mm: [77.3, 134.6, 152.4]
+  front: 16 rj45/1G
+  note: Page 58 draws one of the 16-port modules for all, the one with two cages.
+- part: [rockwell-1783-mmx14t2s]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  mm: [77.3, 134.6, 152.4]
+  front: 14 rj45/1G, 2 sfp/1G
+  front_panel: 1/2/3/4/5/6/7/8 9/10/11/12/13/14/15/16
+- gear: [rockwell-automation-1783-mms10]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/um/1783-um012_-en-p.pdf
+  seen: manual
+  u: 0
+  mm: [91.4, 134.6, 152.4]
+  watts: 23
+  slots: exp
+  front: 1 console-rj45, 1 console-usb, 2 sfp/1G, 1 card, 8 rj45/1G, 2 dc
+  front_panel: Console/Console/1/2/SD 3/4/5/6/7/8/9/10 Pwr-A/Pwr-B [exp]
+  note: As the 1783-MMS10AR; a photo of one agrees.
+- part: [rockwell-1783-mmx8e]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: datasheet
+  mm: [51.9, 134.6, 152.4]
+  front: 8 rj45/1G/poe+
+  front_panel: 1/2/3/4/5/6/7/8
+  note: Page 58. Page 53 says it works in switches with PoE only.
+- gear: [rockwell-automation-1783-lms8]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  u: 0
+  mm: [45.7, 115, 127]
+  watts: 5.3
+  front: 8 rj45/100M
+  front_panel: 1/3/5/7 2/4/6/8
+  note: Page 20, and a photo. Its power terminal is on the top edge, so it isn't on the front.
+- gear: [rockwell-automation-1783-cms6b]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  u: 0
+  mm: [64.8, 110, 127]
+  watts: 14
+  front: 2 sfp/1G, 4 rj45/100M, 2 dc, 1 console-rj45, 1 console-usb, 1 card
+  front_panel: 1/2/3/4/5/6 Pwr-A/Pwr-B/Console/Console/SD
+  note: Page 26 and a photo. 1783-UM012, page 17, draws the front and appendix B gives the port names. The USB console and the card are side by side under one cover, left of the RJ45 console's column. The alarm terminal is left out.
+- gear: [rockwell-automation-1783-cms10dn]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  u: 0
+  mm: [76.2, 129, 127]
+  watts: 28
+  front: 2 sfp/1G/shared, 10 rj45/1G, 2 dc, 1 console-rj45, 1 console-usb, 1 card
+  front_panel: 1/1/3/5/7/9 2/2/4/6/8/10 Pwr-A/Pwr-B/Console/Console/SD
+  note: Page 26 and a photo. Ports 1 and 2 have a cage and a copper socket each. 1783-UM012, page 17, draws the front and appendix B gives the port names. The USB console and the card are side by side under one cover, left of the RJ45 console's column. The alarm terminal is left out.
+- gear: [rockwell-automation-1783-cms20dn]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  u: 0
+  mm: [109.2, 129, 127]
+  watts: 36.7
+  front: 2 sfp/1G/shared, 20 rj45/1G, 2 dc, 1 console-rj45, 1 console-usb, 1 card
+  front_panel: 1/1/3/5/7/9 2/2/4/6/8/10 11/13/15/17/19 12/14/16/18/20 Pwr-A/Pwr-B/Console/Console/SD
+  note: Page 26 and a photo. Ports 1 and 2 have a cage and a copper socket each. Ports 11 and 12 are level with the copper 1 and 2, one row lower than the drawing has them. 1783-UM012, page 17, draws the front and appendix B gives the port names. The USB console and the card are side by side under one cover, left of the RJ45 console's column. The alarm terminal is left out.
+- gear: [rockwell-automation-1783-hms4sg8eg4cgn]
+  source: https://literature.rockwellautomation.com/idc/groups/literature/documents/td/1783-td002_-en-p.pdf
+  seen: photo
+  u: 0
+  mm: [155.4, 130.3, 155.4]
+  watts: 40
+  front: 4 sfp/1G/shared, 4 sfp/1G, 4 rj45/1G, 8 rj45/1G/poe+, 1 console-rj45, 1 console-usb, 1 card, 2 dc
+  front_panel: 1/2/3/4/5/6/7/8 1/3/9/11/13/15 2/4/10/12/14/16 Console/Console/SD Pwr-A/Pwr-B
+  note: Pages 27 and 31, which draws the 20-port one; the places are from a photo. Ports 1 to 4 have a cage and a copper socket each. The USB console is under a cover. The alarm terminal is left out.

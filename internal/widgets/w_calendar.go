@@ -207,7 +207,7 @@ func init() {
 
 // readArrCalendar reads one *arr app's calendar between from and to.
 func readArrCalendar(ctx context.Context, c *Client, a Lent, path string, from, to time.Time) ([]map[string]any, error) {
-	sub, err := NewClient(&Def{Slug: "calendar", Name: "Calendar"}, &Conf{URL: a.URL, Insecure: a.Insecure, Inputs: map[string]string{}},
+	sub, err := NewClient(&Def{Slug: "calendar", Name: "Calendar"}, &Conf{URL: a.URL, Insecure: a.Insecure, CertSHA256: a.CertSHA256, Inputs: map[string]string{}},
 		c.log, c.tr)
 	if err != nil {
 		return nil, err

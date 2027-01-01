@@ -24,6 +24,8 @@ in its MAC table, uplink sfp16 ↔ core Port 25), pve-01 (ProLiant-class, 23 gue
   scheduler, check loop and store; every scripted event, then calm).
 - `Config(dir)`: the demo's whole config (30 s cycles, no login, loopback, a `logger://` alert target).
 - Identifiers: `10.10.0.0/16`, `02:00:00:…` MACs, `DEMO…` serials, invented names. Keep it that way.
+- USB printer (`printer.go`): `demo-cups` reports "Label printer" plugged into pve-01 (`AttachedIP`, no address or link
+  of its own), its queue healthy and its one supply at 60 %. `TestUSBPrinter`.
 - Power (M21, `power.go`): `demo-power` reports a UPS (mains gone 2:00–3:00 each period, battery low from 2:30), a
   metered PDU on it, a plug under sw-desk-01 (off while it has no power) and pve-01's controller reading. `serve --demo`
   seeds `PowerFeeds` once on a fresh database.
@@ -40,6 +42,9 @@ in its MAC table, uplink sfp16 ↔ core Port 25), pve-01 (ProLiant-class, 23 gue
   sw-desk-01's ended, pve-01 at end of life in 60 days, a UPS that isn't an inventory device, spares in three bins (SFP+
   modules, a disk, patch cables) and a retired router. The demo's currency is "€". `TestAssetsAndLabels` checks M24's
   Done-when on the demo (totals, warranties soonest first, once-only events, a label's QR link opens the device page).
+- Address records (`ip_records.go`, decision 0199): `IPRecords`, seeded once on a fresh demo database by `SeedIPRecords`: a virtual IP, a planned NAS, two devices no source
+  reads (one with who to ask), descriptions of discovered addresses, and two that don't agree with the network (decision 0206): another access point, and a planned device that is there.
+- Subnet names (`ip_records.go`, decision 0200): `SubnetNames`, seeded with the address records: the one its DHCP server calls "dhcp" is "Clients".
 - Widgets (M32–M33, `widgets.go`): `SeedWidgets` puts a widget on every recognised demo card whose app has answers in
   `widgets/*.json` (Pi-hole, NPM, Plex, Tautulli, Seerr, Prowlarr, qBittorrent, Radarr, Sonarr, OpenWrt, FileFlows), one per app
   and host. `WidgetTransport` answers their requests in process, through the real read-only guard and adapters; a

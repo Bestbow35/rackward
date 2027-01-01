@@ -95,4 +95,7 @@ func TestGradeCerts(t *testing.T) {
 	if l := Label(&model.Health{Kind: model.HealthCert, Name: "a.example.com"}); l != "certificate a.example.com" {
 		t.Error(l)
 	}
+	if l := Label(&model.Health{Kind: model.HealthPrinter, Name: "printer"}); l != "printer" {
+		t.Error(l)
+	}
 }

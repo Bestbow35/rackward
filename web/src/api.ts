@@ -21,7 +21,7 @@ export interface MapCard {
 export interface TopoNode {
   id: string;
   wifi_only?: boolean; // on the map only because every Wi-Fi device was asked for
-  anchor?: string; // a pinned Wi-Fi device: the access point it was on when put there
+  anchor?: string; // a pinned Wi-Fi device: the access point it was on when put there. One that follows its switch: the zone it got this place in
   name: string;
   hardware?: string; // in the showcase, where names are made up: the model number the real one holds
   kind: DeviceKind;
@@ -81,7 +81,7 @@ export interface BMC {
 // --- health (M7; internal/api/health.go) ---
 
 export type HealthStatus = "unknown" | "ok" | "warning" | "degraded";
-export type HealthKind = "restart" | "disk" | "pool" | "storage" | "filesystem" | "backup" | "cert" | "gateway" | "vpn" | "vpn_key" | "container" | "dns" | "ups" | "battery" | "sensor" | "psu";
+export type HealthKind = "restart" | "disk" | "pool" | "storage" | "filesystem" | "backup" | "cert" | "gateway" | "vpn" | "vpn_key" | "container" | "dns" | "ups" | "battery" | "sensor" | "psu" | "printer";
 
 export interface HealthBadge {
   status: HealthStatus;
@@ -123,6 +123,7 @@ export interface End {
   interface: string;
   label: string;
   bond?: string;
+  is_bond?: boolean; // this interface is the aggregate, rather than a member
   speed_mbps?: number;
   ports?: string[]; // heard on a bond: the cable is in one of these
 }
@@ -167,16 +168,29 @@ export interface MapZone extends Point {
   w: number;
   h: number;
   locked: boolean;
+  follow?: boolean; // the clients plugged into its switches belong to it too, without being members (decision 0205)
   members: string[];
+}
+
+/** A device and the machine it is plugged into over USB. Not a cable. */
+export interface AttachedLink {
+  device_id: string;
+  device_name: string;
+  host_id: string;
+  host_name: string;
+  type: "usb";
 }
 
 export interface Topology {
   zones?: MapZone[];
-  zone_positions?: Record<string, Point>; // saved zone members currently off the map
+  zone_positions?: Record<string, Point & { anchor?: string }>; // of zone members now off the map, and of clients that followed their switch into the zone in anchor
+  no_zone?: string[]; // set to "No zone" by hand: they don't follow their switch
+  no_room?: Record<string, string>; // worked out by the map, never sent: those that stay out of the zone their switch is in, until it has room
   nodes: TopoNode[];
   links: TopoLink[];
   wireless: WirelessLink[];
   wifi_more: number; // devices on those access points that only ?wifi=1 shows
+  attached?: AttachedLink[]; // what is plugged in over USB; an older server sends none
   last_cycle: string | null;
   wifi_groups: WiFiGroup[];
 }
@@ -219,6 +233,7 @@ export interface DeviceDTO {
   sources: string[];
   manual_fields: string[];
   reported_name?: string; // its source's name, when the user gave it another (decision 0142)
+  reported_kind?: DeviceKind; // its source's kind, when the user chose another (decision 0209)
   first_seen: string;
   last_seen: string;
   no_data?: NoData;
@@ -296,6 +311,7 @@ export interface NASPort {
 export interface DeviceDetail extends DeviceDTO {
   nas_ports?: NASPort[];
   wireless: WirelessLink[]; // the access point it's on, or every device on it
+  attached?: AttachedLink[]; // the machine it's on over USB, or what is on it
   parent_name?: string;
   interfaces: InterfaceDTO[];
   addresses: { ip: string; prefix_len?: number; interface?: string }[];
@@ -309,8 +325,18 @@ export interface DeviceDetail extends DeviceDTO {
   can_add_port?: boolean; // discovery runs, so a port added by hand is looked at
   health: HealthDTO[];
   health_badge?: HealthBadge;
+  shares?: FolderDTO[]; // a NAS's shared folders or datasets (decision 0194)
+  volumes?: FolderDTO[]; // the volumes, arrays and pools those are on
   bmc?: BMCRef;
   bmc_of?: BMCHost;
+}
+
+export interface FolderDTO {
+  name: string;
+  in?: string; // the volume, array or pool it is on
+  source: string;
+  used?: number; // bytes; left out when the NAS doesn't say
+  free?: number;
 }
 
 // --- faceplates (M4; internal/faceplate, internal/api/ports.go) ---
@@ -319,7 +345,7 @@ export interface FaceplateGroup {
   type: string;
   count: number;
   rows?: number;
-  order?: "sequential" | "odd-top" | "even-top";
+  order?: "sequential" | "odd-top" | "even-top" | "bottom-up";
   start?: number;
   cluster?: number;
   label?: string;
@@ -327,6 +353,8 @@ export interface FaceplateGroup {
   break?: boolean;
   /** Empty port widths before the group. */
   gap?: number;
+  /** Under the group before it, not beside it (decision 0195). */
+  below?: boolean;
   /** Controller port indices in physical order, when they differ from the socket positions. */
   port_indices?: number[];
   /** Per position, in order: a port pinned there and/or a name for it. */
@@ -378,6 +406,8 @@ export interface Block {
   cluster_cols?: number;
   break?: boolean;
   gap?: number;
+  /** Under the block before it (decision 0195). */
+  below?: boolean;
   ports: Slot[];
 }
 
@@ -409,6 +439,8 @@ export interface Faceplate {
   override?: { device_id: string; model?: string; parts?: Record<string, string>; layout?: Layout; updated_at: string };
   /** Its model in the gear library. */
   gear?: string;
+  /** That model has a measured front, drawn as it really looks. */
+  drawn?: boolean;
 }
 
 export interface PortDTO extends InterfaceDTO {
@@ -506,7 +538,7 @@ export interface Rack {
   name: string;
   units: number;
   width: 19 | 10; // inches: standard or mini rack
-  form?: "box"; // a media box: units are the holes of its backboard
+  form?: "box" | "din"; // a media box: units are the holes of its backboard; DIN rails: units are the rails
   items: RackItem[];
 }
 
@@ -559,6 +591,7 @@ export type AccountResult = Session & { recovery_code?: string };
 export interface UISettings {
   default_page: string;
   nav: string[] | null; // null = the app's own choice
+  setup_skipped?: string[]; // steps of Get started someone skipped
   own_icon_first?: boolean; // Home cards: the app's own icon before the bundled one (M32)
   /** Home widgets that call internet services are allowed (M34, off by default). */
   internet_widgets?: boolean;
@@ -956,11 +989,15 @@ export interface GuideStep {
   code?: string;
 }
 // How to get a source working, step by step (internal/sources/guides.go).
-/** Whether a source's address needs "Don't verify the TLS certificate". */
+/** What certificate a source's address presents: verified, or to be remembered. */
 export interface CertificateCheck {
   state: "none" | "trusted" | "untrusted" | "wrong_name" | "expired" | "unreachable";
   /** What the checkbox should be; null = leave it. */
   insecure: boolean | null;
+  /** The certificate's fingerprint, when one was read. */
+  sha256?: string;
+  /** Remember it unasked: this host has no other way to trust it. */
+  remember?: boolean;
   message: string;
 }
 export interface GuideSection {
@@ -1231,6 +1268,8 @@ export interface SuggestionDTO {
 }
 
 export const manualKinds: DeviceKind[] = ["unmanaged", "switch", "router", "ap", "server", "nas", "client", "other"];
+/** What a device a source found can be changed to (decision 0209): no source sees an unmanaged switch. */
+export const retypeKinds = manualKinds.filter((k) => k !== "unmanaged");
 
 // --- logs (decision 0021) ---
 
@@ -2497,7 +2536,7 @@ export interface IconHit {
 
 // --- IPAM + VLAN matrix (M16, decision 0031; internal/ipam) ---
 
-export type IPUse = "gateway" | "reserved" | "dynamic" | "pool" | "static";
+export type IPUse = "gateway" | "reserved" | "dynamic" | "pool" | "static" | "planned";
 
 export interface IPDeviceRef {
   id: string;
@@ -2519,6 +2558,46 @@ export interface IPRow {
   sources: string[];
   last_seen?: string;
   conflict?: boolean;
+  record?: IPRecord;
+}
+
+/** What someone wrote down about an address (decision 0199), next to what was found there. */
+export interface IPRecord {
+  id: number;
+  name?: string;
+  status: "in_use" | "planned";
+  description?: string;
+  contact?: string; // who to ask about it
+  device_id?: string;
+  device_name?: string;
+  device_gone?: boolean; // not in the inventory any more
+  interface?: string;
+  mac?: string;
+  virtual?: boolean; // moves between devices: no conflict
+  seen?: boolean; // something is on the address now
+  match?: "expected" | "different"; // what is there against what was written down
+  check?: IPCheck; // it and the network disagree
+  updated_at?: string;
+  updated_by?: string;
+}
+
+/** Where a record and the network disagree (decision 0206): one reason per address. */
+export interface IPCheck {
+  kind: "different" | "planned" | "moved" | "deleted" | "unseen";
+  ip?: string; // moved: where the device is now
+  since?: string; // moved: when it left; unseen: when it was last seen
+}
+
+export interface IPRecordInput {
+  ip: string;
+  name: string;
+  description: string;
+  contact: string;
+  status: IPRecord["status"];
+  device_id: string; // "" = none
+  interface: string;
+  mac: string;
+  virtual: boolean;
 }
 
 export interface IPRange {
@@ -2532,8 +2611,12 @@ export interface IPRange {
 export interface SubnetDTO {
   cidr: string;
   name?: string;
+  named?: boolean; // someone gave it this name (decision 0200); its sources' own is then in `reported`
+  reported?: string;
   role: "lan" | "wan" | "vpn" | "other" | "";
   vlan?: number;
+  vlan_by_hand?: boolean; // said by hand
+  vlan_found?: number; // what the sources report, when that differs
   gateway?: string;
   self?: string;
   sources: string[];
@@ -2542,7 +2625,8 @@ export interface SubnetDTO {
   ipv6?: boolean;
   size: number;
   used: number;
-  counts: Record<IPUse, number>;
+  planned?: number;
+  counts: Record<Exclude<IPUse, "planned">, number>;
   ips: IPRow[];
   free: IPRange[];
   next_free?: string;
@@ -3156,7 +3240,7 @@ export interface ImpactDevice {
   name: string;
   kind: DeviceKind;
   guest?: boolean;
-  reason: "runs_on" | "cut_off" | "power";
+  reason: "runs_on" | "cut_off" | "power" | "attached";
   via: string;
   via_id: string;
   status: string;
@@ -3543,7 +3627,7 @@ export interface ShareLink {
 }
 export interface ShowcaseReport {
   sharing: boolean;
-  racks: { id: number; name: string; units: number; form?: "box" }[];
+  racks: { id: number; name: string; units: number; form?: "box" | "din" }[];
   summary: string;
   shares: ShareLink[];
   base_url?: string;
@@ -3684,8 +3768,8 @@ export const api = {
     p.set("format", format);
     return `/api/logs/export?${p}`;
   },
-  saveLayout: (positions: { device_id: string; x: number; y: number; anchor?: string }[], clear: string[] = [], cards: ({ device_id: string } & MapCard)[] = [], zones?: MapZone[]) =>
-    call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions, clear, cards, zones }),
+  saveLayout: (positions: { device_id: string; x: number; y: number; anchor?: string }[], clear: string[] = [], cards: ({ device_id: string } & MapCard)[] = [], zones?: MapZone[], no_zone?: string[]) =>
+    call<{ saved: number; skipped: string[] }>("PUT", "/api/layout", { positions, clear, cards, zones, no_zone }),
   saveWiFiGroup: (ap: string, c: Omit<WiFiGroup, "ap_id" | "out">) =>
     call<{ saved: boolean }>("PUT", `/api/wifi-groups/${encodeURIComponent(ap)}`, c),
   deleteWiFiGroup: (ap: string) => call<{ deleted: boolean }>("DELETE", `/api/wifi-groups/${encodeURIComponent(ap)}`),
@@ -3709,6 +3793,12 @@ export const api = {
   dnsServers: (device?: string) =>
     call<{ servers: DNSServerDTO[] }>("GET", "/api/dns" + (device ? `?device=${encodeURIComponent(device)}` : "")).then((r) => r.servers ?? []),
   ipam: () => call<IPAMReport>("GET", "/api/ipam"),
+  addressesURL: "/api/ipam.csv",
+  addIPRecord: (x: IPRecordInput) => call<{ id: number }>("POST", "/api/ip-records", x),
+  saveIPRecord: (id: number, x: IPRecordInput) => call<void>("PUT", `/api/ip-records/${id}`, x),
+  removeIPRecord: (id: number) => call<void>("DELETE", `/api/ip-records/${id}`),
+  nameSubnet: (cidr: string, name: string) => call<void>("PUT", "/api/ip-subnets", { cidr, name }),
+  setSubnetVLAN: (cidr: string, vlan: number) => call<void>("PUT", "/api/subnet-vlans", { cidr, vlan }),
   exposure: () => call<ExposureReport>("GET", "/api/exposure"),
   acceptExposure: (key: string, accepted: boolean, note = "") => call<void>("PUT", "/api/exposure/accepted", { key, accepted, note }),
   acceptHealth: (h: Pick<HealthDTO, "device_id" | "kind" | "name">, accepted: boolean, note = "") =>
@@ -3864,11 +3954,12 @@ export const api = {
   editSource: (name: string, s: SourceInput) => call<{ saved: string }>("PUT", `/api/sources/${encodeURIComponent(name)}`, s),
   removeSource: (name: string) => call<{ removed: string }>("DELETE", `/api/sources/${encodeURIComponent(name)}`),
   testSource: (s: SourceInput) => call<SourceTestResult>("POST", "/api/sources/test", s),
-  checkCertificate: (url: string) => call<CertificateCheck>("POST", "/api/sources/certificate", { url }),
+  checkCertificate: (kind: string, url: string) => call<CertificateCheck>("POST", "/api/sources/certificate", { kind, url }),
   addDevice: (d: ManualDeviceInput) => call<{ id: string }>("POST", "/api/devices", d),
   editDevice: (id: string, d: ManualDeviceInput) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { manual: d }),
   /** "" takes back the name its source reports. */
   renameDevice: (id: string, name: string) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { name }),
+  setDeviceKind: (id: string, kind: DeviceKind | "") => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { kind }),
   removeDevice: (id: string) => call<void>("DELETE", `/api/devices/${encodeURIComponent(id)}`),
   clusterGraph: () => call<{ clusters: ClusterDTO[] }>("GET", "/api/cluster-graph"),
   addCable: (a: CableEnd, b: CableEnd, speedMbps?: number) =>
@@ -3910,7 +4001,7 @@ export const api = {
   route: (cables: Omit<RackCable, "id">[]) => call<{ ids: number[] }>("POST", "/api/rack-routes", { cables }),
   unroute: (link: string) => call<{ removed: number }>("DELETE", `/api/rack-routes/${encodeURIComponent(link)}`),
   unpatch: (id: number) => call<void>("DELETE", `/api/rack-cables/${id}`),
-  addRack: (name: string, units: number, width: number, form?: "box") => call<{ id: number }>("POST", "/api/racks", { name, units, width, form: form ?? "" }),
+  addRack: (name: string, units: number, width: number, form?: "box" | "din") => call<{ id: number }>("POST", "/api/racks", { name, units, width, form: form ?? "" }),
   editRack: (id: number, name: string, units: number, width: number) =>
     call<{ id: number }>("PUT", `/api/racks/${id}`, { name, units, width }),
   removeRack: (id: number) => call<void>("DELETE", `/api/racks/${id}`),

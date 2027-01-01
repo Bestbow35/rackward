@@ -93,12 +93,13 @@ func New(c config.MikroTik, log *slog.Logger) (*Collector, error) {
 	}
 	user, pass := c.Username, c.Password
 	hc, err := httpx.New(httpx.Options{
-		Collector: c.Name,
-		Insecure:  c.Insecure,
-		CAFile:    c.CAFile,
-		Log:       log,
-		Timeout:   15 * time.Second,
-		Auth:      func(r *http.Request) { r.SetBasicAuth(user, pass) },
+		Collector:  c.Name,
+		Insecure:   c.Insecure,
+		CAFile:     c.CAFile,
+		CertSHA256: c.CertSHA256,
+		Log:        log,
+		Timeout:    15 * time.Second,
+		Auth:       func(r *http.Request) { r.SetBasicAuth(user, pass) },
 		// A monitor command with once="" reads state; it changes nothing.
 		AllowWrite: []string{"POST " + monitorPath},
 	})
@@ -158,6 +159,21 @@ func (c *Collector) Fetch(ctx context.Context) (collector.Raw, error) {
 			if ctx.Err() != nil {
 				return nil, err
 			}
+			continue
+		}
+		raw[m+".json"] = b
+	}
+	// Wi-Fi (decision 0198): quiet like the menus above, and only the fields the parser reads are kept.
+	for _, m := range wifiFiles {
+		b, err := httpx.Get(ctx, c.hc, c.base+"/rest/"+m)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, err
+			}
+			continue
+		}
+		if b, err = keepWiFiFields(m+".json", b); err != nil {
+			missing = append(missing, fmt.Sprintf("%s: %v", m, err))
 			continue
 		}
 		raw[m+".json"] = b
@@ -429,9 +445,14 @@ func Parse(name, host string, raw collector.Raw) (*collector.Snapshot, error) {
 		}
 		snap.Neighbors = append(snap.Neighbors, nb)
 	}
-	if err := parseClients(snap, raw, ifs, bports, hosts, addrs, dev.Kind == model.KindRouter); err != nil {
+	wifi, err := readWiFi(snap, raw, dev.Key)
+	if err != nil {
 		return nil, err
 	}
+	if err := parseClients(snap, raw, ifs, bports, hosts, addrs, dev.Kind == model.KindRouter, wifi.seen); err != nil {
+		return nil, err
+	}
+	wifi.finish(snap)
 	if m, ok := raw["_missing.txt"]; ok {
 		for _, l := range strings.Split(strings.TrimSpace(string(m)), "\n") {
 			snap.Warnf("not read: %s", l)

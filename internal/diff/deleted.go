@@ -46,7 +46,7 @@ var manyHosts = map[string]bool{"kubernetes": true, "portainer": true, "komodo":
 
 // readoptWait: the least time a UniFi or Omada device stays after it was last seen.
 // Removing one and adopting it again is a usual repair, and leaving the
-// inventory costs it its place in the rack.
+// inventory unlinks it from its gear in the rack.
 const readoptWait = 15 * time.Minute
 
 // gearKinds are the network controllers whose device list is whole, with their
@@ -84,7 +84,9 @@ func (d *differ) unlistedGear() map[string]bool {
 	out := map[string]bool{}
 	for i := range d.prev.Devices {
 		p := &d.prev.Devices[i]
-		if !d.claimed[p.ID] && listers[d.gearLister(&p.Device, p.CorrelateID)] && d.ok(p.Sources) {
+		was := p.Device
+		was.Kind = p.SourceKind() // not the user's type for it
+		if !d.claimed[p.ID] && listers[d.gearLister(&was, p.CorrelateID)] && d.ok(p.Sources) {
 			out[p.ID] = true
 		}
 	}

@@ -34,7 +34,7 @@ func NewPortainer(c config.Portainer, log *slog.Logger) (*Portainer, error) {
 		return nil, fmt.Errorf("url must be http(s)://host[:port], got %q", c.URL)
 	}
 	key := c.APIKey
-	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log,
+	hc, err := httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log,
 		Timeout: 15 * time.Second, Auth: func(r *http.Request) { r.Header.Set("X-API-Key", key) }})
 	if err != nil {
 		return nil, err

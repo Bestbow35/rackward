@@ -17,7 +17,7 @@ import (
 
 // truenasRPC is the TrueNAS read (a variable: tests answer it without a NAS).
 var truenasRPC = func(ctx context.Context, c *Client, conf *Conf, methods []string) (map[string]json.RawMessage, error) {
-	tlsCfg, err := httpx.TLSConfig(httpx.Options{Insecure: conf.Insecure})
+	tlsCfg, err := httpx.TLSConfig(httpx.Options{Insecure: conf.Insecure, CertSHA256: conf.CertSHA256})
 	if err != nil {
 		return nil, err
 	}

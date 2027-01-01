@@ -66,7 +66,7 @@ jobs:
             echo "CHANGELOG.md has no '## ${GITHUB_REF_NAME} — date' section: add one before tagging" >&2
             exit 1
           fi
-          cp notes.md changes.md # the section alone, for the Telegram post
+          cp notes.md changes.md # the section alone, for the Telegram and Discord posts
           # Every release page says how to update (README, "Updating").
           cat >> notes.md <<'EOF'
 
@@ -79,6 +79,9 @@ jobs:
 
           Your config, secrets and data are kept, and a version that doesn't start is rolled back by itself.
           Proxmox container, source build, going back: [Updating](https://github.com/Bestbow35/rackward#updating).
+
+          ## Questions, or something not working?
+          Join us on [**Discord**](https://discord.gg/JwuEU7hmTB) or [**Telegram**](https://t.me/+BjS_6yiBFb45Yjhh).
           EOF
 
       - name: Test
@@ -109,13 +112,23 @@ jobs:
             --title "Rackward ${GITHUB_REF_NAME}" dist/*
 
       # Once the release and its downloads are up: the version and its notes in the Rackward Telegram chat, posted
-      # by a bot that is a member of it. Without the secrets this step says so and does nothing.
+      # by a bot that is a member of it. Without the secrets this step says so and does nothing. The release is out by
+      # now, so a post that fails must not fail the job: the container image below waits for it.
       - name: Announce on Telegram
+        continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}
         run: python3 -I .github/telegram-announce.py "${GITHUB_REF_NAME}" changes.md
+
+      # The same on the Discord server, through a webhook of its announcements channel.
+      - name: Announce on Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_ROLE_ID: ${{ secrets.DISCORD_ROLE_ID }}
+        run: python3 -I .github/discord-announce.py "${GITHUB_REF_NAME}" changes.md
 
   # The container image (decision 0149), from the binaries the release just published. A job of its own: when it
   # fails, the release stands and this job can be run again. It can't be a workflow on "release: published", because

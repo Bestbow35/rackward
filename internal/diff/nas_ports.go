@@ -36,7 +36,7 @@ func (d *differ) agedNASLink(next *State, l model.Link) bool {
 // port. New clients, moves, conflicts and successful DSM scans take the
 // normal path. The stored NAS remains stale until DSM itself answers.
 func (d *differ) previousNAS(c *model.Device, old *Device, byID map[string]*Device) string {
-	if len(d.o.Failed) == 0 || old == nil || old.Present || !old.Observed || old.Kind != model.KindClient ||
+	if len(d.o.Failed) == 0 || old == nil || old.Present || !old.Observed || old.SourceKind() != model.KindClient ||
 		!c.Observed || c.Kind != model.KindClient || c.IsGuest() || len(c.MACs) != 1 || !model.UsableMAC(c.MACs[0]) ||
 		!slices.Equal(c.MACs, old.MACs) {
 		return ""
@@ -84,7 +84,7 @@ func (d *differ) previousNAS(c *model.Device, old *Device, byID map[string]*Devi
 		return ""
 	}
 	nas := byID[owner.DeviceID]
-	if nas == nil || !nas.Present || nas.Observed || nas.Kind != model.KindNAS || nas.Source != "synology" ||
+	if nas == nil || !nas.Present || nas.Observed || nas.SourceKind() != model.KindNAS || nas.Source != "synology" ||
 		d.claimed[nas.ID] || serialKey(nas.Serial) == "" || !slices.Contains(nas.MACs, mac) {
 		return ""
 	}

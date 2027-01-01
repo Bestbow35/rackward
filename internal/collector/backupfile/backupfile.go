@@ -86,7 +86,7 @@ func New(c config.BackupStatus, log *slog.Logger) (*Collector, error) {
 	x := &Collector{name: c.Name, url: u, log: log}
 	if u.Scheme == "http" || u.Scheme == "https" {
 		user, pass := c.Username, c.Password
-		x.hc, err = httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, Log: log, Timeout: callTimeout,
+		x.hc, err = httpx.New(httpx.Options{Collector: c.Name, Insecure: c.Insecure, CAFile: c.CAFile, CertSHA256: c.CertSHA256, Log: log, Timeout: callTimeout,
 			Auth: func(r *http.Request) {
 				if user != "" {
 					r.SetBasicAuth(user, pass)

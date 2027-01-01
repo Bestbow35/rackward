@@ -13,6 +13,7 @@ type RackData interface {
 	Racks(ctx context.Context) ([]store.Rack, error)
 	AddRack(ctx context.Context, name string, units, width int) (int64, error)
 	AddBox(ctx context.Context, name string, holes int) (int64, error)
+	AddDIN(ctx context.Context, name string, rails int) (int64, error)
 	UpdateRack(ctx context.Context, id int64, name string, units, width int) error
 	DeleteRack(ctx context.Context, id int64) error
 	AddRackItem(ctx context.Context, it store.RackItem) (int64, error)
@@ -37,13 +38,8 @@ func (s *server) racks(w http.ResponseWriter) (RackData, bool) {
 	return m, ok
 }
 
-// rackSpot is where an item is in short: its lowest unit, or a box's holes.
-func rackSpot(rk store.Rack, it store.RackItem) string {
-	if rk.Box() {
-		return rk.Where(it)
-	}
-	return "U" + strconv.Itoa(it.Position)
-}
+// rackSpot is where an item is in short: its lowest unit, a box's holes, or its DIN rail.
+func rackSpot(rk store.Rack, it store.RackItem) string { return rk.Spot(it) }
 
 func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
@@ -58,7 +54,7 @@ type rackBody struct {
 	Name  string `json:"name"`
 	Units int    `json:"units"`
 	Width int    `json:"width"` // 19 (default) or 10
-	Form  string `json:"form"`  // "" (a rack) or "box": a media box of Units holes; only when it is made
+	Form  string `json:"form"`  // "" (a rack), "box": a media box of Units holes, or "din": Units DIN rails; only when it is made
 }
 
 func (b *rackBody) width() int {
@@ -124,7 +120,7 @@ func (s *server) rackList(w http.ResponseWriter, r *http.Request) {
 		"widths": store.RackWidths, "colors": store.CableColors, "media": store.CableMedia, "max_units": store.MaxRackUnits})
 }
 
-// POST /api/racks {name, units, width} or {name, units, form: "box"}
+// POST /api/racks {name, units, width} or {name, units, form: "box" | "din"}
 func (s *server) addRack(w http.ResponseWriter, r *http.Request) {
 	rd, ok := s.racks(w)
 	if !ok {
@@ -143,8 +139,10 @@ func (s *server) addRack(w http.ResponseWriter, r *http.Request) {
 		id, err = rd.AddRack(ctx, b.Name, b.Units, b.width())
 	case store.BoxForm:
 		id, err = rd.AddBox(ctx, b.Name, b.Units)
+	case store.DINForm:
+		id, err = rd.AddDIN(ctx, b.Name, b.Units)
 	default:
-		writeError(w, http.StatusBadRequest, "form must be empty or box")
+		writeError(w, http.StatusBadRequest, "form must be empty, box or din")
 		return
 	}
 	if err != nil {

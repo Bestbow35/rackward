@@ -1,8 +1,9 @@
 package sources
 
-// Does a source's address need "Don't verify the TLS certificate" (decision
-// 0049)? The add form asks, so people don't have to know. Only the TLS
-// handshake is made: nothing is sent, and nothing read but the certificate.
+// What certificate does a source's address present, and is it to be verified or
+// remembered (decisions 0049, 0204)? The add form asks, so people don't have to
+// know. Only the TLS handshake is made: nothing is sent, and nothing read but
+// the certificate.
 
 import (
 	"context"
@@ -12,6 +13,9 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/Bestbow35/rackward/internal/collector/httpx"
+	"github.com/Bestbow35/rackward/internal/collector/router"
 )
 
 // What CertificateCheck found.
@@ -28,24 +32,33 @@ const (
 type CertificateCheck struct {
 	State string `json:"state"`
 	// Insecure is what "Don't verify" should be; null = leave it alone.
-	Insecure *bool  `json:"insecure"`
+	Insecure *bool `json:"insecure"`
+	// SHA256 is the fingerprint of the certificate presented, to remember (decision
+	// 0204); empty when none was read. Remember: the form should, unasked.
+	SHA256   string `json:"sha256,omitempty"`
+	Remember bool   `json:"remember,omitempty"`
 	Message  string `json:"message"`
 }
 
 const certTimeout = 8 * time.Second
 
-// CheckCertificate reads the certificate at an https address and verifies it
-// the way a collector would (this host's trusted authorities, the address's
-// name). Only a certificate this host has no way to trust turns verification
-// off: a trusted one with the wrong name or past its date can be fixed, so
+// CheckCertificate reads the certificate a source of that kind would get at an
+// https address and verifies it the way a collector would (this host's trusted
+// authorities, the address's name). A certificate this host has no way to trust
+// is to be remembered, so that only that one is accepted from then on (decision
+// 0204). A trusted one with the wrong name or past its date can be fixed, so
 // that stays the person's choice.
-func CheckCertificate(ctx context.Context, address string) CertificateCheck {
+func CheckCertificate(ctx context.Context, kind, address string) CertificateCheck {
+	// A FRITZ!Box is read on another port than its web page's.
+	if u, err := url.Parse(strings.TrimSpace(address)); err == nil && kind == router.KindFritzBox && u.Host != "" {
+		address = router.TR064Base(u)
+	}
 	return checkCertificate(ctx, address, nil, time.Now())
 }
 
 // checkCertificate with the authorities (nil = the system's) and the time.
 func checkCertificate(ctx context.Context, address string, roots *x509.CertPool, now time.Time) CertificateCheck {
-	off, on := false, true
+	off := false
 	u, err := url.Parse(strings.TrimSpace(address))
 	if err != nil || u.Scheme == "" {
 		return CertificateCheck{State: CertUnreachable, Message: "Write the address with https:// or http:// to check its certificate."}
@@ -62,13 +75,15 @@ func checkCertificate(ctx context.Context, address string, roots *x509.CertPool,
 	}
 	ctx, cancel := context.WithTimeout(ctx, certTimeout)
 	defer cancel()
-	d := tls.Dialer{Config: &tls.Config{
+	cfg := &tls.Config{
 		ServerName: host,
 		// The certificate is inspected here, not trusted: nothing is sent over
 		// this connection. It is verified below.
 		InsecureSkipVerify: true, //nolint:gosec // reading the certificate is the point
 		MinVersion:         tls.VersionTLS12,
-	}}
+	}
+	httpx.AllowOldTLS(cfg) // an old device's certificate can be read too; its source decides what it accepts
+	d := tls.Dialer{Config: cfg}
 	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
 	if err != nil {
 		return CertificateCheck{State: CertUnreachable, Message: "Couldn't check the certificate: " + err.Error()}
@@ -80,6 +95,7 @@ func checkCertificate(ctx context.Context, address string, roots *x509.CertPool,
 	}
 	chain := tc.ConnectionState().PeerCertificates
 	leaf := chain[0]
+	sum := httpx.Fingerprint(leaf.Raw)
 	inter := x509.NewCertPool()
 	for _, c := range chain[1:] {
 		inter.AddCert(c)
@@ -89,7 +105,7 @@ func checkCertificate(ctx context.Context, address string, roots *x509.CertPool,
 		return err
 	}
 	if verify(host, now) == nil {
-		return CertificateCheck{State: CertTrusted, Insecure: &off, Message: "The certificate is trusted, so it will be verified."}
+		return CertificateCheck{State: CertTrusted, Insecure: &off, SHA256: sum, Message: "The certificate is trusted, so it will be verified."}
 	}
 	// Why not? Ask again without the name, at a time inside its dates.
 	at := now
@@ -99,14 +115,14 @@ func checkCertificate(ctx context.Context, address string, roots *x509.CertPool,
 		at = leaf.NotBefore.Add(time.Second)
 	}
 	if verify("", at) != nil {
-		return CertificateCheck{State: CertUntrusted, Insecure: &on,
-			Message: "Self-signed (or from a private authority this host doesn't know), so verification has to be off. " +
-				"Rackward then can't tell this server from an impostor: use it only on a network you trust."}
+		return CertificateCheck{State: CertUntrusted, Insecure: &off, SHA256: sum, Remember: true,
+			Message: "Self-signed (or from a private authority this host doesn't know), so Rackward remembers this certificate and accepts no other. " +
+				"To be sure it's the right server, compare the fingerprint below with the one your browser shows for its certificate."}
 	}
 	if !at.Equal(now) {
-		return CertificateCheck{State: CertExpired, Insecure: &off,
+		return CertificateCheck{State: CertExpired, Insecure: &off, SHA256: sum,
 			Message: "The certificate is from a trusted authority but is only valid from " + leaf.NotBefore.UTC().Format(time.DateOnly) +
-				" to " + leaf.NotAfter.UTC().Format(time.DateOnly) + ". Renew it (or check this host's clock). To connect anyway, tick the box yourself."}
+				" to " + leaf.NotAfter.UTC().Format(time.DateOnly) + ". Renew it (or check this host's clock). To connect anyway, remember this certificate."}
 	}
 	msg := "The certificate is trusted but isn't made for " + host + "."
 	if names := leaf.DNSNames; len(names) > 0 {
@@ -115,5 +131,5 @@ func checkCertificate(ctx context.Context, address string, roots *x509.CertPool,
 		}
 		msg += " It's for " + strings.Join(names, ", ") + ": use that name in the address."
 	}
-	return CertificateCheck{State: CertWrongName, Insecure: &off, Message: msg + " To connect anyway, tick the box yourself."}
+	return CertificateCheck{State: CertWrongName, Insecure: &off, SHA256: sum, Message: msg + " To connect anyway, remember this certificate."}
 }

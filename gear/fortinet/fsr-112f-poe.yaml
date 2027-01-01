@@ -1,0 +1,82 @@
+brand: Fortinet
+model: FSR-112F-POE
+name: FortiSwitch Rugged 112F-POE
+category: network
+kind: switch
+match: [FortiSwitchRugged-112F-POE, FSR_112F_P]
+look: white desk
+u: 0
+mm: [66.5, 150, 127]
+mount: din
+poe: 240
+front:
+  checked: true
+  groups:
+    - {type: console-rj45}
+    - {type: rj45, speed: 1G, poe: poe++, count: 8, rows: 4, order: bottom-up, below: true}
+    - {type: sfp, speed: 1G, count: 4, rows: 4, order: bottom-up, start: 9}
+    - {type: rj45, speed: 1G, role: mgmt, label: MGMT, below: true}
+    - {type: dc, label: DC, below: true}
+panel:
+  color: "#ebecec"
+  radius: 1.5
+  lamp: dome
+  sockets:
+    - {of: [c1], at: [10.8, 11], size: [12.1, 16.7], turn: left}
+    - {of: [p7, p8, p5, p6, p3, p4, p1, p2], at: [5.5, 31.2], size: [26.4, 60.3], cols: 2, turn: out}
+    - {of: [s4], at: [51.2, 5.2], size: [10.4, 15.2], turn: up, lamps: [[49.1, 12.5]]}
+    - {of: [s3], at: [51.2, 23.2], size: [10.4, 15.2], turn: up, lamps: [[48.7, 30.7]]}
+    - {of: [s2], at: [51.2, 41.2], size: [10.4, 15.2], turn: up, lamps: [[49.1, 48.7]]}
+    - {of: [s1], at: [51.2, 59.2], size: [10.4, 15], turn: up, lamps: [[48.7, 66.5]]}
+    - {of: [m1], at: [48.7, 77.2], size: [12.1, 18], turn: left}
+    - {of: [in1], at: [51.2, 98.2], size: [10.4, 23.8], color: "#ef8a1d"}
+  marks:
+    - {draw: text, at: [63.6, 12.7], text: "12", size: [0, 2.8], turn: -90}
+    - {draw: text, at: [63.6, 30.7], text: "11", size: [0, 2.8], turn: -90}
+    - {draw: text, at: [63.6, 48.7], text: "10", size: [0, 2.8], turn: -90}
+    - {draw: text, at: [63.6, 66.5], text: "9", size: [0, 2.8], turn: -90}
+    - {draw: text, at: [3.7, 39.7], text: "7/8", size: [0, 2.8], turn: -90, color: "#d3362c"}
+    - {draw: text, at: [3.7, 53.8], text: "5/6", size: [0, 2.8], turn: -90, color: "#d3362c"}
+    - {draw: text, at: [3.7, 68], text: "3/4", size: [0, 2.8], turn: -90, color: "#d3362c"}
+    - {draw: text, at: [3.7, 82.5], text: "1/2", size: [0, 2.8], turn: -90, color: "#d3362c"}
+    - {draw: text, at: [8.5, 19.2], text: "CONSOLE/USB", size: [0, 2.9], turn: -90}
+    - {draw: text, at: [22.2, 6.7], text: "RST/", turn: -90}
+    - {draw: text, at: [24.8, 6.7], text: BLE, turn: -90}
+    - {draw: button, at: [28.2, 6.8], size: [3, 3]}
+    - {draw: hole, at: [34.7, 7], size: [1.8, 1.8]}
+    - {draw: text, at: [37.3, 7], text: BLE, turn: -90}
+    - {draw: cover, at: [22.8, 11], size: [15.8, 18.2], points: [[35.5, 14.3], [35.5, 24.7]]}
+    - {draw: cover, at: [32.9, 32.7], size: [6.8, 18.5], points: [[36.5, 38.3]]}
+    - {draw: led, at: [34.4, 57.2]}
+    - {draw: text, at: [41.7, 52], text: SIGNED FIRMWARE, size: [0, 2.6], turn: -90}
+    - {draw: led, at: [34.4, 67]}
+    - {draw: led, at: [34.4, 73.2]}
+    - {draw: led, at: [34.4, 80.8]}
+    - {draw: text, at: [37.2, 67], text: ALM, turn: -90}
+    - {draw: text, at: [37.2, 72.8], text: PWR, turn: -90}
+    - {draw: text, at: [36.8, 80.3], text: PoE, turn: -90}
+    - {draw: text, at: [39.6, 80.3], text: MAX, turn: -90}
+    - {draw: text, at: [63.4, 85.8], text: MGMT, size: [0, 2.9], turn: -90}
+    - {draw: terminal, at: [23.6, 94.3], size: [8.8, 30.7], poles: 5, color: "#ef8a1d"}
+    - {draw: text, at: [37.2, 96.5], text: OUT, turn: -90}
+    - {draw: led, at: [34.1, 96.8]}
+    - {draw: led, at: [34.1, 121.2]}
+    - {draw: text, at: [35, 101.7], text: "NO", from: start}
+    - {draw: text, at: [35, 105.2], text: COM, from: start}
+    - {draw: text, at: [35, 108.8], text: NC, from: start}
+    - {draw: text, at: [35, 116], text: "IN+", from: start}
+    - {draw: text, at: [37.2, 121.2], text: IN, turn: -90}
+    - {draw: text, at: [46.3, 100.5], text: DC2, turn: -90}
+    - {draw: led, at: [49.2, 100.5]}
+    - {draw: text, at: [48.2, 104.8], text: "DC2−", from: end}
+    - {draw: text, at: [48.2, 108.5], text: "DC2+", from: end}
+    - {draw: text, at: [48.2, 112.2], text: "DC1+", from: end}
+    - {draw: text, at: [48.2, 115.5], text: "DC1−", from: end}
+    - {draw: cap, at: [15.2, 100.3], size: [9, 9]}
+    - {draw: earth, at: [16, 111.2], size: [5, 5]}
+    - {draw: screw, at: [15.8, 120.3], size: [7.6, 7.6]}
+    - {draw: text, at: [3.7, 111.3], text: FORTINET, size: [25.7, 4.4], turn: -90, bold: true}
+    - {draw: text, at: [7.2, 112.7], text: FortiSwitchRugged, size: [23.3, 2.7], turn: -90}
+    - {draw: text, at: [9.8, 117.8], text: "112F-POE", size: [12.5, 2.7], turn: -90}
+source: https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/ee25faa8-375c-11f0-a9d0-d2b0d2e22f7d/FSR-112F-POE-QSG.pdf
+seen: manual

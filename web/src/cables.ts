@@ -1,6 +1,8 @@
 // Rack cable looks (decision 0019): the physical colors a patch cord can
 // have, and the "speed & type" scheme: color by link speed, line by medium.
 
+import { t } from "./i18n";
+
 export type Media = "" | "copper" | "fiber" | "dac";
 
 /** Patch cord colors (the server's list) as drawn. */
@@ -16,6 +18,12 @@ export const cableHex: Record<string, string> = {
   white: "#e9ecef",
   grey: "#8a929c",
   black: "#25282d",
+};
+
+/** The same colors in words. */
+export const colorNames: Record<string, string> = {
+  blue: t("blue"), yellow: t("yellow"), green: t("green"), red: t("red"), orange: t("orange"), purple: t("purple"),
+  pink: t("pink"), aqua: t("aqua"), white: t("white"), grey: t("grey"), black: t("black"),
 };
 
 export const UNKNOWN_SPEED = "#8a929c";
@@ -35,13 +43,15 @@ export function speedColor(mbps: number): string {
   return speedBands.find((b) => mbps <= b.max)!.color;
 }
 
-export const mediaNames: Record<Exclude<Media, "">, string> = { copper: "Copper (RJ45)", fiber: "Fiber", dac: "DAC / twinax" };
+export const mediaNames: Record<Exclude<Media, "">, string> = { copper: t("Copper (RJ45)"), fiber: t("Fiber"), dac: "DAC / twinax" };
+/** In a line about a cable: "1G copper". */
+export const mediaWords: Record<string, string> = { copper: t("copper"), fiber: t("fiber"), dac: "DAC" };
 
 /** Speeds offered when describing a cable by hand (0 = from the live link). */
 export const speedChoices = [0, 100, 1000, 2500, 5000, 10000, 25000, 40000, 100000];
 
 export function speedText(mbps: number): string {
-  if (!mbps) return "auto";
+  if (!mbps) return t("auto");
   return mbps >= 1000 ? `${mbps / 1000}G` : `${mbps}M`;
 }
 
