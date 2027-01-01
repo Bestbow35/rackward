@@ -2,8 +2,8 @@
 
 A language is one file, `web/src/locales/<language>.json`. The app finds it by itself. You need Node 22 and no other tool.
 
-The choice under *Settings → Language* is hidden until the main pages can be translated. Until then, switch in the browser's
-console: `localStorage.setItem("rackward.language", "fr")`, then reload; `"en"` brings English back.
+Choose **Settings → Language** to switch languages. The page reloads and this browser remembers the choice, even
+for a view-only user. English is the default. A text without a translation still appears in English.
 
 ## Add a language
 

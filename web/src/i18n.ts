@@ -14,10 +14,8 @@ const codeOf = (path: string) => path.slice(path.lastIndexOf("/") + 1, -".json".
 /** English, then every file in src/locales. */
 export const languages: string[] = ["en", ...Object.keys(files).map(codeOf).sort()];
 
-// The language picker in Settings is hidden until every main page is translated, so no release is part English and
-// part German. Until then a language still works from localStorage (rackward.language), for translators and review.
-// Flip this to true in the pull request that finishes the last main page.
-export const languagePickerReady = false;
+// The main pages use the catalog (decision 0182). English remains the default.
+export const languagePickerReady = true;
 
 /** A language in its own words: "Deutsch". */
 export function languageName(code: string): string {
