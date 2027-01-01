@@ -376,14 +376,7 @@ func mergeLeases(in []model.Lease) []model.Lease {
 }
 
 // clean is a hostname as people would use it, or "" ("*", "?", "-" are no name).
-func clean(s string) string {
-	s = strings.TrimSpace(s)
-	switch s {
-	case "", "*", "?", "-", "unknown":
-		return ""
-	}
-	return s
-}
+func clean(s string) string { return collector.HostName(s) }
 
 // recordType is A, AAAA or CNAME for an answer (an address or a name).
 func recordType(answer string) string {

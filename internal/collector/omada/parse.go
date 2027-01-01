@@ -857,7 +857,7 @@ func isMAC(s string) bool { return model.MustMAC(s) != "" }
 
 // clean is a name worth showing: not "--", "unknown" or the device's MAC.
 func clean(s string) string {
-	s = strings.TrimSpace(s)
+	s = collector.HostName(s)
 	if isMAC(s) || strings.Trim(s, "-") == "" || strings.EqualFold(s, "unknown") {
 		return ""
 	}

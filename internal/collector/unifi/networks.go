@@ -206,7 +206,7 @@ func (s *site) routerInfo(name, gwKey string, gw *wireDevice, clients []wireClie
 	seen := map[string]bool{}
 	for _, c := range clients {
 		mac := model.MustMAC(c.MAC)
-		host := c.Hostname
+		host := collector.HostName(c.Hostname)
 		if host == "" {
 			host = c.Name
 		}
@@ -236,7 +236,7 @@ func (s *site) routerInfo(name, gwKey string, gw *wireDevice, clients []wireClie
 			if !u.UseFixedIP || ip(u.FixedIP) == "" {
 				continue
 			}
-			host := u.Hostname
+			host := collector.HostName(u.Hostname)
 			if host == "" {
 				host = u.Name
 			}
