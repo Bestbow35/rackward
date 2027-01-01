@@ -213,6 +213,7 @@
   "Auto (from the ports)": "Automatisch (nach den Ports)",
   "Auto ({why})": "Automatisch ({why})",
   "Auto draws a very large screen about as a 1440p one: bigger on 4K, the same on 1080p, 1440p and phones.": "Automatisch zeichnet einen sehr großen Bildschirm etwa so wie einen mit 1440p: größer auf 4K, unverändert auf 1080p, 1440p und Handys.",
+  "Auto writes the time the way this browser's language does.": "Automatisch schreibt die Uhrzeit so, wie es in der Sprache dieses Browsers üblich ist.",
   "Automatic": "Automatisch",
   "Automatic: {name}": "Automatisch: {name}",
   "Back": "Zurück",

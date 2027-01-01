@@ -60,6 +60,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { sourceName } from "./linkText";
 import { WirelessCard } from "./WirelessCard";
 import { useCanEdit } from "./role";
+import { dateTime } from "./timeFormat";
 
 const layoutSource: Record<string, string> = {
   override: t("your saved layout"),
@@ -350,7 +351,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
     ["MAC", d.macs?.[0], true],
     [t("Runs on"), d.guest_kind && !where ? undefined : d.parent_name],
     [t("Seen by"), d.sources.join(", ")],
-    [t("First seen"), new Date(d.first_seen).toLocaleString(language)],
+    [t("First seen"), dateTime(new Date(d.first_seen), undefined, language)],
     [t("Last seen"), timeAgo(d.last_seen)],
   ];
   const method = fp?.match && (matchedBy[fp.match.by] ?? fp.match.by.replace("_", " "));
@@ -549,7 +550,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
                             {g.image ?? ""}
                           </td>
                         )}
-                        <td className="nowrap" title={g.usage?.started && t("Running since {when}", { when: new Date(g.usage.started).toLocaleString(language) })}>
+                        <td className="nowrap" title={g.usage?.started && t("Running since {when}", { when: dateTime(new Date(g.usage.started), undefined, language) })}>
                           <span className={`dot dot-${g.present ? g.status : "gone"}`} /> {g.present ? (g.status === "up" ? t("running") : t("stopped")) : t("gone")}
                           {g.present && g.usage?.started && <span className="small muted"> {upText(g.usage.started)}</span>}
                         </td>

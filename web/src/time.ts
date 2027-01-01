@@ -1,10 +1,11 @@
 import { language, tr } from "./i18n";
+import { clockTime } from "./timeFormat";
 
 /** When something was: "14:05" today, else "Dec 19, 14:05". */
 export function sinceText(iso: string, now = new Date()): string {
   const t = new Date(iso);
   if (!Number.isFinite(t.getTime())) return "";
-  const time = t.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
+  const time = clockTime(t, { hour: "2-digit", minute: "2-digit" }, language);
   return t.toDateString() === now.toDateString() ? time : `${t.toLocaleDateString(language, { month: "short", day: "numeric" })}, ${time}`;
 }
 

@@ -29,6 +29,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { revealOnPhone } from "./usePhone";
+import { dateTime } from "./timeFormat";
 
 export const kindLabel: Record<NoteKind, string> = { note: tr("Note"), runbook: tr("Runbook") };
 
@@ -659,7 +660,7 @@ function NoteView({
                 {tr("Version {version}", { version: v.version })}
               </button>{" "}
               <span className="muted">
-                {new Date(v.at).toLocaleString(language)}
+                {dateTime(new Date(v.at), undefined, language)}
                 {v.author ? ` · ${v.author}` : ""} · {fileSize(v.size)}
                 {v.title !== n.title ? ` · “${v.title}”` : ""}
               </span>

@@ -8,6 +8,7 @@ import { api, type DNSServerDTO } from "./api";
 import { HealthDot } from "./HealthPage";
 import { href } from "./route";
 import { timeAgo } from "./time";
+import { clockTime, dateTime } from "./timeFormat";
 
 function DevLink({ id, name, fallback }: { id?: string; name?: string; fallback: string }) {
   if (!id) return <span className="mono">{fallback}</span>;
@@ -21,7 +22,7 @@ function Blocking({ s }: { s: DNSServerDTO }) {
     <div>
       <span className={`dot dot-${on ? "up" : "warn"}`} /> <strong>{on ? t("Blocking on") : t("Blocking off")}</strong>
       {!on && s.blocking_until && (
-        <span className="muted small"> · {t("back on {time}", { time: new Date(s.blocking_until).toLocaleTimeString(language, { timeStyle: "short" }) })}</span>
+        <span className="muted small"> · {t("back on {time}", { time: clockTime(new Date(s.blocking_until), { timeStyle: "short" }, language) })}</span>
       )}
     </div>
   );
@@ -154,7 +155,7 @@ function One({ s }: { s: DNSServerDTO }) {
                   </td>
                   <td className="mono small">{l.mac ?? ""}</td>
                   <td className="small muted">
-                    {l.expired ? tc("DHCP", "expired") : l.expires ? new Date(l.expires).toLocaleString(language, { dateStyle: "short", timeStyle: "short" }) : t("never")}
+                    {l.expired ? tc("DHCP", "expired") : l.expires ? dateTime(new Date(l.expires), { dateStyle: "short", timeStyle: "short" }, language) : t("never")}
                   </td>
                 </tr>
               ))}

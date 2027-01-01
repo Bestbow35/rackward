@@ -12,6 +12,7 @@ import { arrange, arrowStep, dndItem, dndList, type DragKind, type DragState } f
 import { language, t } from "./i18n";
 import { Menu } from "./Menu";
 import { Icon, Logo } from "./Icons";
+import { dateTime, hourOptions } from "./timeFormat";
 
 /** Web search providers: the browser opens the results; Rackward sends nothing. */
 export const searchProviders: Record<string, { name: string; url: string }> = {
@@ -38,9 +39,11 @@ function parseFormat(s?: string): Intl.DateTimeFormatOptions {
 
 function formatNow(now: Date, locale: string | undefined, f: Intl.DateTimeFormatOptions): string {
   try {
-    return new Intl.DateTimeFormat(locale || language, f).format(now);
+    // a clock with its own locale or hours keeps them
+    const own = locale || f.hour12 !== undefined || f.hourCycle !== undefined;
+    return new Intl.DateTimeFormat(locale || language, own ? f : { ...f, ...hourOptions() }).format(now);
   } catch {
-    return now.toLocaleString(language); // a format the browser refuses
+    return dateTime(now, undefined, language); // a format the browser refuses
   }
 }
 

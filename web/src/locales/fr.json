@@ -144,6 +144,7 @@
   "At both ends of a cable, zoomed in": "Aux deux extrémités du câble lorsque vous zoomez",
   "At least 8 characters.": "Au moins 8 caractères.",
   "Auto": "Automatique",
+  "Auto writes the time the way this browser's language does.": "Automatique écrit l’heure selon les usages de la langue de ce navigateur.",
   "Auto draws a very large screen about as a 1440p one: bigger on 4K, the same on 1080p, 1440p and phones.": "En mode automatique, l’interface s’agrandit sur les écrans 4K pour offrir un affichage proche du 1440p. Sa taille reste inchangée en 1080p, en 1440p et sur téléphone.",
   "Automatic": "Automatique",
   "Back to Home as it is now": "Revenir à la version actuelle de l’accueil",
