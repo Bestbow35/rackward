@@ -886,7 +886,7 @@ export function RacksPage({ target, onLoggedOut }: { target: Extract<Route, { pa
           .map((it) => {
             const node = it.device_id ? byId.get(it.device_id) : undefined;
             const lv = it.device_id ? live.get(it.device_id) : undefined;
-            return `${it.id}@${it.position}+${it.height}${it.mount ?? ""}${it.across ?? ""}${it.cols ?? ""}${it.edge ?? ""}/${it.shelf_id ?? ""}.${it.slot ?? ""}:${lookFor(it, node, lv).id}:${JSON.stringify(it.parts ?? "")}:${it.ports}:${lv ? lv.ports.filter((p) => p.physical).map((p) => p.name).join(".") : ""}`;
+            return `${it.id}@${it.position}+${it.height}:${it.orientation ?? ""}:${it.mount ?? ""}${it.across ?? ""}${it.cols ?? ""}${it.edge ?? ""}/${it.shelf_id ?? ""}.${it.slot ?? ""}:${lookFor(it, node, lv).id}:${JSON.stringify(it.parts ?? "")}:${it.ports}:${lv ? lv.ports.filter((p) => p.physical).map((p) => p.name).join(".") : ""}`;
           })
           .join(",")}`,
     )
@@ -2064,6 +2064,7 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
   const [height, setHeight] = useState(i.height ?? 1);
   const [position, setPosition] = useState(i.position ?? 0);
   const [shelfId, setShelfId] = useState(i.shelf_id ?? 0);
+  const [orientation, setOrientation] = useState<NonNullable<RackItem["orientation"]>>(i.orientation ?? "");
   const [mountSide, setMountSide] = useState<Face>(i.side ?? "front");
   const [depth, setDepth] = useState<NonNullable<RackItem["depth"]>>(i.depth ?? "");
   const [mount, setMount] = useState<Mount>(i.mount ?? "");
@@ -2176,6 +2177,7 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
   const input: RackItemInput = {
     rack_id: rackId, kind, preset, device_id: deviceId || undefined, label: label.trim(), model: model.trim(), ports, height, depth, gear: gearId || undefined, parts: gearId ? parts : undefined,
     ...(shelf ? { position: shelf.position, shelf_id: shelf.id, slot: shelf.id === i.shelf_id ? i.slot : onShelf(rack, shelf.id).length } : { position, side: mountSide }),
+    orientation: shelf && !boxed && !din ? orientation || undefined : undefined,
     mount: shelf ? "" : upright, across: shelf ? "" : side, cols: boxed && !shelf ? cols || colsFor(mm, upright, kind) : 0, edge: boxed && !shelf && (edge === "" || edgesFor(upright).includes(edge)) ? edge : "",
   };
   Object.assign(input, fitTo(rack, input));
@@ -2212,8 +2214,10 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
   };
 
   const previewW = rack.width === 10 ? 250 : 500;
-  const previewH = Math.min(height, 6) * unitPitch(rack.width, previewW, compact) - 2;
-  const preview: RackItem = { id: draft.id ?? 0, rack_id: rackId, kind, preset, device_id: deviceId || undefined, label, model, ports, position: 1, height, mount: upright, across: side, cols: input.cols, edge: input.edge };
+  const onRackShelf = shelf && !boxed && !din;
+  const caseHeight = input.orientation && mm ? (orientation === "vertical" ? Math.max(mm[0], mm[2]) : Math.min(mm[0], mm[2])) : undefined;
+  const previewH = Math.min(onRackShelf ? shelf.height : height, 6) * unitPitch(rack.width, previewW, compact) - (onRackShelf ? 7 : 2);
+  const preview: RackItem = { id: draft.id ?? 0, rack_id: rackId, kind, preset, device_id: deviceId || undefined, label, model, ports, position: 1, height: onRackShelf ? shelf.height : height, shelf_id: shelf?.id, orientation: input.orientation, mount: upright, across: side, cols: input.cols, edge: input.edge };
   const drawn = boxDraw(preview, mm);
   const clip = dinDraw([onRail({ ...preview, gear: gearId || undefined, parts }, mm, live.get(deviceId))], 1000)[0]!;
   const tall = Math.min(height, 20) * HOLE_PX - 2;
@@ -2238,16 +2242,20 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
         ) : (
         <div className={`item-preview ${rack.width === 10 ? "mini" : ""}`} aria-hidden="true">
           <span className="rk-item" style={{ height: previewH, width: previewW }}>
-            <RackFace
-              item={preview}
-              preset={p}
-              node={node}
-              live={deviceId ? live.get(deviceId) : undefined}
-              narrow={rack.width === 10}
-              widthPx={previewW}
-              heightPx={previewH}
-              ears={!boxed && !shelf}
-            />
+            {onRackShelf ? (
+              <ShelfThing item={preview} preset={lookFor(input, node, live.get(deviceId))} node={node} live={live.get(deviceId)} widthPx={previewW} heightPx={previewH} />
+            ) : (
+              <RackFace
+                item={preview}
+                preset={p}
+                node={node}
+                live={deviceId ? live.get(deviceId) : undefined}
+                narrow={rack.width === 10}
+                widthPx={previewW}
+                heightPx={previewH}
+                ears={!boxed && !shelf}
+              />
+            )}
           </span>
         </div>
         )}
@@ -2504,6 +2512,22 @@ function ItemForm({ compact, draft, ctl: ctl0, racks, nodes, mounted, lookOf, li
               </optgroup>
             </select>
           </label>
+          {onRackShelf && (
+            <label>
+              {tr("Orientation")}
+              <select value={orientation} onChange={(e) => setOrientation(e.target.value as typeof orientation)}>
+                <option value="">{tr("Model default")}</option>
+                <option value="horizontal">{tr("Horizontal")}</option>
+                <option value="vertical">{tr("Vertical")}</option>
+              </select>
+            </label>
+          )}
+          {input.orientation && shelf && (
+            <span className="wide muted small">
+              {caseHeight && caseHeight > shelf.height * 44.45 && <strong>{tr("The case is {n} mm high and exceeds the shelf space.", { n: caseHeight })} </strong>}
+              {tr("Display only. Follow the manufacturer's mounting instructions.")}
+            </span>
+          )}
         {!shelf && (
           <>
             <label>

@@ -154,6 +154,8 @@ type RackItem struct {
 	Slot     int    `json:"slot,omitempty"`  // its place on the shelf, 0 = left
 	Side     string `json:"side,omitempty"`  // front (or "") or rear
 	Depth    string `json:"depth,omitempty"` // full, half or "" = by kind
+	// Orientation is a display override for items on shelves in 10- or 19-inch racks.
+	Orientation string `json:"orientation,omitempty"`
 	// A media box's (decision 0154). Mount: "" = lying flat, or "upright". Across: "left", "right" or "" = the
 	// middle. Cols: the thirds of the width it takes, 1–3 (0 = the usual: two flat, one upright). Edge: where its
 	// ports face, "" = the usual (up, or toward the middle when upright).
@@ -211,11 +213,11 @@ func (s *Store) Racks(ctx context.Context) ([]Rack, error) {
 		return nil, err
 	}
 	err = s.each(ctx, "rack_item", `SELECT id, rack_id, kind, coalesce(device_id, ''), label, model, preset, ports, position, height,
-		coalesce(shelf_id, 0), slot, side, depth, gear, parts, mount, across, cols, edge FROM rack_item ORDER BY rack_id, position, shelf_id IS NOT NULL, shelf_id, slot, id`, func(rows *sql.Rows) error {
+		coalesce(shelf_id, 0), slot, side, depth, gear, parts, mount, across, cols, edge, orientation FROM rack_item ORDER BY rack_id, position, shelf_id IS NOT NULL, shelf_id, slot, id`, func(rows *sql.Rows) error {
 		var it RackItem
 		var parts string
 		if err := rows.Scan(&it.ID, &it.RackID, &it.Kind, &it.DeviceID, &it.Label, &it.Model, &it.Preset, &it.Ports, &it.Position, &it.Height,
-			&it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Gear, &parts, &it.Mount, &it.Across, &it.Cols, &it.Edge); err != nil {
+			&it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Gear, &parts, &it.Mount, &it.Across, &it.Cols, &it.Edge, &it.Orientation); err != nil {
 			return err
 		}
 		it.Parts = readParts(parts)
@@ -461,8 +463,10 @@ func settleForm(r Rack, it *RackItem) error {
 func onShelf(ctx context.Context, tx *sql.Tx, id int64, it *RackItem) error {
 	var sh RackItem
 	var above sql.NullInt64
-	err := tx.QueryRowContext(ctx, `SELECT rack_id, kind, label, model, position, height, side, shelf_id, mount FROM rack_item WHERE id = ?`, it.ShelfID).
-		Scan(&sh.RackID, &sh.Kind, &sh.Label, &sh.Model, &sh.Position, &sh.Height, &sh.Side, &above, &sh.Mount)
+	var form string
+	err := tx.QueryRowContext(ctx, `SELECT i.rack_id, i.kind, i.label, i.model, i.position, i.height, i.side, i.shelf_id, i.mount, r.form
+		FROM rack_item i JOIN rack r ON r.id = i.rack_id WHERE i.id = ?`, it.ShelfID).
+		Scan(&sh.RackID, &sh.Kind, &sh.Label, &sh.Model, &sh.Position, &sh.Height, &sh.Side, &above, &sh.Mount, &form)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return fmt.Errorf("%w: no such shelf", ErrInvalid)
@@ -484,6 +488,9 @@ func onShelf(ctx context.Context, tx *sql.Tx, id int64, it *RackItem) error {
 	}
 	it.RackID, it.Position, it.Height, it.Side = sh.RackID, sh.Position, sh.Height, sh.Side
 	it.Mount, it.Across, it.Cols, it.Edge = "", "", 0, "" // it stands on the shelf, not against the backboard
+	if form != "" {
+		it.Orientation = "" // DIN rails and media boxes have their own mounting rules
+	}
 	return nil
 }
 
@@ -515,6 +522,8 @@ func cleanItem(it *RackItem) error {
 		return fmt.Errorf("%w: side must be front or rear", ErrInvalid)
 	case it.Depth != "" && it.Depth != "full" && it.Depth != "half":
 		return fmt.Errorf("%w: depth must be full or half", ErrInvalid)
+	case !slices.Contains([]string{"", "horizontal", "vertical"}, it.Orientation):
+		return fmt.Errorf("%w: orientation must be horizontal, vertical or empty", ErrInvalid)
 	case !slices.Contains(BoxMounts, it.Mount):
 		return fmt.Errorf("%w: mount must be upright or empty", ErrInvalid)
 	case !slices.Contains(BoxAcross, it.Across):
@@ -571,7 +580,7 @@ func place(ctx context.Context, tx *sql.Tx, id int64, it *RackItem) error {
 	if it.ShelfID != 0 {
 		return onShelf(ctx, tx, id, it)
 	}
-	it.Slot = 0
+	it.Slot, it.Orientation = 0, ""
 	return checkSpace(ctx, tx, id, it)
 }
 
@@ -602,9 +611,9 @@ func (s *Store) AddRackItem(ctx context.Context, it RackItem) (int64, error) {
 		if err := place(ctx, tx, 0, &it); err != nil {
 			return "", "", err
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO rack_item (rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
-			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge)
+		res, err := tx.ExecContext(ctx, `INSERT INTO rack_item (rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge, orientation)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
+			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge, it.Orientation)
 		if err != nil {
 			return "", "", fmt.Errorf("store: add rack item: %w", err)
 		}
@@ -651,9 +660,9 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 			return "", "", fmt.Errorf("%w: take what stands on it off first", ErrConflict)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, kind = ?, device_id = ?, label = ?, model = ?, preset = ?,
-			ports = ?, position = ?, height = ?, shelf_id = ?, slot = ?, side = ?, depth = ?, gear = ?, parts = ?, mount = ?, across = ?, cols = ?, edge = ? WHERE id = ?`,
+			ports = ?, position = ?, height = ?, shelf_id = ?, slot = ?, side = ?, depth = ?, gear = ?, parts = ?, mount = ?, across = ?, cols = ?, edge = ?, orientation = ? WHERE id = ?`,
 			it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
-			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge, id); err != nil {
+			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge, it.Orientation, id); err != nil {
 			return "", "", err
 		}
 		if err := carryShelf(ctx, tx, id, it); err != nil {
@@ -670,14 +679,17 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 		if was.RackID != it.RackID || was.Position != it.Position || was.ShelfID != it.ShelfID || was.Slot != it.Slot || was.Side != it.Side || was.Mount != it.Mount || was.Across != it.Across {
 			return "Moved " + name, "", err
 		}
+		if was.Orientation != it.Orientation {
+			return "Changed " + name, "", err
+		}
 		return "Changed " + name, fmt.Sprintf("item %d", id), err // a form that saves as you type is one step
 	})
 }
 
 func rackItem(ctx context.Context, tx *sql.Tx, id int64) (RackItem, error) {
 	it := RackItem{ID: id}
-	err := tx.QueryRowContext(ctx, `SELECT rack_id, kind, preset, position, height, coalesce(shelf_id, 0), slot, side, depth, mount, across, cols, edge FROM rack_item WHERE id = ?`, id).
-		Scan(&it.RackID, &it.Kind, &it.Preset, &it.Position, &it.Height, &it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Mount, &it.Across, &it.Cols, &it.Edge)
+	err := tx.QueryRowContext(ctx, `SELECT rack_id, kind, preset, position, height, coalesce(shelf_id, 0), slot, side, depth, mount, across, cols, edge, orientation FROM rack_item WHERE id = ?`, id).
+		Scan(&it.RackID, &it.Kind, &it.Preset, &it.Position, &it.Height, &it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Mount, &it.Across, &it.Cols, &it.Edge, &it.Orientation)
 	if errors.Is(err, sql.ErrNoRows) {
 		return it, ErrNotFound
 	}
@@ -718,8 +730,9 @@ func keepsRail(ctx context.Context, tx *sql.Tx, was, it RackItem) error {
 
 // carryShelf gives everything on a shelf the shelf's place.
 func carryShelf(ctx context.Context, tx *sql.Tx, shelf int64, it RackItem) error {
-	_, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, position = ?, height = ?, side = ? WHERE shelf_id = ?`,
-		it.RackID, it.Position, it.Height, it.Side, shelf)
+	_, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, position = ?, height = ?, side = ?,
+		orientation = CASE WHEN (SELECT form FROM rack WHERE id = ?) = '' THEN orientation ELSE '' END WHERE shelf_id = ?`,
+		it.RackID, it.Position, it.Height, it.Side, it.RackID, shelf)
 	return err
 }
 

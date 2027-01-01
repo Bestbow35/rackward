@@ -14,7 +14,7 @@ import { formatSpeed } from "./edges";
 import type { Look, Preset } from "./hardware";
 import { kindNames } from "./hardware";
 import { detailButton } from "./detailButton";
-import { rackDrawing } from "./faces/catalogue";
+import { planFor, rackDrawing } from "./faces/catalogue";
 import { detailedChassis } from "./DetailedChassis";
 import { GearFace } from "./GearFace";
 import { GearPanel } from "./GearPanel";
@@ -540,8 +540,35 @@ function Main({ look, item, preset, node, live, on, ups, ctx, narrow, mainW, mai
 /** How much of a shelf its own name keeps when things stand on it. */
 export const SHELF_PLATE = 0.15;
 
+type ShelfProps = Omit<FaceProps, "narrow" | "thumb" | "slim"> & { rear?: boolean; rows?: number; finish?: string };
+
+/** Turn the whole face, including its live jacks, inside the existing slot.
+ * The same physical turn looks clockwise on one side and counterclockwise on the other. */
+export function ShelfThing(props: ShelfProps) {
+  const { item, preset, rear, widthPx, heightPx } = props;
+  if (!item.shelf_id || !item.orientation) return <ShelfContent {...props} />;
+
+  const gear = isGear(preset) ? preset : undefined;
+  const plan = gear && !props.live?.faceplate?.override?.layout ? planFor(gear, rear ? "rear" : "front") : undefined;
+  // A generic shelf face normally stretches to fill the slot. Give it a
+  // landscape canvas before turning it, with room for its labels and ports.
+  const w = plan?.w ?? gear?.gear.mm?.[0] ?? Math.max(160, widthPx);
+  const h = plan?.h ?? gear?.gear.mm?.[2] ?? Math.min(100, heightPx);
+  const portrait = h > w;
+  const turn = portrait !== (item.orientation === "vertical");
+  if (!turn && plan) return <ShelfContent {...props} />;
+  const angle = turn ? (portrait ? 90 : -90) * (rear ? -1 : 1) : 0;
+  const scale = Math.min(widthPx / (turn ? h : w), heightPx / (turn ? w : h));
+  return (
+    <span style={{ position: "absolute", left: "50%", top: "50%", width: w, height: h,
+      transform: `translate(-50%, -50%) rotate(${angle}deg) scale(${scale})` }}>
+      <ShelfContent {...props} widthPx={w} heightPx={h} />
+    </span>
+  );
+}
+
 /** One thing on a shelf: a box with its name, light and jacks. */
-export function ShelfThing({ rear = false, rows = 1, finish = "", ...props }: Omit<FaceProps, "narrow" | "thumb" | "slim"> & { rear?: boolean; rows?: number; finish?: string }) {
+function ShelfContent({ rear = false, rows = 1, finish = "", ...props }: ShelfProps) {
   const detail = detailedChassis({ ...props, narrow: false }, rear) ?? rackDrawing({ ...props, narrow: false }, rear ? "rear" : "front");
   if (detail) return detail;
   const { item, preset, node, live, widthPx, heightPx, plugs, selected, onPort, mgmt, ups } = props;

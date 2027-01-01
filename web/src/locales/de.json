@@ -3969,5 +3969,11 @@
   "Add a name": "Namen hinzufügen",
   "Name of {subnet}": "Name von {subnet}",
   "Its source calls it “{name}”. Leave this empty to use that.": "Die Quelle nennt es „{name}“. Lass das Feld leer, um diesen Namen zu verwenden.",
-  "Its source gives it no name. Leave this empty to have none.": "Die Quelle gibt ihm keinen Namen. Lass das Feld leer, um keinen zu verwenden."
+  "Its source gives it no name. Leave this empty to have none.": "Die Quelle gibt ihm keinen Namen. Lass das Feld leer, um keinen zu verwenden.",
+  "Orientation": "Ausrichtung",
+  "Model default": "Modellvorgabe",
+  "Horizontal": "Horizontal",
+  "Vertical": "Vertikal",
+  "The case is {n} mm high and exceeds the shelf space.": "Das Gehäuse ist {n} mm hoch und überragt den Platz auf dem Fachboden.",
+  "Display only. Follow the manufacturer's mounting instructions.": "Diese Einstellung ändert nur die Darstellung. Beachte die Montagehinweise des Herstellers."
 }
