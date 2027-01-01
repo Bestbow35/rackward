@@ -2649,6 +2649,7 @@ export interface VLANDTO {
   subnets?: string[];
   ports: number;
   devices: IPDeviceRef[];
+  found?: boolean; // a source reports it; else it is only what someone put a subnet on
 }
 
 export interface VLANPort {

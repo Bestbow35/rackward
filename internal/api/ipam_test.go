@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -253,7 +254,7 @@ func TestSubnetVLANAndVirtualIPAPI(t *testing.T) {
 	}
 	listed := false
 	for _, v := range rep.VLANs {
-		listed = listed || v.ID == 321
+		listed = listed || v.ID == 321 && !v.Found // only said by hand
 	}
 	if !listed {
 		t.Errorf("VLAN 321 isn't listed: %+v", rep.VLANs)
@@ -273,4 +274,40 @@ func TestSubnetVLANAndVirtualIPAPI(t *testing.T) {
 	if r := recordAt(t, read(), "198.51.100.30"); r == nil || !r.Virtual {
 		t.Errorf("record %+v", r)
 	}
+}
+
+// A number a source reports links the subnet to that VLAN (decision 0208).
+func TestSubnetOnADiscoveredVLAN(t *testing.T) {
+	l, _, _ := newViewerLab(t, nil)
+	read := func() ipam.Report {
+		_, body := do(t, l.c, "GET", l.url+"/api/ipam", "")
+		return decode[ipam.Report](t, body)
+	}
+	rep := read()
+	var vlan ipam.VLAN
+	for _, v := range rep.VLANs {
+		if v.Found {
+			vlan = v
+			break
+		}
+	}
+	var cidr string
+	for _, s := range rep.Subnets {
+		if s.VLAN != vlan.ID {
+			cidr = s.CIDR
+			break
+		}
+	}
+	if vlan.ID == 0 || cidr == "" {
+		t.Fatalf("the lab has no VLAN and subnet to join: %+v", rep.VLANs)
+	}
+	if resp, body := do(t, l.c, "PUT", l.url+"/api/subnet-vlans", `{"cidr":"`+cidr+`","vlan":`+itoa(int64(vlan.ID))+`}`); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("set: %d %s", resp.StatusCode, body)
+	}
+	for _, v := range read().VLANs {
+		if v.ID == vlan.ID && v.Found && v.Name == vlan.Name && slices.Contains(v.Subnets, cidr) {
+			return
+		}
+	}
+	t.Errorf("%s isn't linked to VLAN %+v", cidr, vlan)
 }

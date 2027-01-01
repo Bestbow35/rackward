@@ -8723,5 +8723,8 @@
   "Horizontal": "Horizontale",
   "Vertical": "Verticale",
   "The case is {n} mm high and exceeds the shelf space.": "La hauteur du boîtier ({n} mm) dépasse l’espace réservé à l’étagère.",
-  "Display only. Follow the manufacturer's mounting instructions.": "Ce réglage modifie uniquement l’affichage. Respectez les consignes d’installation du fabricant."
+  "Display only. Follow the manufacturer's mounting instructions.": "Ce réglage modifie uniquement l’affichage. Respectez les consignes d’installation du fabricant.",
+  "Choose a VLAN": "Choisir un VLAN",
+  "Another number…": "Autre numéro…",
+  "VLAN number": "Numéro de VLAN"
 }

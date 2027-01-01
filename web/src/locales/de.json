@@ -8442,5 +8442,8 @@
   "Horizontal": "Horizontal",
   "Vertical": "Vertikal",
   "The case is {n} mm high and exceeds the shelf space.": "Das Gehäuse ist {n} mm hoch und überragt den Platz auf dem Fachboden.",
-  "Display only. Follow the manufacturer's mounting instructions.": "Diese Einstellung ändert nur die Darstellung. Beachte die Montagehinweise des Herstellers."
+  "Display only. Follow the manufacturer's mounting instructions.": "Diese Einstellung ändert nur die Darstellung. Beachte die Montagehinweise des Herstellers.",
+  "Choose a VLAN": "VLAN wählen",
+  "Another number…": "Andere Nummer …",
+  "VLAN number": "VLAN-Nummer"
 }

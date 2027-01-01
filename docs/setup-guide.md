@@ -3604,8 +3604,8 @@ you do, and a line goes away once the two agree. It says nothing about an addres
 record (whoever is there is fine: a failover address, a panel Rackward can't see), or about DHCP giving an address to
 the next device. There are no alerts about it.
 
-**A subnet's VLAN:** open the subnet and type it in when no source knows it, or to correct it, then *Assign*. What the sources report stays
-beside it, and *Remove assignment* goes back to that. Your router and switches aren't changed.
+**A subnet's VLAN:** open the subnet, pick one of the VLANs your sources report or choose *Another number…* and type it in, then *Assign*.
+A number that a source reports links the subnet to that VLAN, with its name. What the sources report for the subnet stays beside it, and *Remove assignment* goes back to that. Your router and switches aren't changed.
 
 **Virtual IPs:** an address that is meant to move between devices (keepalived, VRRP, a cluster) isn't a conflict. Press
 *It's a virtual IP* beside it under *IP conflicts*, or check *Virtual IP* in what you write down about it. From the next
