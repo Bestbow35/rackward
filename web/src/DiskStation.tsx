@@ -3,7 +3,7 @@ import type { Lamp } from "./rackView";
 
 // Synology DS918+ hardware guide, p. 12.
 export const nasSize = { width: 199, height: 166 };
-const ports = [{ name: "eth0", x: 27 }, { name: "eth1", x: 41 }];
+export const diskStationPorts = [{ name: "eth0", x: 27 }, { name: "eth1", x: 41 }];
 
 const led = { up: "#35e07f", warn: "#f2b13c", down: "#ed6257", off: "#51565a" };
 
@@ -61,7 +61,7 @@ function Back() {
   return <>
     <Fan x={52} /><Fan x={146} />
     <circle cx="16" cy="116" r="1.6" fill="#090a0b" stroke="#676a6d" />
-    <text x="16" y="111" textAnchor="middle" fill="#d1d6da" fontSize="3.1">RESET</text>
+    <text x="13" y="111" textAnchor="middle" fill="#d1d6da" fontSize="3.1">RESET</text>
     <rect x="20" y="107" width="28" height="18" rx=".8" fill="#9ea3aa" stroke="#101216" />
     <text x="50" y="117.5" fill="#d4d7da" fontSize="4.3">LAN 1 / 2</text>
     <rect x="21" y="127" width="18" height="6" rx=".8" fill="#111316" stroke="#8c9295" />
@@ -77,18 +77,24 @@ function Back() {
   </>;
 }
 
+export function DiskStationArt({ lamp, rear }: { lamp: Lamp; rear: boolean }) {
+  const status = led[lamp];
+  return <>
+    <path d="M11 159h22v7H11zM166 159h22v7h-22z" fill="#11151a" />
+    <rect x=".5" y=".5" width="198" height="161" rx="2.5" fill="#30343a" stroke="#555d66" />
+    {rear ? <Back /> : <Face status={status} powered={lamp === "up" || lamp === "warn"} />}
+  </>;
+}
+
 export function DiskStation({ lamp, rear, socket }: {
   lamp: Lamp; rear: boolean; socket: (key: string) => ReactNode;
 }) {
-  const status = led[lamp];
   const label = "Synology DS918+";
   return <span className="ds918-body">
     <svg viewBox="0 0 199 166" role="img" aria-label={label} fontFamily="Arial, sans-serif">
-      <path d="M11 159h22v7H11zM166 159h22v7h-22z" fill="#11151a" />
-      <rect x=".5" y=".5" width="198" height="161" rx="2.5" fill="#30343a" stroke="#555d66" />
-      {rear ? <Back /> : <Face status={status} powered={lamp === "up" || lamp === "warn"} />}
+      <DiskStationArt lamp={lamp} rear={rear} />
     </svg>
-    {rear && ports.map(({ name: k, x }, i) => {
+    {rear && diskStationPorts.map(({ name: k, x }, i) => {
       return <span key={k} className="ds918-port" style={{ left: (100 * x / nasSize.width) + "%", transform: `translate(-50%, -50%) rotate(${i ? -90 : 90}deg)` }}>
         {socket(k)}
       </span>;
