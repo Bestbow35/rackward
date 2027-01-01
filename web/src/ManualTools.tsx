@@ -153,6 +153,19 @@ export function PortPick({ id, deviceID, value, onChange }: { id: string; device
   );
 }
 
+/** A device the form has added, and what it was added with. */
+export interface Added {
+  id: string;
+  as: string;
+}
+/** Adds the device. When an earlier try did and only its cable failed, it is the same one, with what was changed since. */
+export async function addOnce(added: Added | null, d: ManualDeviceInput): Promise<Added> {
+  const as = JSON.stringify(d);
+  if (!added) return { id: (await api.addDevice(d)).id, as };
+  if (added.as !== as) await api.editDevice(added.id, d);
+  return { id: added.id, as };
+}
+
 /** Add (or edit) a device by hand, optionally cabled to a port right away. */
 /** A device added by hand. Editing one saves by itself; a new one is added with Add, and what was typed is kept as
  *  a draft until then (decision 0075). */
@@ -202,10 +215,12 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
     },
     { delay: 800, enabled: !!edit, valid: (v) => v.name.trim() !== "" },
   );
-  const draft = useDraft(edit ? null : from ? `manual-device-rack-${from.item}` : "manual-device-new", { d, to, toPort, myPort, air, on }, (x) => (setD(x.d), setTo(x.to), setToPort(x.toPort), setMyPort(x.myPort), setAir(!!x.air), setOn(x.on ?? "")));
+  const [added, setAdded] = useState<Added | null>(null); // it is there, but not its cable or Wi-Fi yet
+  const draft = useDraft(edit || added ? null : from ? `manual-device-rack-${from.item}` : "manual-device-new", { d, to, toPort, myPort, air, on }, (x) => (setD(x.d), setTo(x.to), setToPort(x.toPort), setMyPort(x.myPort), setAir(!!x.air), setOn(x.on ?? "")));
   const close = () => {
     if (edit) void saver.flush();
-    onClose();
+    if (added) onDone(added.id);
+    else onClose();
   };
 
   const save = async (e: FormEvent) => {
@@ -218,8 +233,10 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
     setBusy(true);
     setErr("");
     try {
-      const { id } = await api.addDevice(d);
+      const now = await addOnce(added, d);
+      const { id } = now;
       draft.clear();
+      setAdded(now);
       if (air && on) {
         try {
           await api.setWiFi(id, on);
@@ -370,11 +387,17 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
           ) : (
             <>
               <button type="submit" className="primary" disabled={busy || !d.name.trim()}>
-                {busy ? t("Saving…") : t("Add")}
+                {busy ? t("Saving…") : added ? t("Try again") : t("Add")}
               </button>
-              <button type="button" onClick={() => (draft.clear(), onClose())} title={t("Close and forget what was typed")}>
-                {t("Discard")}
-              </button>
+              {added ? (
+                <button type="button" onClick={close} disabled={busy}>
+                  {t("Close")}
+                </button>
+              ) : (
+                <button type="button" onClick={() => (draft.clear(), onClose())} title={t("Close and forget what was typed")}>
+                  {t("Discard")}
+                </button>
+              )}
             </>
           )}
         </div>

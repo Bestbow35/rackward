@@ -2,7 +2,7 @@
 // them. Picking one makes the card; a kind that needs a setting (a place, a
 // feed's address) opens its settings next.
 import { useState } from "react";
-import { api, type WidgetDefs } from "./api";
+import { api, type WidgetDef, type WidgetDefs } from "./api";
 import { GroupPicker } from "./HomeCardEditor";
 import { blankSettings } from "./HomeWidgets";
 import { Drawer, errText } from "./HomeDrawer";
@@ -40,6 +40,22 @@ export const cardGlyph = (slug?: string) => cardKinds.find((k) => k.slug === slu
 
 /** Where a new card goes when no group was asked for. */
 const ownGroup = t("At a glance");
+
+/** Makes the card. `setup`: its widget is still to be added, because it asks for something or because that failed. The
+ * card is there then, so its settings open: picking the kind again would make a second one. */
+export async function makeCard(k: Kind, d: WidgetDef, category: string, interval: number): Promise<{ key: string; setup?: string }> {
+  const { key } = await api.addLink({ name: k.name, url: "", category, pinned: false, card: true });
+  if (d.inputs.some((i) => i.required && !i.default) || !d.no_url) return { key, setup: k.slug };
+  // Nothing to fill in: its widget goes on at once.
+  const fields = (k.fields ?? d.fields.filter((f) => f.default).map((f) => f.key)).map((f) => ({ key: f }));
+  try {
+    await api.addWidget({ tile: key, slug: k.slug, url: "", settings: blankSettings(d), secrets: {}, fields, custom: [], list_len: 0, borrow: null,
+      interval: Math.max(interval, d.min_interval ?? 0) });
+  } catch {
+    return { key, setup: k.slug };
+  }
+  return { key };
+}
 
 export function AddCardDrawer({ groups, group, own, defs, onDefs, onLink, onMade, onClose }: {
   groups: string[];
@@ -80,15 +96,8 @@ export function AddCardDrawer({ groups, group, own, defs, onDefs, onLink, onMade
     try {
       if (!d) d = (await allow())?.defs.find((x) => x.slug === k.slug);
       if (!d) throw new Error(t("Internet widgets could not be switched on: try it under Settings."));
-      const { key } = await api.addLink({ name: k.name, url: "", category: cat, pinned: false, card: true });
-      // Nothing to fill in: its widget goes on at once.
-      const asks = d.inputs.some((i) => i.required && !i.default) || !d.no_url;
-      if (!asks) {
-        const fields = (k.fields ?? d.fields.filter((f) => f.default).map((f) => f.key)).map((f) => ({ key: f }));
-        await api.addWidget({ tile: key, slug: k.slug, url: "", settings: blankSettings(d), secrets: {}, fields, custom: [], list_len: 0, borrow: null,
-          interval: Math.max(defs.default_interval, d.min_interval ?? 0) });
-      }
-      onMade(key, asks ? k.slug : undefined);
+      const { key, setup } = await makeCard(k, d, cat, defs.default_interval);
+      onMade(key, setup);
     } catch (x) {
       setErr(x instanceof Error && !("status" in x) ? x.message : errText(x, t("Could not add the card.")));
       setBusy("");
