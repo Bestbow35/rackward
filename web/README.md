@@ -74,7 +74,7 @@ Built to `web/dist/` (`make web` = `npm ci && npm run build`) and embedded into 
   `src/RackCables.tsx`: which cables to draw (typed in + discovered), one SVG over all racks measured from the
   drawn ports in the canvas's own (unscaled) coordinates, the cable and route forms. `src/cables.ts`: cable
   colors, speed bands, media.
-- Rooms (decision 0210), on the same page: `src/rooms.ts` has the rules with their tests (what is where, which runs reach a room, what removing one takes along), `src/RoomTiles.tsx`
+- Rooms (decision 0213), on the same page: `src/rooms.ts` has the rules with their tests (what is where, which runs reach a room, what removing one takes along), `src/RoomTiles.tsx`
   the tiles, their cables and the form, `src/RoomDetails.tsx` a room's gear and how it's wired, `src/RoomGearPorts.tsx` its ports in Cabling mode. Gear in a room has `rack_id` 0.
 - Management controllers (`src/bmc.ts`, `src/BmcCard.tsx`): mark a device as a server's iLO / iDRAC / IPMI from
   the map's side panel, the device page or a rack item's form (the server can be a rack item that's off). The map
