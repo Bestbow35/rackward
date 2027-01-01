@@ -14,10 +14,17 @@ type UpdateInfo struct {
 	Source    string `json:"source"`
 	// Product is what is updated: "Proxmox VE", "TrueNAS", "UniFi firmware".
 	Product string `json:"product"`
+	// App: an application on the device, not its system (UniFi Protect on a
+	// console; decision 0210).
+	App bool `json:"app,omitempty"`
+	// Current is "" when the system offers an update without saying what runs.
 	Current string `json:"current,omitempty"`
 	// Latest is the newer version the system offers; "" when it says it's up
 	// to date.
 	Latest string `json:"latest,omitempty"`
+	// NotSaid: the system didn't say whether there is a newer one, so no Latest
+	// doesn't mean it's up to date.
+	NotSaid bool `json:"not_said,omitempty"`
 	// Packages counts pending package updates (Proxmox: apt), 0 when the
 	// system doesn't update by package.
 	Packages int `json:"packages,omitempty"`

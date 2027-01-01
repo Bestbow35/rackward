@@ -63,7 +63,9 @@ type ExposureReport struct {
 	// Private is what machines of a private network may reach through one of
 	// them: not the internet, so not among Items or Counts (decision 0178).
 	Private []PrivateRouteDTO `json:"private"`
-	Counts  struct {
+	// Blockers is what CrowdSec keeps out (decision 0211).
+	Blockers []BlockerDTO `json:"blockers"`
+	Counts   struct {
 		Danger  int `json:"danger"`
 		Warning int `json:"warning"`
 		OK      int `json:"ok"`
@@ -168,6 +170,7 @@ func buildExposure(st *diff.State, svcs []store.Service, idents map[string]store
 	}
 
 	rep.Private = privateRoutes(st, c.name)
+	rep.Blockers = buildBlocked(st, c.name)
 	owner := diff.Owner(st.Devices, st.Addresses)
 	for _, it := range exposure.Collect(st.Routers, st.Routes, owner, st.Entrances) {
 		d := ExposureDTO{Item: it, RouterName: c.name(it.RouterID), Chain: []Step{}}

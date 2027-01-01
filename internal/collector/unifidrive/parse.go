@@ -118,22 +118,22 @@ func newer(a, b string) bool {
 // parseUpdates reports what the console says about its own updates. The short
 // answer has no versions: nothing is reported, and the last report stays.
 func parseUpdates(snap *collector.Snapshot, sys *System) {
-	add := func(product, current, latest string) {
+	add := func(product, current, latest string, app bool) {
 		current, latest = plainVersion(current), plainVersion(latest)
 		if current == "" {
 			return
 		}
-		u := model.UpdateInfo{DeviceKey: devKey, Source: snap.Collector, Product: product, Current: current}
+		u := model.UpdateInfo{DeviceKey: devKey, Source: snap.Collector, Product: product, App: app, Current: current}
 		// The channel's latest can be older than an early-access version.
 		if newer(latest, current) {
 			u.Latest = latest
 		}
 		snap.Updates = append(snap.Updates, u)
 	}
-	add("UniFi OS", sys.Hardware.FirmwareVersion, sys.Firmware.Latest.Version)
+	add("UniFi OS", sys.Hardware.FirmwareVersion, sys.Firmware.Latest.Version, false)
 	for _, a := range sys.Apps.Controllers {
 		if a.Name == "drive" {
-			add("UniFi Drive", a.Version, string(a.UpdateAvailable))
+			add("UniFi Drive", a.Version, string(a.UpdateAvailable), true)
 		}
 	}
 }

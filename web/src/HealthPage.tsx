@@ -3,10 +3,12 @@
 // own verdicts (pool state, SMART, backup results) plus the thresholds in
 // config `health:` (full, worn, scrub or backup overdue). Refetches after
 // every cycle (health is re-read every schedule.health).
+import { healthText } from "./healthText";
+import { language, t, tc, tn } from "./i18n";
+import { rich } from "./rich";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type HealthBadge, type HealthDTO, type HealthStatus } from "./api";
 import { diskSpace, isFullIn, runsFull } from "./fix";
-import { tr } from "./i18n";
 import { poolSpace } from "./poolSpace";
 import { AcceptedNote, AcceptHealth } from "./AcceptHealth";
 import { HowToFix } from "./HowToFix";
@@ -14,11 +16,10 @@ import { PageBar, PageHeader } from "./Shell";
 import { href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
-import { t } from "./i18n";
 import { AdminLink } from "./role";
 
-const statusWord: Record<HealthStatus, string> = { ok: "ok", warning: "needs a look", degraded: "degraded", unknown: "unknown" };
-const kindWord: Record<string, string> = { pool: "Pool", disk: "Disk", storage: "Storage", filesystem: "Disk space", backup: "Backups", cert: "Certificate", gateway: "Gateway", vpn: "VPN tunnel", container: "App or container", dns: "DNS / DHCP", ups: "UPS", battery: "UPS battery", sensor: "Sensor", psu: "Power supply", restart: "Updates", printer: t("Printer") };
+const statusWord: Record<HealthStatus, string> = { ok: t("ok"), warning: t("needs a look"), degraded: t("degraded"), unknown: t("unknown") };
+const kindWord: Record<string, string> = { pool: t("Pool"), disk: t("Disk"), storage: t("Storage"), filesystem: t("Disk space"), backup: t("Backups"), cert: t("Certificate"), gateway: t("Gateway"), vpn: t("VPN tunnel"), container: t("App or container"), dns: t("DNS / DHCP"), ups: t("UPS"), battery: t("UPS battery"), sensor: t("Sensor"), psu: t("Power supply"), restart: t("Updates"), printer: t("Printer") };
 
 export function HealthDot({ s }: { s: HealthStatus }) {
   const cls = s === "ok" ? "up" : s === "degraded" ? "down" : s === "warning" ? "warn" : "gone";
@@ -28,10 +29,10 @@ export function HealthDot({ s }: { s: HealthStatus }) {
 export function HealthSummary({ b }: { b: HealthBadge }) {
   return (
     <span className="health-sum">
-      {b.degraded > 0 && <span className="badge badge-bad">{b.degraded} degraded</span>}
-      {b.warning > 0 && <span className="badge badge-warn">{b.warning} need a look</span>}
-      <span className="badge">{b.ok} ok</span>
-      {b.unknown > 0 && <span className="badge">{b.unknown} unknown</span>}
+      {b.degraded > 0 && <span className="badge badge-bad">{t("{n} degraded", { n: b.degraded })}</span>}
+      {b.warning > 0 && <span className="badge badge-warn">{tn(b.warning, "{n} needs a look", "{n} need a look")}</span>}
+      <span className="badge">{tc("health", "{n} ok", { n: b.ok })}</span>
+      {b.unknown > 0 && <span className="badge">{t("{n} unknown", { n: b.unknown })}</span>}
     </span>
   );
 }
@@ -42,7 +43,10 @@ export function bytes(n: unknown): string {
   let i = 0;
   let v = n;
   while (v >= 1000 && i < u.length - 1) (v /= 1000), i++;
-  return `${v >= 100 ? v.toFixed(0) : v.toFixed(1)} ${u[i]}`;
+  const digits = v >= 100 ? 0 : 1;
+  if (language === "en") return `${v.toFixed(digits)} ${u[i]}`;
+  const unit = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte", "petabyte"][i];
+  return v.toLocaleString(language, { style: "unit", unit, minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 // facts: the short numbers shown after the status.
@@ -53,52 +57,52 @@ function facts(h: HealthDTO): string[] {
     const model = typeof d.model === "string" ? d.model : "";
     if (model) out.push(model);
     if (bytes(d.size)) out.push(bytes(d.size));
-    if (typeof d.pool === "string" && d.pool) out.push(`in ${d.pool}`);
+    if (typeof d.pool === "string" && d.pool) out.push(t("in {pool}", { pool: d.pool }));
   }
-  if (h.used_pct !== undefined) out.push(`${h.used_pct.toFixed(h.used_pct < 10 ? 1 : 0)}% used`);
+  if (h.used_pct !== undefined) out.push(t("{value}% used", { value: h.used_pct.toFixed(h.used_pct < 10 ? 1 : 0) }));
   const space = h.kind === "pool" ? poolSpace(d) : undefined;
   const total = space?.total || bytes(h.kind === "pool" ? d.size : d.total);
-  if (total) out.push(`of ${total}`);
+  if (total) out.push(t("of {total}", { total }));
   if (space) out.push(space.free);
   // A NAS's volume gives its size and what is used, not a total.
   if (h.kind === "storage" && !total && typeof d.size === "number" && typeof d.used === "number") {
-    out.push(`of ${bytes(d.size)}`, `${bytes(d.size - d.used) || "0 B"} free`);
+    out.push(t("of {total}", { total: bytes(d.size) }), t("{size} free", { size: bytes(d.size - d.used) || "0 B" }));
   }
-  if (h.life_left_pct !== undefined) out.push(`${h.life_left_pct}% endurance left`);
+  if (h.life_left_pct !== undefined) out.push(t("{value}% endurance left", { value: h.life_left_pct }));
   if (h.temp_c !== undefined) out.push(`${h.temp_c} °C`);
-  if (h.last_scrub) out.push(`scrubbed ${timeAgo(h.last_scrub)}`);
-  if (d.scrubbing) out.push("scrubbing now");
+  if (h.last_scrub) out.push(t("scrubbed {when}", { when: timeAgo(h.last_scrub) }));
+  if (d.scrubbing) out.push(t("scrubbing now"));
   if (h.kind === "backup") {
-    if (typeof d.last_run === "string") out.push(`last run ${timeAgo(d.last_run)}${typeof d.last_status === "string" ? ` (${d.last_status})` : ""}`);
-    if (h.last_success) out.push(`last good ${timeAgo(h.last_success)}`);
+    if (typeof d.last_run === "string") out.push(t("last run {when}", { when: timeAgo(d.last_run) }) + (typeof d.last_status === "string" ? ` (${d.last_status})` : ""));
+    if (h.last_success) out.push(t("last good {when}", { when: timeAgo(h.last_success) }));
   }
   if (h.kind === "storage" && typeof d.type === "string") out.push(d.type);
-  if (h.kind === "filesystem" && bytes(d.avail)) out.push(`${bytes(d.avail)} free`);
+  if (h.kind === "filesystem" && bytes(d.avail)) out.push(t("{size} free", { size: bytes(d.avail) }));
   if (h.kind === "gateway") {
-    if (typeof d.address === "string") out.push(`via ${d.address}`);
-    if (typeof d.interface === "string") out.push(`on ${d.interface}`);
-    if (typeof d.loss_pct === "number") out.push(`${d.loss_pct.toFixed(0)}% loss`);
+    if (typeof d.address === "string") out.push(t("via {address}", { address: d.address }));
+    if (typeof d.interface === "string") out.push(t("on {interface}", { interface: d.interface }));
+    if (typeof d.loss_pct === "number") out.push(t("{value}% loss", { value: d.loss_pct.toFixed(0) }));
     if (typeof d.delay_ms === "number") out.push(`${d.delay_ms.toFixed(1)} ms`);
   }
   if (h.kind === "vpn") {
-    if (typeof d.interface === "string") out.push(`on ${d.interface}`);
+    if (typeof d.interface === "string") out.push(t("on {interface}", { interface: d.interface }));
     if (typeof d.address === "string") out.push(d.address);
   }
-  if (h.kind === "vpn_key" && h.not_after) out.push(`until ${new Date(h.not_after).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" })}`);
+  if (h.kind === "vpn_key" && h.not_after) out.push(t("until {date}", { date: new Date(h.not_after).toLocaleDateString(language, { year: "numeric", month: "short", day: "numeric" }) }));
   if (h.kind === "ups") {
-    const state: Record<string, string> = { online: "on mains", on_battery: "on battery", bypass: "bypass", off: "output off" };
+    const state: Record<string, string> = { online: t("on mains"), on_battery: t("on battery"), bypass: t("bypass"), off: t("output off") };
     if (typeof d.state === "string" && state[d.state]) out.push(state[d.state] ?? "");
-    if (typeof d.load_pct === "number") out.push(`${d.load_pct.toFixed(0)}% load`);
+    if (typeof d.load_pct === "number") out.push(t("{value}% load", { value: d.load_pct.toFixed(0) }));
   }
   if (h.kind === "battery") {
-    if (typeof d.charge_pct === "number") out.push(`${d.charge_pct.toFixed(0)}% charged`);
-    if (typeof d.runtime_s === "number") out.push(`${Math.round(d.runtime_s / 60)} min runtime`);
-    if (typeof d.replaced === "string") out.push(`replaced ${d.replaced}`);
+    if (typeof d.charge_pct === "number") out.push(t("{value}% charged", { value: d.charge_pct.toFixed(0) }));
+    if (typeof d.runtime_s === "number") out.push(t("{minutes} min runtime", { minutes: Math.round(d.runtime_s / 60) }));
+    if (typeof d.replaced === "string") out.push(t("replaced {date}", { date: d.replaced }));
   }
   if (h.kind === "sensor" && d.type === "fan" && typeof d.reading === "number") out.push(`${d.reading} ${typeof d.unit === "string" ? d.unit : "RPM"}`);
   if (h.kind === "sensor" && d.type === "part" && typeof d.model === "string") out.push(d.model);
   if (h.kind === "psu") {
-    if (typeof d.input_w === "number") out.push(`${d.input_w} W in`);
+    if (typeof d.input_w === "number") out.push(t("{watts} W in", { watts: d.input_w }));
     if (typeof d.capacity_w === "number") out.push(`${d.capacity_w} W`);
   }
   if (h.kind === "printer") {
@@ -110,9 +114,9 @@ function facts(h: HealthDTO): string[] {
     if (typeof d.location === "string" && d.location) out.push(d.location);
   }
   if (h.kind === "cert") {
-    if (h.not_after) out.push(`expires ${new Date(h.not_after).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" })}`);
+    if (h.not_after) out.push(t("expires {date}", { date: new Date(h.not_after).toLocaleDateString(language, { year: "numeric", month: "short", day: "numeric" }) }));
     if (typeof d.issuer === "string" && d.issuer) out.push(d.issuer);
-    if (d.trusted === false) out.push("not publicly trusted");
+    if (d.trusted === false) out.push(t("not publicly trusted"));
   }
   return out;
 }
@@ -123,7 +127,7 @@ export function UsedBar({ pct, status, reasons }: { pct?: number; status: Health
   if (pct === undefined) return null;
   if (!runsFull(reasons)) status = "ok";
   return (
-    <span className="hbar" role="img" aria-label={tr("{value}% used", { value: pct.toFixed(0) })}>
+    <span className="hbar" role="img" aria-label={t("{value}% used", { value: pct.toFixed(0) })}>
       <span className={`hbar-fill hbar-${status}`} style={{ width: `${Math.min(100, Math.max(1, pct))}%` }} />
     </span>
   );
@@ -133,9 +137,10 @@ export function UsedBar({ pct, status, reasons }: { pct?: number; status: Health
 function FullIn({ h }: { h: HealthDTO }) {
   if (!h.full_in) return null;
   const soon = h.reasons.some(isFullIn);
+  const forecast = healthText(h.full_in);
   return (
-    <div className={`small nowrap ${soon ? "warn-text" : "muted"}`} title={h.full_why && `${h.full_why}, in a straight line`}>
-      {h.full_in.charAt(0).toUpperCase() + h.full_in.slice(1)}
+    <div className={`small nowrap ${soon ? "warn-text" : "muted"}`} title={h.full_why && t("{reason}, in a straight line", { reason: healthText(h.full_why) })}>
+      {forecast.charAt(0).toLocaleUpperCase(language) + forecast.slice(1)}
     </div>
   );
 }
@@ -148,19 +153,19 @@ export function HealthTable({ items, showDevice = false, onChanged }: { items: H
     <table className="tbl health-tbl">
       <thead>
         <tr>
-          <th>Status</th>
-          {showDevice && <th>Device</th>}
-          <th>What</th>
-          <th>Why / facts</th>
-          <th className="num">Used</th>
-          <th>Since</th>
+          <th>{t("Status")}</th>
+          {showDevice && <th>{t("Device")}</th>}
+          <th>{t("What")}</th>
+          <th>{t("Why / facts")}</th>
+          <th className="num">{t("Used")}</th>
+          <th>{t("Since")}</th>
         </tr>
       </thead>
       <tbody>
         {items.map((h) => (
           <tr key={`${h.device_id}/${h.kind}/${h.name}`} className={`h-${h.status}`}>
             <td className="nowrap">
-              <HealthDot s={h.status} /> {h.was ? <span title={`It is ${statusWord[h.was]}`}>fine as it is</span> : statusWord[h.status]}
+              <HealthDot s={h.status} /> {h.was ? <span title={t("It is {status}", { status: statusWord[h.was] })}>{t("fine as it is")}</span> : statusWord[h.status]}
             </td>
             {showDevice && (
               <td>
@@ -168,10 +173,10 @@ export function HealthTable({ items, showDevice = false, onChanged }: { items: H
               </td>
             )}
             <td>
-              <span className="muted small">{h.kind === "sensor" && h.detail?.type === "part" ? "Part" : (kindWord[h.kind] ?? h.kind)}</span> {h.kind !== "printer" && <strong className="mono">{h.name}</strong>}
+              <span className="muted small">{h.kind === "sensor" && h.detail?.type === "part" ? t("Part") : (kindWord[h.kind] ?? h.kind)}</span> {h.kind !== "printer" && <strong className="mono">{h.name}</strong>}
             </td>
             <td className="small">
-              {h.reasons.length > 0 && why(h) && <div className={h.status === "degraded" ? "bad" : h.status === "warning" ? "warn-text" : "muted"}>{why(h)}</div>}
+              {h.reasons.length > 0 && why(h) && <div className={h.status === "degraded" ? "bad" : h.status === "warning" ? "warn-text" : "muted"}>{healthText(why(h))}</div>}
               <div className="muted">{facts(h).join(" · ")}</div>
               <AcceptedNote h={h} />
               <HowToFix h={h} />
@@ -181,7 +186,7 @@ export function HealthTable({ items, showDevice = false, onChanged }: { items: H
               <UsedBar pct={h.used_pct} status={h.status} reasons={h.reasons} />
               <FullIn h={h} />
             </td>
-            <td className="small muted nowrap" title={`read ${new Date(h.read_at).toLocaleString()} from ${h.source}`}>
+            <td className="small muted nowrap" title={t("read {when} from {source}", { when: new Date(h.read_at).toLocaleString(language), source: h.source })}>
               {timeAgo(h.since)}
             </td>
           </tr>
@@ -227,16 +232,16 @@ export function HealthPage({ tab, onLoggedOut }: { tab?: "space"; onLoggedOut: (
     <div className="page">
       <PageBar stream={stream} current="health" />
       <main className="page-body">
-        <PageHeader title="Health" sub={counts ? <HealthSummary b={counts} /> : "Disks, pools, storage, backups and certificates."}>
-          <span className="seg" role="group" aria-label="Show">
+        <PageHeader title={t("Health")} sub={counts ? <HealthSummary b={counts} /> : t("Disks, pools, storage, backups and certificates.")}>
+          <span className="seg" role="group" aria-label={t("Show")}>
             <button aria-pressed={!space && !problems} onClick={() => show(false)}>
-              All
+              {t("All")}
             </button>
             <button aria-pressed={!space && problems} onClick={() => show(true)}>
-              Problems only
+              {t("Problems only")}
             </button>
             <button aria-pressed={space} onClick={() => navigate({ page: "health", tab: "space" })}>
-              Disk space
+              {t("Disk space")}
             </button>
           </span>
         </PageHeader>
@@ -244,23 +249,24 @@ export function HealthPage({ tab, onLoggedOut }: { tab?: "space"; onLoggedOut: (
         {items && items.length === 0 && (
           <section className="card">
             <p className="muted">
-              Nothing yet. Health comes from Proxmox (disks, SMART, ZFS pools, storage, backups) and TrueNAS (pools, disks): add
-              one on the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page. It's read every few minutes (schedule.health).
+              {rich("Nothing yet. Health comes from Proxmox (disks, SMART, ZFS pools, storage, backups) and TrueNAS (pools, disks): add one on the {sources} page. It's read every few minutes (schedule.health).", {
+                sources: <AdminLink to={{ page: "sources" }}>{t("Sources")}</AdminLink>,
+              })}
             </p>
           </section>
         )}
         {space && items && items.length > 0 && (
           <section className="card">
             <p className="muted small">
-              Every disk, pool and storage with a fill level. What will be full soon comes first, then the fullest. From 70% on, it says how to make room.
-              {disks.length > 0 && !disks.some((h) => h.full_in) && " A forecast of when something will be full needs about a week of readings, and only shows for what is growing."}
+              {t("Every disk, pool and storage with a fill level. What will be full soon comes first, then the fullest. From 70% on, it says how to make room.")}
+              {disks.length > 0 && !disks.some((h) => h.full_in) && " " + t("A forecast of when something will be full needs about a week of readings, and only shows for what is growing.")}
             </p>
-            {disks.length > 0 ? <HealthTable items={disks} showDevice onChanged={load} /> : <p className="muted">No source reports how full anything is yet.</p>}
+            {disks.length > 0 ? <HealthTable items={disks} showDevice onChanged={load} /> : <p className="muted">{t("No source reports how full anything is yet.")}</p>}
           </section>
         )}
         {!space && items && items.length > 0 && groups.length === 0 && (
           <section className="card">
-            <p className="muted">No problems: every disk, pool, storage and backup is ok.</p>
+            <p className="muted">{t("No problems: every disk, pool, storage and backup is ok.")}</p>
           </section>
         )}
         {!space && groups.map(([id, g]) => (

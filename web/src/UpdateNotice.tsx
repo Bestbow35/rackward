@@ -2,6 +2,8 @@
 // asked once and answered before anything else; and a banner on every page
 // while a newer release is out, with a button that installs it where root
 // allowed that (decision 0164).
+import { tr, tn } from "./i18n";
+import { rich } from "./rich";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { versionLabel } from "./AboutPage";
 import { refreshAbout, useAbout } from "./aboutData";
@@ -60,12 +62,11 @@ function UpdatingBar({ to }: { to: string }) {
     return () => window.clearInterval(t);
   }, []);
   return (
-    <aside className="up-banner" aria-label="Updating Rackward">
+    <aside className="up-banner" aria-label={tr("Updating Rackward")}>
       <div className="up-line">
         <Icon name="update" />
         <p role="status">
-          <strong>Installing Rackward {versionLabel(to)}…</strong> It's downloaded and checked, then Rackward restarts. This usually takes a minute
-          or two, and you can leave this page open.
+          <strong>{tr("Installing Rackward {version}…", { version: versionLabel(to) })}</strong> {tr("It's downloaded and checked, then Rackward restarts. This usually takes a minute or two, and you can leave this page open.")}
         </p>
       </div>
     </aside>
@@ -80,21 +81,21 @@ export function SeveralReleases({ a }: { a: Pick<AboutReport, "version" | "lates
     <div className="up-several">
       <p>
         <strong>
-          Heads up: {all.length} releases have come out since {versionLabel(a.version)}.
+          {tn(all.length, "Heads up: {n} release has come out since {version}.", "Heads up: {n} releases have come out since {version}.", { version: versionLabel(a.version) })}
         </strong>{" "}
-        This update goes straight to the newest, {versionLabel(all[0]!.version)}, and includes everything from the ones in between.
+        {tr("This update goes straight to the newest, {version}, and includes everything from the ones in between.", { version: versionLabel(all[0]!.version) })}
       </p>
       <ul className="plain small">
         {all.map((r, i) => (
           <li key={r.version}>
             <strong>{versionLabel(r.version)}</strong>
-            {i === 0 && " (the one you get)"}
+            {i === 0 && " " + tr("(the one you get)")}
             {r.published && <span className="muted"> · {timeAgo(r.published)}</span>}
             {r.url && (
               <>
                 {" · "}
                 <a href={r.url} target="_blank" rel="noreferrer">
-                  What's new
+                  {tr("What's new")}
                 </a>
               </>
             )}
@@ -121,7 +122,7 @@ export function UpdateButton({ label }: { label: string }) {
       (l) => {
         const x = l.find((v) => v.kind === "rackward_upgrade");
         if (x) setAction(x);
-        else setErr("The update isn't available any more. Reload the page.");
+        else setErr(tr("The update isn't available any more. Reload the page."));
       },
       (e: Error) => setErr(e.message),
     );
@@ -130,7 +131,7 @@ export function UpdateButton({ label }: { label: string }) {
   return (
     <>
       <button className="primary" onClick={() => void ask()} disabled={looking}>
-        {looking ? "Checking…" : label}
+        {looking ? tr("Checking…") : label}
       </button>
       {err && (
         <span className="error" role="alert">
@@ -157,14 +158,14 @@ export function UpdateButton({ label }: { label: string }) {
 
 function NewBuildBar() {
   return (
-    <aside className="up-banner" aria-label="Rackward was updated">
+    <aside className="up-banner" aria-label={tr("Rackward was updated")}>
       <div className="up-line">
         <Icon name="update" />
         <p role="status">
-          <strong>Rackward was updated.</strong> Save what you're typing, then reload to use the new version.
+          <strong>{tr("Rackward was updated.")}</strong> {tr("Save what you're typing, then reload to use the new version.")}
         </p>
         <button className="primary" onClick={loadNewBuild}>
-          Reload
+          {tr("Reload")}
         </button>
       </div>
     </aside>
@@ -196,10 +197,10 @@ const README_UPDATING = "https://github.com/Bestbow35/rackward#updating";
 type Way = "installer" | "proxmox" | "docker" | "source";
 
 const WAYS: { id: Way; label: string }[] = [
-  { id: "installer", label: "Installer (Linux or LXC)" },
-  { id: "proxmox", label: "Proxmox script" },
+  { id: "installer", label: tr("Installer (Linux or LXC)") },
+  { id: "proxmox", label: tr("Proxmox script") },
   { id: "docker", label: "Docker" },
-  { id: "source", label: "Built from source" },
+  { id: "source", label: tr("Built from source") },
 ];
 
 /** Where the button is on: that it is, why there may be nothing to press now, and how it was set up. The guide to turn it
@@ -208,31 +209,35 @@ export function ButtonIsOn({ newest, checks, docker }: { newest: boolean; checks
   return (
     <>
       <p>
-        <Icon name="check" size={14} /> <strong>The Update button is on.</strong>{" "}
+        <Icon name="check" size={14} /> <strong>{tr("The Update button is on.")}</strong>{" "}
         {!checks ? (
           <>
-            To see it, also turn on the check under <em>New releases</em>.
+            {rich("To see it, also turn on the check under {releases}.", { releases: <em>{tr("New releases")}</em> })}
           </>
         ) : newest ? (
-          "You have the newest version, so there is nothing to press now."
+          tr("You have the newest version, so there is nothing to press now.")
         ) : null}{" "}
-        When a new release is out, the button is at the top of every page. Rackward never updates without you.
+        {tr("When a new release is out, the button is at the top of every page. Rackward never updates without you.")}
       </p>
       <details>
-        <summary>How it was turned on, and how to turn it off</summary>
+        <summary>{tr("How it was turned on, and how to turn it off")}</summary>
         {docker ? (
           <>
             <p>
-              On: this is set for <code>rackward</code> in <code>compose.yaml</code>, or as <code>-e</code> without Compose.
+              {rich("On: this is set for {service} in {file}, or as {flag} without Compose.", {
+                service: <code>rackward</code>,
+                file: <code>compose.yaml</code>,
+                flag: <code>-e</code>,
+              })}
             </p>
             <Command text={DOCKER_ONE_CLICK} lines />
-            <p>Off: take the line out and make the container again.</p>
+            <p>{tr("Off: take the line out and make the container again.")}</p>
           </>
         ) : (
           <>
-            <p>On: the installer was run once like this, as root on the machine or in the container Rackward runs on.</p>
+            <p>{tr("On: the installer was run once like this, as root on the machine or in the container Rackward runs on.")}</p>
             <Command text={ONE_CLICK_COMMAND} />
-            <p>Off: run it with this instead.</p>
+            <p>{tr("Off: run it with this instead.")}</p>
             <Command text={ONE_CLICK_COMMAND.replace("--allow-upgrades", "--no-allow-upgrades")} />
           </>
         )}
@@ -249,7 +254,7 @@ export function UpdateSteps() {
   const way = chosen ?? (inContainer ? "docker" : "installer");
   return (
     <div className="up-steps">
-      <span className="seg" role="group" aria-label="How was Rackward installed?">
+      <span className="seg" role="group" aria-label={tr("How was Rackward installed?")}>
         {WAYS.map((w) => (
           <button key={w.id} type="button" aria-pressed={way === w.id} onClick={() => setWay(w.id)}>
             {w.label}
@@ -259,13 +264,13 @@ export function UpdateSteps() {
       {way === "installer" && (
         <ol>
           <li>
-            Open a terminal on the machine Rackward runs on, as root.
+            {tr("Open a terminal on the machine Rackward runs on, as root.")}
           </li>
           <li>
-            Run the installer again:
+            {tr("Run the installer again:")}
             <Command text={UPGRADE_COMMAND} />
             <span className="muted">
-              “curl: command not found”? Run <code>apt-get update && apt-get install -y curl</code> first.
+              {rich("“curl: command not found”? Run {command} first.", { command: <code>apt-get update && apt-get install -y curl</code> })}
             </span>
           </li>
         </ol>
@@ -273,39 +278,39 @@ export function UpdateSteps() {
       {way === "proxmox" && (
         <ol>
           <li>
-            In the Proxmox host's shell, find the Rackward container's number:
+            {tr("In the Proxmox host's shell, find the Rackward container's number:")}
             <Command text="pct list" />
           </li>
           <li>
-            Go into it (replace 100 with your number):
+            {tr("Go into it (replace 100 with your number):")}
             <Command text="pct enter 100" />
           </li>
           <li>
-            Inside the container, run:
+            {tr("Inside the container, run:")}
             <Command text={`apt-get update && apt-get install -y curl && ${UPGRADE_COMMAND}`} />
           </li>
           <li>
-            Type <code>exit</code> to leave the container.
+            {rich("Type {command} to leave the container.", { command: <code>exit</code> })}
           </li>
         </ol>
       )}
       {way === "docker" && (
         <ol>
           <li>
-            With Compose, in the folder of your <code>compose.yaml</code>:
+            {rich("With Compose, in the folder of your {file}:", { file: <code>compose.yaml</code> })}
             <Command text="docker compose pull && docker compose up -d" />
           </li>
           <li>
-            Without it, get the new image:
+            {tr("Without it, get the new image:")}
             <Command text="docker pull ghcr.io/bestbow35/rackward:latest" />
-            then remove the container and make it again with the same options and volume.
+            {tr("then remove the container and make it again with the same options and volume.")}
           </li>
         </ol>
       )}
       {way === "source" && (
         <ol>
           <li>
-            In the folder you built it from:
+            {tr("In the folder you built it from:")}
             <Command text="git pull && make build && sudo bash deploy/install.sh --binary ./rackward" />
           </li>
         </ol>
@@ -313,47 +318,48 @@ export function UpdateSteps() {
       {(way === "installer" || way === "proxmox") && about?.one_click?.state === "off" && (
         <div className="up-once">
           <p>
-            <strong>Rather press a button?</strong> Run it like this once{way === "proxmox" && ", inside the container"}. It updates Rackward too, and from
-            then on there is an <em>Update</em> button here when a new release is out:
+            <strong>{tr("Rather press a button?")}</strong>{" "}
+            {rich("Run it like this once{where}. It updates Rackward too, and from then on there is an {update} button here when a new release is out:", {
+              where: way === "proxmox" ? tr(", inside the container") : "", update: <em>{tr("Update")}</em>,
+            })}
           </p>
           <Command text={way === "proxmox" ? `apt-get update && apt-get install -y curl && ${ONE_CLICK_COMMAND}` : ONE_CLICK_COMMAND} />
           <p className="muted">
-            Any admin can then install a newer official release, and nothing else. <code>--no-allow-upgrades</code> turns it off again.
+            {rich("Any admin can then install a newer official release, and nothing else. {flag} turns it off again.", { flag: <code>--no-allow-upgrades</code> })}
           </p>
         </div>
       )}
       {way === "docker" && inContainer && about?.one_click?.state === "off" && (
         <div className="up-once">
           <p>
-            <strong>Rather press a button?</strong> Add this to <code>rackward</code> in your <code>compose.yaml</code>, then run{" "}
-            <code>docker compose up -d</code>:
+            <strong>{tr("Rather press a button?")}</strong> {rich("Add this to {service} in your {file}, then run {command}:", {
+              service: <code>rackward</code>,
+              file: <code>compose.yaml</code>,
+              command: <code>docker compose up -d</code>,
+            })}
           </p>
           <Command text={DOCKER_ONE_CLICK} lines />
           <p>
-            Without Compose, make the container again with <code>-e RACKWARD_CONTAINER_UPDATES=true</code>. From then on there is an <em>Update</em> button here
-            when a new release is out.
+            {rich("Without Compose, make the container again with {flag}. From then on there is an {update} button here when a new release is out.", { flag: <code>-e RACKWARD_CONTAINER_UPDATES=true</code>, update: <em>{tr("Update")}</em> })}
           </p>
           <p className="muted">
-            Any admin can then install a newer official release, and nothing else. It goes into the volume, so Docker keeps showing the image's version. Rackward gets no
-            access to Docker.
+            {tr("Any admin can then install a newer official release, and nothing else. It goes into the volume, so Docker keeps showing the image's version. Rackward gets no access to Docker.")}
           </p>
         </div>
       )}
       <p>
-        <strong>Your settings, passwords and data are kept.</strong>{" "}
-        {way === "docker" && "They are in the volume. "}The database is copied before the new version changes it, and if the new version doesn't start, the
-        previous one is put back by itself.
+        <strong>{tr("Your settings, passwords and data are kept.")}</strong>{" "}
+        {way === "docker" && tr("They are in the volume.") + " "}{tr("The database is copied before the new version changes it, and if the new version doesn't start, the previous one is put back by itself.")}
       </p>
       <p>
-        <strong>Check it worked:</strong> reload this page; the version is shown on the About page.{" "}
+        {rich("{check} reload this page; the version is shown on the About page.", { check: <strong>{tr("Check it worked:")}</strong> })}{" "}
         {way !== "docker" && (
           <>
-            <strong>To go back</strong>, run <code>rackward rollback</code> as root on the same machine (it asks first; anything recorded
-            since the update is lost).{" "}
+            {rich("{back}, run {command} as root on the same machine (it asks first; anything recorded since the update is lost).", { back: <strong>{tr("To go back")}</strong>, command: <code>rackward rollback</code> })}{" "}
           </>
         )}
         <a href={README_UPDATING} target="_blank" rel="noreferrer">
-          These steps on GitHub
+          {tr("These steps on GitHub")}
         </a>
       </p>
     </div>
@@ -382,40 +388,39 @@ export function ReleaseQuestion() {
         setDone(true);
         lookAgain();
       })
-      .catch((e) => setErr(e instanceof HttpError ? e.message : "Could not save your answer."))
+      .catch((e) => setErr(e instanceof HttpError ? e.message : tr("Could not save your answer.")))
       .finally(() => setBusy(false));
   };
   return (
     <div className="modal-back up-ask">
       <div className="modal card" role="alertdialog" aria-modal="true" aria-labelledby="up-ask-title" aria-describedby="up-ask-text">
         <h3 id="up-ask-title">
-          <Icon name="update" /> Want to know when Rackward has an update?
+          <Icon name="update" /> {tr("Want to know when Rackward has an update?")}
         </h3>
         <div id="up-ask-text">
           <p>
-            <strong>Rackward doesn't update itself.</strong> Say yes and it asks GitHub once an hour for the newest release. When there is
-            one, a banner appears on every page with how to update.
+            <strong>{tr("Rackward doesn't update itself.")}</strong> {tr("Say yes and it asks GitHub once an hour for the newest release. When there is one, a banner appears on every page with how to update.")}
           </p>
-          <p className="muted small">Nothing about you, your lab or your version is sent: only the request itself.</p>
+          <p className="muted small">{tr("Nothing about you, your lab or your version is sent: only the request itself.")}</p>
         </div>
         <label className="up-check">
           <input type="checkbox" checked={alerts} disabled={busy} onChange={(e) => setAlerts(e.target.checked)} />
           <span>
-            Also send a message to my alert targets (ntfy, Discord, email…), once per release
-            {a.alert_targets === 0 && <span className="muted small"> · none yet: it's sent once you add one on the Alerts page</span>}
+            {tr("Also send a message to my alert targets (ntfy, Discord, email…), once per release")}
+            {a.alert_targets === 0 && <span className="muted small"> · {tr("none yet: it's sent once you add one on the Alerts page")}</span>}
           </span>
         </label>
         {err && <p className="error">{err}</p>}
         <div className="form-actions up-answers">
           <button className="primary" autoFocus disabled={busy} onClick={() => answer(true)}>
-            Yes, tell me about updates
+            {tr("Yes, tell me about updates")}
           </button>
           <button disabled={busy} onClick={() => answer(false)}>
-            No, don't check
+            {tr("No, don't check")}
           </button>
         </div>
         <p className="muted small up-foot">
-          If you say no, you won't hear about new versions here, including security fixes. You can change this on the About page.
+          {tr("If you say no, you won't hear about new versions here, including security fixes. You can change this on the About page.")}
         </p>
       </div>
     </div>
@@ -442,16 +447,16 @@ export function UpdateBanner() {
   const button = a?.one_click?.state === "ready" || a?.one_click?.state === "failed";
   if (a && failed) {
     return (
-      <aside className={`up-banner ${how ? "open" : ""}`} aria-label="The update didn't work">
+      <aside className={`up-banner ${how ? "open" : ""}`} aria-label={tr("The update didn't work")}>
         <div className="up-line">
           <Icon name="update" />
           <p role="alert">
-            <strong>The update to Rackward {versionLabel(failed.to)} didn't work.</strong> You're still on {versionLabel(a.version)}.
-            {failed.reason && <> What went wrong: {failed.reason}.</>} <a href={href({ page: "logs" })}>Logs</a>
+            <strong>{tr("The update to Rackward {version} didn't work.", { version: versionLabel(failed.to) })}</strong> {tr("You're still on {version}.", { version: versionLabel(a.version) })}
+            {failed.reason && <> {tr("What went wrong: {reason}.", { reason: failed.reason })}</>} <a href={href({ page: "logs" })}>{tr("Logs")}</a>
           </p>
-          <UpdateButton label="Try again" />
+          <UpdateButton label={tr("Try again")} />
           <button onClick={() => setHow((x) => !x)} aria-expanded={how}>
-            Update by hand
+            {tr("Update by hand")}
           </button>
         </div>
         {how && (
@@ -465,23 +470,25 @@ export function UpdateBanner() {
   if (!a?.rackward_releases || !l?.newer || !l.version || l.dismissed || closed === l.version) return null;
   const version = l.version;
   return (
-    <aside className={`up-banner ${how ? "open" : ""}`} aria-label="Rackward update">
+    <aside className={`up-banner ${how ? "open" : ""}`} aria-label={tr("Rackward update")}>
       <div className="up-line">
         <Icon name="update" />
         <p role="status">
-          <strong>Rackward {versionLabel(version)} is available.</strong> You're on {versionLabel(a.version)}
-          {l.releases && `, ${l.releases.length} releases behind`}.
+          <strong>{tr("Rackward {version} is available.", { version: versionLabel(version) })}</strong>{" "}
+          {l.releases
+            ? tn(l.releases.length, "You're on {version}, {n} release behind.", "You're on {version}, {n} releases behind.", { version: versionLabel(a.version) })
+            : tr("You're on {version}.", { version: versionLabel(a.version) })}
         </p>
         {button ? (
-          <UpdateButton label="Update" />
+          <UpdateButton label={tr("Update")} />
         ) : (
           <button className="primary" onClick={() => setHow((x) => !x)} aria-expanded={how}>
-            How to update
+            {tr("How to update")}
           </button>
         )}
         {l.url && (
           <a href={l.url} target="_blank" rel="noreferrer">
-            What's new
+            {tr("What's new")}
           </a>
         )}
         <button
@@ -491,7 +498,7 @@ export function UpdateBanner() {
             api.dismissRelease(version).then(refreshAbout).catch(() => undefined);
           }}
         >
-          Hide until the next release
+          {tr("Hide until the next release")}
         </button>
       </div>
       {how && (

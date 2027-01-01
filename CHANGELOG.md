@@ -12,6 +12,24 @@ source carries; set it to the new number with the release's section.
   End a cable at a room or at something in it, and the room shows how each thing is wired, all the way back to the rack. A rack or media box can stand in a room too. Works without any rack.
   (Contributed by dvanvolk.)
 
+## v1.40.0 — 2027-01-01
+
+- **German and French on every page,** with the setup guides of all sources and the usual error messages. What your devices write, logs and the recovery document stay as they are. (Contributed by Eltarius.)
+- **Racks: lay a device on a shelf flat or upright.** Pick *Horizontal* or *Vertical* in the item's form; the picture follows, for this place only. (Contributed by Eltarius.)
+- **Racks: 39 more models to pick.** 35 of them are for where your line comes in, in France: Livebox, Freebox, SFR and Bouygues boxes, business routers and fibre handoff devices, with their real ports. Also the
+  NETGEAR JGS516PE, Freebox Pop, Synology DS918+ and HPE DL360p Gen8. (Contributed by Eltarius.)
+- **No unreadable characters after a device's name.** Some devices, such as a humidifier, send a few bytes of their memory along with their name over DHCP. Those are left out now.
+  A device you had seen with such a name gets its real one at the next scan. (Contributed by pepo72.)
+- **Pick a subnet's VLAN from the ones Rackward found,** or type any number. A number that a source reports links the subnet to that VLAN: its name shows in the list, and a click opens it. (Contributed by schmidi.)
+- **A gateway or Linux machine read over SNMP shows only its real ports.** Its bridges, VLANs and dummy interfaces no longer count as ports, so a UniFi Cloud Gateway Fiber has 7 instead of 13.
+- **A Synology's bond shows up, with the ports in it,** and a port with nothing plugged in no longer shows as up. Which ports belong to the bond isn't read yet.
+- **Zerobyte and Healthchecks on Backups.** Add Zerobyte to see every backup with its last good run and why one failed, and the copies it sends to another repository. Add a Healthchecks project to
+  see the jobs that report to it: failed, didn't call in time, or never called at all. *Sources → Add* has the steps for both.
+- **Updates lists the applications on your UniFi console,** not only the firmware: UniFi Network with the version it runs and the one the console offers. Protect, Access and Talk show too once
+  Rackward's account may view them; the guide says what each of those roles opens. Nothing to set up for Network. (Asked for by magicdude4eva, worked out on a real console by Eltarius.)
+- **CrowdSec as a source.** *Exposure* now also shows who is kept out: every address CrowdSec blocks, why in plain words, and for how long, and how many more its blocklists hold. If it blocks one of your
+  own devices or your own internet address, that is at the top, with the commands to let it in again, and you can get a message (*Alerts → Choose notifications → Security*). Its key can only read.
+
 ## v1.39.0 — 2027-01-01
 
 - **Gear stays in the rack when its device leaves the inventory,** whether you removed the device or its source no longer lists it. It keeps its place, name and model, the cables on it,

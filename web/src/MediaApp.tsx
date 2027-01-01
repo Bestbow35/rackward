@@ -1,16 +1,53 @@
 // One app of the media stack in full (decision 0087): shown under the diagram when its card is clicked. What it
 // holds, what is wrong in its own words, and what it is connected to.
+import { language, tc, tr, tn } from "./i18n";
+import { rich } from "./rich";
 import type { MediaAppDTO, MediaEdgeDTO } from "./api";
 import { ActionsCard } from "./ActionsCard";
 import { Icon } from "./Icons";
 import { iconVars, type AppIcon } from "./mediaIcons";
-import { ago, appName, bytes, initials, KINDS, nameIn, plural, scanText, sentence } from "./mediaNames";
+import { ago, appName, bytes, initials, KINDS, nameIn, scanText, sentence } from "./mediaNames";
 import { MediaFolders } from "./MediaFoldersView";
 import { FOLDER_ISSUE } from "./mediaFolders";
 import { href } from "./route";
 
-// Stat labels that read badly beside their number.
-const LABEL: Record<string, string> = { down: "download speed", up: "upload speed", queue: "in the queue", playing: "streaming now", "failed today": "failed in 24 h", providers: "subtitle providers", "providers waiting": "of them waiting" };
+// Translate the displayed stats here. The diagram still looks up the original API labels.
+const LABEL: Record<string, string> = {
+  down: tr("download speed"), up: tr("upload speed"), queue: tr("in the queue"), playing: tr("streaming now"),
+  "failed today": tr("failed in 24 h"), providers: tr("subtitle providers"), "providers waiting": tr("of them waiting"),
+  downloading: tr("downloading"), stalled: tr("stalled"), completed: tr("completed"), errored: tr("errored"),
+  libraries: tr("libraries"), requests: tr("requests"), "waiting for approval": tr("waiting for approval"),
+  unpacking: tr("unpacking"), failed: tr("failed"),
+  movies: tc("media stat", "movies"),
+  series: tc("media stat", "series"),
+  shows: tc("media stat", "shows"),
+  artists: tc("media stat", "artists"),
+  authors: tc("media stat", "authors"),
+  books: tc("media stat", "books"),
+  tracks: tc("media stat", "tracks"),
+  songs: tc("media stat", "songs"),
+  podcasts: tc("media stat", "podcasts"),
+  hours: tc("media stat", "hours"),
+  "on disk": tc("media stat", "on disk"),
+  "missing files": tc("media stat", "missing files"),
+  "movies missing subtitles": tc("media stat", "movies missing subtitles"),
+  "episodes missing subtitles": tc("media stat", "episodes missing subtitles"),
+  indexers: tc("media stat", "indexers"),
+  "indexers failing": tc("media stat", "indexers failing"),
+  "queue problems": tc("media stat", "queue problems"),
+  "movies in queue": tc("media stat", "movies in queue"),
+  "shows in queue": tc("media stat", "shows in queue"),
+  "music in queue": tc("media stat", "music in queue"),
+  "movies needing a decision": tc("media stat", "movies needing a decision"),
+  "shows needing a decision": tc("media stat", "shows needing a decision"),
+  "music needing a decision": tc("media stat", "music needing a decision"),
+  "getting details": tc("media stat", "getting details"),
+  processed: tc("media stat", "processed"),
+  processing: tc("media stat", "processing"),
+  "out of schedule": tc("media stat", "out of schedule"),
+  saved: tc("media stat", "saved"),
+  state: tc("media stat", "state"),
+};
 
 export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: {
   a: MediaAppDTO;
@@ -31,7 +68,7 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
   const scan = a.status === "up" ? scanText(a.scan, Date.now()) : "";
   const out = edges.filter((e) => e.from === a.name);
   return (
-    <section className={`card ma ma-${a.health}`} aria-label={`${name} details`} style={{ ["--brand" as string]: k?.color ?? "var(--accent)" }}>
+    <section className={`card ma ma-${a.health}`} aria-label={tr("{name} details", { name })} style={{ ["--brand" as string]: k?.color ?? "var(--accent)" }}>
       <header>
         <span className={`mf-mark ${icon ? "has-icon" : ""}`} aria-hidden="true">
           {icon ? <span className="tile-icon tile-icon-themed" style={iconVars(icon)} /> : (own ? initials(name) : (k?.mark ?? a.kind.slice(0, 2)))}
@@ -41,11 +78,11 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
           <span className="small muted">
             <i className={`ma-light ${a.unchecked ? "" : a.health}`} aria-hidden="true" />
             {a.status === "down" ? (
-              <span className="bad">down{a.since && ` for ${ago(a.since, Date.now())}`}</span>
+              <span className="bad">{tr("down")}{a.since && tr(" for {ago}", { ago: ago(a.since, Date.now()) })}</span>
             ) : (
               <>
-                {a.unchecked ? "not checked" : own ? "up" : a.health === "degraded" ? "running, with problems" : "running"}
-                {a.version && ` · version ${a.version}`}
+                {a.unchecked ? tr("not checked") : own ? tr("up") : a.health === "degraded" ? tr("running, with problems") : tr("running")}
+                {a.version && tr(" · version {version}", { version: a.version })}
               </>
             )}
           </span>
@@ -53,16 +90,16 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
         <span className="ma-links">
           {link && (
             <a className="button small" href={link} target="_blank" rel="noopener noreferrer">
-              Open {name} <Icon name="external" size={12} />
+              {tr("Open {name}", { name })} <Icon name="external" size={12} />
             </a>
           )}
           {a.device_id && (
             <a className="button small" href={href({ page: "device", id: a.device_id })}>
-              The machine it runs on
+              {tr("The machine it runs on")}
             </a>
           )}
           {onClose && (
-            <button type="button" className="icon-btn ghost" onClick={onClose} aria-label="Close the details">
+            <button type="button" className="icon-btn ghost" onClick={onClose} aria-label={tr("Close the details")}>
               <Icon name="close" size={16} />
             </button>
           )}
@@ -70,8 +107,8 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
       </header>
       {a.status === "down" && (
         <p className="ma-down">
-          {sentence(a.error || "it doesn't answer.")}
-          {a.requests > 0 && ` ${plural(a.requests, "request")} can't move until it's back.`}
+          {sentence(a.error || tr("it doesn't answer."))}
+          {a.requests > 0 && tn(a.requests, " {n} request can't move until it's back.", " {n} requests can't move until it's back.")}
         </p>
       )}
       <div className="ma-cols">
@@ -80,7 +117,7 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
             <div className="mp-figs">
               {a.stats.map((s) => (
                 <div key={s.label} className={`mp-fig ${s.bad ? "bad" : ""}`}>
-                  <span className="v">{/^\d+$/.test(s.value) ? Number(s.value).toLocaleString() : s.value}</span>
+                  <span className="v">{/^\d+$/.test(s.value) ? Number(s.value).toLocaleString(language) : s.label === "state" && s.value === "paused" ? tr("paused") : s.value}</span>
                   <span className="l">{LABEL[s.label] ?? s.label}</span>
                 </div>
               ))}
@@ -90,7 +127,7 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
           {a.nas && <DownloadsOnNAS nas={a.nas} />}
           {here > 0 && (
             <button type="button" className="linklike" onClick={onShow}>
-              Show the {plural(here, "request")} here
+              {tn(here, "Show the {n} request here", "Show the {n} requests here")}
             </button>
           )}
           {a.kind === "qbittorrent" && <ActionsCard subject={`app:${a.name}`} bare />}
@@ -99,7 +136,7 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
           <div className="ma-col">
             {problems.length > 0 && (
               <>
-                <span className="mf-lbl">{own ? "Needs a look" : "What it reports"}</span>
+                <span className="mf-lbl">{own ? tr("Needs a look") : tr("What it reports")}</span>
                 <ul className="plain ma-issues">
                   {problems.map((x, i) => (
                     <li key={i} className={x.level}>
@@ -114,12 +151,12 @@ export function AppPanel({ a, apps, edges, icon, link, here, onShow, onClose }: 
                 {x.message}
               </p>
             ))}
-            {a.issues.length === 0 && a.status === "up" && <p className="small muted">{own ? "Its address answers." : "It reports no problems."}</p>}
+            {a.issues.length === 0 && a.status === "up" && <p className="small muted">{own ? tr("Its address answers.") : tr("It reports no problems.")}</p>}
           </div>
         )}
         {out.length > 0 && (
           <div className="ma-col">
-            <span className="mf-lbl">Connected to</span>
+            <span className="mf-lbl">{tr("Connected to")}</span>
             <ul className="plain ma-edges">
               {out.map((e) => (
                 <li key={e.to + e.role}>
@@ -143,15 +180,15 @@ function DownloadsOnNAS({ nas }: { nas: NonNullable<MediaAppDTO["nas"]> }) {
     return (
       <a className="small" href={lib}>
         {nas.within.length > 0
-          ? `Downloads are inside ${nas.within.join(", ")} on the NAS, with no size of their own`
-          : "Downloads not found on the NAS: choose where they are"}
+          ? tr("Downloads are inside {within} on the NAS, with no size of their own", { within: nas.within.join(", ") })
+          : tr("Downloads not found on the NAS: choose where they are")}
       </a>
     );
   }
   return (
     <p className="small muted">
-      Its downloads take <b>{bytes(nas.used)}</b> on the NAS ({nas.areas.join(", ")})
-      {nas.snapshots > 0 && `, ${bytes(nas.snapshots)} of it snapshots`}. <a href={lib}>Library &amp; storage</a>
+      {rich("Its downloads take {label} on the NAS ({areas})", { label: <b>{bytes(nas.used)}</b>, areas: nas.areas.join(", ") })}
+      {nas.snapshots > 0 && tr(", {bytes} of it snapshots", { bytes: bytes(nas.snapshots) })}. <a href={lib}>{tr("Library & storage")}</a>
     </p>
   );
 }

@@ -1,0 +1,19 @@
+brand: RAD
+model: ETX-205A/ACR/19
+name: RAD ETX-205A · 6 combo · 2 AC
+category: network
+kind: switch
+look: white
+u: 1
+mm: [440, 240, 43.7]
+mount: rack19
+front:
+  checked: true
+  groups:
+    - {type: console-rj45, label: CONTROL}
+    - {type: rj45, speed: 100M, role: mgmt, label: MNG-ETH, names: MNG-ETH}
+    - {type: sfp, speed: 1G, count: 6, start: 1, titles: [NET, NET/USER, USER, USER, USER, USER], shared: true}
+    - {type: rj45, speed: 1G, count: 6, start: 1, titles: [NET, NET/USER, USER, USER, USER, USER], shared: true, below: true}
+    - {type: c14, count: 2, labels: [PS1, PS2], gap: 2}
+source: https://radproductsonline.com/documents/ETX-205A_ds.pdf
+seen: manual

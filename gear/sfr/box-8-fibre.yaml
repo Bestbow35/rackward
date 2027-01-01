@@ -1,0 +1,17 @@
+brand: SFR
+model: Box 8 Fibre (4 LAN, USB-A)
+category: network
+kind: router
+match: [SFR Box 8 Fibre 4 LAN USB-A]
+look: black desk center
+u: 0
+mm: [35, 202, 244]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 4, rows: 4, names: "LAN{n}"}
+    - {type: usb-a, speed: 5G, below: true}
+    - {type: dc, below: true}
+source: https://assistance.sfr.fr/internet-tel-fixe/box-8-fibre/caracteristiques-techniques-box-8-fibre-sfr.html
+seen: page

@@ -136,7 +136,7 @@ const PanelView = memo(function PanelView({ front: f }: { front: Front }) {
 
 export function FrontView(p: { id: string; front: Front }) {
   const { artwork, w, h } = p.front;
-  if (artwork) return <div className="node-front node-artwork" style={{width:w,height:h}}><Artwork {...artwork} compact /></div>;
+  if (artwork) return <div className="node-front node-artwork" style={{width:w,height:h}}><Artwork {...artwork} compact={!artwork.plan.showContacts} /></div>;
   return p.front.panel ? <PanelView front={p.front} /> : <SimpleFront {...p} />;
 }
 

@@ -18,7 +18,7 @@ const releaseFixtures = "../../testdata/store/synthetic-releases"
 // Rows a migration removes on purpose, by table. Anything else that has fewer
 // rows after an upgrade is data loss.
 var upgradeDrops = map[string]string{
-	"rack_undo": "00058, 00098: a racks undo from before gear or rooms can't be put back",
+	"rack_undo": "00058, 00100: a racks undo from before gear or rooms can't be put back",
 }
 
 // Every release's database upgrades to the current schema with its data intact

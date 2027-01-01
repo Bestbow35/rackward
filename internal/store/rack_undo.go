@@ -74,6 +74,10 @@ func readTable(ctx context.Context, tx *sql.Tx, table string) ([]map[string]any,
 			}
 			m[c] = vals[i]
 		}
+		// Keep the hashes of pre-orientation snapshots valid for unchanged racks.
+		if table == "rack_item" && m["orientation"] == "" {
+			delete(m, "orientation")
+		}
 		out = append(out, m)
 	}
 	return out, rows.Err()
@@ -331,6 +335,9 @@ func putRackImage(ctx context.Context, tx *sql.Tx, old, now rackImage) error {
 					return fmt.Errorf("store: put back an item: %w", err)
 				}
 				continue
+			}
+			if _, ok := r["orientation"]; !ok {
+				r["orientation"] = "" // the snapshot omits the default
 			}
 			if err := updateRow(ctx, tx, "rack_item", r); err != nil {
 				return fmt.Errorf("store: put back an item: %w", err)

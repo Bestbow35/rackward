@@ -1,4 +1,4 @@
-# 0210 — Rooms
+# 0213 — Rooms
 
 Status: accepted
 Date: 2027-01-01
@@ -31,5 +31,5 @@ the rack only had a text such as "Kitchen", which nothing could follow or rename
 
 ## Consequences
 Foreign keys can't be turned off in a migration's transaction, and dropping `rack_item` empties every table that cascades from it. So the migration puts cables, power feeds, panels on floor
-plans and controllers aside and puts them back. `TestUpgradeFromEveryRelease` only counts rows, so `00098` has a test of its own that compares every row before and after.
+plans and controllers aside and puts them back. `TestUpgradeFromEveryRelease` only counts rows, so `00100` has a test of its own that compares every row before and after.
 The undo steps of the racks from before the upgrade are gone. Going back a version removes rooms and the gear in them. Rooms aren't tied to the rooms drawn on a floor plan yet.

@@ -1,32 +1,33 @@
 // Private networks over the internet (decisions 0178, 0179): on the server's page every machine in it, on a machine's page what it
 // is there. Draws nothing for other devices. Refetches after every cycle.
+import { language, t, tc } from "./i18n";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { api, type NetMachine, type PrivateNetDTO } from "./api";
 import { href } from "./route";
 import { timeAgo } from "./time";
 
-const day = (t: string) => new Date(t).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
+const day = (t: string) => new Date(t).toLocaleDateString(language, { year: "numeric", month: "short", day: "numeric" });
 
 function State({ m }: { m: NetMachine }) {
   if (m.online)
     return (
       <>
-        <span className="dot dot-up" /> connected
+        <span className="dot dot-up" /> {tc("private network", "connected")}
       </>
     );
-  return <span className="muted">{m.last_seen ? `last seen ${timeAgo(m.last_seen)}` : "not connected"}</span>;
+  return <span className="muted">{m.last_seen ? t("last seen {when}", { when: timeAgo(m.last_seen) }) : tc("private network", "not connected")}</span>;
 }
 
 function KeyEnd({ m }: { m: NetMachine }) {
-  if (m.ephemeral) return <span className="muted" title="Forgotten when it leaves">while it is connected</span>;
-  if (!m.key_expires) return <span className="muted">no end</span>;
+  if (m.ephemeral) return <span className="muted" title={t("Forgotten when it leaves")}>{t("while it is connected")}</span>;
+  if (!m.key_expires) return <span className="muted">{t("no end")}</span>;
   const left = Date.parse(m.key_expires) - Date.now();
-  if (left <= 0) return <span className={m.key_short ? "muted" : "bad"}>expired {timeAgo(m.key_expires)}</span>;
+  if (left <= 0) return <span className={m.key_short ? "muted" : "bad"}>{t("expired {when}", { when: timeAgo(m.key_expires) })}</span>;
   return <span className={!m.key_short && left < 14 * 86_400_000 ? "warn-text" : ""}>{day(m.key_expires)}</span>;
 }
 
-const ends = (n: PrivateNetDTO) => (n.kind === "netbird" ? "Sign-in ends" : "Key ends");
-const internet = (yes?: boolean) => (yes ? ["the internet"] : []);
+const ends = (n: PrivateNetDTO) => (n.kind === "netbird" ? t("Sign-in ends") : t("Key ends"));
+const internet = (yes?: boolean) => (yes ? [t("the internet")] : []);
 const opened = (m: NetMachine) => [...(m.routes ?? []), ...internet(m.exit_node)];
 const offered = (m: NetMachine) => [...(m.waiting ?? []), ...internet(m.exit_waiting)];
 
@@ -36,22 +37,22 @@ function Server({ n }: { n: PrivateNetDTO }) {
   return (
     <section className="card router-card">
       <h3>
-        Private network{" "}
+        {t("Private network")}{" "}
         <span className="muted small">
           · {n.kind_label}
-          {n.version ? ` ${n.version}` : ""} · source {n.source}
+          {n.version ? ` ${n.version}` : ""} · {t("source {name}", { name: n.source })}
         </span>
       </h3>
       {n.machines.length === 0 ? (
-        <p className="muted small">No machine has signed in yet.</p>
+        <p className="muted small">{t("No machine has signed in yet.")}</p>
       ) : (
         <table className="tbl">
           <thead>
             <tr>
-              <th>Machine</th>
-              <th>Address</th>
-              <th>State</th>
-              <th>Opens to the others</th>
+              <th>{t("Machine")}</th>
+              <th>{t("Address")}</th>
+              <th>{t("State")}</th>
+              <th>{t("Opens to the others")}</th>
               <th>{ends(n)}</th>
             </tr>
           </thead>
@@ -75,7 +76,7 @@ function Server({ n }: { n: PrivateNetDTO }) {
                       {r}
                     </div>
                   ))}
-                  {offered(m).length > 0 && <div className="muted">offers {offered(m).join(", ")}, not approved</div>}
+                  {offered(m).length > 0 && <div className="muted">{t("offers {routes}, not approved", { routes: offered(m).join(", ") })}</div>}
                 </td>
                 <td className="small">
                   <KeyEnd m={m} />
@@ -87,12 +88,12 @@ function Server({ n }: { n: PrivateNetDTO }) {
       )}
       {n.machines.length > 20 && (
         <button className="link-btn small" onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all ${n.machines.length}`}
+          {all ? t("Show fewer") : t("Show all {n}", { n: n.machines.length })}
         </button>
       )}
       {(n.missing ?? []).map((m) => (
         <p key={m} className="muted small">
-          Not read: {m}
+          {t("Not read: {reason}", { reason: m })}
         </p>
       ))}
     </section>
@@ -103,7 +104,7 @@ function Member({ n, m }: { n: PrivateNetDTO; m: NetMachine }) {
   return (
     <section className="card">
       <h3>
-        In your private network{" "}
+        {t("In your private network")}{" "}
         <span className="muted small">
           · {n.kind_label} ·{" "}
           {n.device_id ? <a href={href({ page: "device", id: n.device_id })}>{n.source}</a> : n.source}
@@ -111,17 +112,17 @@ function Member({ n, m }: { n: PrivateNetDTO; m: NetMachine }) {
       </h3>
       <dl className="facts">
         <div>
-          <dt>State</dt>
+          <dt>{t("State")}</dt>
           <dd>
             <State m={m} />
           </dd>
         </div>
         <div>
-          <dt>Name there</dt>
+          <dt>{t("Name there")}</dt>
           <dd>{m.name}</dd>
         </div>
         <div>
-          <dt>Addresses there</dt>
+          <dt>{t("Addresses there")}</dt>
           <dd className="mono">{m.addresses.join(", ")}</dd>
         </div>
         <div>
@@ -132,13 +133,13 @@ function Member({ n, m }: { n: PrivateNetDTO; m: NetMachine }) {
         </div>
         {opened(m).length > 0 && (
           <div>
-            <dt>Opens to the others</dt>
+            <dt>{t("Opens to the others")}</dt>
             <dd>{opened(m).join(", ")}</dd>
           </div>
         )}
         {offered(m).length > 0 && (
           <div>
-            <dt>Not approved</dt>
+            <dt>{t("Not approved")}</dt>
             <dd>{offered(m).join(", ")}</dd>
           </div>
         )}

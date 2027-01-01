@@ -1,0 +1,21 @@
+brand: Freebox
+model: Pro (2021)
+name: Freebox Pro (2021)
+category: network
+kind: router
+match: [Freebox Pro 2021]
+look: black desk center
+u: 0
+mm: [270, 220, 44]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: usb-a, speed: 5G}
+    - {type: sfp+, speed: 10G, start: 5, titles: [LAN 10G], names: LAN10G}
+    - {type: rj45, speed: 1G, count: 4, names: "Port{n}"}
+    - {type: dc, label: ALIM}
+    - {type: sfp+, speed: 10G, start: 6, titles: [WAN 10G (ONU)], names: WAN10G, break: true}
+    - {type: sfp, speed: 2.5G, start: 7, titles: [WAN 1G (4G)], names: WAN1G, gap: 2}
+source: https://support-pro.free.fr/wp-content/uploads/2021/01/user-guide-freepro-160x120-210922-web.pdf
+seen: manual

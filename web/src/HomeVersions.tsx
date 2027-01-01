@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { api, type HomeVersion } from "./api";
 import { Drawer, errText } from "./HomeDrawer";
-import { t, tn } from "./i18n";
+import { language, t, tn } from "./i18n";
 import { Icon } from "./Icons";
 import { timeAgo } from "./time";
 
@@ -71,7 +71,7 @@ export function VersionsDrawer({ onRestored, onClose }: { onRestored: (v: HomeVe
             <li key={v.id} className={open === v.id ? "hv-open" : ""}>
               <button type="button" className="hv-row" aria-expanded={open === v.id} onClick={() => (setOpen(open === v.id ? null : v.id), setConfirm(null))}>
                 <span className="hv-when">
-                  <b title={new Date(v.at).toLocaleString()}>{timeAgo(v.at)}</b>
+                  <b title={new Date(v.at).toLocaleString(language)}>{timeAgo(v.at)}</b>
                   <span className="muted small">{causes[v.cause] ?? v.cause}</span>
                 </span>
                 <span className="muted small">{none ? t("same as now") : tn(v.changes.length, "{n} change", "{n} changes")}</span>

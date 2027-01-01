@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-// Rooms (decision 0210): places outside the racks that hold gear, like a TV and
+// Rooms (decision 0213): places outside the racks that hold gear, like a TV and
 // the PC next to it. Kept by the user only. Gear there is a rack item with a
 // RoomID instead of a RackID, so its cables, power and controller work as in a
 // rack. (A Room is something else: a shape drawn on a floor plan.)
@@ -105,7 +105,7 @@ func inRoom(ctx context.Context, tx *sql.Tx, it *RackItem) error {
 		return fmt.Errorf("%w: height must be 1 to %d U", ErrInvalid, MaxRackUnits)
 	}
 	it.Position, it.Slot, it.Side = 0, 0, "front"
-	it.Mount, it.Across, it.Cols, it.Edge = "", "", 0, ""
+	it.Mount, it.Across, it.Cols, it.Edge, it.Orientation = "", "", 0, "", ""
 	_, err := roomName(ctx, tx, it.RoomID)
 	return err
 }

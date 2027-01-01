@@ -31,6 +31,7 @@ Contract for every subpackage:
 | unifi | M1 (M23: Wi-Fi) | Controller / UniFi OS Network API |
 | headscale | decision 0178 | a Headscale server's machines, routes and keys (`Snapshot.PrivateNets`), GET only although its key can do more |
 | netbird | decision 0179 | a NetBird network's machines, open networks and sign-ins (`Snapshot.PrivateNets`), a service user with the role Auditor, GET only |
+| crowdsec | decision 0211 | CrowdSec's Local API with a bouncer's key, which can only read: what it blocks, why, until when (`Snapshot.Blockers`); its blocklists are counted |
 | omada | decision 0175 | TP-Link Omada controller's Open API, a client with the Viewer role, GET only but for the access token: one site's switches, access points, gateway, cabling, clients, radios, networks |
 | mikrotik | M1 | RouterOS v7 REST (synthetic fixtures until recorded) |
 | swos | M1 | MikroTik SwitchOS web UI data files (HTTP digest, unofficial; no LLDP) — decision 0004 |
@@ -59,7 +60,7 @@ Contract for every subpackage:
 | storwize | decision 0197 | IBM Storwize over SSH, Monitor role, pinned host key, fixed `ls…` commands: ports, enclosures, canisters, PSUs, batteries, drives, arrays, pools, volumes, watts |
 | redfish | M21 (decisions 0036, 0184) | A server's BMC over Redfish, GET + basic auth, read-only account: power state, NIC MACs, system serial hint, watts, temperatures, fans, PSUs |
 | nodeexporter (`node_exporter`) | decision 0156 | Prometheus's node_exporter, `GET /metrics` (twice, 2 s apart, for the processor): a Linux host, its cards, filesystems, mdraid / ZFS, temperatures, usage; with the textfile scripts SMART, waiting updates, restart needed. Its records yield (`Yields`) |
-| backupapps (`duplicati`, `kopia`, `backrest`, `urbackup`) | decision 0157 | each program's own job list, read when health is due (`HealthSkipped`); jobs, newest copies and `Protect` for each. Fetch keeps only the wire types' fields: Duplicati's answer holds logins |
+| backupapps (`duplicati`, `kopia`, `backrest`, `urbackup`, `zerobyte`, `healthchecks`) | decisions 0157, 0212 | each program's own job list, read when health is due (`HealthSkipped`); jobs, newest copies and `Protect` for each. Fetch keeps only the wire types' fields: Duplicati's answer holds logins |
 | powerx | M21 | Shared by the power collectors: a UPS reading's output + battery health items |
 
 `Snapshot.Updates` (M19, decision 0034) is what a system says about its own updates (`model.UpdateInfo`: product,

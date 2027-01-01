@@ -1,5 +1,5 @@
 import type { Gear, OwnGear } from "./gear";
-import { tr } from "./i18n";
+import { language, tr } from "./i18n";
 // Types mirror internal/api (inventory.go, auth.go, stream.go).
 
 export type DeviceKind = "switch" | "router" | "ap" | "server" | "nas" | "unmanaged" | "client" | "other";
@@ -502,7 +502,7 @@ export type RackItemKind =
 export interface RackItem {
   id: number;
   rack_id: number; // 0: it is in a room
-  room_id?: number; // the room it is in, instead of a rack (decision 0210)
+  room_id?: number; // the room it is in, instead of a rack (decision 0213)
   spot?: string; // where in the room: "TV stand"
   kind: RackItemKind; // the hardware type
   device_id?: string; // linked inventory device: live status and ports
@@ -520,6 +520,7 @@ export interface RackItem {
   cols?: number;
   /** In a media box: where its ports face ("" = up, or toward the middle when upright). */
   edge?: "" | "top" | "bottom" | "left" | "right";
+  orientation?: "" | "horizontal" | "vertical"; // display on a rack shelf, empty follows the model
   shelf_id?: number; // stands on this item: its position, height and side are the shelf's (decision 0111)
   slot?: number; // its place on the shelf, 0 = left
   side?: "front" | "rear"; // the rails it's on
@@ -545,7 +546,7 @@ export interface Rack {
   items: RackItem[];
 }
 
-/** A room, or a place outside (decision 0210). Its items are only those not in a rack. */
+/** A room, or a place outside (decision 0213). Its items are only those not in a rack. */
 export interface HomeRoom {
   id: number;
   name: string;
@@ -2660,6 +2661,7 @@ export interface VLANDTO {
   subnets?: string[];
   ports: number;
   devices: IPDeviceRef[];
+  found?: boolean; // a source reports it; else it is only what someone put a subnet on
 }
 
 export interface VLANPort {
@@ -2723,12 +2725,45 @@ export interface ExposureDTO {
   accepted?: { note?: string; by?: string; at: string; lapsed?: boolean };
 }
 
+export interface BlockCount {
+  scenario: string; // "" = by hand
+  count: number;
+}
+
+export interface Blocked {
+  id: number;
+  scope: string; // ip | range | country | as
+  value: string;
+  type: string; // ban | captcha
+  scenario?: string;
+  by_hand?: boolean;
+  until: string;
+  own?: boolean;
+  wan?: boolean;
+  devices?: { device_id: string; device_name: string }[];
+  more?: number;
+}
+
+export interface Blocker {
+  source: string;
+  kind: string;
+  device_id?: string;
+  device_name?: string;
+  read_at: string;
+  total: number;
+  blocked: Blocked[];
+  causes: BlockCount[];
+  lists?: { read_at: string; total: number; lists: BlockCount[] };
+}
+
 export interface ExposureReport {
   items: ExposureDTO[];
   upnp: { source: string; router_id?: string; router_name?: string; enabled: boolean; mappings: number; mappings_unknown?: boolean }[];
   off: string[];
   /** Open to a private network's machines, not to the internet (decision 0178). */
   private: { key: string; label: string; source: string; device_id?: string; device_name?: string }[];
+  /** What CrowdSec keeps out (decision 0211). */
+  blockers: Blocker[];
   counts: { danger: number; warning: number; ok: number; accepted: number };
   have: { routers: number; proxies: number; tunnels: number };
 }
@@ -3499,7 +3534,7 @@ export async function labelsPDF(req: LabelRequest): Promise<Blob> {
 /** An amount in the lab's currency: "€ 1,234.50" style, by the browser's locale. */
 export function money(cents: number | undefined, currency: string): string {
   if (cents === undefined) return "—";
-  const n = (cents / 100).toLocaleString(undefined, { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+  const n = (cents / 100).toLocaleString(language, { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
   return currency ? `${n} ${currency}` : n;
 }
 

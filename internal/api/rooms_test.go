@@ -14,7 +14,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/store"
 )
 
-// Rooms over the API (decision 0210): add, rename, put gear in one, cable to it, remove, undo.
+// Rooms over the API (decision 0213): add, rename, put gear in one, cable to it, remove, undo.
 func TestRoomAPI(t *testing.T) {
 	st, state := labStore(t)
 	u := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}}).URL

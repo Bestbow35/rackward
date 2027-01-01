@@ -1,4 +1,4 @@
-// What is in a room and how it is wired (decision 0210), opened under the room's group on the Racks page.
+// What is in a room and how it is wired (decision 0213), opened under the room's group on the Racks page.
 import type { DragEvent, TouchEvent } from "react";
 import type { HomeRoom, Rack, RackCable, RackItem, TopoNode } from "./api";
 import { statusOf } from "./DeviceNodeView";

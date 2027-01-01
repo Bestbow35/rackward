@@ -40,7 +40,7 @@ func (s *server) racks(w http.ResponseWriter) (RackData, bool) {
 	return m, ok
 }
 
-// placedGear calls f for everything in the racks and rooms (decision 0210) with where it is: "rack-01 · U4",
+// placedGear calls f for everything in the racks and rooms (decision 0213) with where it is: "rack-01 · U4",
 // "Living room · TV stand".
 func placedGear(racks []store.Rack, rooms []store.HomeRoom, f func(it store.RackItem, where string)) {
 	for _, rk := range racks {
@@ -98,7 +98,7 @@ func (b *rackBody) width() int {
 
 type rackItemBody struct {
 	RackID   int64  `json:"rack_id"`
-	RoomID   int64  `json:"room_id"` // in this room, instead of a rack (decision 0210)
+	RoomID   int64  `json:"room_id"` // in this room, instead of a rack (decision 0213)
 	Spot     string `json:"spot"`    // where in the room
 	Kind     string `json:"kind"`
 	DeviceID string `json:"device_id"`
@@ -116,6 +116,8 @@ type rackItemBody struct {
 	Across   string `json:"across"` // in a media box: "left", "right" or "" the middle
 	Cols     int    `json:"cols"`   // in a media box: thirds of the width, 1–3 (0 = two flat, one upright)
 	Edge     string `json:"edge"`   // in a media box: where its ports face
+	// Orientation only applies to items on a shelf in a rack measured in U.
+	Orientation string `json:"orientation,omitempty"`
 	// Gear is the exact model, Parts its add-ons (decision 0119).
 	Gear  string            `json:"gear"`
 	Parts map[string]string `json:"parts"`
@@ -124,7 +126,8 @@ type rackItemBody struct {
 func (b rackItemBody) item() store.RackItem {
 	return store.RackItem{RackID: b.RackID, RoomID: b.RoomID, Spot: b.Spot, Kind: b.Kind, DeviceID: b.DeviceID, Label: b.Label, Model: b.Model,
 		Preset: b.Preset, Ports: b.Ports, Position: b.Position, Height: b.Height,
-		ShelfID: b.ShelfID, Slot: b.Slot, Side: b.Side, Depth: b.Depth, Mount: b.Mount, Across: b.Across, Cols: b.Cols, Edge: b.Edge, Gear: b.Gear, Parts: b.Parts}
+		ShelfID: b.ShelfID, Slot: b.Slot, Side: b.Side, Depth: b.Depth, Orientation: b.Orientation,
+		Mount: b.Mount, Across: b.Across, Cols: b.Cols, Edge: b.Edge, Gear: b.Gear, Parts: b.Parts}
 }
 
 // GET /api/racks → {racks: [{id, name, units, width, room_id?, items: [...]}], rooms: [{id, name, group?, items: [...]}], cables, undo: {id, what, at} | null, kinds, widths, colors, max_units}

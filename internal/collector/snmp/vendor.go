@@ -1,6 +1,7 @@
 package snmp
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -58,6 +59,7 @@ type quirks struct {
 	esxi       bool    // VMware ESXi (esxi.go)
 	cisco      bool    // cisco.go, ciscowifi.go
 	edgeos     bool    // Ubiquiti EdgeRouter (edgeosKind)
+	linux      bool    // net-snmp, the agent of Linux and the BSDs (linuxKind)
 	forti      bool    // FortiSwitch (fortinet.go)
 	centec     *centec // a Centec switch (centec.go); nil = not one
 }
@@ -84,6 +86,7 @@ func quirksFor(w Walk) quirks {
 	q.esxi = oid == esxiObjectID
 	q.cisco = isCisco(oid)
 	q.edgeos = strings.HasPrefix(descr, "EdgeOS ")
+	q.linux = vendorOf(oid) == netSNMP && !q.edgeos
 	q.forti = strings.HasPrefix(oid+".", fortiSwitch+".")
 	q.centec = centecSwitch(w)
 	return q
@@ -103,6 +106,30 @@ func edgeosKind(name string) model.InterfaceKind {
 		return model.IfBond
 	}
 	return model.IfVirtual
+}
+
+var (
+	linuxBridge  = regexp.MustCompile(`^(?:br|bridge|vmbr|virbr|docker|switch)\d+$|^br-`)
+	linuxBond    = regexp.MustCompile(`^(?:bond|lagg)\d+$`)
+	linuxVirtual = regexp.MustCompile(`^(?:dummy|ifb|tap|tun|wg)\d+$|^veth`)
+)
+
+// linuxKind: net-snmp calls a bridge, a VLAN and a dummy interface Ethernet too
+// (a UniFi gateway: 13 "ports" for 7 sockets). The operating system's own names
+// say which they are; a name that says nothing stays a port.
+func linuxKind(name string, exists func(string) bool) model.InterfaceKind {
+	if i := strings.LastIndexByte(name, '.'); i > 0 && digits(name[i+1:]) && exists(name[:i]) {
+		return model.IfVLAN
+	}
+	switch {
+	case linuxBridge.MatchString(name):
+		return model.IfBridge
+	case linuxBond.MatchString(name):
+		return model.IfBond
+	case linuxVirtual.MatchString(name):
+		return model.IfVirtual
+	}
+	return model.IfEthernet
 }
 
 // device applies vendor facts to the device record.

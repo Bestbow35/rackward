@@ -4,7 +4,7 @@ through `store` methods (`Store` interface); the scheduler and check loop feed i
 
 - `Rule` (from `alerts.rules`): event kinds + optional device/service globs → target names. Problem kinds
   (`service_down guest_stopped device_down device_gone link_down`) open incidents with a recovery message;
-  notice kinds (`device_new ip_changed link_moved ip_conflict ip_conflict_cleared exposure_new exposure_gone backup_failed backup_missing restore_test_due version_changed config_changed warranty_ending wifi_roamed login_failures port_up port_down port_speed port_flapping source_failing source_answers update_available security_issue`) are one-off messages.
+  notice kinds (`device_new ip_changed link_moved ip_conflict ip_conflict_cleared own_blocked own_unblocked exposure_new exposure_gone backup_failed backup_missing restore_test_due version_changed config_changed warranty_ending wifi_roamed login_failures port_up port_down port_speed port_flapping source_failing source_answers update_available security_issue`) are one-off messages.
 - `Graph` (`graph.go`): the stored inventory as dependencies. `chain` = subject → device → (guest) host, or (USB device, `attachedTo`) its machine →
   uplink towards the router (BFS from routers, single parent only) → … `Check(key)` says whether a thing is
   down now: service check down; device gone / reported down / **cut off** (every link to its parent down,

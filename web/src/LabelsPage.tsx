@@ -2,6 +2,8 @@
 // page), cables (one label per end) and ports, on Brother / Dymo label stock
 // or tiled on A4 / Letter. The server lays them out once; this page draws the
 // same layout as SVG for the preview, and downloads the PDF to print.
+import { tn, tr } from "./i18n";
+import { rich } from "./rich";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, HttpError, labelsPDF, type Label, type LabelOptions, type LabelRequest, type QRMode } from "./api";
 import { Icon } from "./Icons";
@@ -12,6 +14,22 @@ type Kind = "devices" | "cables" | "ports";
 
 const SIZE_KEY = "rackward.labels.size";
 const quiet = 2; // modules of quiet zone in the layout (internal/labels)
+
+// Translate the stock descriptions from internal/labels while retaining the model and dimensions.
+export function stockName(name: string): string {
+  const match = /^(\S+) ([a-z -]+) (\d+(?: × \d+)? mm)$/.exec(name);
+  if (!match) return name;
+  const vars = { model: match[1]!, size: match[3]! };
+  switch (match[2]) {
+    case "tape": return tr("{model} tape {size}", vars);
+    case "continuous": return tr("{model} continuous {size}", vars);
+    case "multi-purpose": return tr("{model} multi-purpose {size}", vars);
+    case "address": return tr("{model} address {size}", vars);
+    case "small address": return tr("{model} small address {size}", vars);
+    case "large address": return tr("{model} large address {size}", vars);
+    default: return name;
+  }
+}
 
 function load(key: string): string {
   try {
@@ -118,7 +136,7 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
       })
       .catch((x: unknown) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not load what can be labelled.");
+        else setErr(x instanceof HttpError ? x.message : tr("Could not load what can be labelled."));
       });
   }, [device, kind, onLoggedOut]);
 
@@ -152,7 +170,7 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
       api
         .labels(req)
         .then((ls) => n === seq.current && (setLabels(ls), setLerr("")))
-        .catch((x: unknown) => n === seq.current && setLerr(x instanceof HttpError ? x.message : "Could not lay out the labels."));
+        .catch((x: unknown) => n === seq.current && setLerr(x instanceof HttpError ? x.message : tr("Could not lay out the labels.")));
     }, 250);
     return () => window.clearTimeout(t);
   }, [req, opt, count]);
@@ -171,7 +189,7 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch (x) {
-      setLerr(x instanceof HttpError ? x.message : "Could not make the PDF.");
+      setLerr(x instanceof HttpError ? x.message : tr("Could not make the PDF."));
     } finally {
       setBusy(false);
     }
@@ -242,24 +260,24 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
       <PageBar current="labels" />
       <main className="page-body">
         <PageHeader
-          title="Labels"
-          sub="Devices with a QR code to their page, both ends of a cable, ports. Brother and Dymo sizes, or a sheet."
+          title={tr("Labels")}
+          sub={tr("Devices with a QR code to their page, both ends of a cable, ports. Brother and Dymo sizes, or a sheet.")}
         >
           <button className="primary" onClick={download} disabled={count === 0 || busy || !!lerr}>
             <Icon name="download" size={16} /> PDF{count > 0 && ` (${count})`}
           </button>
         </PageHeader>
         {err && <p className="error">{err}</p>}
-        {!opt && !err && <p className="muted">Loading…</p>}
+        {!opt && !err && <p className="muted">{tr("Loading…")}</p>}
         {opt && (
           <div className="lb-body">
             <section className="card lb-pick">
-              <div className="seg" role="tablist" aria-label="What to label">
+              <div className="seg" role="tablist" aria-label={tr("What to label")}>
                 {(
                   [
-                    ["devices", "Devices", devs.size],
-                    ["cables", "Cables", cables.size],
-                    ["ports", "Ports", ports.size],
+                    ["devices", tr("Devices"), devs.size],
+                    ["cables", tr("Cables"), cables.size],
+                    ["ports", tr("Ports"), ports.size],
                   ] as const
                 ).map(([k, txt, n]) => (
                   <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => navigate({ page: "labels", device, kind: k })}>
@@ -270,22 +288,22 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
               </div>
               <label className="search-box">
                 <Icon name="search" size={15} />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter" />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Filter")} aria-label={tr("Filter")} />
               </label>
               {tab === "devices" && (
                 <>
                   <div className="lb-bulk small">
                     <button className="linklike small" onClick={() => pickDevices(new Set([...devs, ...devList.map((d) => d.id)]))}>
-                      Tick all shown
+                      {tr("Tick all shown")}
                     </button>
                     <button className="linklike small" onClick={() => pickDevices(new Set())}>
-                      None
+                      {tr("None")}
                     </button>
                     <label>
-                      <input type="checkbox" checked={withCables} onChange={(e) => toggleWithCables(e.target.checked)} /> and their cables
+                      <input type="checkbox" checked={withCables} onChange={(e) => toggleWithCables(e.target.checked)} /> {tr("and their cables")}
                     </label>
                     <label>
-                      <input type="checkbox" checked={guests} onChange={(e) => setGuests(e.target.checked)} /> VMs and containers
+                      <input type="checkbox" checked={guests} onChange={(e) => setGuests(e.target.checked)} /> {tr("VMs and containers")}
                     </label>
                   </div>
                   <ul className="plain lb-list">
@@ -307,14 +325,14 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
                 <>
                   <div className="lb-bulk small">
                     <button className="linklike small" onClick={() => all(cables, setCables, cableList.map((c) => c.id), true)}>
-                      Tick all shown
+                      {tr("Tick all shown")}
                     </button>
                     <button className="linklike small" onClick={() => setCables(new Set())}>
-                      None
+                      {tr("None")}
                     </button>
-                    <span className="muted">Two labels per cable, one for each end.</span>
+                    <span className="muted">{tr("Two labels per cable, one for each end.")}</span>
                   </div>
-                  {cableList.length === 0 && <p className="small muted">No cables known yet: they come from discovery and the racks.</p>}
+                  {cableList.length === 0 && <p className="small muted">{tr("No cables known yet: they come from discovery and the racks.")}</p>}
                   <ul className="plain lb-list">
                     {cableList.map((c) => (
                       <li key={c.id}>
@@ -328,7 +346,7 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
                               {" "}
                               #{c.tag}
                               {c.speed && ` · ${c.speed}`}
-                              {c.source === "rack" && " · drawn in a rack"}
+                              {c.source === "rack" && " " + tr("· drawn in a rack")}
                             </span>
                           </span>
                         </label>
@@ -340,7 +358,7 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
               {tab === "ports" && (
                 <>
                   <label className="lb-portdev">
-                    Device{" "}
+                    {tr("Device")}{" "}
                     <select value={portDev} onChange={(e) => setPortDev(e.target.value)}>
                       {portDevices.map((d) => (
                         <option key={d.id} value={d.id}>
@@ -351,10 +369,10 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
                   </label>
                   <div className="lb-bulk small">
                     <button className="linklike small" onClick={() => all(ports, setPorts, portList.map((p) => `${portDev}|${p.iface}`), true)}>
-                      Tick all shown
+                      {tr("Tick all shown")}
                     </button>
                     <button className="linklike small" onClick={() => setPorts(new Set())}>
-                      None
+                      {tr("None")}
                     </button>
                   </div>
                   <ul className="plain lb-list">
@@ -366,7 +384,7 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
                             <input type="checkbox" checked={ports.has(id)} onChange={() => toggle(ports, setPorts, id)} />
                             <span>
                               {p.port}
-                              <span className="small muted"> {p.peer ? `to ${p.peer}` : "nothing known plugged in"}</span>
+                              <span className="small muted"> {p.peer ? tr("to {name}", { name: p.peer }) : tr("nothing known plugged in")}</span>
                             </span>
                           </label>
                         </li>
@@ -380,34 +398,34 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
             <section className="lb-side">
               <div className="card lb-settings">
                 <label>
-                  Label
+                  {tr("Label")}
                   <select value={size} onChange={(e) => (setSize(e.target.value), keep(SIZE_KEY, e.target.value))}>
                     {brands.map(([b, ss]) => (
                       <optgroup key={b} label={b}>
                         {ss.map((s) => (
                           <option key={s.id} value={s.id}>
-                            {s.name}
+                            {stockName(s.name)}
                           </option>
                         ))}
                       </optgroup>
                     ))}
-                    <option value="custom">Custom size…</option>
+                    <option value="custom">{tr("Custom size…")}</option>
                   </select>
                 </label>
                 {size === "custom" && (
                   <span className="lb-custom">
-                    <input className="num" inputMode="decimal" value={ch} onChange={(e) => setCh(e.target.value)} aria-label="Height (mm)" /> ×{" "}
-                    <input className="num" inputMode="decimal" value={cw} onChange={(e) => setCw(e.target.value)} aria-label="Width (mm)" /> mm
+                    <input className="num" inputMode="decimal" value={ch} onChange={(e) => setCh(e.target.value)} aria-label={tr("Height (mm)")} /> ×{" "}
+                    <input className="num" inputMode="decimal" value={cw} onChange={(e) => setCw(e.target.value)} aria-label={tr("Width (mm)")} /> mm
                   </span>
                 )}
                 <label>
-                  QR code
-                  <span className="seg" role="group" aria-label="QR code">
+                  {tr("QR code")}
+                  <span className="seg" role="group" aria-label={tr("QR code")}>
                     {(
                       [
-                        ["devices", "Device labels"],
-                        ["all", "Every label"],
-                        ["none", "None"],
+                        ["devices", tr("Device labels")],
+                        ["all", tr("Every label")],
+                        ["none", tr("None")],
                       ] as const
                     ).map(([k, txt]) => (
                       <button key={k} type="button" aria-pressed={qrMode === k} onClick={() => setQrMode(k)}>
@@ -417,30 +435,30 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
                   </span>
                 </label>
                 <label>
-                  Print on
+                  {tr("Print on")}
                   <select value={sheet} onChange={(e) => setSheet(e.target.value)}>
-                    <option value="">A label printer (one page per label)</option>
-                    <option value="a4">A4 paper or label sheet, cut out</option>
-                    <option value="letter">Letter paper, cut out</option>
+                    <option value="">{tr("A label printer (one page per label)")}</option>
+                    <option value="a4">{tr("A4 paper or label sheet, cut out")}</option>
+                    <option value="letter">{tr("Letter paper, cut out")}</option>
                   </select>
                 </label>
                 {qrMode !== "none" && (
                   <label>
-                    QR codes open
+                    {tr("QR codes open")}
                     {opt.base ? (
                       <span className="mono small">{opt.base}</span>
                     ) : (
                       <input value={base} onChange={(e) => setBase(e.target.value)} placeholder="https://rackward.lan" />
                     )}
                     <span className="small muted">
-                      {opt.base ? "From server.base_url." : "The address your phone reaches Rackward at. Set server.base_url to fix it."}
+                      {opt.base ? tr("From server.base_url.") : tr("The address your phone reaches Rackward at. Set server.base_url to fix it.")}
                     </span>
                   </label>
                 )}
               </div>
               <div className="card lb-preview">
-                <h3>Preview</h3>
-                {count === 0 && <p className="small muted">Tick what to label on the left.</p>}
+                <h3>{tr("Preview")}</h3>
+                {count === 0 && <p className="small muted">{tr("Tick what to label on the left.")}</p>}
                 {lerr && <p className="error small">{lerr}</p>}
                 {warn && (
                   <p className="small warn-text">
@@ -452,11 +470,10 @@ export function LabelsPage({ device, kind, onLoggedOut }: { device?: string; kin
                     <LabelSVG key={l.ref + i} l={l} scale={scale} />
                   ))}
                 </div>
-                {labels.length > 60 && <p className="small muted">…and {labels.length - 60} more in the PDF.</p>}
+                {labels.length > 60 && <p className="small muted">{tn(labels.length - 60, "…and {n} more in the PDF.", "…and {n} more in the PDF.")}</p>}
                 <p className="small muted">
-                  Print at 100 % (actual size). On a label printer, pick the matching paper size in the print dialog. Each QR code opens the device's page
-                  in Rackward (sign-in first if needed).{" "}
-                  <a href={href({ page: "assets" })}>Assets</a> keeps purchases and warranties.
+                  {tr("Print at 100 % (actual size). On a label printer, pick the matching paper size in the print dialog. Each QR code opens the device's page in Rackward (sign-in first if needed).")}{" "}
+                  {rich("{assets} keeps purchases and warranties.", { assets: <a href={href({ page: "assets" })}>{tr("Assets")}</a> })}
                 </p>
               </div>
             </section>

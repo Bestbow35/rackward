@@ -8075,7 +8075,7 @@ h3 .health-sum {
     overflow: visible;
   }
 }
-/* Rooms beside the racks (decision 0210): the racks take the width they need, the rooms the rest. */
+/* Rooms beside the racks (decision 0213): the racks take the width they need, the rooms the rest. */
 .rk-layout {
   position: relative;
 }
@@ -11397,6 +11397,21 @@ button.ip-edit:hover {
 }
 .ex-upnp-on {
   border-color: color-mix(in srgb, var(--warn) 40%, var(--line));
+}
+
+/* What CrowdSec blocks (decision 0211). */
+.blk-own summary {
+  cursor: pointer;
+  margin-top: 6px;
+}
+.blk-causes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.blk-tbl td.mono {
+  min-width: 17ch;
+  overflow-wrap: anywhere;
 }
 
 /* --- Backups (M18) ------------------------------------------------------------- */

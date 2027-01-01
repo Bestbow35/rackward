@@ -1,4 +1,4 @@
--- Rooms (decision 0210), and the racks' tables shaped for gear in a room and for cables with either end missing.
+-- Rooms (decision 0213), and the racks' tables shaped for gear in a room and for cables with either end missing.
 --   room:        a named place that holds gear; AUTOINCREMENT, so a removed room's id is never used again
 --   rack_item:   in a rack or in a room, exactly one; spot = where in the room; it outlives its device (SET NULL)
 --   rack_cable:  may end at a room (b_room; exit holds its name). a_item may be missing and an end may lack its port, for the
@@ -49,10 +49,11 @@ CREATE TABLE rack_item_new (
     across    TEXT NOT NULL DEFAULT '',
     cols      INTEGER NOT NULL DEFAULT 0,
     edge      TEXT NOT NULL DEFAULT '',
+    orientation TEXT NOT NULL DEFAULT '',
     CHECK ((rack_id IS NULL) != (room_id IS NULL))
 );
-INSERT INTO rack_item_new (id, rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge)
-SELECT id, rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge
+INSERT INTO rack_item_new (id, rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge, orientation)
+SELECT id, rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge, orientation
 FROM rack_item ORDER BY shelf_id IS NOT NULL, id;
 DROP TABLE rack_item;
 ALTER TABLE rack_item_new RENAME TO rack_item;
@@ -129,10 +130,11 @@ CREATE TABLE rack_item_old (
     mount     TEXT NOT NULL DEFAULT '' CHECK (mount IN ('', 'upright')),
     across    TEXT NOT NULL DEFAULT '' CHECK (across IN ('', 'left', 'right')),
     cols      INTEGER NOT NULL DEFAULT 0 CHECK (cols BETWEEN 0 AND 3),
-    edge      TEXT NOT NULL DEFAULT '' CHECK (edge IN ('', 'top', 'bottom', 'left', 'right'))
+    edge      TEXT NOT NULL DEFAULT '' CHECK (edge IN ('', 'top', 'bottom', 'left', 'right')),
+    orientation TEXT NOT NULL DEFAULT '' CHECK (orientation IN ('', 'horizontal', 'vertical'))
 );
-INSERT INTO rack_item_old (id, rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge)
-SELECT id, rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge
+INSERT INTO rack_item_old (id, rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge, orientation)
+SELECT id, rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge, orientation
 FROM rack_item ORDER BY shelf_id IS NOT NULL, id;
 DROP TABLE rack_item;
 ALTER TABLE rack_item_old RENAME TO rack_item;

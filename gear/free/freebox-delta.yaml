@@ -1,0 +1,20 @@
+brand: Freebox
+model: Server Delta
+name: Freebox Server Delta (Fibre)
+category: network
+kind: router
+match: [Freebox Delta, Freebox Server Delta, Freebox Server Delta (Fibre)]
+look: white desk center
+u: 0
+mm: [255, 245, 60]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: usb-c, role: power, label: ALIM}
+    - {type: rj45, speed: 1G, count: 4, names: "Port{n}"}
+    - {type: sfp+, speed: 10G, start: 5, titles: [SFP10G], names: SFP10G}
+    - {type: usb-c, speed: 5G, gap: 1}
+    - {type: usb-a, speed: 5G}
+source: https://assistance.cdn.scw.iliad.fr/Userguide_Freebox_Delta_Server_P2_P_61171b1ca4.pdf
+seen: manual

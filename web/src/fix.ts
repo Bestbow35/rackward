@@ -2,6 +2,7 @@
 // names, numbers and commands where they are known. Pure: what is known comes in as data. Rackward only shows the
 // commands; it never runs them. Nothing is guessed: where the cause can't be known, the steps say how to find it.
 import type { AlertDTO, DeviceDTO, HealthDTO, MediaDTO, MediaRequestDTO, ServiceDTO } from "./api";
+import { ownSteps } from "./blocked";
 import { tr } from "./i18n";
 import { diskFix } from "./diskFix";
 import { t } from "./i18n";
@@ -402,7 +403,7 @@ function requestFix(r: MediaRequestDTO, k: Known): FixStep[] {
 // --- alerts ---
 
 /** Kinds that tell you something and need nothing done. */
-export const NOTHING_TO_FIX = ["media_request_available", "exposure_gone", "ip_conflict_cleared", "wifi_roamed", "source_answers", "port_up"];
+export const NOTHING_TO_FIX = ["media_request_available", "exposure_gone", "ip_conflict_cleared", "own_unblocked", "wifi_roamed", "source_answers", "port_up"];
 
 const NOTICES: Record<string, (a: AlertDTO, d: DeviceDTO | undefined) => FixStep[]> = {
   backup_missing: () => [{ title: tr("Put it in a backup job"), text: tr("In Proxmox: Datacenter → Backup → Add, or edit the job and tick it. On a NAS, add it to a snapshot or replication task."), link: { to: href({ page: "backups" }), label: tr("Open Backups") } }],
@@ -415,6 +416,10 @@ const NOTICES: Record<string, (a: AlertDTO, d: DeviceDTO | undefined) => FixStep
     { title: tr("Give one another address"), text: tr("Change the one with a fixed address to one outside your router's DHCP range, or make a DHCP reservation for it. To see who answers now:"), code: /^ip:[\da-fA-F.:]+$/.test(a.subject) && !a.subject.slice(3).includes(":") ? `for i in 1 2 3; do ping -c 1 ${a.subject.slice(3)} >/dev/null; ip neigh show ${a.subject.slice(3)}; sleep 2; done` : undefined },
     { title: tr("Meant to move?"), text: tr("A virtual IP (keepalived, VRRP, a cluster) is meant to be on more than one device. Press “It's a virtual IP” beside it on IP addresses."), link: { to: href({ page: "ipam" }), label: tr("Open IP addresses") } },
   ],
+  own_blocked: (a) => {
+    const [first, ...rest] = ownSteps({ value: a.subject.replace(/^blocked:/, "") });
+    return [{ ...first!, link: { to: href({ page: "exposure" }), label: tr("Open Exposure") } }, ...rest];
+  },
   exposure_new: () => [
     { title: tr("Did you do this?"), text: tr("If you opened it yourself, nothing is wrong. Exposure shows what it leads to."), link: { to: href({ page: "exposure" }), label: tr("Open Exposure") } },
     { title: tr("If not, close it"), text: tr("Remove the port forward on your router or the name from your tunnel. If it came from UPnP, a program on your network opened it: switch UPnP off on the router.") },

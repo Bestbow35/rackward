@@ -33,6 +33,7 @@ func init() {
 				return get(d, "check", "last_ping"), nil
 			}},
 		},
+		Borrow: []Borrow{{From: "source", Kind: "healthchecks", Inputs: map[string]string{"key": "api_key"}}},
 		Guide: Guide{
 			Needs: "Healthchecks' address (https://healthchecks.io or your own) and a read-only API key.",
 			Steps: []string{"Open the project → Settings → API Access → Create read-only API key, and copy it.",

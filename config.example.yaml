@@ -358,6 +358,17 @@ collectors:
       url: "http://10.0.0.21:55414"
       username: rackward                    # a user that may only see the status
       password: ${RACKWARD_URBACKUP_PASSWORD}
+  zerobyte:                                 # Zerobyte 0.40 or newer: every backup and its mirrors
+    - name: zerobyte
+      enabled: false
+      url: "http://10.0.0.21:4096"
+      api_key: ${RACKWARD_ZEROBYTE_API_KEY} # of the account that made the backups
+  healthchecks:                             # Healthchecks: the jobs that call it
+    - name: healthchecks
+      enabled: false
+      url: "https://healthchecks.io"        # or your own server
+      api_key: ${RACKWARD_HEALTHCHECKS_API_KEY} # the project's read-only key
+      tag: backup                           # only checks with this tag; leave out for all
   backup_status:
     - name: restic-web
       enabled: false
@@ -441,6 +452,12 @@ collectors:
       enabled: false
       url: "https://headscale.example.com"
       api_key: ${RACKWARD_HEADSCALE_KEY}
+  # CrowdSec (setup guide §11e): a bouncer's key, which can only read.
+  crowdsec:
+    - name: crowdsec
+      enabled: false
+      url: "http://10.0.0.5:8080"
+      api_key: ${RACKWARD_CROWDSEC_KEY}
   # NetBird (setup guide §11d): the token of a service user with the role Auditor or User.
   netbird:
     - name: netbird
@@ -604,6 +621,7 @@ alerts:
                                    #   health_degraded media_stage_down media_request_stuck
                                    # early signs (told at once, and when over): health_warning
                                    # notices (one-off, no recovery): device_new ip_changed link_moved ip_conflict ip_conflict_cleared
+                                   #   own_blocked own_unblocked
                                    #   media_request_available exposure_new exposure_gone
                                    #   backup_failed backup_missing version_changed config_changed warranty_ending
         # device: ["pve-*"]        # optional: device name/ID globs (a guest also matches its host's name)

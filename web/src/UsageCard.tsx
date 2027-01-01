@@ -1,4 +1,5 @@
 // What a machine uses now (decision 0156): on its page. The last reading only, no history.
+import { language, t, tc } from "./i18n";
 import type { UsageDTO } from "./api";
 import { timeAgo } from "./time";
 import { cpuText, isOld, memText, upText } from "./usage";
@@ -25,15 +26,15 @@ export function UsageCard({ u, guest }: { u?: UsageDTO; guest?: string }) {
   const up = upText(u.started);
   return (
     <section className="card">
-      <h3>In use now</h3>
+      <h3>{t("In use now")}</h3>
       <dl className="facts usage-facts">
-        <Row what="Processor" text={cpuText(u)} pct={u.cpu_pct} />
-        <Row what="Memory" text={memText(u)} pct={u.mem_pct} />
-        <Row what="Load" text={u.load1 !== undefined ? u.load1.toFixed(2) : ""} title="How many tasks wanted the processor at once, over the last minute. More than its cores means some had to wait." />
-        <Row what="Running for" text={up} title={u.started && `Since ${new Date(u.started).toLocaleString()}`} />
+        <Row what={t("Processor")} text={cpuText(u)} pct={u.cpu_pct} />
+        <Row what={t("Memory")} text={memText(u)} pct={u.mem_pct} />
+        <Row what={tc("CPU", "Load")} text={u.load1 !== undefined ? u.load1.toFixed(2) : ""} title={t("How many tasks wanted the processor at once, over the last minute. More than its cores means some had to wait.")} />
+        <Row what={t("Running for")} text={up} title={u.started && t("Since {when}", { when: new Date(u.started).toLocaleString(language) })} />
       </dl>
-      {u.outside && guest === "vm" && u.mem_used !== undefined && <p className="muted small">Memory as its host sees it: what the VM only keeps as a cache may count too.</p>}
-      {isOld(u) && <p className="muted small">Read {timeAgo(u.read_at)}: its source doesn't answer.</p>}
+      {u.outside && guest === "vm" && u.mem_used !== undefined && <p className="muted small">{t("Memory as its host sees it: what the VM only keeps as a cache may count too.")}</p>}
+      {isOld(u) && <p className="muted small">{t("Read {when}: its source doesn't answer.", { when: timeAgo(u.read_at) })}</p>}
     </section>
   );
 }

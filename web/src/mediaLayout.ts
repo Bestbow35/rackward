@@ -2,6 +2,7 @@
 // app that isn't set up has no card, no line and no gap, and the lines join what is left. Pure; mediaFlow.ts says what
 // the cards show, MediaFlowView.tsx draws them.
 
+import { tr } from "./i18n";
 export type Lane = "movies" | "tv" | "music" | "books";
 export type NodeId = "ask" | "seerr" | "radarr" | "sonarr" | "lidarr" | "chaptarr" | "prowlarr" | "qbit" | "dl" | Lane | "ff" | "subs" | "plex" | "navi" | "abs";
 /** A line's colour: its lane's, FileFlows' green, Bazarr's violet, the media server's yellow or grey. */
@@ -51,7 +52,7 @@ export const LANES: Lane[] = ["movies", "tv", "music", "books"];
 export const ARR: Record<Lane, "radarr" | "sonarr" | "lidarr" | "chaptarr"> = { movies: "radarr", tv: "sonarr", music: "lidarr", books: "chaptarr" };
 const APP: Record<Lane, string> = { movies: "Radarr", tv: "Sonarr", music: "Lidarr", books: "Chaptarr" };
 /** The lanes with a player of their own at their end (decisions 0098, 0100). Seerr, FileFlows and Bazarr have nothing to do with them. */
-export const OWN: Partial<Record<Lane, { node: NodeId; scans: string }>> = { music: { node: "navi", scans: "Navidrome scans" }, books: { node: "abs", scans: "Audiobookshelf scans" } };
+export const OWN: Partial<Record<Lane, { node: NodeId; scans: string }>> = { music: { node: "navi", scans: tr("Navidrome scans") }, books: { node: "abs", scans: tr("Audiobookshelf scans") } };
 /** Left to right. Cards in one column are above each other: the lanes' at the top and bottom, the others between. */
 export const COLUMNS: NodeId[][] = [["ask"], ["seerr"], ["radarr", "sonarr", "lidarr", "chaptarr"], ["prowlarr"], ["qbit"], ["dl"], ["movies", "tv", "music", "books", "ff"], ["subs"], ["plex", "navi", "abs"]];
 export const ALL: ReadonlySet<NodeId> = new Set(COLUMNS.flat());
@@ -87,7 +88,7 @@ export interface Wording {
   lacks?: Partial<Record<Lane, Lacks>>;
 }
 
-export function layout(on: ReadonlySet<NodeId>, { searches = true, asks = true, puts = "copies", putsIn = {}, names = {}, playsMusic = true, scan = "Plex scans", lacks: known = {} }: Wording = {}): Layout {
+export function layout(on: ReadonlySet<NodeId>, { searches = true, asks = true, puts = tr("copies"), putsIn = {}, names = {}, playsMusic = true, scan = tr("Plex scans"), lacks: known = {} }: Wording = {}): Layout {
   const has = (id: NodeId) => on.has(id);
   const lanes = LANES.filter((l) => has(ARR[l]) || has(l));
   // Two lanes can reach the row between them; a third can't without crossing their lines. It is then below them, and its
@@ -158,7 +159,7 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, asks = true, 
     const shift = outer(l) ? 44 : 0; // next to the inner lane's line to the same card, on the side that has no label
     const name = names[l] ?? APP[l];
     const lacks = known[l] ?? {};
-    const scans = (what: string, room: number) => (what.length * 7 + 6 <= room ? what : "scans"); // who does it, where it fits
+    const scans = (what: string, room: number) => (what.length * 7 + 6 <= room ? what : tr("scans")); // who does it, where it fits
     if (early(l)) titles[l] = { x: left(l) - 60, y };
     const own = OWN[l];
     if (own) {
@@ -180,7 +181,7 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, asks = true, 
     }
 
     if (has("seerr") && has(arr) && !own && !lacks.requests)
-      line("seerr-" + arr, "seerr", arr, l, [[mid("seerr"), edge], [mid("seerr"), y], [left(arr) - 1, y]], l === "movies" ? "movie" : "show", {
+      line("seerr-" + arr, "seerr", arr, l, [[mid("seerr"), edge], [mid("seerr"), y], [left(arr) - 1, y]], l === "movies" ? tr("movie") : tr("show"), {
         x: mid("seerr") + 6, y: y - 20, w: left(arr) - mid("seerr") - 16, align: "center",
       });
     if (has(arr)) {
@@ -198,25 +199,25 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, asks = true, 
       if (lines.includes("search")) {
         const sy = at("search");
         a = mid("prowlarr") + shift;
-        line(arr + "-prowlarr", arr, "prowlarr", l, [[right(arr) + 2, sy], [a, sy], [a, arrive]], "search", { x: a - 74, y: beside, w: 64, align: "right" });
+        line(arr + "-prowlarr", arr, "prowlarr", l, [[right(arr) + 2, sy], [a, sy], [a, arrive]], tr("search"), { x: a - 74, y: beside, w: 64, align: "right" });
         edges.at(-1)!.both = true; // the releases found come back to the app, which picks one
       }
       if (lines.includes("send")) {
         const sy = at("send");
         const b = mid("qbit") + shift;
-        line(arr + "-qbit", arr, "qbit", l, [[right(arr), sy], [b, sy], [b, arrive]], "sends release", { x: Math.max((a + b) / 2, past(b, 92)) - 60, y: label(sy), w: 120, align: "center" }, true);
+        line(arr + "-qbit", arr, "qbit", l, [[right(arr), sy], [b, sy], [b, arrive]], tr("sends release"), { x: Math.max((a + b) / 2, past(b, 92)) - 60, y: label(sy), w: 120, align: "center" }, true);
         a = b;
       }
       if (lines.includes("grab")) {
         const gy = at("grab");
         const b = mid("dl") - shift;
-        line("dl-" + arr, "dl", arr, l, [[b, edge], [b, gy], [right(arr) + 2, gy]], `${name} grabs`, { x: (a + b) / 2 - 60, y: label(gy), w: 120, align: "center" });
+        line("dl-" + arr, "dl", arr, l, [[b, edge], [b, gy], [right(arr) + 2, gy]], tr("{name} grabs", { name }), { x: (a + b) / 2 - 60, y: label(gy), w: 120, align: "center" });
         a = b;
       }
       if (lines.includes("put")) {
         const py = at("put");
         const tight = left(l) - Math.max(a, ...passing) < 310;
-        const why = lacks.client && has("qbit") ? (tight ? "not connected yet" : "not connected to the download client yet") : lacks.folder ? "no folder yet" : "";
+        const why = lacks.client && has("qbit") ? (tight ? tr("not connected yet") : tr("not connected to the download client yet")) : lacks.folder ? tr("no folder yet") : "";
         const text = why || (putsIn[l] ?? puts);
         line(`${arr}-${l}`, arr, l, l, [[right(arr), py], [left(l) - 2, py]], text, { x: Math.max((a + left(l)) / 2, past(left(l), text.length * 7)) - 140, y: label(py), w: 280, align: "center" });
         if (why) edges.at(-1)!.off = true;
@@ -225,14 +226,14 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, asks = true, 
     }
     if (has("ff") && has(l) && !own) {
       const inner = laneY(l) + (up > 0 ? 106 : 18); // the folder card's side facing FileFlows
-      line(l + "-ff", l, "ff", "ff", [[left(l) + 60, inner], [left(l) + 60, arrive]], "new file", { x: left(l) - 20, y: beside, w: 72, align: "right" });
-      line("ff-" + l, "ff", l, "ff", [[left(l) + 112, edge], [left(l) + 112, inner + 2 * up]], "replace", { x: left(l) + 120, y: beside, w: 64 });
+      line(l + "-ff", l, "ff", "ff", [[left(l) + 60, inner], [left(l) + 60, arrive]], tr("new file"), { x: left(l) - 20, y: beside, w: 72, align: "right" });
+      line("ff-" + l, "ff", l, "ff", [[left(l) + 112, edge], [left(l) + 112, inner + 2 * up]], tr("replace"), { x: left(l) + 120, y: beside, w: 64 });
     }
     // Bazarr's line into the folder runs inside the one to the media server.
     const aside = has("subs") && has("plex") ? 11 * up : 0;
     if (has("subs") && has(l) && !own) {
       const sy = y + aside;
-      line("subs-" + l, "subs", l, "subs", [[mid("subs"), edge], [mid("subs"), sy], [right(l) + 2, sy]], "subtitles", {
+      line("subs-" + l, "subs", l, "subs", [[mid("subs"), edge], [mid("subs"), sy], [right(l) + 2, sy]], tr("subtitles"), {
         x: right(l) + 4, y: up > 0 ? sy + 4 : sy - 20, w: mid("subs") - right(l) - 10, align: "center",
       });
     }
@@ -247,7 +248,7 @@ export function layout(on: ReadonlySet<NodeId>, { searches = true, asks = true, 
   // No words on it: its card says that it sends requests.
   if (has("ask") && has("seerr") && asks) edges.push({ id: "ask-seerr", from: "ask", to: "seerr", ink: "grey", pts: [[right("ask"), top + 44], [left("seerr") - 2, top + 44]], label: "", at: { x: right("ask"), y: top + 22, w: ASKS } });
   if (has("qbit") && has("dl"))
-    edges.push({ id: "qbit-dl", from: "qbit", to: "dl", ink: "grey", pts: [[right("qbit"), top + 44], [left("dl") - 2, top + 44]], label: "saves", at: { x: right("qbit") - 2, y: top + 22, w: left("dl") - right("qbit"), align: "center" } });
+    edges.push({ id: "qbit-dl", from: "qbit", to: "dl", ink: "grey", pts: [[right("qbit"), top + 44], [left("dl") - 2, top + 44]], label: tr("saves"), at: { x: right("qbit") - 2, y: top + 22, w: left("dl") - right("qbit"), align: "center" } });
 
   return { on, w, h, pos, edges, lanes: lanes.map((id) => ({ id, x: laneX(id), y: laneY(id), w: w - laneX(id), h: LANE_H, title: titles[id] })) };
 }

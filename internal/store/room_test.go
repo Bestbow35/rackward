@@ -17,7 +17,7 @@ import (
 	"github.com/Bestbow35/rackward/internal/model"
 )
 
-const roomsMigration = 98
+const roomsMigration = 100
 
 // gooseAt opens a database without the store, to migrate it to a schema that isn't the newest.
 func gooseAt(t *testing.T, path string) (*sql.DB, *goose.Provider) {
@@ -178,6 +178,7 @@ func addRareRackRows(t *testing.T, db *sql.DB) {
 		mustExec(t, db, `INSERT INTO rack_item (id, rack_id, kind, label, position, height, shelf_id, slot, side) VALUES `+q)
 	}
 	mustExec(t, db, `UPDATE rack_item SET model = 'M', preset = 'x', ports = 24, depth = 'full', gear = 'g', parts = '{"a":"b"}' WHERE id = 904`)
+	mustExec(t, db, `UPDATE rack_item SET orientation = 'vertical' WHERE id = 901`)
 	mustExec(t, db, `INSERT INTO device_bmc (device_id, host_item_id) VALUES (?, 905)`, dev)
 	mustExec(t, db, `INSERT INTO power_feed (feed, outlet, rack_item_id, created_at) VALUES ('ups:rare', '3', 905, '2026-12-01T00:00:00Z')`)
 	mustExec(t, db, `INSERT INTO floor (id, name, width_m, height_m, drawing, updated_at) VALUES (900, 'Rare floor', 5, 5, '{}', '2026-12-01T00:00:00Z')`)

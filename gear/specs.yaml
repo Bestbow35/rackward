@@ -561,6 +561,26 @@
   front_panel: 1/2 1 2 .. 12 Console/Boot
   rear: 2 c14
   note: Keys s1 to s12 are the SFP+ cages, s13 and s14 the SFP28 cages, as racks saved them before.
+- gear: [free-freebox-pop]
+  source: https://assistance.cdn.scw.iliad.fr/Userguide_Freebox_Pop_Server_156b8a4c95.pdf
+  seen: manual
+  u: 0
+  mm: [161, 161, 40]
+  rear: 1 usb-c/power, 2 rj45/1G, 1 rj45/2.5G, 1 usb-a/5G
+  rear_panel: ALIM | 1G+POWER 1G 2.5G USB
+  note: The original Server Pop has three LAN jacks. DSL, the dedicated fibre uplink and TEL are landmarks on the drawing. Dimensions and USB speed from https://www.free.fr/freebox/freebox-pop/
+- gear: [netgear-jgs516pe]
+  source: https://www.downloads.netgear.com/files/GDC/JGS516PE/JGS516PE_JGS524PE_IG_EN.pdf
+  seen: manual
+  u: 1
+  mm: [328, 169, 43]
+  watts: 110
+  poe: 85
+  front: 8 rj45/1G/poe, 8 rj45/1G
+  front_panel: 1/2 3/4 .. 15/16
+  rear: 1 c14
+  rear_panel: AC
+  note: The JGS516PE has two blocks of eight ports. Only the first block supplies 802.3af power. The larger JGS524PE shares this guide.
 - gear: [netgear-gs308e]
   source: https://www.netgear.com/business/wired/switches/plus/gs308e/
   seen: photo
@@ -766,6 +786,17 @@
   rear: 2 usb-a/5G, 1 rj45/1G/mgmt, 4 rj45/1G, 1 vga
   rear_panel: "[pcie1] [pcie2] [pcie3] [pcie4] [pcie5] [pcie6] | [flom] USB/USB iLO 1 2 3 4 VGA [psu2] [psu1]"
   note: Depth is 730.2 mm with 3.5-inch bays.
+- gear: [hpe-dl360p-gen8]
+  source: https://support.hpe.com/hpesc/public/api/document/c03231393
+  seen: manual
+  u: 1
+  mm: [434.7, 698.5, 43.2]
+  bays: front 8x2.5
+  front: 2 usb-a/480M
+  front_panel: USB USB
+  rear: 4 rj45/1G, 1 vga, 1 db9, 1 rj45/1G/mgmt, 4 usb-a/480M, 2 c14
+  rear_panel: 4 3 2 1 VGA Serial iLO USB/USB/USB/USB AC-2 AC-1
+  note: Pages 7, 10–11 and 96. This is the 8 SFF chassis with a four-port 1Gb FlexibleLOM and two power supplies. The front video connector requires an adapter. The NetBox entry covers other drive cages too.
 - gear: [hpe-dl380p-gen8]
   source: https://support.hpe.com/hpesc/public/api/document/c03231416
   seen: manual
@@ -1455,6 +1486,16 @@
   rear: 2 rj45/1G, 1 esata, 1 usb-a/5G, 1 dc
   rear_panel: 1 2 | eSATA [net] | DC USB
   note: Order from the figure on page 5.
+- gear: [synology-ds918-plus]
+  source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/18-year/DS918%2B/enu/Synology_DS918_Plus_Data_Sheet_enu.pdf
+  seen: datasheet
+  u: 0
+  mm: [199, 223, 166]
+  bays: front 4x3.5, inside 2xm.2
+  front: 1 usb-a/5G
+  front_panel: USB
+  rear: 2 rj45/1G, 1 esata, 1 dc, 1 usb-a/5G
+  rear_panel: 1 2 | eSATA | DC USB
 - gear: [synology-ds920-plus]
   source: https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/20-year/DS920+/enu/Synology_DS920_Plus_Data_Sheet_enu.pdf
   seen: datasheet
@@ -2071,3 +2112,299 @@
   front: 4 sfp/1G/shared, 4 sfp/1G, 4 rj45/1G, 8 rj45/1G/poe+, 1 console-rj45, 1 console-usb, 1 card, 2 dc
   front_panel: 1/2/3/4/5/6/7/8 1/3/9/11/13/15 2/4/10/12/14/16 Console/Console/SD Pwr-A/Pwr-B
   note: Pages 27 and 31, which draws the 20-port one; the places are from a photo. Ports 1 to 4 have a cage and a copper socket each. The USB console is under a cover. The alarm terminal is left out.
+
+# French residential gateways. Copper ports are numbered first, then cages.
+# Speed and fibre legends are titles, so printed text cannot reorder a cable.
+- gear: [bouygues-f5688b]
+  source: https://lafibre.info/bbox-les-news/bbox-fibre-wifi6/
+  seen: photo
+  u: 0
+  mm: [141, 152, 231]
+  rear: 4 rj45/1G, 1 rj45/10G, 2 usb-a/5G, 1 dc, 1 sfp+
+  rear_panel: 1/2/3/4/5 | USB USB | 12V | 6
+  note: The SFP+ cage takes the optical ONT module only. No fixed line speed. TEL is a landmark. Rear photo https://images.frandroid.com/wp-content/uploads/2020/01/bbox-fibre-wi-fi-6-connectique-768x576.jpg
+- gear: [bouygues-f5696b]
+  source: https://www.frandroid.com/test/2493996_test-bbox-wi-fi-7-la-nouvelle-reine-des-box-internet-qui-detrone-la-freebox-ultra
+  seen: photo
+  u: 0
+  mm: [191, 95, 215]
+  rear: 1 dc, 2 rj45/1G, 1 rj45/10G, 1 usb-a/480M
+  rear_panel: ALIM 1 2 3 USB
+  note: Tri-band XT. The 10G jack is LAN/WAN. Fixed fibre inlet and RJ11 are landmarks. Rear photo https://images.frandroid.com/wp-content/uploads/2025/02/sans-titre-3-768x512.jpg
+- gear: [free-freebox-ultra]
+  source: https://iliad-strapi-assistance.s3.fr-par.scw.cloud/UG_Freebox_Ultra_E011364_0_17f15a8f91.pdf
+  seen: manual
+  u: 0
+  mm: [230, 119, 65]
+  rear: 1 usb-c/power, 1 sfp, 1 sfp+/10G, 4 rj45/2.5G, 1 usb-a/5G
+  rear_panel: ALIM 5 6 1 2 3 4 USB
+  note: Page 5. The first cage is reserved for the operator module. The second is the 10G LAN. OLED and controls are on top. Dimensions from https://www.free.fr/freebox/freebox-ultra
+- gear: [free-freebox-delta]
+  source: https://assistance.cdn.scw.iliad.fr/Userguide_Freebox_Delta_Server_P2_P_61171b1ca4.pdf
+  seen: manual
+  u: 0
+  mm: [255, 245, 60]
+  rear: 1 usb-c/power, 4 rj45/1G, 1 sfp+/10G, 1 usb-c/5G, 1 usb-a/5G
+  rear_panel: ALIM 1 2 3 4 5 USB-C USB
+  note: Pages 2 and 6. Server with optical module installed. Module inlet and TEL are landmarks. Dimensions from https://next.ink/3599/freebox-delta-server-integration-quatre-hdd-mise-a-jour-memoire-et-surprise-sur-wi-fi/
+- gear: [free-freebox-revolution]
+  source: https://assistance.cdn.scw.iliad.fr/Guide_Freebox_Revolution_Server_cbb5c0122e.pdf
+  seen: manual
+  u: 0
+  mm: [310, 220, 70]
+  rear: 1 sfp, 4 rj45/1G, 2 audio, 2 usb-a/480M, 1 esata, 1 dc
+  rear_panel: 5 1 2 3 4 OUT/IN USB/USB/eSATA 12V
+  note: Page 2, original Server. DSL and TEL are landmarks. The optional red stand extends a rear USB port. Specifications from https://www.freenews.fr/IMG/pdf/DP_Freebox_Revolution_141210.pdf p. 17 and rear photo at https://www.degrouptest.com/actualite/freebox-revolution-test-du-freebox-server
+- gear: [orange-livebox-5]
+  source: https://cdn.woopic.com/c10f167280f2414abb346a5347e1ecd9/prod/binaries/files/973420_28437076_1_Guide_Livebox_5_Ed1_5b.pdf
+  seen: manual
+  u: 0
+  mm: [230, 185, 45]
+  rear: 4 rj45/1G, 1 usb-a/480M, 1 dc
+  rear_panel: 1 2 3 4 USB Alim.
+  note: Orange France, pp. 36–37. Port 4 can also take an external ONT. TEL and the dedicated fibre inlet are landmarks. Dimensions and interface speeds from https://selectra.info/telecom/fournisseurs/orange/equipements-livebox
+# The French 6 and 7 have five Ethernet sockets. Use separate IDs to leave
+# existing seven-port NetBox inventories and their saved cable keys untouched.
+- gear: [orange-livebox-6-fr]
+  source: https://cdn.woopic.com/c10f167280f2414abb346a5347e1ecd9/prod/binaries/files/916628_24716011_1_guide_livebox_6_ed_1.1.pdf
+  seen: manual
+  u: 0
+  mm: [80, 183, 183]
+  rear: 4 rj45/1G, 1 rj45/2.5G, 1 usb-a/5G, 1 dc
+  rear_panel: 4/3/2/1/5 | USB Alim.
+  note: Orange France, pp. 28–29. Port 1 can also take an external ONT. TEL and fibre are landmarks. Dimensions from https://www.g-mark.org/en/gallery/winners/12724 and speeds from https://next.ink/1945/a-decouverte-livebox-6-et-nouvelles-offres-fibre-max-dorange/
+- gear: [orange-livebox-7-fr]
+  source: https://boutique.orange.fr/informations/medias/pdf/guide-installation-livebox-7.pdf
+  seen: manual
+  u: 0
+  mm: [80, 183, 205]
+  rear: 4 rj45/1G, 1 rj45/10G, 1 usb-a/5G, 1 dc
+  rear_panel: 4/3/2/1/5 | USB Alim.
+  note: Orange France, pp. 26–27, Wi-Fi 7 model. TEL and fibre are landmarks. Dimensions and interface speeds from https://selectra.info/telecom/fournisseurs/orange/equipements-livebox
+- gear: [orange-livebox-s]
+  source: https://boutique.orange.fr/informations/medias/pdf/guide-installation-livebox-s.pdf
+  seen: manual
+  u: 0
+  rear: 4 rj45/1G, 1 dc
+  rear_panel: 1 2 3 4 Power
+  note: Orange France, pp. 28–29. TEL and the covered fibre inlet are landmarks. Physical dimensions omitted because the published dimensions do not unambiguously identify width and height. Port speeds from https://boutique.orange.fr/informations/livebox-s/
+- gear: [sfr-box-7-fibre]
+  source: https://assistance.sfr.fr/internet-tel-fixe/box-7-fibre/caracteristiques-techniques-box-7-fibre-de-sfr.html
+  seen: page
+  u: 0
+  mm: [35, 202, 244]
+  rear: 4 rj45/1G, 1 dc
+  rear_panel: 1/2/3/4/POWER
+  note: Vertical yellow LAN bank. The phone and fixed PON sockets are landmarks.
+- gear: [sfr-box-8-fibre]
+  source: https://assistance.sfr.fr/internet-tel-fixe/box-8-fibre/caracteristiques-techniques-box-8-fibre-sfr.html
+  seen: page
+  u: 0
+  mm: [35, 202, 244]
+  rear: 4 rj45/1G, 1 usb-a/5G, 1 dc
+  rear_panel: 1/2/3/4/USB/DC
+  note: Four-LAN USB-A revision in the rear photo, not the USB-C or two-LAN revisions. Dimensions from https://assistance.red-by-sfr.fr/caracteristiques-box-8.html
+- gear: [sfr-box-8x]
+  source: https://assistance.sfr.fr/internet-tel-fixe/box-8/caracteristiques-techniques-box-8-sfr.html
+  seen: page
+  u: 0
+  rear: 4 rj45/1G, 1 sfp+/10G, 1 usb-c, 1 dc
+  rear_panel: 1/2/3/4/5/USB-C/DC
+  note: The 10G LAN cage takes an optional module. The separate PON input below the power button is a landmark. No dimensions published on this model's page.
+- gear: [sfr-box-10-plus]
+  source: https://assistance.sfr.fr/internet-tel-fixe/box-10-plus/caracteristiques.html
+  seen: page
+  u: 0
+  mm: [97, 187, 198]
+  rear: 3 rj45/1G, 1 rj45/10G, 1 usb-c, 1 dc
+  rear_panel: 1/2/3/4/USB/ALIM
+  note: White tower. The fourth Ethernet port is the black 10G jack. The fixed optical input is underneath.
+
+# Orange Business access routers
+- gear: [orange-livebox-business-132]
+  source: https://cdn.woopic.com/v1/AUTH_c10f167280f2414abb346a5347e1ecd9/prod/binaries/files/145039_7990766_3_guide_installation_livebox_business.pdf
+  seen: manual
+  u: 0
+  rear: 1 console-rj45, 1 sfp/shared, 1 rj45/shared, 4 rj45, 1 dc
+  rear_panel: Console 5 5 1 2 3 4 12V
+  note: Orange France guide, printed pages 6 and 7. Both WAN sockets are marked 1/0, with SFP on the left. LAN 0/0 to 0/3 follow the WAN pair. ADSL and BRI 5/0 to 5/3 are landmarks. No speed or dimensions specified.
+- gear: [orange-livebox-business-140]
+  source: https://assistance.orange-business.com/assets/media/pdf/Guide-Client-Restitution_materiels_offres_managees_OB_Externe-22-05-2025.pdf
+  seen: photo
+  u: 0
+  rear: 4 rj45, 1 rj45/shared, 1 sfp/shared, 1 console-rj45, 1 dc
+  rear_panel: 1 2 3 4 5 5 Console 12V
+  note: Orange Business France, page 4. Front and rear photos of the same 140 at https://www.ebay.fr/itm/296050759272 (photos 1 to 3). The WAN 1/0 legend spans RJ45 and SFP. Console to the right. ADSL/VDSL is a landmark. No speeds or dimensions inferred.
+- gear: [orange-livebox-business-150]
+  source: https://orange.binaries.pl/binaries/o/map/instrukcje/Instrukcja_obslugi_LBB150v1_1.pdf
+  seen: manual
+  u: 0
+  rear: 1 console-rj45, 4 rj45/1G, 1 rj45/1G/shared, 1 sfp/1G/shared, 1 dc
+  rear_panel: Console 1 2 3 4 5 5 12V
+  note: Orange Polska manual, page 6. GE LAN 0/0 to 0/3, GE WAN 1/0 shared by RJ45 and SFP. ADSL/VDSL is a landmark. Model and front confirmed by Orange Business France on page 4 of https://assistance.orange-business.com/assets/media/pdf/Guide-Client-Restitution_materiels_offres_managees_OB_Externe-22-05-2025.pdf
+
+# RAD Ethernet access devices
+# RAD Ethernet access devices. The complete ordering code determines the media.
+- gear: [rad-etx-203ax-2sfp-4utp]
+  source: https://www.itfor.co.jp/it-infra/telecom-carrier/rad/RAD_PDF/ETX-203AX.pdf
+  seen: manual
+  u: 0
+  mm: [217, 170, 43.7]
+  watts: 15
+  rear: 1 c14, 1 console-rj45, 1 rj45/100M/mgmt, 2 sfp/1G, 4 rj45/1G
+  rear_panel: POWER CONTROL/MNG-ETH 1 2 3 4 5 6
+  note: RAD 4.01 pp. 1, 4 and 6. Plastic enclosure with GE30 and four copper user jacks. The RJ45 control port is serial. Port 2 can also be a user interface.
+- gear: [rad-etx-203ax-2sfp-2sfp2utp]
+  source: https://www.itfor.co.jp/it-infra/telecom-carrier/rad/RAD_PDF/ETX-203AX.pdf
+  seen: manual
+  u: 0
+  mm: [217, 170, 43.7]
+  watts: 15
+  rear: 1 c14, 1 console-rj45, 1 rj45/100M/mgmt, 2 sfp/1G, 2 rj45/1G, 2 sfp/1G
+  rear_panel: POWER CONTROL/MNG-ETH 1 2 3 4 5 6
+  note: RAD 4.01 pp. 1, 4 and 6. On the pictured plastic unit the two copper user jacks are 3 and 4, with SFP cages on 5 and 6. GE30 license.
+- gear: [rad-etx-203ax-me-2sfp-4utp]
+  source: https://www.rad.com/wp-content/uploads/2026/01/ETX-2_Carrier_Ethernet_Demarcation_EAD_NID_Data_Sheet.pdf
+  seen: manual
+  u: 0
+  mm: [215.5, 152.5, 43.7]
+  front: 1 c14, 1 console-rj45, 1 rj45/100M/mgmt, 2 sfp/1G, 4 rj45/1G
+  front_panel: POWER CONTROL/MNG-ETH 1 2 3 4 5 6
+  note: RAD ETX-2 pp. 3, 5–7. Metal enclosure, extended memory, GE30, two network SFPs and four copper user ports. The service connections face the installer.
+- gear: [rad-etx-203ax-n-1sfp1utp-2utp2sfp]
+  source: https://www.rad.com/wp-content/uploads/2026/01/ETX-2_Carrier_Ethernet_Demarcation_EAD_NID_Data_Sheet.pdf
+  seen: manual
+  u: 0
+  mm: [215.5, 152.5, 43.7]
+  watts: 15
+  front: 1 c14, 1 console-rj45, 1 rj45/100M/mgmt, 1 sfp/1G, 3 rj45/1G, 2 sfp/1G
+  front_panel: POWER CONTROL/MNG-ETH 1 2 3 4 5 6
+  note: NEBS metal enclosure. RAD ETX-2 pp. 3, 5–7. GE30 configuration and photo in the French STAS, type 3, fig. 12, pp. 19–20 at https://knowledge.netwo.io/hubfs/STAS%20Bouygues%20FTTO_FTTE.pdf?hsLang=fr
+- gear: [rad-etx-205a-acr-19]
+  source: https://radproductsonline.com/documents/ETX-205A_ds.pdf
+  seen: manual
+  u: 1
+  mm: [440, 240, 43.7]
+  front: 1 console-rj45, 1 rj45/100M/mgmt, 6 sfp/1G/shared, 6 rj45/1G/shared, 2 c14
+  front_panel: CONTROL MNG-ETH 1/1 2/2 3/3 4/4 5/5 6/6 PS1 PS2
+  note: RAD ETX-205A pp. 1, 6 and 8. Six combo ports, two AC feeds. Base ACR/19 without timing or E1/T1 options. The French STAS lists this model in fig. 13. Maximum power differs between revisions and is omitted.
+
+- gear: [keyyo-rk600lw, keyyo-rk606lw]
+  source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-rk600lw/
+  seen: manual
+  u: 0
+  front: 1 usb-a
+  front_panel: USB
+  rear: 1 dc, 6 rj45, 1 sfp, 1 usb-a
+  rear_panel: 12V 1 2 3 6 5 4 7 USB
+  note: LAN 1-3 then WAN 3, reset, WAN 2 and WAN 1. The cage and USB ports are reserved for Keyyo. Five rear antenna mounts on the 600, four rear and two side mounts on the 606. No per-port rates or chassis dimensions specified.
+- gear: [keyyo-rk900l]
+  source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-rk900l/
+  seen: manual
+  u: 0
+  rear: 1 dc, 1 rj45/mgmt, 2 usb-a, 8 rj45/1G, 1 vga
+  rear_panel: 12V IPMI/USB/USB 2/1 4/3 6/5 8/7 VGA
+  note: Current KROS markings. Even numbers above odd numbers. LAN 1-4 and WAN 1-4 use separate logical ranges 1-4 and 5-8. IPMI, both USB ports and VGA are reserved for Keyyo.
+- gear: [keyyo-rk507lw]
+  source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-kros-rk507lw/
+  seen: manual
+  u: 0
+  rear: 1 usb-a, 2 sfp+/10G, 4 rj45/1G, 1 dc
+  rear_panel: USB/5/4/6/3/2/1/12V
+  note: Upright enclosure. From the top after USB, WAN 1 and LAN 4 are cages, then WAN 2, LAN 3 or TP-WAN on a single jack, LAN 2 and LAN 1. Vents above and below.
+- gear: [keyyo-rk707lw]
+  source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-kros-rk707lw/
+  seen: manual
+  u: 0
+  front: 1 usb-a
+  front_panel: USB
+  rear: 1 dc, 2 sfp+/10G, 4 rj45/2.5G, 1 usb-a
+  rear_panel: 12V 5 4 6 3 2 1 USB
+  note: From the left after power, WAN 1 and LAN 4 are cages, then WAN 2, LAN 3 or TP-WAN on a single jack, LAN 2 and LAN 1. Front display and navigation pad.
+- gear: [free-freebox-pro-2021]
+  source: https://support-pro.free.fr/wp-content/uploads/2021/01/user-guide-freepro-160x120-210922-web.pdf
+  seen: manual
+  u: 0
+  mm: [270, 220, 44]
+  rear: 1 usb-a/5G, 1 sfp+/10G, 4 rj45/1G, 1 dc, 1 sfp+/10G, 1 sfp/2.5G
+  rear_panel: USB 5 1 2 3 4 ALIM | 6 7
+  note: Pages 4-6. LAN 10G is above two WAN cages for an external ONU and the 4G modem. The latter is marked WAN 1G and supports 1 or 2.5G. FXS is a landmark. Dimensions and both faces on page 22 of https://iliad-strapi.s3.fr-par.scw.cloud/DP_230321_Free_Pro_d47f661d9d.pdf
+- gear: [free-freebox-pro-2025]
+  source: https://www.freepro.com/wp-content/uploads/2025/01/DOSSIER_DE_PRESSE_FREEBOX_PRO_WEB_2025.pdf
+  seen: manual
+  u: 0
+  mm: [295, 160, 45.5]
+  rear: 1 usb-c/power, 1 sfp, 1 sfp+/10G, 3 rj45/2.5G, 1 rj45/2.5G/poe, 1 usb-a/5G
+  rear_panel: ALIM 5 6 1 2 3 4 USB
+  note: Page 65. Built-in ONU, fibre module on the left and LAN 10G on the right. FXS is a landmark. Free Pro shows the 10G LAN as port 0 and PoE on port 4 in the Switch tab at https://support-pro.free.fr/quest-ce-que-la-technologie-poe-et-comment-lactiver-sur-votre-freebox-pro/
+
+# Service handoffs in the Alphalink, Bouygues and IELO installation guides.
+- gear: [mikrotik-rb3011uias-rm-lcd]
+  source: https://mikrotik.com/product/RB3011UiAS-RM
+  seen: photo
+  u: 1
+  mm: [443, 92, 44]
+  watts: 30
+  front: 1 usb-a/5G, 1 sfp/1G, 1 rj45/1G/poe-in, 8 rj45/1G, 1 rj45/1G/poe
+  front_panel: USB 11 1 2 .. 10
+  rear: 1 console-rj45, 1 dc
+  note: Alphalink Executive Access FTTB fig. 4.3, PDF p. 15. Two banks of five. Inventory 11 is sfp1 at the left of ether1. Passive PoE in on ether1 and out on ether10. https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/STAS%20Alphalink%20FTTO.pdf
+- gear: [mikrotik-ccr1009-7g-1c-pc-combo]
+  source: https://mikrotik.com/product/CCR1009-7G-1C-PC
+  seen: photo
+  u: 0
+  mm: [272, 190, 44]
+  watts: 30
+  front: 1 sfp/1G/shared, 1 rj45/1G/shared, 6 rj45/1G, 1 rj45/1G/poe-in, 1 console-db9, 1 usb-micro/480M
+  front_panel: 8 8 1 2 .. 7 Console USB
+  rear: 1 dc
+  rear_panel: 18-57V
+  note: MikroTik front and rear photos, Alphalink fig. 4.2 (PDF p. 14). The first two sockets share interface 8, labelled COMBO. Alphalink uses its SFP. The remaining seven are independent. Passive cooling, ETH7 PoE input. https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/STAS%20Alphalink%20FTTO.pdf
+- gear: [rad-etx-2i-10g-2sfpp-4sfp]
+  source: https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/STAS%20Bouygues%20FTTO_FTTE.pdf
+  seen: manual
+  u: 0
+  mm: [215.5, 301, 43.7]
+  watts: 120
+  front: 2 sfp+/10G, 4 sfp/1G, 1 usb-a, 1 rj45/1G/mgmt, 1 console-usb, 1 c14
+  front_panel: 1 2 .. 6 USB/MNG-ETH CONTROL AC
+  note: Bouygues Ethernet type 5.2, pp. 22–23, fig. 14. Single AC, two cages 1/1 and 1/2, a blank, then four cages 3/1 through 3/4. The timing connectors are landmarks. RAD pp. 4 and 7 for management and media at https://www.rad.com/wp-content/uploads/2025/01/etx-2i-10g_ds.pdf
+- gear: [rad-etx-2i-10g-b-4sfpp-8sfp]
+  source: https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/STAS%20Bouygues%20FTTO_FTTE.pdf
+  seen: manual
+  u: 1
+  mm: [440, 240, 43.7]
+  watts: 90
+  front: 4 sfp+/10G, 8 sfp/1G, 1 rj45/1G/mgmt, 1 console-usb, 2 c14
+  front_panel: 1 2 3 4 9/5 10/6 11/7 12/8 MNG-ETH CONTROL PS1 PS2
+  note: Bouygues Ethernet type 5.3, p. 23, fig. 15. ETX-2i-10G-B printed on unit. Dual AC, four 1/10G cages plus eight 1G. The operator assigns two NNI and ten UNI. Timing connectors are landmarks. RAD pp. 4 and 7 at https://www.rad.com/wp-content/uploads/2025/01/etx-2i-10g_ds.pdf
+- gear: [ielo-converter-1g]
+  source: https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/User_Guide_mediaconverter_ielo.pdf
+  seen: manual
+  u: 0
+  mm: [70, 95, 26]
+  watts: 3
+  front: 1 sfp/1G, 1 rj45/1G
+  front_panel: 2 1
+  rear: 1 dc
+  rear_panel: 5V
+  note: IELO pp. 2–3. Descriptive name for the unmanaged converter in the guide. The optical interface is documented as 1000BASE-X and the module supplied as SFP-1G-BIDI. Four rear DIP switches beside the 5V input.
+
+- gear: [rad-etx-102-100fx-4utp]
+  source: https://www.manualzz.com/doc/23655918/rad-etx-102-carrier-ethernet-demarcation-device-user-manual
+  seen: manual
+  u: 0
+  mm: [217, 170, 43]
+  watts: 6.1
+  rear: 1 c14, 1 console-db9, 1 sfp/100M, 5 rj45/100M
+  rear_panel: POWER CONTROL 1 2 3 4 5 6
+  note: RAD ETX-102 v3.6, plastic enclosure, pp. 1-9 to 1-10, figures 2-2 to 2-4 and 3-1. NET 1 is 100FX on an SFP. NET/USER 2 and USER 3 to 6 are copper. The CONTROL DCE connector is serial. This is the illustrated configuration, not a match for the whole family.
+
+- gear: [oneaccess-one700-2p-av2-5t-a]
+  source: https://www.telstra.com.au/content/dam/tcom/business-enterprise/collaboration-conferencing/pdf/business-sip-installation-guide.pdf#page=65
+  seen: manual
+  u: 0
+  mm: [333, 218, 67]
+  rear: 1 dc, 1 console-rj45, 1 sfp/100M/shared, 1 rj45/100M/shared, 4 rj45/1G
+  rear_panel: 12V Console 5 5 1 2 3 4
+  note: ONE700 2P AV2 5T/a, figures 60 and 61. The SFP and UTP share Fast Ethernet WAN 1/0. LAN 0/0 to 0/3 are Gigabit. DSL and both ISDN PRI jacks are landmarks only. Dimensions, RS232 console and speeds from https://content.etilize.com/Manufacturer-Brochure/1028423232.pdf

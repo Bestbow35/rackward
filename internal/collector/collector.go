@@ -166,6 +166,8 @@ type Snapshot struct {
 	// (Headscale, decision 0178). Carried like Routers; never used for
 	// correlation.
 	PrivateNets []model.PrivateNet `json:"private_nets,omitempty"`
+	// Blockers is what CrowdSec blocks (decision 0211). Carried like Routers.
+	Blockers []model.Blocker `json:"blockers,omitempty"`
 	// Storage are a NAS's datasets, shares or volumes with their sizes
 	// (decision 0046). Read with health.
 	Storage []model.StorageArea `json:"storage,omitempty"`

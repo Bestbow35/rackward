@@ -87,7 +87,7 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   width, 1–3) and `edge` (where the ports face). Items share holes when their thirds differ.
 - DIN rails (migration `00091`, decision 0195): a `rack` with `form = 'din'`, whose units are the rails (at most `MaxRails`). Each rail is a `rack_item` of the
   kind `shelf` with the preset `din-rail`, made and removed with the rack's size only; what is clipped on it has it as `shelf_id`.
-- Rooms (`room.go`, migration `00098`, decision 0210): `room(id, name, grp)`, a name once per group. A `rack_item` is in a rack or in a room (`room_id` + `spot`), exactly
+- Rooms (`room.go`, migration `00100`, decision 0213): `room(id, name, grp)`, a name once per group. A `rack_item` is in a rack or in a room (`room_id` + `spot`), exactly
   one of them; a `rack` can stand in one (`rack.room_id`). `Racks` returns only what is in racks, `Rooms` the gear in rooms: a reader that looks gear up needs both. A
   `rack_cable` can end at a room alone (`b_room`), whose name is then also its `exit`; `UpdateRoom` keeps them in step. `DeleteRoom` takes the gear along and lets cables
   from elsewhere leave to the old name. The kinds of gear and of cables are checked in Go, not in the database.
@@ -107,7 +107,10 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   carry (`AddRackCable`, `AddRackRoute` (one transaction), `UpdateRackCable` (also replugs an end), `DeleteRackCable`,
   `DeleteRackRoute`). They never feed discovery. Migration `00057` (decision 0111): an item may stand on a shelf
   (`shelf_id`, `slot`; it carries the shelf's rack, position, height and side, so skip `ShelfID != 0` when counting
-  units), be on the `rear` rails, and be shallow or full `depth` ('' = by kind). `SwapRackItems`. Every rack write goes
+  units), be on the `rear` rails, and be shallow or full `depth` ('' = by kind). Migration `00098` adds an optional `orientation` override
+  (horizontal or vertical) for items on shelves in 10- and 19-inch racks. The default uses the model's pose and
+  is omitted from snapshots to keep earlier undo steps valid. It has no effect on rack units or media box mounts.
+  `SwapRackItems`. Every rack write goes
   through `rackChange` (`rack_undo.go`), which keeps the racks as they were (`rack_undo`, last 20) for `UndoRack`. `UpdateRackCable` can also move the far end to another item
   (`BItem` + `BPort`) or make it leave the rack (`Leaves` + `Exit`).
   `device_bmc` (migration `00016`): a device that is another machine's management controller (iLO / iDRAC / IPMI);

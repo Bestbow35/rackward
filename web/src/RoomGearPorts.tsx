@@ -1,4 +1,4 @@
-// Cabling: the ports of something in a room, as a list (decision 0210). Its tile has no drawn ports to click.
+// Cabling: the ports of something in a room, as a list (decision 0213). Its tile has no drawn ports to click.
 import { useState } from "react";
 import { Icon } from "./Icons";
 import { tr } from "./i18n";

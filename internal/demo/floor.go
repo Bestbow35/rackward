@@ -277,7 +277,7 @@ func SeedFloor(ctx context.Context, st FloorStore) error {
 	return seedDIN(ctx, st)
 }
 
-// demoRooms are the rooms of the demo's home (decision 0210), and the devices in them: name, where in the room, kind.
+// demoRooms are the rooms of the demo's home (decision 0213), and the devices in them: name, where in the room, kind.
 var demoRooms = []struct {
 	group, name string
 	gear        [][3]string

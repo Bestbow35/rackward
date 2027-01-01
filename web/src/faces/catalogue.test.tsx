@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Ports } from "../api";
 import type { Front } from "../front";
 import { gearPreset, makeLibrary, type Gear } from "../gear";
-import { RackFace, type FaceProps } from "../RackFace";
+import { RackFace, ShelfThing, type FaceProps } from "../RackFace";
 import { planFor, rackDrawing } from "./catalogue";
 import { compactFront } from "./compact";
 
@@ -33,6 +33,31 @@ const base: Front = {
 };
 
 describe("catalogue faces", () => {
+  it("only turns a face on a shelf, keeping the live target and saved jack on the drawing", () => {
+    const plugs = new Map([["s3", "#66bbcc"]]);
+    const draw = (orientation?: "vertical" | "horizontal", shelf_id = 4) =>
+      renderToStaticMarkup(<ShelfThing {...props} plugs={plugs} item={{ ...props.item, shelf_id, orientation }} />);
+    const normal = draw();
+    expect(draw("horizontal")).toBe(normal);
+    expect(draw("vertical", 0)).toBe(normal);
+    const turned = draw("vertical");
+    expect(turned).toContain("rotate(-90deg)");
+    expect(turned).toContain(normal);
+    expect(turned.match(/data-pk="7:uplink"/g)).toHaveLength(1);
+    expect(turned.match(/data-pk="7:s3"/g)).toHaveLength(1);
+  });
+
+  it("lays a portrait case flat with opposite turns as viewed from the front and back", () => {
+    const tall: Gear = { ...gear, id: "my/tower", own: true, mount: "desk", mm: [90, 160, 240] };
+    const device = gearPreset(tall, undefined, makeLibrary([tall], []));
+    const draw = (rear: boolean) => renderToStaticMarkup(
+      <ShelfThing preset={device} widthPx={240} heightPx={90} rear={rear}
+        item={{ ...props.item, shelf_id: 4, orientation: "horizontal" }} />,
+    );
+    expect(draw(false)).toContain("rotate(90deg) scale(1)");
+    expect(draw(true)).toContain("rotate(-90deg) scale(1)");
+  });
+
   it("uses the same two rows of four cages in both drawings, with the live cable on the third cage", () => {
     const detail = planFor(preset, "front")!;
     expect(detail.holes.map(h => h.socket.key)).toEqual(sockets.map(s => s.key));

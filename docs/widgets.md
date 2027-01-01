@@ -84,7 +84,7 @@ what needs attention (decision 0101).
 | [Grocy](#grocy) | grocy | header | – | Due soon ✓, Expired ✓, Missing ✓, Overdue, Chores due |
 | [HDHomeRun](#hdhomerun) | hdhomerun |  | – | Channels ✓, HD ✓, Tuners, Channel, Network, Strength, Quality, Symbol quality, Client, Bitrate |
 | [Headscale](#headscale) | headscale | bearer | – | Name ✓, Address ✓, Last seen ✓, Status ✓ |
-| [Healthchecks](#healthchecks) | healthchecks | header | – | Up ✓, Down ✓, Late, Status, Last ping |
+| [Healthchecks](#healthchecks) | healthchecks | header | source healthchecks | Up ✓, Down ✓, Late, Status, Last ping |
 | [HolyArrs](#holyarrs) | holyarrs | header | media holyarrs | Waiting for approval ✓, Needs a decision ✓, Requests |
 | [Home Assistant](#homeassistant) | home-assistant | bearer | – | Entity 1 ✓, … |
 | [Homebox](#homebox) | homebox | session | – | Items ✓, With warranty, Locations ✓, Labels, Users, Total value ✓ |

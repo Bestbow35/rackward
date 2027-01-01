@@ -1,4 +1,4 @@
-// The rooms beside the racks (decision 0210): a small tile each, under its group, with what is in it. No cable to a room
+// The rooms beside the racks (decision 0213): a small tile each, under its group, with what is in it. No cable to a room
 // is drawn until something is picked; RoomCables then draws those of what is picked, behind the tiles.
 import { useLayoutEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import type { HomeRoom, Rack, RackItem, TopoNode } from "./api";

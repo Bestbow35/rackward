@@ -67,7 +67,7 @@ type Item struct {
 	Kind     string    `json:"kind"`              // os | firmware | container | app | media
 	Name     string    `json:"name"`              // what runs
 	Product  string    `json:"product,omitempty"` // catalog ID
-	Version  string    `json:"version"`
+	Version  string    `json:"version"`           // "" = an update is offered, what runs isn't said
 	Since    time.Time `json:"since,omitzero"`
 	Status   string    `json:"status"`
 	Latest   string    `json:"latest,omitempty"`
@@ -134,10 +134,13 @@ func Assess(running []Running, reports []model.UpdateInfo, k Known) []Item {
 		out = append(out, it)
 	}
 	for i, u := range reports {
-		if used[i] || u.DeviceID == "" || u.Current == "" {
+		if used[i] || u.DeviceID == "" || (u.Current == "" && (!u.App || u.Latest == "")) {
 			continue
 		}
-		it := Item{Key: "update:" + u.Key(), DeviceID: u.DeviceID, Kind: "firmware", Name: u.Product, Version: u.Current}
+		it := Item{Key: "update:" + u.Key(), DeviceID: u.DeviceID, Kind: "firmware", Name: u.Product, Version: u.Current, Status: Unknown}
+		if u.App {
+			it.Kind = "app"
+		}
 		applyReport(&it, u)
 		out = append(out, it)
 	}
@@ -170,7 +173,7 @@ func pickReport(reports []model.UpdateInfo, used []bool, r Running) int {
 		if strings.EqualFold(u.Product, r.Name) {
 			return i
 		}
-		if match < 0 && u.Current == r.Version {
+		if match < 0 && !u.App && u.Current == r.Version {
 			match = i
 		}
 	}
@@ -178,12 +181,15 @@ func pickReport(reports []model.UpdateInfo, used []bool, r Running) int {
 }
 
 func applyReport(it *Item, u model.UpdateInfo) {
+	if u.NotSaid && u.Latest == "" {
+		return // it stays unknown
+	}
 	it.From, it.Packages, it.Notes, it.Status = FromDevice, u.Packages, u.Notes, Current
 	if u.Checked != nil {
 		it.Checked = *u.Checked
 	}
 	// A report read before the device was upgraded can name what now runs.
-	if u.Latest != "" && Compare(it.Version, u.Latest) < 0 {
+	if u.Latest != "" && (it.Version == "" || Compare(it.Version, u.Latest) < 0) {
 		it.Status, it.Latest = Outdated, u.Latest
 	}
 }

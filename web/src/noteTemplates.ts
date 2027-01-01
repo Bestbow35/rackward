@@ -1,5 +1,6 @@
 // Starting points for a new note (M29, decision 0057). They only prefill the
 // title, the text and the kind; a note is still a note or a runbook.
+import { t } from "./i18n";
 import type { NoteKind } from "./api";
 
 export interface NoteTemplate {
@@ -14,80 +15,80 @@ export function noteTemplates(today: string): NoteTemplate[] {
   return [
     {
       id: "runbook",
-      label: "Runbook",
+      label: t("Runbook"),
       kind: "runbook",
       title: "",
-      body: `## When to use this
+      body: `## ${t("When to use this")}
 
-## Before you start
+## ${t("Before you start")}
 
 - [ ] 
 
-## Steps
+## ${t("Steps")}
 
 1. 
 2. 
 
-## How to tell it worked
+## ${t("How to tell it worked")}
 
-## If it goes wrong
+## ${t("If it goes wrong")}
 `,
     },
     {
       id: "incident",
-      label: "Incident",
+      label: t("Incident"),
       kind: "note",
-      title: `Incident ${today}: `,
-      body: `## What happened
+      title: t("Incident {date}: ", { date: today }),
+      body: `## ${t("What happened")}
 
-## What it affected
+## ${t("What it affected")}
 
-## Timeline
+## ${t("Timeline")}
 
 - 
 
-## Cause
+## ${t("Cause")}
 
-## What fixed it
+## ${t("What fixed it")}
 
-## What to change so it doesn't happen again
+## ${t("What to change so it doesn't happen again")}
 
 - [ ] 
 `,
     },
     {
       id: "decision",
-      label: "Decision",
+      label: t("Decision"),
       kind: "note",
-      title: "Decision: ",
-      body: `## Context
+      title: t("Decision: "),
+      body: `## ${t("Context")}
 
-## Options
+## ${t("Options")}
 
 1. 
 2. 
 
-## Decision
+## ${t("Decision")}
 
-## Consequences
+## ${t("Consequences")}
 `,
     },
     {
       id: "service",
-      label: "Service",
+      label: t("Service"),
       kind: "note",
       title: "",
-      body: `## What it does
+      body: `## ${t("What it does")}
 
-## Where it runs
+## ${t("Where it runs")}
 
-## How to reach it
+## ${t("How to reach it")}
 
-## What it depends on
+## ${t("What it depends on")}
 
-## Backups and how to restore them
+## ${t("Backups and how to restore them")}
 
-## Upgrading it
+## ${t("Upgrading it")}
 `,
     },
   ];

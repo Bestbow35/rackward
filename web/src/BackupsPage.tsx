@@ -3,6 +3,10 @@
 // sync, Synology Hyper Backup, restic / Borg status files), the jobs and
 // their last runs, PBS datastores, and copies nothing claims. Backup programs'
 // jobs, scripts with a check-in link and tried restores: decision 0157.
+import { sourceDiagnostic } from "./sourceDiagnostic";
+import { healthText } from "./healthText";
+import { language, tc, tr, tn } from "./i18n";
+import { rich } from "./rich";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type BackupItem, type BackupJob, type BackupStatus, type BackupsReport, type RunStatus } from "./api";
 import { CheckInsCard, RestoresCard } from "./BackupScripts";
@@ -14,12 +18,12 @@ import { useStream } from "./useStream";
 import { AdminLink, useCanEdit } from "./role";
 
 const statusText: Record<BackupStatus, string> = {
-  ok: "Backed up",
-  pending: "Not yet",
-  local: "Snapshots only",
-  stale: "Too old",
-  failed: "Failed",
-  missing: "No backup",
+  ok: tr("Backed up"),
+  pending: tr("Not yet"),
+  local: tr("Snapshots only"),
+  stale: tr("Too old"),
+  failed: tr("Failed"),
+  missing: tr("No backup"),
 };
 const statusLevel: Record<BackupStatus, "ok" | "warning" | "danger"> = {
   ok: "ok",
@@ -29,17 +33,17 @@ const statusLevel: Record<BackupStatus, "ok" | "warning" | "danger"> = {
   failed: "danger",
   missing: "danger",
 };
-const runText: Record<string, string> = { ok: "OK", warning: "Warnings", failed: "Failed", running: "Running", "": "Never ran" };
+const runText: Record<string, string> = { ok: tr("OK"), warning: tr("Warnings"), failed: tr("Failed"), running: tr("Running"), "": tr("Never ran") };
 const runLevel = (s: RunStatus | undefined) => (s === "failed" ? "danger" : s === "warning" || !s ? "warning" : "ok");
 const jobType: Record<BackupJob["type"], string> = {
-  backup: "Backup",
-  replication: "Replication",
-  cloudsync: "Cloud sync",
-  snapshot: "Snapshots",
-  verify: "Verify",
-  prune: "Prune",
-  gc: "Garbage collection",
-  sync: "Sync",
+  backup: tr("Backup"),
+  replication: tr("Replication"),
+  cloudsync: tr("Cloud sync"),
+  snapshot: tr("Snapshots"),
+  verify: tr("Verify"),
+  prune: tr("Prune"),
+  gc: tr("Garbage collection"),
+  sync: tr("Sync"),
 };
 const systemText: Record<string, string> = {
   proxmox: "Proxmox",
@@ -48,12 +52,14 @@ const systemText: Record<string, string> = {
   synology: "Synology",
   restic: "restic",
   borg: "Borg",
-  status: "status file",
+  status: tr("status file"),
   duplicati: "Duplicati",
   kopia: "Kopia",
   backrest: "Backrest",
   urbackup: "UrBackup",
-  checkin: "your script",
+  zerobyte: "Zerobyte",
+  healthchecks: "Healthchecks",
+  checkin: tr("your script"),
 };
 
 function bytes(n?: number): string {
@@ -77,6 +83,12 @@ function what(x: BackupItem): string {
 const isGuest = (x: BackupItem) => /^(vm|ct)\//.test(x.target);
 const isDataset = (x: BackupItem) => x.target.startsWith("dataset/");
 
+/** The server's "8 days" in the chosen language. "36 h" reads the same in all of them. */
+export function ageText(age: string): string {
+  const days = /^(\d+) days?$/.exec(age);
+  return days ? tn(Number(days[1]), "{n} day", "{n} days") : age;
+}
+
 export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const edits = useCanEdit();
   const [rep, setRep] = useState<BackupsReport | null>(null);
@@ -89,7 +101,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       .then((r) => (setRep(r), setErr("")))
       .catch((x) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not load the backups.");
+        else setErr(x instanceof HttpError ? x.message : tr("Could not load the backups."));
       });
   }, [onLoggedOut]);
   useEffect(load, [load]);
@@ -99,7 +111,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       .then(load)
       .catch((e) => {
         if (e instanceof HttpError && e.status === 401) onLoggedOut();
-        else setErr(e instanceof HttpError ? e.message : "Could not save that.");
+        else setErr(e instanceof HttpError ? e.message : tr("Could not save that."));
       });
   };
   const stream = useStream({ onEvents: load, onCycle: load, onError: () => undefined });
@@ -115,23 +127,23 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       <PageBar stream={stream} current="backups" />
       <main className="page-body">
         <PageHeader
-          title="Backups"
+          title={tr("Backups")}
           sub={
             rep && !none && (
               <>
-                {wanted - flagged} of {wanted} backed up in the last {rep.max_age}
+                {tr("{ok} of {total} backed up in the last {age}", { ok: wanted - flagged, total: wanted, age: ageText(rep.max_age) })}
                 {(rep.counts.missing ?? 0) + (rep.counts.stale ?? 0) + (rep.counts.failed ?? 0) > 0 && (
                   <>
                     {" · "}
-                    <span className="bad">{(rep.counts.missing ?? 0) + (rep.counts.stale ?? 0) + (rep.counts.failed ?? 0)} not protected</span>
+                    <span className="bad">{tr("{n} not protected", { n: (rep.counts.missing ?? 0) + (rep.counts.stale ?? 0) + (rep.counts.failed ?? 0) })}</span>
                   </>
                 )}
-                {rep.ignored > 0 && <> · {rep.ignored} ignored</>}
+                {rep.ignored > 0 && <> · {tn(rep.ignored, "{n} ignored", "{n} ignored")}</>}
                 {badScripts > 0 && (
                   <>
                     {" · "}
                     <span className="bad">
-                      {badScripts} script{badScripts === 1 ? "" : "s"} failed or silent
+                      {tn(badScripts, "{n} script failed or silent", "{n} scripts failed or silent")}
                     </span>
                   </>
                 )}
@@ -139,7 +151,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   <>
                     {" · "}
                     <span className="bad">
-                      {badJobs} failed job{badJobs === 1 ? "" : "s"}
+                      {tn(badJobs, "{n} failed job", "{n} failed jobs")}
                     </span>
                   </>
                 )}
@@ -153,30 +165,28 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {none && (
           <section className="card">
-            <h3>Rackward doesn't read any backups yet</h3>
+            <h3>{tr("Rackward doesn't read any backups yet")}</h3>
             <p className="muted">
-              Proxmox VE backups (vzdump) and TrueNAS replication and cloud sync are read with those sources; Synology Hyper Backup with
-              the Synology source. Add a Proxmox Backup Server, Duplicati, Kopia, Backrest or UrBackup on the{" "}
-              <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page. Anything else: give your script a link to call.
+              {rich("Proxmox VE backups (vzdump) and TrueNAS replication and cloud sync are read with those sources; Synology Hyper Backup with the Synology source. Add a Proxmox Backup Server, Duplicati, Kopia, Backrest, UrBackup, Zerobyte or Healthchecks on the {link} page. Anything else: give your script a link to call.", { link: <AdminLink to={{ page: "sources" }}>{tr("Sources")}</AdminLink> })}
             </p>
           </section>
         )}
 
         {rep && rep.items.length > 0 && (
           <section className="card ip-card">
-            <h3>{rep.items.every((x) => isGuest(x) || isDataset(x)) ? "VMs, containers and datasets" : "VMs, containers, datasets and backup jobs"}</h3>
+            <h3>{rep.items.every((x) => isGuest(x) || isDataset(x)) ? tr("VMs, containers and datasets") : tr("VMs, containers, datasets and backup jobs")}</h3>
             {items.length === 0 ? (
               <p className="muted bk-empty">
-                {show === "ignored" ? "Nothing is ignored." : `Every one has a good copy from the last ${rep.max_age}.`}
+                {show === "ignored" ? tr("Nothing is ignored.") : tr("Every one has a good copy from the last {maxAge}.", { maxAge: ageText(rep.max_age) })}
               </p>
             ) : (
               <table className="tbl ex-tbl">
                 <thead>
                   <tr>
                     <th></th>
-                    <th>What</th>
-                    <th>Last good copy</th>
-                    <th>Why</th>
+                    <th>{tr("What")}</th>
+                    <th>{tr("Last good copy")}</th>
+                    <th>{tc("backup reason", "Why")}</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -192,7 +202,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                         >
                           <td>
                             {x.ignored ? (
-                              <span className="ex-level muted">Ignored</span>
+                              <span className="ex-level muted">{tr("Ignored")}</span>
                             ) : (
                               <span className={`ex-level ex-${statusLevel[x.status]}`}>{statusText[x.status]}</span>
                             )}
@@ -206,8 +216,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                               <span className={isDataset(x) ? "mono" : ""}>{what(x)}</span>
                             )}
                             <div className="muted small">
-                              {isDataset(x) ? "dataset" : isGuest(x) ? <span className="mono">{x.target}</span> : `${systemText[x.system] ?? x.system} job`} on{" "}
-                              {x.host_name || x.origin}
+                              {rich("{item} on {host}", { item: isDataset(x) ? tr("dataset") : isGuest(x) ? <span className="mono">{x.target}</span> : tr("{value} job", { value: systemText[x.system] ?? x.system }), host: x.host_name || x.origin })}
                             </div>
                           </td>
                           <td>
@@ -217,18 +226,18 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                                 {best && <div className="muted small">{[systemText[best.kind] ?? best.kind, best.dest].filter(Boolean).join(" · ")}</div>}
                               </>
                             ) : (
-                              <span className="muted">none</span>
+                              <span className="muted">{tc("backup copy", "none")}</span>
                             )}
                           </td>
                           <td className="small">
                             {x.reasons.length > 0 ? (
                               <ul className="ex-why">
                                 {x.reasons.map((r) => (
-                                  <li key={r}>{r}</li>
+                                  <li key={r}>{healthText(r)}</li>
                                 ))}
                               </ul>
                             ) : (
-                              <span className="muted">{x.covered ? "in a backup job" : ""}</span>
+                              <span className="muted">{x.covered ? tr("in a backup job") : ""}</span>
                             )}
                           </td>
                           <td className="up-ignore" onClick={(e) => e.stopPropagation()}>
@@ -236,11 +245,11 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                               <button
                                 type="button"
                                 className="linklike small"
-                                aria-label={x.ignored ? `Watch the backups of ${what(x)} again` : `Ignore: ${what(x)} needs no backup`}
-                                title={x.ignored ? undefined : "It needs no backup: it isn't counted, and there are no alerts about it"}
+                                aria-label={x.ignored ? tr("Watch the backups of {what} again", { what: what(x) }) : tr("Ignore: {what} needs no backup", { what: what(x) })}
+                                title={x.ignored ? undefined : tr("It needs no backup: it isn't counted, and there are no alerts about it")}
                                 onClick={() => ignore(x)}
                               >
-                                {x.ignored ? "Show again" : "Ignore"}
+                                {x.ignored ? tr("Show again") : tr("Ignore")}
                               </button>
                             )}
                           </td>
@@ -249,16 +258,16 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                           <tr className="row-detail">
                             <td colSpan={5}>
                               {x.copies.length === 0 ? (
-                                <p className="muted small">No copy of it anywhere Rackward reads.</p>
+                                <p className="muted small">{tr("No copy of it anywhere Rackward reads.")}</p>
                               ) : (
                                 <table className="tbl bk-copies">
                                   <thead>
                                     <tr>
-                                      <th>Where</th>
-                                      <th>Last try</th>
-                                      <th>Last good</th>
-                                      <th>Size</th>
-                                      <th>Copies</th>
+                                      <th>{tr("Where")}</th>
+                                      <th>{tr("Last try")}</th>
+                                      <th>{tr("Last good")}</th>
+                                      <th>{tr("Size")}</th>
+                                      <th>{tr("Copies")}</th>
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -270,12 +279,12 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                                         </td>
                                         <td>
                                           <span className={`ex-level ex-${runLevel(c.last_status)}`}>{runText[c.last_status ?? ""]}</span> {when(c.last_run)}
-                                          {c.last_error && <div className="small bad">{c.last_error}</div>}
+                                          {c.last_error && <div className="small bad">{sourceDiagnostic(c.last_error)}</div>}
                                         </td>
                                         <td>
                                           {when(c.last_success) || "—"}
-                                          {c.verified === "failed" && <div className="small bad">failed verification</div>}
-                                          {c.verified === "ok" && <div className="small muted">verified</div>}
+                                          {c.verified === "failed" && <div className="small bad">{tr("failed verification")}</div>}
+                                          {c.verified === "ok" && <div className="small muted">{tr("verified")}</div>}
                                         </td>
                                         <td>{bytes(c.size)}</td>
                                         <td>{c.count ?? ""}</td>
@@ -300,15 +309,15 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {rep && rep.jobs.length > 0 && (
           <section className="card ip-card">
-            <h3>Jobs</h3>
+            <h3>{tr("Jobs")}</h3>
             <table className="tbl">
               <thead>
                 <tr>
                   <th></th>
-                  <th>Job</th>
-                  <th>Runs</th>
-                  <th>Last run</th>
-                  <th>Next</th>
+                  <th>{tr("Job")}</th>
+                  <th>{tr("Runs")}</th>
+                  <th>{tr("Last run")}</th>
+                  <th>{tc("backup run", "Next")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -318,7 +327,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       {j.enabled ? (
                         <span className={`ex-level ex-${runLevel(j.last_status)}`}>{runText[j.last_status ?? ""]}</span>
                       ) : (
-                        <span className="ex-level muted">Off</span>
+                        <span className="ex-level muted">{tr("Off")}</span>
                       )}
                     </td>
                     <td>
@@ -326,18 +335,18 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       <div className="muted small">
                         {jobType[j.type]} · {j.device_id ? <a href={href({ page: "device", id: j.device_id })}>{j.system_name}</a> : j.system_name}
                         {j.dest && <> → {j.dest}</>}
-                        {j.all && <> · every guest{j.exclude?.length ? ` except ${j.exclude.join(", ")}` : ""}</>}
+                        {j.all && <> {tr("· every guest{exclude}", { exclude: j.exclude?.length ? tr(" except {exclude}", { exclude: j.exclude.join(", ") }) : "" })}</>}
                         {!j.all && j.targets && j.targets.length > 0 && <> · {j.targets.map((t) => t.replace(/^dataset\//, "")).join(", ")}</>}
                       </div>
                     </td>
                     <td className="small mono">{j.schedule ?? ""}</td>
                     <td>
                       {when(j.last_run) || <span className="muted">—</span>}
-                      {j.last_error && <div className="small bad">{j.last_error}</div>}
+                      {j.last_error && <div className="small bad">{sourceDiagnostic(j.last_error)}</div>}
                       {j.failed && j.failed.length > 0 && <div className="small bad">{j.failed.join(", ")}</div>}
-                      {j.last_status === "failed" && j.last_success && <div className="small muted">last OK {when(j.last_success)}</div>}
+                      {j.last_status === "failed" && j.last_success && <div className="small muted">{tr("last OK {when}", { when: when(j.last_success) })}</div>}
                     </td>
-                    <td className="small">{j.next_run ? new Date(j.next_run).toLocaleString() : ""}</td>
+                    <td className="small">{j.next_run ? new Date(j.next_run).toLocaleString(language) : ""}</td>
                   </tr>
                 ))}
               </tbody>
@@ -347,14 +356,14 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {rep && rep.stores.length > 0 && (
           <section className="card ip-card">
-            <h3>Datastores</h3>
+            <h3>{tr("Datastores")}</h3>
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>Store</th>
-                  <th>Used</th>
-                  <th>Backups</th>
-                  <th>Garbage collection</th>
+                  <th>{tc("backup", "Store")}</th>
+                  <th>{tr("Used")}</th>
+                  <th>{tr("Backups")}</th>
+                  <th>{tr("Garbage collection")}</th>
                   <th></th>
                 </tr>
               </thead>
@@ -371,23 +380,23 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                             <span style={{ width: `${Math.min(100, s.used_pct)}%` }} />
                           </span>
                           <span className="small">
-                            {bytes(s.used)} of {bytes(s.total)}
-                            {s.full_in && !s.reasons.includes(s.full_in) && <span className="muted"> · {s.full_in}</span>}
+                            {tr("{bytes} of {bytes2}", { bytes: bytes(s.used), bytes2: bytes(s.total) })}
+                            {s.full_in && !s.reasons.includes(s.full_in) && <span className="muted"> · {healthText(s.full_in)}</span>}
                           </span>
                         </span>
                       )}
                     </td>
                     <td className="small">
-                      {s.groups ?? 0} guests / hosts, {s.snapshots ?? 0} copies
-                      {(s.unverified ?? 0) > 0 && <div className="muted">{s.unverified} newest never verified</div>}
+                      {tr("{n} guests / hosts, {copies}", { n: s.groups ?? 0, copies: tn(s.snapshots ?? 0, "{n} copy", "{n} copies") })}
+                      {(s.unverified ?? 0) > 0 && <div className="muted">{tr("{unverified} newest never verified", { unverified: s.unverified! })}</div>}
                     </td>
                     <td className="small">
-                      {s.last_gc ? when(s.last_gc) : "—"} {s.gc_status === "failed" && <span className="bad">failed</span>}
+                      {s.last_gc ? when(s.last_gc) : "—"} {s.gc_status === "failed" && <span className="bad">{tr("failed")}</span>}
                     </td>
                     <td className="small">
                       {s.reasons.map((r) => (
                         <div key={r} className={s.level === "degraded" ? "bad" : "warn-text"}>
-                          {r}
+                          {healthText(r)}
                         </div>
                       ))}
                     </td>
@@ -400,15 +409,15 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {rep && rep.others.length > 0 && (
           <section className="card ip-card">
-            <h3>Other copies</h3>
-            <p className="muted small">Hosts backed up by a script or PBS, and copies of guests Rackward doesn't list (deleted, or on a host it doesn't read).</p>
+            <h3>{tr("Other copies")}</h3>
+            <p className="muted small">{tr("Hosts backed up by a script or PBS, and copies of guests Rackward doesn't list (deleted, or on a host it doesn't read).")}</p>
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>What</th>
-                  <th>Where</th>
-                  <th>Last good copy</th>
-                  <th>Copies</th>
+                  <th>{tr("What")}</th>
+                  <th>{tr("Where")}</th>
+                  <th>{tr("Last good copy")}</th>
+                  <th>{tr("Copies")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -424,7 +433,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                     </td>
                     <td>
                       {when(o.last_success) || "—"}
-                      {o.last_status === "failed" && o.last_error && <div className="small bad">{o.last_error}</div>}
+                      {o.last_status === "failed" && o.last_error && <div className="small bad">{sourceDiagnostic(o.last_error)}</div>}
                     </td>
                     <td>{o.count ?? ""}</td>
                   </tr>
@@ -438,13 +447,12 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {rep && rep.missing.length > 0 && (
           <p className="muted small">
-            Not read: {rep.missing.join("; ")}.
+            {tr("Not read: {missing}.", { missing: rep.missing.join("; ") })}
           </p>
         )}
         {rep && !none && (
           <p className="muted small">
-            A copy counts when its last good run is less than {rep.max_age} old (<span className="mono">health.backup_max_age</span>). Local
-            snapshots don't count: they're lost with the pool.
+            {rich("A copy counts when its last good run is less than {maxAge} old ({health}). Local snapshots don't count: they're lost with the pool.", { maxAge: ageText(rep.max_age), health: <span className="mono">health.backup_max_age</span> })}
           </p>
         )}
       </main>

@@ -1,4 +1,5 @@
 // What the Media page calls things (decision 0087): one name per app and per stage, on every view.
+import { language, tr, tn } from "./i18n";
 import type { MediaAppDTO, MediaScanDTO } from "./api";
 
 /** Each kind of app: its name, its colour and a short mark for when Home has no icon for it. */
@@ -21,7 +22,7 @@ export const KINDS: Record<string, { name: string; color: string; mark: string }
   jellyfin: { name: "Jellyfin", color: "#aa5cc3", mark: "Jf" },
   tofa: { name: "Tofa", color: "#14b8a6", mark: "Tf" },
   holyarrs: { name: "HolyArrs", color: "#d4a72c", mark: "HA" },
-  custom: { name: "Custom app", color: "#8b93f8", mark: "→" },
+  custom: { name: tr("Custom app"), color: "#8b93f8", mark: "→" },
 };
 
 /** What a custom app's card shows for an icon: the first letters of its name ("Discord bot" is DB). */
@@ -39,7 +40,7 @@ export const isDownloader = (kind: string) => DOWNLOADERS.includes(kind);
 export function downloaderName(apps: Pick<MediaAppDTO, "name" | "kind">[], app?: string): string {
   const all = apps.filter((a) => isDownloader(a.kind));
   const one = all.find((a) => a.name === app) ?? (all.length === 1 ? all[0] : undefined);
-  return one ? appName(one.name, one.kind) : "the download client";
+  return one ? appName(one.name, one.kind) : tr("the download client");
 }
 
 /** Download speeds as the apps write them ("1.5 MiB/s"), added up. */
@@ -68,7 +69,7 @@ export function serverName(apps: Pick<MediaAppDTO, "name" | "kind">[], app?: str
   const all = apps.filter((a) => isPlayer(a.kind));
   const one = all.filter((a) => a.name === app);
   const names = [...new Set((one.length ? one : all).map((a) => KINDS[a.kind]!.name))];
-  return names.join(" and ") || "the media server";
+  return names.join(tr(" and ")) || tr("the media server");
 }
 
 /** An app's name as shown: "radarr" and "radarr-2", the names setup proposes, as Radarr writes itself; any other as given. */
@@ -87,7 +88,30 @@ export function nameIn(apps: Pick<MediaAppDTO, "name" | "kind">[], name: string)
 /** The first letter as a capital: what an app says, as a sentence. */
 export const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export const plural = (n: number, one: string, many = one + "s") => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+/** Counts used in the diagram and the library. Keep the whole phrase for each unit. */
+export function plural(n: number, unit: "app" | "queue error" | "problem" | "indexer" | "error" | "movie" | "show" | "artist" | "author" | "song" | "book" | "podcast" | "album" | "episode" | "track" | "download" | "torrent" | "day") {
+  const vars = { n: n.toLocaleString(language) };
+  switch (unit) {
+    case "app": return tn(n, "{n} app", "{n} apps", vars);
+    case "queue error": return tn(n, "{n} queue error", "{n} queue errors", vars);
+    case "problem": return tn(n, "{n} problem", "{n} problems", vars);
+    case "indexer": return tn(n, "{n} indexer", "{n} indexers", vars);
+    case "error": return tn(n, "{n} error", "{n} errors", vars);
+    case "movie": return tn(n, "{n} movie", "{n} movies", vars);
+    case "show": return tn(n, "{n} show", "{n} shows", vars);
+    case "artist": return tn(n, "{n} artist", "{n} artists", vars);
+    case "author": return tn(n, "{n} author", "{n} authors", vars);
+    case "song": return tn(n, "{n} song", "{n} songs", vars);
+    case "book": return tn(n, "{n} book", "{n} books", vars);
+    case "podcast": return tn(n, "{n} podcast", "{n} podcasts", vars);
+    case "album": return tn(n, "{n} album", "{n} albums", vars);
+    case "episode": return tn(n, "{n} episode", "{n} episodes", vars);
+    case "track": return tn(n, "{n} track", "{n} tracks", vars);
+    case "download": return tn(n, "{n} download", "{n} downloads", vars);
+    case "torrent": return tn(n, "{n} torrent", "{n} torrents", vars);
+    case "day": return tn(n, "{n} day", "{n} days", vars);
+  }
+}
 
 /** Bytes in the binary units the apps and the NAS use. */
 export function bytes(n: number): string {
@@ -103,7 +127,7 @@ export function day(iso: string, now: number): string {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "";
   const year = d.getFullYear() === new Date(now).getFullYear() ? undefined : ("numeric" as const);
-  return d.toLocaleDateString([], { month: "short", day: "numeric", year });
+  return d.toLocaleDateString(language, { month: "short", day: "numeric", year });
 }
 
 /** "11 days", "3 h", "<1 min": how long ago something began. */
@@ -118,14 +142,14 @@ export function ago(fromIso: string | undefined, now: number): string {
 }
 
 /** "scanning 34%" while a media server scans its libraries, "" otherwise. */
-export const scanning = (s: MediaScanDTO | undefined): string => (!s?.running ? "" : s.percent === undefined ? "scanning" : `scanning ${s.percent}%`);
+export const scanning = (s: MediaScanDTO | undefined): string => (!s?.running ? "" : s.percent === undefined ? tr("scanning") : tr("scanning {percent}%", { percent: s.percent }));
 
 /** The library scan in a sentence, for the app's details; "" when the server doesn't say. */
 export function scanText(s: MediaScanDTO | undefined, now: number): string {
   if (!s) return "";
-  if (s.running) return s.percent === undefined ? "Scanning its libraries now." : `Scanning its libraries now: ${s.percent}%.`;
+  if (s.running) return s.percent === undefined ? tr("Scanning its libraries now.") : tr("Scanning its libraries now: {percent}%.", { percent: s.percent });
   if (!s.ended_at) return "";
-  const when = `${ago(s.ended_at, now)} ago`;
-  if (s.result === "failed") return `The last library scan failed, ${when}.`;
-  return s.result === "cancelled" ? `The last library scan was cancelled, ${when}.` : `Libraries last scanned ${when}.`;
+  const when = tr("{ago} ago", { ago: ago(s.ended_at, now) });
+  if (s.result === "failed") return tr("The last library scan failed, {when}.", { when });
+  return s.result === "cancelled" ? tr("The last library scan was cancelled, {when}.", { when }) : tr("Libraries last scanned {when}.", { when });
 }

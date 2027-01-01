@@ -37,7 +37,7 @@ in its MAC table, uplink sfp16 ↔ core Port 25), pve-01 (ProLiant-class, 23 gue
   cabled to sw-core-01, sw-core-01 and sw-agg-01; the "Ground floor" (16 × 10 m, walls, rooms), both APs, 7 wall jacks
   (`DemoJacks`: 6 ports wired through the panel's back, 3 not) and placed devices, 3 of them wireless clients that calibrate
   the coverage. `TestFloorPlanDoneWhen` checks M23's Done-when on the demo.
-  It also seeds seven made-up rooms (decision 0210); htpc-01 and tv-lounge are in the living room.
+  It also seeds seven made-up rooms (decision 0213); htpc-01 and tv-lounge are in the living room.
 - Assets (M24, `assets.go`): `Assets`, seeded once on a fresh demo database by `SeedAssets` with dates relative to the day:
   every infrastructure device priced, sw-core-01's and gw-01's warranties ending within 30 days (two `warranty_ending`),
   sw-desk-01's ended, pve-01 at end of life in 60 days, a UPS that isn't an inventory device, spares in three bins (SFP+

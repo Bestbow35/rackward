@@ -5,12 +5,12 @@ import { tr } from "./i18n";
 // The display is on top. Rear elevations measured from the 2020 model:
 // https://www.01net.com/app/uploads/2020/08/Freebox-pop-server-connect.jpg
 export const popSize = { width: 161, height: 40 };
-const ethernet = [
+export const popEthernet = [
   { key: "Port1", x: 73, label: "1G+POWER" },
   { key: "Port2", x: 90.5, label: "1G" },
   { key: "Port3", x: 108, label: "2.5G" },
 ];
-const jack = { width: 14.8, height: 11.6, top: 23.6 };
+export const popJack = { width: 14.8, height: 11.6, top: 23.6 };
 
 function Shell({ rear }: { rear: boolean }) {
   return <>
@@ -40,11 +40,11 @@ function Ethernet() {
   return <>
     <text x="99.4" y="19.6">ETHERNET</text>
     <path d="M81 21.3H87.9M93 21.3H104.1M99.4 21.3V20" fill="none" stroke="#cdd2db" strokeWidth=".28" />
-    {ethernet.map(({ key, x, label }, i) =>
-      <g key={key} transform={`translate(${x} ${jack.top})`}>
+    {popEthernet.map(({ key, x, label }, i) =>
+      <g key={key} transform={`translate(${x} ${popJack.top})`}>
         {i === 0 && <rect x="-7.4" y="-3.8" width="14.8" height="3.1" rx=".25" fill="#c6cf82" />}
         <text y="-1.45" fill={i ? "#f5f6fa" : "#22251b"} fontSize={i ? 2.55 : 2.24}>{label}</text>
-        <rect x={-jack.width / 2} width={jack.width} height={jack.height} rx=".3" fill="#292c32" stroke="#101115" strokeWidth=".55" />
+        <rect x={-popJack.width / 2} width={popJack.width} height={popJack.height} rx=".3" fill="#292c32" stroke="#101115" strokeWidth=".55" />
         <path d="M-7 .2H7V7.9H4.4V9.8H3V11.4H-3V9.8H-4.4V7.9H-7Z" fill="#080a0d" />
         {Array.from({ length: 8 }, (_, j) =>
           <path key={j} d={`M${j * 1.12 - 4.12} .6l.42 2.3`} stroke="#cab787" strokeWidth=".48" />
@@ -81,6 +81,10 @@ function Rear() {
   </g>;
 }
 
+export function FreeboxArt({ rear }: { rear: boolean }) {
+  return <><Shell rear={rear} />{rear && <Rear />}</>;
+}
+
 type Props = { rear: boolean; socket: (key: string) => ReactNode };
 
 export function FreeboxDetail({ rear, socket }: Props) {
@@ -88,13 +92,12 @@ export function FreeboxDetail({ rear, socket }: Props) {
   return <span className="pop-detail">
     <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img"
       aria-label={`Freebox Server Pop · ${rear ? tr("Rear") : tr("Front")} · Ø ${width} × ${height} mm`}>
-      <Shell rear={rear} />
-      {rear && <Rear />}
+      <FreeboxArt rear={rear} />
     </svg>
-    {rear && ethernet.map(({ key, x }) =>
+    {rear && popEthernet.map(({ key, x }) =>
       <span className="pop-detail-port" key={key} style={{
-        left: `${100 * (x - jack.width / 2) / width}%`, top: `${100 * jack.top / height}%`,
-        width: `${100 * jack.width / width}%`, height: `${100 * jack.height / height}%`,
+        left: `${100 * (x - popJack.width / 2) / width}%`, top: `${100 * popJack.top / height}%`,
+        width: `${100 * popJack.width / width}%`, height: `${100 * popJack.height / height}%`,
       }}>
         {socket(key)}
       </span>

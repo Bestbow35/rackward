@@ -6,6 +6,7 @@
 // (M29, decision 0057) [[links]] to notes, devices and services, which a
 // resolver the page passes in turns into links, or says are missing or gone.
 // The Go side (internal/notes/links.go) reads links by the same rules.
+import { tr } from "./i18n";
 import { Fragment, type ReactNode } from "react";
 
 export type WikiKind = "note" | "title" | "device" | "service";
@@ -251,7 +252,7 @@ export function inline(s: string, keyBase = "i", links?: LinkResolver): ReactNod
         buf += c;
         continue;
       }
-      buf += `[image: ${l.text}]`;
+      buf += tr("[image: {alt}]", { alt: l.text });
       i += l.len;
     } else if (c === "[" && s[i + 1] === "[") {
       const j = s.indexOf("]]", i + 2);
@@ -388,7 +389,7 @@ function renderList(items: Extract<Block, { kind: "li" }>[], depth: number, key:
     while (j < items.length && items[j]!.depth > Math.max(depth, it.depth)) kids.push(items[j++]!);
     groups.push(
       <li key={`${key}-${i}`} className={it.task >= 0 ? "md-task" : undefined}>
-        {it.task >= 0 && <input type="checkbox" checked={it.task === 1} readOnly disabled aria-label={it.task === 1 ? "done" : "to do"} />}
+        {it.task >= 0 && <input type="checkbox" checked={it.task === 1} readOnly disabled aria-label={it.task === 1 ? tr("done") : tr("to do")} />}
         {inline(it.text, `${key}-${i}`, links)}
         {kids.length > 0 && renderList(kids, depth + 1, `${key}-${i}n`, links)}
       </li>,

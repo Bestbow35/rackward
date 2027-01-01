@@ -263,3 +263,44 @@ func TestBMCAPI(t *testing.T) {
 		t.Errorf("delete twice: %d", resp.StatusCode)
 	}
 }
+
+func TestRackShelfOrientationAPI(t *testing.T) {
+	st, _ := labStore(t)
+	r, err := st.AddRack(t.Context(), "Mini", 8, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shelf, err := st.AddRackItem(t.Context(), store.RackItem{Kind: "shelf", RackID: r, Position: 3, Height: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})
+	base := srv.URL + "/api/rack-items"
+	item := `{"shelf_id":` + strconv.FormatInt(shelf, 10) + `,"kind":"router"`
+	resp, body := do(t, nil, "POST", base, item+`,"orientation":"vertical"}`)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("add: %d %s", resp.StatusCode, body)
+	}
+	url := base + "/" + strconv.FormatInt(decode[struct{ ID int64 }](t, body).ID, 10)
+	check := func(want string) {
+		t.Helper()
+		_, body := do(t, nil, "GET", srv.URL+"/api/racks", "")
+		got := decode[struct{ Racks []store.Rack }](t, body).Racks
+		if len(got) != 1 || len(got[0].Items) != 2 || got[0].Items[1].Orientation != want || (want == "" && strings.Contains(body, `"orientation"`)) {
+			t.Fatalf("want %q: %s", want, body)
+		}
+	}
+	check("vertical")
+	if resp, body := do(t, nil, "PUT", url, item+`,"orientation":"upright"}`); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("media box mount as orientation: %d %s", resp.StatusCode, body)
+	}
+	check("vertical")
+	if resp, body := do(t, nil, "PUT", url, item+`,"orientation":"horizontal"}`); resp.StatusCode != http.StatusOK {
+		t.Fatalf("rotate: %d %s", resp.StatusCode, body)
+	}
+	check("horizontal")
+	if resp, body := do(t, nil, "PUT", url, item+`}`); resp.StatusCode != http.StatusOK {
+		t.Fatalf("restore default: %d %s", resp.StatusCode, body)
+	}
+	check("")
+}

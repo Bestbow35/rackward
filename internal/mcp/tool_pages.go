@@ -72,6 +72,17 @@ func exposureTool(ctx context.Context, r Reader, a args) (O, error) {
 				Lapsed bool   `json:"lapsed"`
 			} `json:"accepted"`
 		} `json:"items"`
+		Blockers []struct {
+			Source  string `json:"source"`
+			Total   int    `json:"total"`
+			Blocked []struct {
+				Value string `json:"value"`
+				Own   bool   `json:"own"`
+			} `json:"blocked"`
+			Lists *struct {
+				Total int `json:"total"`
+			} `json:"lists"`
+		} `json:"blockers"`
 		UPnP []struct {
 			RouterName string `json:"router_name"`
 			Source     string `json:"source"`
@@ -134,6 +145,19 @@ func exposureTool(ctx context.Context, r Reader, a args) (O, error) {
 	out := O{{"fix", rep.Counts.Danger}, {"check", rep.Counts.Warning}, {"ok", rep.Counts.OK}, {"accepted", rep.Counts.Accepted}, {"items", pg}}
 	out = append(out, pf...)
 	out = append(out, F{"upnp", upnp})
+	for _, b := range rep.Blockers {
+		var own []string
+		for _, x := range b.Blocked {
+			if x.Own {
+				own = append(own, x.Value)
+			}
+		}
+		o := O{{"source", b.Source}, {"blocked", b.Total}, {"the_users_own_addresses_among_them", own}}
+		if b.Lists != nil {
+			o = append(o, F{"more_from_blocklists", b.Lists.Total})
+		}
+		out = append(out, F{"blocked_by_crowdsec", o})
+	}
 	if rep.Have.Routers+rep.Have.Proxies+rep.Have.Tunnels == 0 {
 		out = append(out, F{"note", "no router, reverse proxy or tunnel is a source: Rackward can't see what is exposed"})
 	}

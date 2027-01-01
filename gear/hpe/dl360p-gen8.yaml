@@ -1,0 +1,24 @@
+brand: HPE
+model: ProLiant DL360p Gen8 (8 SFF)
+category: servers
+kind: server
+match: [DL360p Gen8 (8 SFF), HP ProLiant DL360p Gen8 (8 SFF)]
+u: 1
+mm: [434.7, 698.5, 43.2]
+mount: rack19
+bays: [{id: sff8, name: "8× 2.5″", sets: [{side: front, size: "2.5", count: 8, rows: 2}]}]
+front:
+  checked: true
+  groups: [{type: usb-a, speed: 480M, count: 2}]
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 4, order: descending, names: "eno{n}"}
+    - {type: vga}
+    - {type: db9}
+    - {type: rj45, speed: 1G, role: mgmt, label: iLO, gap: 2}
+    - {type: usb-a, speed: 480M, count: 4, rows: 4}
+    - {type: c14, key: 2, label: AC 2}
+    - {type: c14, key: 1, label: AC 1}
+source: https://support.hpe.com/hpesc/public/api/document/c03231393
+seen: manual

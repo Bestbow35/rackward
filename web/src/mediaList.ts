@@ -1,5 +1,6 @@
 // The Media page's list of requests (decision 0087): grouped by what each is waiting for, the ones that need a hand
 // first, each group with what to do about it and where. Pure; MediaRequests.tsx draws it, mediaList.test.ts checks it.
+import { tr } from "./i18n";
 import type { MediaAppDTO, MediaRequestDTO } from "./api";
 import { at, inFlight, isStuck, type NodeId, type Tone } from "./mediaFlow";
 import { isPlayer, isWhole, nameIn, serverName } from "./mediaNames";
@@ -42,93 +43,93 @@ interface Kind {
   whole?: { title: string; hint?: string };
 }
 
-const QUEUE = { path: "/activity/queue", what: "queue" };
+const QUEUE = { path: "/activity/queue", what: tr("queue") };
 
 // In the order listed: what needs a hand first, and of that the items furthest along (least left to do).
 const STUCK: Record<string, Kind> = {
   adding: {
-    title: "In the library folder, but not in {server}",
-    hint: "Scan the library in {server}, and check that it includes the folder the file is in.",
+    title: tr("In the library folder, but not in {server}"),
+    hint: tr("Scan the library in {server}, and check that it includes the folder the file is in."),
     tone: "bad",
     links: ["player"],
   },
-  processing: { title: "Held up in FileFlows", hint: "See the file in FileFlows: it failed, or it's taking unusually long.", tone: "bad", links: ["stage"] },
+  processing: { title: tr("Held up in FileFlows"), hint: tr("See the file in FileFlows: it failed, or it's taking unusually long."), tone: "bad", links: ["stage"] },
   importing: {
-    title: "Downloaded, but not moved to the library",
-    hint: "Each says why. Import it by hand from the app's queue, or remove it there.",
+    title: tr("Downloaded, but not moved to the library"),
+    hint: tr("Each says why. Import it by hand from the app's queue, or remove it there."),
     tone: "bad",
     links: ["manager"],
     ...QUEUE,
-    whole: { title: "Downloaded, but not moved to the library", hint: "Each says why. Decide in {whole} what to do with it." },
+    whole: { title: tr("Downloaded, but not moved to the library"), hint: tr("Each says why. Decide in {whole} what to do with it.") },
   },
   downloading: {
-    title: "Download not finishing",
-    hint: "Each says why, if its app knows; often nobody is sharing it. Remove it in the app's queue and choose to search again for another release.",
+    title: tr("Download not finishing"),
+    hint: tr("Each says why, if its app knows; often nobody is sharing it. Remove it in the app's queue and choose to search again for another release."),
     tone: "bad",
     links: ["manager"],
     ...QUEUE,
   },
   sending: {
-    title: "Never reached Sonarr or Radarr",
-    hint: "Approved, but not added there. Check the Sonarr and Radarr settings in {asker}, then retry the request.",
+    title: tr("Never reached Sonarr or Radarr"),
+    hint: tr("Approved, but not added there. Check the Sonarr and Radarr settings in {asker}, then retry the request."),
     tone: "bad",
     links: ["asker"],
     path: "/requests",
-    what: "requests",
-    whole: { title: "Approved, but not coming", hint: "Each says why. Open it in {whole} to sort it out." },
+    what: tr("requests"),
+    whole: { title: tr("Approved, but not coming"), hint: tr("Each says why. Open it in {whole} to sort it out.") },
   },
   searching: {
-    title: "Nothing found to download",
-    hint: "No indexer has offered a release that fits the quality profile: of the movie, or of a show's missing episodes. Search by hand in the app, or choose a looser profile.",
-    whole: { title: "Nothing found to download", hint: "Each says why. Search by hand in {whole}, or allow it to take other copies." },
+    title: tr("Nothing found to download"),
+    hint: tr("No indexer has offered a release that fits the quality profile: of the movie, or of a show's missing episodes. Search by hand in the app, or choose a looser profile."),
+    whole: { title: tr("Nothing found to download"), hint: tr("Each says why. Search by hand in {whole}, or allow it to take other copies.") },
     tone: "bad",
     links: ["manager"],
     path: "/wanted/missing",
-    what: "missing list",
+    what: tr("missing list"),
   },
 };
 
 // Not stuck yet, but the app says why it can't get on with them (r.held).
 const HELD: Record<string, Kind> = {
   importing: {
-    title: "Downloaded, but not moved yet",
-    hint: "The app says why. It tries again by itself; if that doesn't help, import it by hand from its queue or remove it there.",
+    title: tr("Downloaded, but not moved yet"),
+    hint: tr("The app says why. It tries again by itself; if that doesn't help, import it by hand from its queue or remove it there."),
     tone: "warn",
     links: ["manager"],
     ...QUEUE,
   },
-  downloading: { title: "Download held up", hint: "Each says why. It may pick up again; if not, remove it in the app's queue and search for another release.", tone: "warn", links: ["manager"], ...QUEUE },
+  downloading: { title: tr("Download held up"), hint: tr("Each says why. It may pick up again; if not, remove it in the app's queue and search for another release."), tone: "warn", links: ["manager"], ...QUEUE },
 };
 
 const MOVING: Record<string, Kind> = {
-  adding: { title: "Being added to {server}", tone: "info" },
-  processing: { title: "In FileFlows", tone: "info" },
-  importing: { title: "Being moved to the library", tone: "info", links: ["manager"], ...QUEUE },
-  downloading: { title: "Downloading", tone: "info" },
-  searching: { title: "Being searched for", tone: "info" },
-  sending: { title: "On its way to Sonarr or Radarr", tone: "info", whole: { title: "Being added to the library" } },
-  airing: { title: "Up to date, more episodes to come", hint: "Everything that has aired is in {server}. The rest follows by itself.", tone: "quiet" },
-  unreleased: { title: "Not released yet", hint: "Sonarr and Radarr search for these by themselves once they're out.", tone: "quiet", whole: { title: "Not released yet", hint: "{whole} searches for these by itself once they're out." } },
-  available: { title: "Ready to watch", tone: "ok" },
-  declined: { title: "Declined", tone: "quiet" },
+  adding: { title: tr("Being added to {server}"), tone: "info" },
+  processing: { title: tr("In FileFlows"), tone: "info" },
+  importing: { title: tr("Being moved to the library"), tone: "info", links: ["manager"], ...QUEUE },
+  downloading: { title: tr("Downloading"), tone: "info" },
+  searching: { title: tr("Being searched for"), tone: "info" },
+  sending: { title: tr("On its way to Sonarr or Radarr"), tone: "info", whole: { title: tr("Being added to the library") } },
+  airing: { title: tr("Up to date, more episodes to come"), hint: tr("Everything that has aired is in {server}. The rest follows by itself."), tone: "quiet" },
+  unreleased: { title: tr("Not released yet"), hint: tr("Sonarr and Radarr search for these by themselves once they're out."), tone: "quiet", whole: { title: tr("Not released yet"), hint: tr("{whole} searches for these by itself once they're out.") } },
+  available: { title: tr("Ready to watch"), tone: "ok" },
+  declined: { title: tr("Declined"), tone: "quiet" },
 };
 
 // Nothing passes these on by itself (r.waits, decision 0127).
 const WAITS: Kind = {
-  title: "Approved, waiting to be added",
-  hint: "Each says why. They carry on by themselves once Radarr, Sonarr or the library has them.",
+  title: tr("Approved, waiting to be added"),
+  hint: tr("Each says why. They carry on by themselves once Radarr, Sonarr or the library has them."),
   tone: "warn",
   links: ["asker"],
-  whole: { title: "Approved, but not looked for", hint: "Turn on Keep up to date for them in {whole}, and it searches by itself." },
+  whole: { title: tr("Approved, but not looked for"), hint: tr("Turn on Keep up to date for them in {whole}, and it searches by itself.") },
 };
 
 const PENDING: Kind = {
-  title: "Waiting for your approval",
-  hint: "Nothing happens until you approve or decline it in {asker}.",
+  title: tr("Waiting for your approval"),
+  hint: tr("Nothing happens until you approve or decline it in {asker}."),
   tone: "warn",
   links: ["asker"],
   path: "/requests",
-  what: "requests",
+  what: tr("requests"),
 };
 
 const time = (iso?: string) => (iso ? new Date(iso).getTime() : 0) || 0;
@@ -144,7 +145,7 @@ export function groupRequests(reqs: MediaRequestDTO[], apps: Pick<MediaAppDTO, "
     const at = [...new Set(items.map((r) => r.app))];
     const whole = k.whole && at.every((n) => apps.some((a) => a.name === n && isWhole(a.kind))) ? k.whole : undefined;
     const say = whole ?? k;
-    const said = (s: string) => named(s).replaceAll("{asker}", asked.map((a) => nameIn(apps, a)).join(" and ")).replaceAll("{whole}", at.map((a) => nameIn(apps, a)).join(" and "));
+    const said = (s: string) => named(s).replaceAll("{asker}", asked.map((a) => nameIn(apps, a)).join(tr(" and "))).replaceAll("{whole}", at.map((a) => nameIn(apps, a)).join(tr(" and ")));
     const names = new Set<string>();
     for (const l of k.links ?? []) {
       if (l === "manager") for (const r of items) r.manager && names.add(r.manager);
@@ -168,11 +169,11 @@ export function groupRequests(reqs: MediaRequestDTO[], apps: Pick<MediaAppDTO, "
   for (const name of [...new Set(blocked.map((r) => r.blocked!))].sort()) {
     const app = nameIn(apps, name);
     const items = blocked.filter((r) => r.blocked === name);
-    add(`blocked:${name}`, { title: `Waiting for ${app}, which is down`, hint: "They carry on by themselves once it answers again.", tone: "bad" }, items, longest);
+    add(`blocked:${name}`, { title: tr("Waiting for {app}, which is down", { app }), hint: tr("They carry on by themselves once it answers again."), tone: "bad" }, items, longest);
   }
   for (const [stage, k] of Object.entries(STUCK)) add(`stuck:${stage}`, k, reqs.filter((r) => r.stage === stage && r.stuck && !r.blocked), longest);
   const other = reqs.filter((r) => r.stuck && !r.blocked && inFlight(r) && !(r.stage in STUCK));
-  add("stuck:other", { title: "Stuck", tone: "bad" }, other, longest);
+  add("stuck:other", { title: tr("Stuck"), tone: "bad" }, other, longest);
   const held = (r: MediaRequestDTO) => !!r.held && !isStuck(r) && r.stage in HELD;
   for (const [stage, k] of Object.entries(HELD)) add(`held:${stage}`, k, reqs.filter((r) => r.stage === stage && held(r)), longest);
   const waits = (r: MediaRequestDTO) => !!r.waits && !isStuck(r) && inFlight(r);

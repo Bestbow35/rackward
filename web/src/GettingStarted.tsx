@@ -1,6 +1,7 @@
 // Get started (decision 0027): the setup checklist a new install opens on.
 // Each step ticks itself off from what's really set up (sources, a finished
 // scan, alert targets and rules), so it doubles as "what's left to do".
+import { sourceDiagnostic } from "./sourceDiagnostic";
 import { useEffect, useState } from "react";
 import { api, type GatewaySeen } from "./api";
 import { errText } from "./HomeDrawer";
@@ -142,7 +143,7 @@ function FindRouter() {
           {seen.title && <> {tr("(its page is called “{title}”)", { title: seen.title })}</>}
           {seen.app_name && !seen.kind && <>: {tr("it looks like {app}, which Rackward has no source for", { app: seen.app_name })}</>}
           {seen.app_name && seen.kind && <>: {tr("it may be {app}", { app: seen.app_name })}</>}
-          {seen.error && <>: {seen.error}</>}.{" "}
+          {seen.error && <>: {sourceDiagnostic(seen.error)}</>}.{" "}
           {rich("Pick it from {list}.", { list: <a href={href({ page: "sources", add: "network" })}>{tr("the list of network sources")}</a> })}
         </p>
       )}
@@ -300,7 +301,7 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
                 <ul className="plain small">
                   {failing.map((s) => (
                     <li key={s.name}>
-                      <strong>{s.name}</strong>: <span className="bad">{s.last_run?.error ?? tr("failed")}</span>
+                      <strong>{s.name}</strong>: <span className="bad">{s.last_run?.error ? sourceDiagnostic(s.last_run.error) : tr("failed")}</span>
                     </li>
                   ))}
                 </ul>
@@ -346,7 +347,7 @@ export function GettingStarted({ demo, onLoggedOut }: { demo: boolean; onLoggedO
             </li>
             <li>
               <span className={`dot dot-${has("backups") ? "up" : "gone"}`} />{" "}
-              {rich("{backups}: see what has no recent copy. Proxmox and TrueNAS backups show up by themselves; add Proxmox Backup Server, Duplicati, Kopia, Backrest or UrBackup if you use them.", { backups: <a href={href({ page: "sources", add: "backups" })}>{tr("Backups")}</a> })}
+              {rich("{backups}: see what has no recent copy. Proxmox and TrueNAS backups show up by themselves; add Proxmox Backup Server, Duplicati, Kopia, Backrest, UrBackup, Zerobyte or Healthchecks if you use them.", { backups: <a href={href({ page: "sources", add: "backups" })}>{tr("Backups")}</a> })}
             </li>
             <li>
               <span className={`dot dot-${has("power") ? "up" : "gone"}`} />{" "}

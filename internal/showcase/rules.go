@@ -221,6 +221,10 @@ var rules = func() map[string]rule {
 	m["machines.routes"], m["machines.waiting"], m["private.label"] = rAddr, rAddr, rText
 	same(m, rKeep, "machines.key_expires")
 
+	// what CrowdSec blocks
+	m["blocked.value"], m["blocked.scenario"], m["causes.scenario"], m["lists.scenario"] = rAddr, rText, rText, named("List")
+	same(m, rKeep, "blocked.id", "blocked.scope")
+
 	// addresses, domains, what the internet reaches
 	m["subnets.name"], m["vlans.name"], m["networks.name"], m["networks.parent"] = named("Network"), named("Network"), named("Network"), rPort
 	m["ipam:pools.start"], m["ipam:pools.end"], m["ipam:free.start"], m["ipam:free.end"] = rAddr, rAddr, rAddr, rAddr

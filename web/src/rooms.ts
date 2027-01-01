@@ -1,4 +1,4 @@
-// Rooms (decision 0210): gear outside the racks, and the cables that go there. Pure: no React, no I/O.
+// Rooms (decision 0213): gear outside the racks, and the cables that go there. Pure: no React, no I/O.
 import type { DeviceDTO, HomeRoom, Rack, RackCable, RackItem, RackItemInput, TopoNode } from "./api";
 import { spot } from "./boxView";
 import { t, tn } from "./i18n";

@@ -197,6 +197,8 @@ type State struct {
 	// PrivateNets are private networks over the internet with their machines
 	// (decision 0178), carried like Routers.
 	PrivateNets []model.PrivateNet
+	// Blockers is what CrowdSec blocks (decision 0211), carried like Routers.
+	Blockers []model.Blocker
 	// ManualWiFi is which access point a device is on, said by hand (decision
 	// 0136). Read from the store, never written by a cycle.
 	ManualWiFi []ManualWiFi
@@ -276,11 +278,13 @@ func Diff(prev *State, res *correlate.Result, o Options) (*State, []model.Event)
 	d.usage(next)
 	d.clusters(next)
 	d.privateNets(next)
+	d.blockers(next)
 	if len(prev.Devices) == 0 && len(next.Devices) > 0 {
 		// The baseline stands for everything found, but an address two
 		// devices already share is a problem, not inventory: say so.
 		d.events = nil
 		d.conflicts(next)
+		d.ownBlocked(next)
 		d.exposures(next, true)
 		d.backups(next, true)
 		d.versions(next, true)
@@ -288,6 +292,7 @@ func Diff(prev *State, res *correlate.Result, o Options) (*State, []model.Event)
 		return next, append([]model.Event{d.baseline(next)}, d.events...)
 	}
 	d.conflicts(next)
+	d.ownBlocked(next)
 	d.exposures(next, false)
 	d.backups(next, false)
 	d.versions(next, false)

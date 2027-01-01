@@ -218,6 +218,9 @@ type VLAN struct {
 	Subnets []string    `json:"subnets,omitempty"`
 	Ports   int         `json:"ports"` // switch ports carrying it (untagged or tagged)
 	Devices []DeviceRef `json:"devices"`
+	// Found: a source reports this VLAN. Without it, it is listed only because
+	// someone put a subnet on it (decision 0208).
+	Found bool `json:"found,omitempty"`
 }
 
 // Switch is one device's ports in the VLAN matrix.
@@ -916,13 +919,27 @@ func (b *builder) vlans() {
 	for _, ri := range b.st.Routers {
 		for _, n := range ri.Networks {
 			if n.VLAN > 0 && n.Role != model.RoleWAN {
-				if x := get(n.VLAN); x != nil && x.v.Name == "" {
-					x.v.Name = n.Name
+				if x := get(n.VLAN); x != nil {
+					x.v.Found = true
+					if x.v.Name == "" {
+						x.v.Name = n.Name
+					}
 				}
 			}
 		}
 	}
+	// found marks a VLAN a source reports.
+	found := func(id int) {
+		if x := get(id); x != nil {
+			x.v.Found = true
+		}
+	}
 	for _, s := range b.r.Subnets {
+		// What the sources say stays listed when someone says otherwise.
+		found(s.VLANFound)
+		if !s.VLANByHand {
+			found(s.VLAN)
+		}
 		if x := get(s.VLAN); x != nil {
 			x.v.Subnets = append(x.v.Subnets, s.CIDR)
 			if x.v.Name == "" {
@@ -986,6 +1003,7 @@ func (b *builder) vlans() {
 			if x.BondParent == "" { // count a LAG once
 				for _, v := range append([]int{x.NativeVLAN}, x.TaggedVLANs...) {
 					if vi := get(v); vi != nil {
+						vi.v.Found = true
 						vi.v.Ports++
 					}
 				}
@@ -1020,6 +1038,7 @@ func (b *builder) vlans() {
 	for i := range b.st.Addresses {
 		a := &b.st.Addresses[i]
 		if v := b.vlanOf(a); v > 0 {
+			found(v)
 			member(v, a.DeviceID, a.Interface)
 		}
 	}
@@ -1029,6 +1048,7 @@ func (b *builder) vlans() {
 		if d == nil || x.NativeVLAN == 0 || (!d.IsGuest() && x.Kind != model.IfVLAN) {
 			continue
 		}
+		found(x.NativeVLAN)
 		member(x.NativeVLAN, x.DeviceID, x.Name)
 	}
 	vids := make([]int, 0, len(ix))
