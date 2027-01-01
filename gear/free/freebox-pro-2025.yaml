@@ -1,0 +1,21 @@
+brand: Freebox
+model: Pro (2025)
+name: Freebox Pro (2025)
+category: network
+kind: router
+match: [Freebox Pro 2025]
+look: black desk center
+u: 0
+mm: [295, 160, 45.5]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: usb-c, role: power, label: ALIM}
+    - {type: sfp, start: 5, titles: [FIBRE], names: Fibre, gap: 1}
+    - {type: sfp+, speed: 10G, start: 6, titles: [LAN 10G (0)], names: Port0}
+    - {type: rj45, speed: 2.5G, count: 3, names: "Port{n}"}
+    - {type: rj45, speed: 2.5G, poe: poe, titles: [PoE], names: Port4}
+    - {type: usb-a, speed: 5G, gap: 1}
+source: https://www.freepro.com/wp-content/uploads/2025/01/DOSSIER_DE_PRESSE_FREEBOX_PRO_WEB_2025.pdf
+seen: manual

@@ -1,0 +1,22 @@
+brand: Keyyo
+model: RK507lw
+name: Keyyo KROS RK507lw
+category: network
+kind: router
+match: [KROS RK507lw, Bouygues Telecom Pro RK507lw]
+look: white desk center
+u: 0
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: usb-a, titles: [Keyyo]}
+    - {type: sfp+, speed: 10G, start: 5, titles: [WAN 1], names: WAN1, below: true}
+    - {type: sfp+, speed: 10G, start: 4, titles: [LAN 4], names: LAN4, below: true}
+    - {type: rj45, speed: 1G, start: 6, key: 4, titles: [WAN 2], names: WAN2, below: true}
+    - {type: rj45, speed: 1G, start: 3, key: 3, titles: [LAN 3 / TP-WAN], names: LAN3, below: true}
+    - {type: rj45, speed: 1G, start: 2, key: 2, titles: [LAN 2], names: LAN2, below: true}
+    - {type: rj45, speed: 1G, start: 1, key: 1, titles: [LAN 1], names: LAN1, below: true}
+    - {type: dc, label: 12V, below: true}
+source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-kros-rk507lw/
+seen: manual

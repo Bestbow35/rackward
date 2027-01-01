@@ -1,0 +1,25 @@
+brand: Keyyo
+model: RK600lw
+name: Keyyo KROS RK600lw
+category: network
+kind: router
+match: [KROS RK600lw, Bouygues Telecom Pro RK600lw]
+look: black desk center
+u: 0
+mount: desk
+front:
+  checked: true
+  groups:
+    - {type: usb-a, titles: [Keyyo]}
+rear:
+  checked: true
+  groups:
+    - {type: dc, label: 12V}
+    - {type: rj45, count: 3, titles: [LAN 1, LAN 2, LAN 3], names: "LAN{n}"}
+    - {type: rj45, start: 6, key: 6, titles: [WAN 3], names: WAN3}
+    - {type: rj45, start: 5, key: 5, titles: [WAN 2], names: WAN2, gap: 1}
+    - {type: rj45, start: 4, key: 4, titles: [WAN 1], names: WAN1}
+    - {type: sfp, start: 7, titles: [Keyyo SFP], names: SFP, gap: 1}
+    - {type: usb-a, titles: [Keyyo]}
+source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-rk600lw/
+seen: manual

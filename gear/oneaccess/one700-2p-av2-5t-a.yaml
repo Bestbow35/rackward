@@ -1,0 +1,21 @@
+brand: OneAccess
+model: ONE700 2P AV2 5T/a
+category: network
+kind: router
+look: blue desk
+u: 0
+mm: [333, 218, 67]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: dc, label: 12V}
+    - {type: console-rj45}
+    - {type: sfp, speed: 100M, start: 5, shared: true, titles: [WAN 1/0 SFP], names: SFP}
+    - {type: rj45, speed: 100M, start: 5, key: 5, shared: true, titles: [WAN 1/0 UTP], names: "1/0"}
+    - {type: rj45, speed: 1G, start: 1, key: 1, titles: [LAN 0/0], names: "0/0"}
+    - {type: rj45, speed: 1G, start: 2, key: 2, titles: [LAN 0/1], names: "0/1"}
+    - {type: rj45, speed: 1G, start: 3, key: 3, titles: [LAN 0/2], names: "0/2"}
+    - {type: rj45, speed: 1G, start: 4, key: 4, titles: [LAN 0/3], names: "0/3"}
+source: https://www.telstra.com.au/content/dam/tcom/business-enterprise/collaboration-conferencing/pdf/business-sip-installation-guide.pdf#page=65
+seen: manual

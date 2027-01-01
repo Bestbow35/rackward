@@ -2247,3 +2247,123 @@
   front: 1 console-rj45, 1 rj45/100M/mgmt, 6 sfp/1G/shared, 6 rj45/1G/shared, 2 c14
   front_panel: CONTROL MNG-ETH 1/1 2/2 3/3 4/4 5/5 6/6 PS1 PS2
   note: RAD ETX-205A pp. 1, 6 and 8. Six combo ports, two AC feeds. Base ACR/19 without timing or E1/T1 options. The French STAS lists this model in fig. 13. Maximum power differs between revisions and is omitted.
+
+- gear: [keyyo-rk600lw, keyyo-rk606lw]
+  source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-rk600lw/
+  seen: manual
+  u: 0
+  front: 1 usb-a
+  front_panel: USB
+  rear: 1 dc, 6 rj45, 1 sfp, 1 usb-a
+  rear_panel: 12V 1 2 3 6 5 4 7 USB
+  note: LAN 1-3 then WAN 3, reset, WAN 2 and WAN 1. The cage and USB ports are reserved for Keyyo. Five rear antenna mounts on the 600, four rear and two side mounts on the 606. No per-port rates or chassis dimensions specified.
+- gear: [keyyo-rk900l]
+  source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-rk900l/
+  seen: manual
+  u: 0
+  rear: 1 dc, 1 rj45/mgmt, 2 usb-a, 8 rj45/1G, 1 vga
+  rear_panel: 12V IPMI/USB/USB 2/1 4/3 6/5 8/7 VGA
+  note: Current KROS markings. Even numbers above odd numbers. LAN 1-4 and WAN 1-4 use separate logical ranges 1-4 and 5-8. IPMI, both USB ports and VGA are reserved for Keyyo.
+- gear: [keyyo-rk507lw]
+  source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-kros-rk507lw/
+  seen: manual
+  u: 0
+  rear: 1 usb-a, 2 sfp+/10G, 4 rj45/1G, 1 dc
+  rear_panel: USB/5/4/6/3/2/1/12V
+  note: Upright enclosure. From the top after USB, WAN 1 and LAN 4 are cages, then WAN 2, LAN 3 or TP-WAN on a single jack, LAN 2 and LAN 1. Vents above and below.
+- gear: [keyyo-rk707lw]
+  source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-kros-rk707lw/
+  seen: manual
+  u: 0
+  front: 1 usb-a
+  front_panel: USB
+  rear: 1 dc, 2 sfp+/10G, 4 rj45/2.5G, 1 usb-a
+  rear_panel: 12V 5 4 6 3 2 1 USB
+  note: From the left after power, WAN 1 and LAN 4 are cages, then WAN 2, LAN 3 or TP-WAN on a single jack, LAN 2 and LAN 1. Front display and navigation pad.
+- gear: [free-freebox-pro-2021]
+  source: https://support-pro.free.fr/wp-content/uploads/2021/01/user-guide-freepro-160x120-210922-web.pdf
+  seen: manual
+  u: 0
+  mm: [270, 220, 44]
+  rear: 1 usb-a/5G, 1 sfp+/10G, 4 rj45/1G, 1 dc, 1 sfp+/10G, 1 sfp/2.5G
+  rear_panel: USB 5 1 2 3 4 ALIM | 6 7
+  note: Pages 4-6. LAN 10G is above two WAN cages for an external ONU and the 4G modem. The latter is marked WAN 1G and supports 1 or 2.5G. FXS is a landmark. Dimensions and both faces on page 22 of https://iliad-strapi.s3.fr-par.scw.cloud/DP_230321_Free_Pro_d47f661d9d.pdf
+- gear: [free-freebox-pro-2025]
+  source: https://www.freepro.com/wp-content/uploads/2025/01/DOSSIER_DE_PRESSE_FREEBOX_PRO_WEB_2025.pdf
+  seen: manual
+  u: 0
+  mm: [295, 160, 45.5]
+  rear: 1 usb-c/power, 1 sfp, 1 sfp+/10G, 3 rj45/2.5G, 1 rj45/2.5G/poe, 1 usb-a/5G
+  rear_panel: ALIM 5 6 1 2 3 4 USB
+  note: Page 65. Built-in ONU, fibre module on the left and LAN 10G on the right. FXS is a landmark. Free Pro shows the 10G LAN as port 0 and PoE on port 4 in the Switch tab at https://support-pro.free.fr/quest-ce-que-la-technologie-poe-et-comment-lactiver-sur-votre-freebox-pro/
+
+# Service handoffs in the Alphalink, Bouygues and IELO installation guides.
+- gear: [mikrotik-rb3011uias-rm-lcd]
+  source: https://mikrotik.com/product/RB3011UiAS-RM
+  seen: photo
+  u: 1
+  mm: [443, 92, 44]
+  watts: 30
+  front: 1 usb-a/5G, 1 sfp/1G, 1 rj45/1G/poe-in, 8 rj45/1G, 1 rj45/1G/poe
+  front_panel: USB 11 1 2 .. 10
+  rear: 1 console-rj45, 1 dc
+  note: Alphalink Executive Access FTTB fig. 4.3, PDF p. 15. Two banks of five. Inventory 11 is sfp1 at the left of ether1. Passive PoE in on ether1 and out on ether10. https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/STAS%20Alphalink%20FTTO.pdf
+- gear: [mikrotik-ccr1009-7g-1c-pc-combo]
+  source: https://mikrotik.com/product/CCR1009-7G-1C-PC
+  seen: photo
+  u: 0
+  mm: [272, 190, 44]
+  watts: 30
+  front: 1 sfp/1G/shared, 1 rj45/1G/shared, 6 rj45/1G, 1 rj45/1G/poe-in, 1 console-db9, 1 usb-micro/480M
+  front_panel: 8 8 1 2 .. 7 Console USB
+  rear: 1 dc
+  rear_panel: 18-57V
+  note: MikroTik front and rear photos, Alphalink fig. 4.2 (PDF p. 14). The first two sockets share interface 8, labelled COMBO. Alphalink uses its SFP. The remaining seven are independent. Passive cooling, ETH7 PoE input. https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/STAS%20Alphalink%20FTTO.pdf
+- gear: [rad-etx-2i-10g-2sfpp-4sfp]
+  source: https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/STAS%20Bouygues%20FTTO_FTTE.pdf
+  seen: manual
+  u: 0
+  mm: [215.5, 301, 43.7]
+  watts: 120
+  front: 2 sfp+/10G, 4 sfp/1G, 1 usb-a, 1 rj45/1G/mgmt, 1 console-usb, 1 c14
+  front_panel: 1 2 .. 6 USB/MNG-ETH CONTROL AC
+  note: Bouygues Ethernet type 5.2, pp. 22–23, fig. 14. Single AC, two cages 1/1 and 1/2, a blank, then four cages 3/1 through 3/4. The timing connectors are landmarks. RAD pp. 4 and 7 for management and media at https://www.rad.com/wp-content/uploads/2025/01/etx-2i-10g_ds.pdf
+- gear: [rad-etx-2i-10g-b-4sfpp-8sfp]
+  source: https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/STAS%20Bouygues%20FTTO_FTTE.pdf
+  seen: manual
+  u: 1
+  mm: [440, 240, 43.7]
+  watts: 90
+  front: 4 sfp+/10G, 8 sfp/1G, 1 rj45/1G/mgmt, 1 console-usb, 2 c14
+  front_panel: 1 2 3 4 9/5 10/6 11/7 12/8 MNG-ETH CONTROL PS1 PS2
+  note: Bouygues Ethernet type 5.3, p. 23, fig. 15. ETX-2i-10G-B printed on unit. Dual AC, four 1/10G cages plus eight 1G. The operator assigns two NNI and ten UNI. Timing connectors are landmarks. RAD pp. 4 and 7 at https://www.rad.com/wp-content/uploads/2025/01/etx-2i-10g_ds.pdf
+- gear: [ielo-converter-1g]
+  source: https://20170188.fs1.hubspotusercontent-na1.net/hubfs/20170188/User_Guide_mediaconverter_ielo.pdf
+  seen: manual
+  u: 0
+  mm: [70, 95, 26]
+  watts: 3
+  front: 1 sfp/1G, 1 rj45/1G
+  front_panel: 2 1
+  rear: 1 dc
+  rear_panel: 5V
+  note: IELO pp. 2–3. Descriptive name for the unmanaged converter in the guide. The optical interface is documented as 1000BASE-X and the module supplied as SFP-1G-BIDI. Four rear DIP switches beside the 5V input.
+
+- gear: [rad-etx-102-100fx-4utp]
+  source: https://www.manualzz.com/doc/23655918/rad-etx-102-carrier-ethernet-demarcation-device-user-manual
+  seen: manual
+  u: 0
+  mm: [217, 170, 43]
+  watts: 6.1
+  rear: 1 c14, 1 console-db9, 1 sfp/100M, 5 rj45/100M
+  rear_panel: POWER CONTROL 1 2 3 4 5 6
+  note: RAD ETX-102 v3.6, plastic enclosure, pp. 1-9 to 1-10, figures 2-2 to 2-4 and 3-1. NET 1 is 100FX on an SFP. NET/USER 2 and USER 3 to 6 are copper. The CONTROL DCE connector is serial. This is the illustrated configuration, not a match for the whole family.
+
+- gear: [oneaccess-one700-2p-av2-5t-a]
+  source: https://www.telstra.com.au/content/dam/tcom/business-enterprise/collaboration-conferencing/pdf/business-sip-installation-guide.pdf#page=65
+  seen: manual
+  u: 0
+  mm: [333, 218, 67]
+  rear: 1 dc, 1 console-rj45, 1 sfp/100M/shared, 1 rj45/100M/shared, 4 rj45/1G
+  rear_panel: 12V Console 5 5 1 2 3 4
+  note: ONE700 2P AV2 5T/a, figures 60 and 61. The SFP and UTP share Fast Ethernet WAN 1/0. LAN 0/0 to 0/3 are Gigabit. DSL and both ISDN PRI jacks are landmarks only. Dimensions, RS232 console and speeds from https://content.etilize.com/Manufacturer-Brochure/1028423232.pdf

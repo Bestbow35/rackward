@@ -25,6 +25,20 @@ const models: [string, string, number, number, ("front" | "rear")?][] = [
   ["rad-etx-203ax-me-2sfp-4utp", "in1 c1 m1 s1 s2 p1 p2 p3 p4", 215.5, 43.7, "front"],
   ["rad-etx-203ax-n-1sfp1utp-2utp2sfp", "in1 c1 m1 s1 p1 p2 p3 s2 s3", 215.5, 43.7, "front"],
   ["rad-etx-205a-acr-19", "c1 m1 s1 s2 s3 s4 s5 s6 p1 p2 p3 p4 p5 p6 in1 in2", 440, 43.7, "front"],
+  ["keyyo-rk507lw", "u1 s1 s2 p4 p3 p2 p1 in1", 0, 0],
+  ["keyyo-rk600lw", "in1 p1 p2 p3 p6 p5 p4 s1 u2", 0, 0],
+  ["keyyo-rk606lw", "in1 p1 p2 p3 p6 p5 p4 s1 u2", 0, 0],
+  ["keyyo-rk707lw", "in1 s1 s2 p4 p3 p2 p1 u2", 0, 0],
+  ["keyyo-rk900l", "in1 m1 u1 u2 p2 p1 p4 p3 p6 p5 p8 p7 v1", 0, 0],
+  ["free-freebox-pro-2021", "u1 s1 p1 p2 p3 p4 in1 s2 s3", 270, 44],
+  ["free-freebox-pro-2025", "in1 s1 s2 p1 p2 p3 p4 u1", 295, 45.5],
+  ["rad-etx-102-100fx-4utp", "in1 c1 s1 p2 p3 p4 p5 p6", 217, 43],
+  ["rad-etx-2i-10g-2sfpp-4sfp", "s1 s2 s3 s4 s5 s6 u1 m1 c1 in1", 215.5, 43.7, "front"],
+  ["rad-etx-2i-10g-b-4sfpp-8sfp", "s1 s2 s3 s4 s9 s5 s10 s6 s11 s7 s12 s8 m1 c1 in1 in2", 440, 43.7, "front"],
+  ["ielo-converter-1g", "s1 p1", 70, 26, "front"],
+  ["mikrotik-ccr1009-7g-1c-pc-combo", "s1 p8 p1 p2 p3 p4 p5 p6 p7 c1 u1", 272, 44, "front"],
+  ["mikrotik-rb3011uias-rm-lcd", "u1 s1 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10", 443, 44, "front"],
+  ["oneaccess-one700-2p-av2-5t-a", "in1 c1 s1 p5 p1 p2 p3 p4", 333, 67],
 ];
 
 // A speed palette must not replace the physical markings on the map.
@@ -50,6 +64,20 @@ const markings: Record<string, string[]> = {
   "rad-etx-203ax-me-2sfp-4utp": ["#dbdad5"],
   "rad-etx-203ax-n-1sfp1utp-2utp2sfp": ["#dbdad5"],
   "rad-etx-205a-acr-19": ["#177fa2", "#dbdad5"],
+  "keyyo-rk507lw": ["#ecac54", "#4c87cc"],
+  "keyyo-rk600lw": ["#efad52"],
+  "keyyo-rk606lw": ["#efad52"],
+  "keyyo-rk707lw": ["#4378b2"],
+  "keyyo-rk900l": ["#aaa8a7"],
+  "free-freebox-pro-2021": ["#62666b"],
+  "free-freebox-pro-2025": ["#4e90ba"],
+  "rad-etx-102-100fx-4utp": ["#397298"],
+  "rad-etx-2i-10g-2sfpp-4sfp": ["#a93144"],
+  "rad-etx-2i-10g-b-4sfpp-8sfp": ["#a93144"],
+  "ielo-converter-1g": ["#292d31", "#68ab87"],
+  "mikrotik-ccr1009-7g-1c-pc-combo": ["#dedfe1", "#59646b"],
+  "mikrotik-rb3011uias-rm-lcd": ["#36373b", "#ecd24b"],
+  "oneaccess-one700-2p-av2-5t-a": ["#ffe66b", "#ee9045"],
 };
 
 describe("gateways and demarcation devices", () => {
@@ -64,8 +92,12 @@ describe("gateways and demarcation devices", () => {
       mm: w ? [w, 100, h] : undefined,
       faces: { [face]: { checked: true, lines: [[{ rows: 1, cols: ports.length, ports }]] } },
     };
+    const frontUSB = /^keyyo-rk(600|606|707)lw$/.test(id);
+    if (frontUSB) g.faces.front = { checked: true, lines: [[{ rows: 1, cols: 1, ports: [
+      { key: "u1", type: "usb-a", row: 0, col: 0, label: "USB" },
+    ] }]] };
     const preset = gearPreset(g, undefined, makeLibrary([g], []));
-    if (face==="rear") expect(planFor(preset, "front")!.holes).toEqual([]);
+    if (face==="rear") expect(planFor(preset, "front")!.holes.map(h => h.socket.key)).toEqual(frontUSB ? ["u1"] : []);
     const full = planFor(preset, face)!;
     const small = planFor(preset, face, true)!;
     expect(small.showContacts).toBe(true);
@@ -88,6 +120,19 @@ describe("gateways and demarcation devices", () => {
         }
       }
     }
+    // Keep stacked sockets on both drawings rather than flattening every chassis.
+    if (id==="keyyo-rk900l" || id==="rad-etx-2i-10g-b-4sfpp-8sfp" || id==="free-freebox-pro-2021") {
+      const pairs = id==="keyyo-rk900l" ? [["p2","p1"], ["p4","p3"], ["p6","p5"], ["p8","p7"]] :
+        id==="free-freebox-pro-2021" ? [["s1","s2"], ["p1","s3"]] :
+        [["s9","s5"], ["s10","s6"], ["s11","s7"], ["s12","s8"]];
+      for (const plan of [small,full]) for (const [above,below] of pairs) {
+        const a=plan.holes.find(h => h.socket.key===above)!;
+        const b=plan.holes.find(h => h.socket.key===below)!;
+        expect(a.y).toBeLessThan(b.y);
+        if (id!=="free-freebox-pro-2021") expect(a.x+a.w/2).toBeCloseTo(b.x+b.w/2);
+      }
+      return;
+    }
     if (id==="rad-etx-205a-acr-19") {
       for (let i=1;i<=6;i++) {
         const copper=small.holes.find(h => h.socket.key==="p"+i)!;
@@ -98,7 +143,9 @@ describe("gateways and demarcation devices", () => {
       return;
     }
     const row = small.holes.filter(s => isNetwork(s.socket) && s.socket.key!=="m1").sort((a,b) => a.x-b.x);
-    expect(new Set(row.map(s => s.y+s.h/2)).size).toBe(1);
+    // The CCR combo SFP cage sits 1 mm lower than its adjacent RJ45 jack.
+    const offset = (key: string) => id==="mikrotik-ccr1009-7g-1c-pc-combo" && key==="s1" ? 1 : 0;
+    expect(new Set(row.map(s => s.y+s.h/2-offset(s.socket.key))).size).toBe(1);
     expect(row.map(s => s.socket.key)).toEqual(ports.filter(s => isNetwork(s) && s.key!=="m1").map(s => s.key));
     if (id==="free-freebox-ultra") expect(row.slice(0,2).map(s => s.socket.key)).toEqual(["s1","s2"]);
     if (id==="orange-livebox-6-fr" || id==="orange-livebox-7-fr") {

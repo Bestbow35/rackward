@@ -1,0 +1,23 @@
+brand: Keyyo
+model: RK900l
+name: Keyyo KROS RK900l
+category: network
+kind: router
+match: [KROS RK900l, Bouygues Telecom Pro RK900l]
+look: black desk center
+u: 0
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: dc, label: 12V}
+    - {type: rj45, role: mgmt, label: IPMI, titles: [Keyyo IPMI], names: IPMI}
+    - {type: usb-a, count: 2, rows: 2, below: true, titles: [Keyyo, Keyyo]}
+    - {type: rj45, speed: 1G, count: 4, rows: 2, order: even-top, titles: [LAN 1, LAN 2, LAN 3, LAN 4], names: "LAN{n}"}
+    - {type: rj45, speed: 1G, start: 6, key: 6, titles: [WAN 2], names: WAN2}
+    - {type: rj45, speed: 1G, start: 5, key: 5, titles: [WAN 1], names: WAN1, below: true}
+    - {type: rj45, speed: 1G, start: 8, key: 8, titles: [WAN 4], names: WAN4}
+    - {type: rj45, speed: 1G, start: 7, key: 7, titles: [WAN 3], names: WAN3, below: true}
+    - {type: vga, titles: [Keyyo]}
+source: https://docs.keyyo.com/docs/actualites/presentation-du-routeur-keyyo-rk900l/
+seen: manual
