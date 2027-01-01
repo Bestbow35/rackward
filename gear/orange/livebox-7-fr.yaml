@@ -1,0 +1,19 @@
+brand: Orange
+model: Livebox 7
+category: network
+kind: router
+name: Orange Livebox 7 (France)
+match: [Orange Livebox 7 (France)]
+look: black desk center
+u: 0
+mm: [80, 183, 205]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 4, rows: 4, order: bottom-up, names: "Port{n}"}
+    - {type: rj45, speed: 10G, titles: [10G], names: "10G", below: true}
+    - {type: usb-a, speed: 5G, break: true}
+    - {type: dc, label: Alim.}
+source: https://boutique.orange.fr/informations/medias/pdf/guide-installation-livebox-7.pdf
+seen: manual

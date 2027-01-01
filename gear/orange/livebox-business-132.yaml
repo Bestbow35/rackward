@@ -1,0 +1,21 @@
+brand: Orange
+model: Livebox Business 132
+category: network
+kind: router
+match: [LBB132, LBB 132]
+look: black desk center
+u: 0
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: console-rj45}
+    - {type: sfp, start: 5, shared: true, titles: [WAN 1/0 SFP], names: SFP}
+    - {type: rj45, start: 5, key: 5, shared: true, titles: [WAN 1/0], names: "1/0"}
+    - {type: rj45, start: 1, key: 1, titles: [LAN 0/0], names: "0/0"}
+    - {type: rj45, start: 2, key: 2, titles: [LAN 0/1], names: "0/1"}
+    - {type: rj45, start: 3, key: 3, titles: [LAN 0/2], names: "0/2"}
+    - {type: rj45, start: 4, key: 4, titles: [LAN 0/3], names: "0/3"}
+    - {type: dc, label: 12V}
+source: https://cdn.woopic.com/v1/AUTH_c10f167280f2414abb346a5347e1ecd9/prod/binaries/files/145039_7990766_3_guide_installation_livebox_business.pdf
+seen: manual

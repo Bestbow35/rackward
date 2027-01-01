@@ -11,6 +11,7 @@ export interface Hole {
   label?: boolean; // false if the art already includes the port number
 }
 export interface Plan {
+  showContacts?: boolean; // retain the RJ45 pins and SFP rails on a small port bank
   w: number; h: number;
   art: ReactNode; // SVG children, no outer svg
   holes: Hole[];

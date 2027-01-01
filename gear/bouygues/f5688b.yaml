@@ -1,0 +1,20 @@
+brand: Bouygues Telecom
+model: F5688b
+name: Bbox Fibre Wi-Fi 6
+category: network
+kind: router
+match: [Bbox Fibre Wi-Fi 6, Bbox Wi-Fi 6, F@st 5688b]
+look: black desk center
+u: 0
+mm: [141, 152, 231]
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 4, rows: 4, names: "LAN{n}"}
+    - {type: rj45, speed: 10G, titles: [10G], names: LAN5, below: true}
+    - {type: usb-a, speed: 5G, count: 2, break: true}
+    - {type: dc, label: 12V, break: true}
+    - {type: sfp+, start: 6, titles: [FIBRE], names: Fibre, break: true}
+source: https://lafibre.info/bbox-les-news/bbox-fibre-wifi6/
+seen: photo

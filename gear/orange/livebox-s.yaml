@@ -1,0 +1,15 @@
+brand: Orange
+model: Livebox S
+category: network
+kind: router
+look: black desk center
+u: 0
+mount: desk
+rear:
+  checked: true
+  groups:
+    - {type: rj45, speed: 1G, count: 3, names: "Port{n}"}
+    - {type: rj45, speed: 1G, names: Port4}
+    - {type: dc, label: Power}
+source: https://boutique.orange.fr/informations/medias/pdf/guide-installation-livebox-s.pdf
+seen: manual

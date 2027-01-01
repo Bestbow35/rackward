@@ -1,6 +1,8 @@
 import type { Designer } from "./plan";
 import { Drawing } from "./netDrawing";
 import { mikrotik } from "./netMikrotik";
+import { gateway } from "./netISP";
+import { rad } from "./netRad";
 import { uniFi } from "./netUniFi";
 
 function catalyst(p: Drawing) {
@@ -257,6 +259,13 @@ export const network: Designer = (preset,face,compact) => {
   if (face!=="front" && !preset.faces[face]) return;
   const p=new Drawing(preset,face,compact);
   const {id}=p;
+  if (id.startsWith("rad-etx-") || (gear.kind==="router" && /^(orange-livebox-|free-freebox-|sfr-box-|bouygues-f)/.test(id))) {
+    // At this density, even the map can show copper contacts and cage rails.
+    if (!rad(p) && !gateway(p)) return;
+    const plan=p.finish();
+    if (plan && compact) plan.showContacts=true;
+    return plan;
+  }
   if(id.startsWith("ubiquiti-")) uniFi(p);
   else if(id.startsWith("mikrotik-")) mikrotik(p);
   else if(/^(generic-firewall-|pc-engines-|protectli-)/.test(id)) firewall(p);
