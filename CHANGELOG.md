@@ -20,6 +20,7 @@ source carries; set it to the new number with the release's section.
 - **A host is no longer blamed while something on it still answers:** containers inside a VM count too before Rackward says that a host isn't answering. When a container in a VM fails just before its whole host does, you get one message instead of two.
 - **Discard means discard:** an IP address note or asset record you discard right after typing is no longer added.
 - **No more doubles when something fails halfway:** if a device you add by hand is saved but its cable isn't, *Try again* keeps the same device. The same goes for a Home card and its widget.
+- **Rackward in other languages:** the Sources page can be translated too, and German has it. Nothing changes for you yet: the choice of language stays hidden. (Contributed by Hellraiser28.)
 
 ## v1.37.0 — 2026-12-31
 
