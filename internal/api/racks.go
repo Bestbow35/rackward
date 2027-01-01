@@ -11,11 +11,13 @@ import (
 // RackData is what the rack endpoints need from the store (decision 0019).
 type RackData interface {
 	Racks(ctx context.Context) ([]store.Rack, error)
-	AddRack(ctx context.Context, name string, units, width int) (int64, error)
-	AddBox(ctx context.Context, name string, holes int) (int64, error)
-	AddDIN(ctx context.Context, name string, rails int) (int64, error)
-	UpdateRack(ctx context.Context, id int64, name string, units, width int) error
+	NewRack(ctx context.Context, r store.Rack) (int64, error)
+	UpdateRack(ctx context.Context, id int64, name string, units, width int, room *int64) error
 	DeleteRack(ctx context.Context, id int64) error
+	Rooms(ctx context.Context) ([]store.HomeRoom, error)
+	AddRoom(ctx context.Context, name, group string) (int64, error)
+	UpdateRoom(ctx context.Context, id int64, name, group string) error
+	DeleteRoom(ctx context.Context, id int64) error
 	AddRackItem(ctx context.Context, it store.RackItem) (int64, error)
 	UpdateRackItem(ctx context.Context, id int64, it store.RackItem) error
 	DeleteRackItem(ctx context.Context, id int64) error
@@ -38,6 +40,34 @@ func (s *server) racks(w http.ResponseWriter) (RackData, bool) {
 	return m, ok
 }
 
+// placedGear calls f for everything in the racks and rooms (decision 0210) with where it is: "rack-01 · U4",
+// "Living room · TV stand".
+func placedGear(racks []store.Rack, rooms []store.HomeRoom, f func(it store.RackItem, where string)) {
+	for _, rk := range racks {
+		for _, it := range rk.Items {
+			f(it, rk.Name+" · "+rackSpot(rk, it))
+		}
+	}
+	for _, rm := range rooms {
+		for _, it := range rm.Items {
+			f(it, rm.Where(it))
+		}
+	}
+}
+
+// racksAndRooms reads both.
+func racksAndRooms(ctx context.Context, rd interface {
+	Racks(ctx context.Context) ([]store.Rack, error)
+	Rooms(ctx context.Context) ([]store.HomeRoom, error)
+}) ([]store.Rack, []store.HomeRoom, error) {
+	racks, err := rd.Racks(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	rooms, err := rd.Rooms(ctx)
+	return racks, rooms, err
+}
+
 // rackSpot is where an item is in short: its lowest unit, a box's holes, or its DIN rail.
 func rackSpot(rk store.Rack, it store.RackItem) string { return rk.Spot(it) }
 
@@ -55,6 +85,8 @@ type rackBody struct {
 	Units int    `json:"units"`
 	Width int    `json:"width"` // 19 (default) or 10
 	Form  string `json:"form"`  // "" (a rack), "box": a media box of Units holes, or "din": Units DIN rails; only when it is made
+	// RoomID is the room it stands in: 0 = none, left out = as it was.
+	RoomID *int64 `json:"room_id"`
 }
 
 func (b *rackBody) width() int {
@@ -66,6 +98,8 @@ func (b *rackBody) width() int {
 
 type rackItemBody struct {
 	RackID   int64  `json:"rack_id"`
+	RoomID   int64  `json:"room_id"` // in this room, instead of a rack (decision 0210)
+	Spot     string `json:"spot"`    // where in the room
 	Kind     string `json:"kind"`
 	DeviceID string `json:"device_id"`
 	Label    string `json:"label"`
@@ -88,12 +122,12 @@ type rackItemBody struct {
 }
 
 func (b rackItemBody) item() store.RackItem {
-	return store.RackItem{RackID: b.RackID, Kind: b.Kind, DeviceID: b.DeviceID, Label: b.Label, Model: b.Model,
+	return store.RackItem{RackID: b.RackID, RoomID: b.RoomID, Spot: b.Spot, Kind: b.Kind, DeviceID: b.DeviceID, Label: b.Label, Model: b.Model,
 		Preset: b.Preset, Ports: b.Ports, Position: b.Position, Height: b.Height,
 		ShelfID: b.ShelfID, Slot: b.Slot, Side: b.Side, Depth: b.Depth, Mount: b.Mount, Across: b.Across, Cols: b.Cols, Edge: b.Edge, Gear: b.Gear, Parts: b.Parts}
 }
 
-// GET /api/racks → {racks: [{id, name, units, width, items: [...]}], cables, undo: {id, what, at} | null, kinds, widths, colors, max_units}
+// GET /api/racks → {racks: [{id, name, units, width, room_id?, items: [...]}], rooms: [{id, name, group?, items: [...]}], cables, undo: {id, what, at} | null, kinds, widths, colors, max_units}
 func (s *server) rackList(w http.ResponseWriter, r *http.Request) {
 	rd, ok := s.racks(w)
 	if !ok {
@@ -101,7 +135,7 @@ func (s *server) rackList(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	racks, err := rd.Racks(ctx)
+	racks, rooms, err := racksAndRooms(ctx, rd)
 	if err != nil {
 		s.manualError(w, "load racks", err)
 		return
@@ -116,11 +150,11 @@ func (s *server) rackList(w http.ResponseWriter, r *http.Request) {
 		s.manualError(w, "load what can be undone", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"racks": racks, "cables": cables, "undo": undo, "kinds": store.RackItemKinds,
+	writeJSON(w, http.StatusOK, map[string]any{"racks": racks, "rooms": rooms, "cables": cables, "undo": undo, "kinds": store.RackItemKinds,
 		"widths": store.RackWidths, "colors": store.CableColors, "media": store.CableMedia, "max_units": store.MaxRackUnits})
 }
 
-// POST /api/racks {name, units, width} or {name, units, form: "box" | "din"}
+// POST /api/racks {name, units, width, room_id?} or {name, units, form: "box" | "din", room_id?}
 func (s *server) addRack(w http.ResponseWriter, r *http.Request) {
 	rd, ok := s.racks(w)
 	if !ok {
@@ -132,19 +166,11 @@ func (s *server) addRack(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	var id int64
-	var err error
-	switch b.Form {
-	case "":
-		id, err = rd.AddRack(ctx, b.Name, b.Units, b.width())
-	case store.BoxForm:
-		id, err = rd.AddBox(ctx, b.Name, b.Units)
-	case store.DINForm:
-		id, err = rd.AddDIN(ctx, b.Name, b.Units)
-	default:
-		writeError(w, http.StatusBadRequest, "form must be empty, box or din")
-		return
+	rk := store.Rack{Name: b.Name, Units: b.Units, Width: b.width(), Form: b.Form}
+	if b.RoomID != nil {
+		rk.RoomID = *b.RoomID
 	}
+	id, err := rd.NewRack(ctx, rk)
 	if err != nil {
 		s.manualError(w, "add the rack", err)
 		return
@@ -152,7 +178,7 @@ func (s *server) addRack(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
 }
 
-// PUT /api/racks/{id} {name, units, width}
+// PUT /api/racks/{id} {name, units, width, room_id?}
 func (s *server) putRack(w http.ResponseWriter, r *http.Request) {
 	rd, ok := s.racks(w)
 	if !ok {
@@ -168,7 +194,7 @@ func (s *server) putRack(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	if err := rd.UpdateRack(ctx, id, b.Name, b.Units, b.width()); err != nil {
+	if err := rd.UpdateRack(ctx, id, b.Name, b.Units, b.width(), b.RoomID); err != nil {
 		s.manualError(w, "save the rack", err)
 		return
 	}
@@ -194,7 +220,74 @@ func (s *server) deleteRack(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// POST /api/rack-items {rack_id, kind, device_id?, label, model, preset, ports, position, height}
+type roomBody struct {
+	Name  string `json:"name"`
+	Group string `json:"group"`
+}
+
+// POST /api/rooms {name, group}
+func (s *server) addRoom(w http.ResponseWriter, r *http.Request) {
+	rd, ok := s.racks(w)
+	if !ok {
+		return
+	}
+	var b roomBody
+	if !decodeStrict(w, r, &b) {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	id, err := rd.AddRoom(ctx, b.Name, b.Group)
+	if err != nil {
+		s.manualError(w, "add the room", err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
+}
+
+// PUT /api/rooms/{id} {name, group}
+func (s *server) putRoom(w http.ResponseWriter, r *http.Request) {
+	rd, ok := s.racks(w)
+	if !ok {
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var b roomBody
+	if !decodeStrict(w, r, &b) {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := rd.UpdateRoom(ctx, id, b.Name, b.Group); err != nil {
+		s.manualError(w, "save the room", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int64{"id": id})
+}
+
+// DELETE /api/rooms/{id}: with the gear in it. Cables from elsewhere stay and leave to its old name.
+func (s *server) deleteRoom(w http.ResponseWriter, r *http.Request) {
+	rd, ok := s.racks(w)
+	if !ok {
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := rd.DeleteRoom(ctx, id); err != nil {
+		s.manualError(w, "remove the room", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// POST /api/rack-items {rack_id | room_id + spot, kind, device_id?, label, model, preset, ports, position, height}
 func (s *server) addRackItem(w http.ResponseWriter, r *http.Request) {
 	rd, ok := s.racks(w)
 	if !ok {
@@ -304,8 +397,8 @@ func (s *server) deleteRackItem(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// POST /api/rack-cables {a_item, a_port, b_item?, b_port?, exit?, color, label, media, speed_mbps, link_id}
-// No b_item = the cable leaves the rack; exit says where it goes.
+// POST /api/rack-cables {a_item, a_port, b_item?, b_port?, b_room?, exit?, color, label, media, speed_mbps, link_id}
+// No b_item = the cable leaves the rack: to a room (b_room), or to what exit says.
 func (s *server) addRackCable(w http.ResponseWriter, r *http.Request) {
 	rd, ok := s.racks(w)
 	if !ok {
@@ -316,6 +409,7 @@ func (s *server) addRackCable(w http.ResponseWriter, r *http.Request) {
 		APort     string `json:"a_port"`
 		BItem     int64  `json:"b_item"`
 		BPort     string `json:"b_port"`
+		BRoom     int64  `json:"b_room"`
 		Exit      string `json:"exit"`
 		Color     string `json:"color"`
 		Label     string `json:"label"`
@@ -328,7 +422,7 @@ func (s *server) addRackCable(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := manualCtx(r)
 	defer cancel()
-	id, err := rd.AddRackCable(ctx, store.RackCable{AItem: b.AItem, APort: b.APort, BItem: b.BItem, BPort: b.BPort, Exit: b.Exit,
+	id, err := rd.AddRackCable(ctx, store.RackCable{AItem: b.AItem, APort: b.APort, BItem: b.BItem, BPort: b.BPort, BRoom: b.BRoom, Exit: b.Exit,
 		Color: b.Color, Label: b.Label, Media: b.Media, SpeedMbps: b.SpeedMbps, LinkID: b.LinkID})
 	if err != nil {
 		s.manualError(w, "add the cable", err)
@@ -337,7 +431,7 @@ func (s *server) addRackCable(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
 }
 
-// PUT /api/rack-cables/{id} {color, label, media, speed_mbps, exit, a_port?, b_port?, b_item? | leaves?}
+// PUT /api/rack-cables/{id} {color, label, media, speed_mbps, exit, a_port?, b_port?, b_item? | b_room? | leaves?}
 func (s *server) putRackCable(w http.ResponseWriter, r *http.Request) {
 	rd, ok := s.racks(w)
 	if !ok {

@@ -52,6 +52,16 @@ func TestFloorPlanDoneWhen(t *testing.T) {
 	if in.Racks, err = st.Racks(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if in.Rooms, err = st.Rooms(ctx); err != nil {
+		t.Fatal(err)
+	}
+	gear := 0
+	for _, r := range in.Rooms {
+		gear += len(r.Items)
+	}
+	if len(in.Rooms) != 7 || gear != 2 {
+		t.Errorf("%d rooms with %d things in them", len(in.Rooms), gear)
+	}
 	if in.Cables, err = st.RackCables(ctx); err != nil {
 		t.Fatal(err)
 	}

@@ -74,12 +74,14 @@ func (it RackItem) columns() int {
 
 // Rack is a rack and everything mounted in it, bottom first.
 type Rack struct {
-	ID    int64      `json:"id"`
-	Name  string     `json:"name"`
-	Units int        `json:"units"`
-	Width int        `json:"width"`          // of a rack; a box ignores it
-	Form  string     `json:"form,omitempty"` // "" = a rack, "box" = a media box, "din" = DIN rails
-	Items []RackItem `json:"items"`
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Units int    `json:"units"`
+	Width int    `json:"width"`          // of a rack; a box ignores it
+	Form  string `json:"form,omitempty"` // "" = a rack, "box" = a media box, "din" = DIN rails
+	// RoomID is the room it stands in (decision 0210), 0 = not said.
+	RoomID int64      `json:"room_id,omitempty"`
+	Items  []RackItem `json:"items"`
 }
 
 // Box reports a media box.
@@ -139,9 +141,14 @@ const MaxOnShelf = 12
 // that stands on a shelf (ShelfID) has the shelf's rack, position, height and
 // side, so whoever asks where it is gets the right answer; it takes no room of
 // its own: skip it when counting units.
+//
+// Gear in a room (decision 0210) has a RoomID instead of a RackID, and no
+// position, side or shelf; Spot says where in the room ("TV stand").
 type RackItem struct {
 	ID       int64  `json:"id"`
 	RackID   int64  `json:"rack_id"`
+	RoomID   int64  `json:"room_id,omitempty"`
+	Spot     string `json:"spot,omitempty"`
 	Kind     string `json:"kind"`
 	DeviceID string `json:"device_id,omitempty"`
 	Label    string `json:"label,omitempty"`
@@ -197,9 +204,9 @@ func cleanRack(name string, units, width int) (string, error) {
 func (s *Store) Racks(ctx context.Context) ([]Rack, error) {
 	out := []Rack{}
 	idx := map[int64]int{}
-	err := s.each(ctx, "rack", `SELECT id, name, units, width, form FROM rack ORDER BY id`, func(rows *sql.Rows) error {
+	err := s.each(ctx, "rack", `SELECT id, name, units, width, form, coalesce(room_id, 0) FROM rack ORDER BY id`, func(rows *sql.Rows) error {
 		var r Rack
-		if err := rows.Scan(&r.ID, &r.Name, &r.Units, &r.Width, &r.Form); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.Units, &r.Width, &r.Form, &r.RoomID); err != nil {
 			return err
 		}
 		r.Items = []RackItem{}
@@ -210,21 +217,28 @@ func (s *Store) Racks(ctx context.Context) ([]Rack, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = s.each(ctx, "rack_item", `SELECT id, rack_id, kind, coalesce(device_id, ''), label, model, preset, ports, position, height,
-		coalesce(shelf_id, 0), slot, side, depth, gear, parts, mount, across, cols, edge FROM rack_item ORDER BY rack_id, position, shelf_id IS NOT NULL, shelf_id, slot, id`, func(rows *sql.Rows) error {
+	err = s.eachItem(ctx, `rack_id IS NOT NULL ORDER BY rack_id, position, shelf_id IS NOT NULL, shelf_id, slot, id`, func(it RackItem) {
+		if i, ok := idx[it.RackID]; ok {
+			out[i].Items = append(out[i].Items, it)
+		}
+	})
+	return out, err
+}
+
+// eachItem reads the rack items that match a WHERE clause (a constant).
+func (s *Store) eachItem(ctx context.Context, where string, f func(RackItem)) error {
+	return s.each(ctx, "rack_item", `SELECT id, coalesce(rack_id, 0), coalesce(room_id, 0), spot, kind, coalesce(device_id, ''), label, model, preset, ports, position, height,
+		coalesce(shelf_id, 0), slot, side, depth, gear, parts, mount, across, cols, edge FROM rack_item WHERE `+where, func(rows *sql.Rows) error {
 		var it RackItem
 		var parts string
-		if err := rows.Scan(&it.ID, &it.RackID, &it.Kind, &it.DeviceID, &it.Label, &it.Model, &it.Preset, &it.Ports, &it.Position, &it.Height,
+		if err := rows.Scan(&it.ID, &it.RackID, &it.RoomID, &it.Spot, &it.Kind, &it.DeviceID, &it.Label, &it.Model, &it.Preset, &it.Ports, &it.Position, &it.Height,
 			&it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Gear, &parts, &it.Mount, &it.Across, &it.Cols, &it.Edge); err != nil {
 			return err
 		}
 		it.Parts = readParts(parts)
-		if i, ok := idx[it.RackID]; ok {
-			out[i].Items = append(out[i].Items, it)
-		}
+		f(it)
 		return nil
 	})
-	return out, err
 }
 
 func rackConflict(err error, name string) error {
@@ -236,33 +250,17 @@ func rackConflict(err error, name string) error {
 
 // AddRack draws a new, empty rack and returns its ID.
 func (s *Store) AddRack(ctx context.Context, name string, units, width int) (int64, error) {
-	name, err := cleanRack(name, units, width)
-	if err != nil {
-		return 0, err
-	}
-	return s.addRack(ctx, name, units, width, "")
+	return s.NewRack(ctx, Rack{Name: name, Units: units, Width: width})
 }
 
 // AddBox draws a new, empty media box with that many holes and returns its ID.
 func (s *Store) AddBox(ctx context.Context, name string, holes int) (int64, error) {
-	// A box has no 19" or 10" rails; its width column holds the default.
-	name, err := cleanRack(name, holes, RackWidths[0])
-	if err != nil {
-		return 0, err
-	}
-	return s.addRack(ctx, name, holes, RackWidths[0], BoxForm)
+	return s.NewRack(ctx, Rack{Name: name, Units: holes, Form: BoxForm})
 }
 
 // AddDIN draws a wall or control panel with that many empty DIN rails and returns its ID.
 func (s *Store) AddDIN(ctx context.Context, name string, rails int) (int64, error) {
-	if rails < 1 || rails > MaxRails {
-		return 0, errRails
-	}
-	name, err := cleanRack(name, rails, RackWidths[0])
-	if err != nil {
-		return 0, err
-	}
-	return s.addRack(ctx, name, rails, RackWidths[0], DINForm)
+	return s.NewRack(ctx, Rack{Name: name, Units: rails, Form: DINForm})
 }
 
 var errRails = fmt.Errorf("%w: 1 to %d rails", ErrInvalid, MaxRails)
@@ -295,23 +293,44 @@ func rackForm(ctx context.Context, tx *sql.Tx, id int64) (string, error) {
 	return form, err
 }
 
-func (s *Store) addRack(ctx context.Context, name string, units, width int, form string) (int64, error) {
+// NewRack draws a new, empty rack, media box or DIN rails (its Form), in a room or not, and returns its ID.
+func (s *Store) NewRack(ctx context.Context, r Rack) (int64, error) {
+	switch r.Form {
+	case "":
+	case DINForm, BoxForm:
+		if r.Form == DINForm && (r.Units < 1 || r.Units > MaxRails) {
+			return 0, errRails
+		}
+		r.Width = RackWidths[0] // neither has 19" or 10" rails: the column holds the default
+	default:
+		return 0, fmt.Errorf("%w: form must be empty, box or din", ErrInvalid)
+	}
+	name, err := cleanRack(r.Name, r.Units, r.Width)
+	if err != nil {
+		return 0, err
+	}
 	var id int64
-	err := s.rackChange(ctx, func(tx *sql.Tx) (string, string, error) {
-		res, err := tx.ExecContext(ctx, `INSERT INTO rack (name, units, width, form) VALUES (?, ?, ?, ?)`, name, units, width, form)
+	err = s.rackChange(ctx, func(tx *sql.Tx) (string, string, error) {
+		if r.RoomID != 0 {
+			if _, err := roomName(ctx, tx, r.RoomID); err != nil {
+				return "", "", err
+			}
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO rack (name, units, width, form, room_id) VALUES (?, ?, ?, ?, ?)`, name, r.Units, r.Width, r.Form, nullID(r.RoomID))
 		if err != nil {
 			return "", "", rackConflict(fmt.Errorf("store: add rack: %w", err), name)
 		}
-		if id, err = res.LastInsertId(); err == nil && form == DINForm {
-			err = layRails(ctx, tx, id, units)
+		if id, err = res.LastInsertId(); err == nil && r.Form == DINForm {
+			err = layRails(ctx, tx, id, r.Units)
 		}
 		return "Added " + name, "", err
 	})
 	return id, err
 }
 
-// UpdateRack renames or resizes a rack. It can't shrink below what's mounted.
-func (s *Store) UpdateRack(ctx context.Context, id int64, name string, units, width int) error {
+// UpdateRack renames or resizes a rack, and says which room it stands in (0 = none, nil = as it was). It can't shrink
+// below what's mounted.
+func (s *Store) UpdateRack(ctx context.Context, id int64, name string, units, width int, room *int64) error {
 	name, err := cleanRack(name, units, width)
 	if err != nil {
 		return err
@@ -349,6 +368,16 @@ func (s *Store) UpdateRack(ctx context.Context, id int64, name string, units, wi
 		if n, _ := res.RowsAffected(); n == 0 {
 			return "", "", ErrNotFound
 		}
+		if room != nil {
+			if *room != 0 {
+				if _, err := roomName(ctx, tx, *room); err != nil {
+					return "", "", err
+				}
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE rack SET room_id = ? WHERE id = ?`, nullID(*room), id); err != nil {
+				return "", "", err
+			}
+		}
 		return "Changed " + name, fmt.Sprintf("rack %d", id), nil
 	})
 }
@@ -374,6 +403,9 @@ func checkSpace(ctx context.Context, tx *sql.Tx, id int64, it *RackItem) error {
 	r := Rack{ID: it.RackID}
 	if err := tx.QueryRowContext(ctx, `SELECT units, name, form FROM rack WHERE id = ?`, it.RackID).Scan(&r.Units, &r.Name, &r.Form); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
+			if it.RackID == 0 {
+				return fmt.Errorf("%w: choose a rack or a room for it", ErrInvalid)
+			}
 			return fmt.Errorf("%w: no such rack", ErrInvalid)
 		}
 		return err
@@ -461,14 +493,14 @@ func settleForm(r Rack, it *RackItem) error {
 func onShelf(ctx context.Context, tx *sql.Tx, id int64, it *RackItem) error {
 	var sh RackItem
 	var above sql.NullInt64
-	err := tx.QueryRowContext(ctx, `SELECT rack_id, kind, label, model, position, height, side, shelf_id, mount FROM rack_item WHERE id = ?`, it.ShelfID).
+	err := tx.QueryRowContext(ctx, `SELECT coalesce(rack_id, 0), kind, label, model, position, height, side, shelf_id, mount FROM rack_item WHERE id = ?`, it.ShelfID).
 		Scan(&sh.RackID, &sh.Kind, &sh.Label, &sh.Model, &sh.Position, &sh.Height, &sh.Side, &above, &sh.Mount)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return fmt.Errorf("%w: no such shelf", ErrInvalid)
 	case err != nil:
 		return err
-	case it.ShelfID == id || above.Valid || sh.Mount != "" || !slices.Contains(shelfKinds, sh.Kind):
+	case it.ShelfID == id || sh.RackID == 0 || above.Valid || sh.Mount != "" || !slices.Contains(shelfKinds, sh.Kind):
 		return fmt.Errorf("%w: nothing can stand on %s", ErrInvalid, sh.name())
 	}
 	var on, own int
@@ -500,7 +532,10 @@ var presetSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 func cleanItem(it *RackItem) error {
 	it.Label = strings.TrimSpace(it.Label)
 	it.Model = strings.TrimSpace(it.Model)
+	it.Spot = strings.TrimSpace(it.Spot)
 	switch {
+	case utf8.RuneCountInString(it.Spot) > 80:
+		return fmt.Errorf("%w: where in the room: at most 80 characters", ErrInvalid)
 	case utf8.RuneCountInString(it.Label) > 80:
 		return fmt.Errorf("%w: label: at most 80 characters", ErrInvalid)
 	case utf8.RuneCountInString(it.Model) > 120:
@@ -536,12 +571,12 @@ func checkDevice(ctx context.Context, tx *sql.Tx, deviceID string, except int64)
 	if deviceID == "" {
 		return nil
 	}
-	var rack string
+	var rack, room string
 	var item int64
 	var guest, controller bool
-	err := tx.QueryRowContext(ctx, `SELECT coalesce(i.id, 0), coalesce(r.name, ''), d.guest_kind != '', b.device_id IS NOT NULL
-		FROM device d LEFT JOIN rack_item i ON i.device_id = d.id LEFT JOIN rack r ON r.id = i.rack_id
-		LEFT JOIN device_bmc b ON b.device_id = d.id WHERE d.id = ?`, deviceID).Scan(&item, &rack, &guest, &controller)
+	err := tx.QueryRowContext(ctx, `SELECT coalesce(i.id, 0), coalesce(r.name, ''), coalesce(m.name, ''), d.guest_kind != '', b.device_id IS NOT NULL
+		FROM device d LEFT JOIN rack_item i ON i.device_id = d.id LEFT JOIN rack r ON r.id = i.rack_id LEFT JOIN room m ON m.id = i.room_id
+		LEFT JOIN device_bmc b ON b.device_id = d.id WHERE d.id = ?`, deviceID).Scan(&item, &rack, &room, &guest, &controller)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return fmt.Errorf("%w: no such device", ErrInvalid)
@@ -549,6 +584,8 @@ func checkDevice(ctx context.Context, tx *sql.Tx, deviceID string, except int64)
 		return err
 	case item != 0 && item == except:
 		return nil
+	case item != 0 && room != "":
+		return fmt.Errorf("%w: that device is already in the room %s", ErrConflict, room)
 	case item != 0:
 		return fmt.Errorf("%w: that device is already mounted in %s", ErrConflict, rack)
 	case guest:
@@ -566,8 +603,12 @@ func nullable(s string) any {
 	return s
 }
 
-// place checks where an item goes: on its shelf, or in the rack.
+// place checks where an item goes: in a room, on its shelf, or in the rack.
 func place(ctx context.Context, tx *sql.Tx, id int64, it *RackItem) error {
+	if it.RoomID != 0 {
+		return inRoom(ctx, tx, it)
+	}
+	it.Spot = ""
 	if it.ShelfID != 0 {
 		return onShelf(ctx, tx, id, it)
 	}
@@ -602,8 +643,8 @@ func (s *Store) AddRackItem(ctx context.Context, it RackItem) (int64, error) {
 		if err := place(ctx, tx, 0, &it); err != nil {
 			return "", "", err
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO rack_item (rack_id, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
+		res, err := tx.ExecContext(ctx, `INSERT INTO rack_item (rack_id, room_id, spot, kind, device_id, label, model, preset, ports, position, height, shelf_id, slot, side, depth, gear, parts, mount, across, cols, edge)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, nullID(it.RackID), nullID(it.RoomID), it.Spot, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
 			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge)
 		if err != nil {
 			return "", "", fmt.Errorf("store: add rack item: %w", err)
@@ -617,14 +658,17 @@ func (s *Store) AddRackItem(ctx context.Context, it RackItem) (int64, error) {
 			}
 		}
 		name, err := itemName(ctx, tx, id)
+		if it.RoomID != 0 {
+			return "Added " + name, "", err
+		}
 		return "Mounted " + name, "", err
 	})
 	return id, err
 }
 
 // UpdateRackItem replaces everything about an item: where it is (also another
-// rack or a shelf), what it is and which device it shows. What stands on a
-// shelf moves with it.
+// rack, a shelf or a room), what it is and which device it shows. What stands on
+// a shelf moves with it, except into a room. Its cables stay.
 func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error {
 	if err := cleanItem(&it); err != nil {
 		return err
@@ -647,12 +691,12 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM rack_item WHERE shelf_id = ?`, id).Scan(&on); err != nil {
 			return "", "", err
 		}
-		if on > 0 && (it.Mount != "" || !slices.Contains(shelfKinds, it.Kind)) {
+		if on > 0 && (it.RoomID != 0 || it.Mount != "" || !slices.Contains(shelfKinds, it.Kind)) {
 			return "", "", fmt.Errorf("%w: take what stands on it off first", ErrConflict)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, kind = ?, device_id = ?, label = ?, model = ?, preset = ?,
+		if _, err := tx.ExecContext(ctx, `UPDATE rack_item SET rack_id = ?, room_id = ?, spot = ?, kind = ?, device_id = ?, label = ?, model = ?, preset = ?,
 			ports = ?, position = ?, height = ?, shelf_id = ?, slot = ?, side = ?, depth = ?, gear = ?, parts = ?, mount = ?, across = ?, cols = ?, edge = ? WHERE id = ?`,
-			it.RackID, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
+			nullID(it.RackID), nullID(it.RoomID), it.Spot, it.Kind, nullable(it.DeviceID), it.Label, it.Model, it.Preset, it.Ports, it.Position, it.Height,
 			nullID(it.ShelfID), it.Slot, it.Side, it.Depth, it.Gear, partsText(it.Parts), it.Mount, it.Across, it.Cols, it.Edge, id); err != nil {
 			return "", "", err
 		}
@@ -667,7 +711,7 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 			}
 		}
 		name, err := itemName(ctx, tx, id)
-		if was.RackID != it.RackID || was.Position != it.Position || was.ShelfID != it.ShelfID || was.Slot != it.Slot || was.Side != it.Side || was.Mount != it.Mount || was.Across != it.Across {
+		if was.RackID != it.RackID || was.RoomID != it.RoomID || was.Position != it.Position || was.ShelfID != it.ShelfID || was.Slot != it.Slot || was.Side != it.Side || was.Mount != it.Mount || was.Across != it.Across {
 			return "Moved " + name, "", err
 		}
 		return "Changed " + name, fmt.Sprintf("item %d", id), err // a form that saves as you type is one step
@@ -676,8 +720,8 @@ func (s *Store) UpdateRackItem(ctx context.Context, id int64, it RackItem) error
 
 func rackItem(ctx context.Context, tx *sql.Tx, id int64) (RackItem, error) {
 	it := RackItem{ID: id}
-	err := tx.QueryRowContext(ctx, `SELECT rack_id, kind, preset, position, height, coalesce(shelf_id, 0), slot, side, depth, mount, across, cols, edge FROM rack_item WHERE id = ?`, id).
-		Scan(&it.RackID, &it.Kind, &it.Preset, &it.Position, &it.Height, &it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Mount, &it.Across, &it.Cols, &it.Edge)
+	err := tx.QueryRowContext(ctx, `SELECT coalesce(rack_id, 0), coalesce(room_id, 0), kind, preset, position, height, coalesce(shelf_id, 0), slot, side, depth, mount, across, cols, edge FROM rack_item WHERE id = ?`, id).
+		Scan(&it.RackID, &it.RoomID, &it.Kind, &it.Preset, &it.Position, &it.Height, &it.ShelfID, &it.Slot, &it.Side, &it.Depth, &it.Mount, &it.Across, &it.Cols, &it.Edge)
 	if errors.Is(err, sql.ErrNoRows) {
 		return it, ErrNotFound
 	}
@@ -686,7 +730,7 @@ func rackItem(ctx context.Context, tx *sql.Tx, id int64) (RackItem, error) {
 
 // oneMoreRail refuses a rail added by hand to DIN rails: how many there are is said by the drawing itself.
 func oneMoreRail(ctx context.Context, tx *sql.Tx, it RackItem) error {
-	if it.ShelfID != 0 || it.Preset != railPreset {
+	if it.ShelfID != 0 || it.RoomID != 0 || it.Preset != railPreset {
 		return nil
 	}
 	form, err := rackForm(ctx, tx, it.RackID)
@@ -703,7 +747,7 @@ var errRailStays = fmt.Errorf("%w: a wall's rails are part of it: change how man
 
 // keepsRail refuses to move a wall's rail away, or to make something else of it.
 func keepsRail(ctx context.Context, tx *sql.Tx, was, it RackItem) error {
-	if was.ShelfID != 0 {
+	if was.ShelfID != 0 || was.RoomID != 0 {
 		return nil
 	}
 	form, err := rackForm(ctx, tx, was.RackID)
@@ -736,7 +780,7 @@ func (s *Store) SwapRackItems(ctx context.Context, a, b int64) error {
 		if err != nil {
 			return "", "", err
 		}
-		if a == b || x.ShelfID != 0 || y.ShelfID != 0 {
+		if a == b || x.ShelfID != 0 || y.ShelfID != 0 || x.RoomID != 0 || y.RoomID != 0 {
 			return "", "", fmt.Errorf("%w: only two things mounted in a rack can swap places", ErrInvalid)
 		}
 		lo, hi := &x, &y
@@ -797,10 +841,12 @@ func (s *Store) DeleteRackItem(ctx context.Context, id int64) error {
 		if err != nil {
 			return "", "", err
 		}
-		if form, err := rackForm(ctx, tx, was.RackID); err != nil {
-			return "", "", err
-		} else if form == DINForm && was.ShelfID == 0 {
-			return "", "", errRailStays
+		if was.RoomID == 0 && was.ShelfID == 0 {
+			if form, err := rackForm(ctx, tx, was.RackID); err != nil {
+				return "", "", err
+			} else if form == DINForm {
+				return "", "", errRailStays
+			}
 		}
 		name, err := itemName(ctx, tx, id)
 		if err != nil {
@@ -823,14 +869,16 @@ var CableColors = []string{"blue", "yellow", "green", "red", "orange", "purple",
 var CableMedia = []string{"", "copper", "fiber", "dac"}
 
 // RackCable is a cable from a drawn port (A) to another drawn port, in any
-// rack, or out of the rack (B empty, Exit says where it goes). LinkID ties it
-// to the discovered link it carries.
+// rack or room, or out of the rack (B empty, Exit says where it goes): to a
+// room (BRoom; Exit is then the room's name) or anywhere. LinkID ties it to the
+// discovered link it carries.
 type RackCable struct {
 	ID        int64  `json:"id"`
 	AItem     int64  `json:"a_item"`
 	APort     string `json:"a_port"`
 	BItem     int64  `json:"b_item,omitempty"`
 	BPort     string `json:"b_port,omitempty"`
+	BRoom     int64  `json:"b_room,omitempty"`
 	Exit      string `json:"exit,omitempty"`
 	Color     string `json:"color"`
 	Label     string `json:"label,omitempty"`
@@ -846,10 +894,10 @@ type RackCable struct {
 // RackCables returns every rack cable.
 func (s *Store) RackCables(ctx context.Context) ([]RackCable, error) {
 	out := []RackCable{}
-	err := s.each(ctx, "rack_cable", `SELECT id, a_item, a_port, coalesce(b_item, 0), b_port, exit, color, label, media, speed_mbps, link_id,
+	err := s.each(ctx, "rack_cable", `SELECT id, coalesce(a_item, 0), a_port, coalesce(b_item, 0), b_port, coalesce(b_room, 0), exit, color, label, media, speed_mbps, link_id,
 		coalesce(jack_id, 0), jack_port FROM rack_cable ORDER BY id`, func(rows *sql.Rows) error {
 		var c RackCable
-		if err := rows.Scan(&c.ID, &c.AItem, &c.APort, &c.BItem, &c.BPort, &c.Exit, &c.Color, &c.Label, &c.Media, &c.SpeedMbps, &c.LinkID,
+		if err := rows.Scan(&c.ID, &c.AItem, &c.APort, &c.BItem, &c.BPort, &c.BRoom, &c.Exit, &c.Color, &c.Label, &c.Media, &c.SpeedMbps, &c.LinkID,
 			&c.JackID, &c.JackPort); err != nil {
 			return err
 		}
@@ -870,8 +918,10 @@ type CableLook struct {
 	APort     string `json:"a_port,omitempty"`
 	BPort     string `json:"b_port,omitempty"`
 	// BItem moves the far end to another item (with BPort); Leaves unplugs it
-	// there and makes the cable leave the rack (with Exit). Neither: it stays.
+	// there and makes the cable leave the rack (with Exit, or BRoom: to that
+	// room). Neither: it stays.
 	BItem  int64 `json:"b_item,omitempty"`
+	BRoom  int64 `json:"b_room,omitempty"`
 	Leaves bool  `json:"leaves,omitempty"`
 }
 
@@ -923,6 +973,8 @@ func itemExists(ctx context.Context, tx *sql.Tx, id int64) error {
 	return nil
 }
 
+var errTwoEnds = fmt.Errorf("%w: the far end goes to one place: an item, a room or out of the rack", ErrInvalid)
+
 func addCable(ctx context.Context, tx *sql.Tx, c RackCable) (int64, error) {
 	look := CableLook{Color: c.Color, Label: c.Label, Media: c.Media, SpeedMbps: c.SpeedMbps, Exit: c.Exit}
 	if err := look.clean(); err != nil {
@@ -934,7 +986,9 @@ func addCable(ctx context.Context, tx *sql.Tx, c RackCable) (int64, error) {
 		return 0, fmt.Errorf("%w: a cable needs a port on its first end", ErrInvalid)
 	case (c.BItem == 0) != (c.BPort == ""):
 		return 0, fmt.Errorf("%w: the second end needs an item and a port, or neither (the cable leaves the rack)", ErrInvalid)
-	case c.BItem == 0 && look.Exit == "":
+	case c.BItem != 0 && c.BRoom != 0:
+		return 0, errTwoEnds
+	case c.BItem == 0 && c.BRoom == 0 && look.Exit == "":
 		return 0, fmt.Errorf("%w: say where a cable that leaves the rack goes", ErrInvalid)
 	case c.AItem == c.BItem && c.APort == c.BPort:
 		return 0, fmt.Errorf("%w: a cable needs two different ports", ErrInvalid)
@@ -956,8 +1010,14 @@ func addCable(ctx context.Context, tx *sql.Tx, c RackCable) (int64, error) {
 		b = c.BItem
 		look.Exit = ""
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO rack_cable (a_item, a_port, b_item, b_port, exit, color, label, media, speed_mbps, link_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.AItem, c.APort, b, c.BPort, look.Exit, look.Color, look.Label, look.Media, look.SpeedMbps, c.LinkID)
+	if c.BRoom != 0 {
+		var err error
+		if look.Exit, err = roomName(ctx, tx, c.BRoom); err != nil {
+			return 0, err
+		}
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO rack_cable (a_item, a_port, b_item, b_port, b_room, exit, color, label, media, speed_mbps, link_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.AItem, c.APort, b, c.BPort, nullID(c.BRoom), look.Exit, look.Color, look.Label, look.Media, look.SpeedMbps, c.LinkID)
 	if err != nil {
 		return 0, fmt.Errorf("store: add rack cable: %w", err)
 	}
@@ -1026,19 +1086,30 @@ func (s *Store) UpdateRackCable(ctx context.Context, id int64, l CableLook) erro
 }
 
 func updateCable(ctx context.Context, tx *sql.Tx, id int64, l CableLook) error {
-	var aItem int64
-	var aPort, bPort string
+	var aItem, room int64
+	var aPort, bPort, exit string
 	var b sql.NullInt64
-	if err := tx.QueryRowContext(ctx, `SELECT a_item, a_port, b_item, b_port FROM rack_cable WHERE id = ?`, id).Scan(&aItem, &aPort, &b, &bPort); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT coalesce(a_item, 0), a_port, b_item, b_port, coalesce(b_room, 0), exit FROM rack_cable WHERE id = ?`, id).
+		Scan(&aItem, &aPort, &b, &bPort, &room, &exit); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
 		return err
 	}
-	if l.BItem != 0 && l.Leaves {
-		return fmt.Errorf("%w: the far end goes to an item or out of the rack, not both", ErrInvalid)
+	if l.BItem != 0 && (l.Leaves || l.BRoom != 0) {
+		return errTwoEnds
+	}
+	toRoom := false
+	switch {
+	case l.BRoom != 0:
+		b, bPort, l.BPort = sql.NullInt64{}, "", ""
+		toRoom = l.BRoom != room
+		room = l.BRoom
+	case l.BItem != 0 || l.Leaves || l.Exit != "" && l.Exit != exit: // plugged in or sent somewhere else
+		room = 0
 	}
 	switch {
+	case l.BRoom != 0:
 	case l.BItem != 0: // plug the far end in somewhere (else)
 		if l.BPort == "" {
 			return fmt.Errorf("%w: say which port the far end goes into", ErrInvalid)
@@ -1055,6 +1126,11 @@ func updateCable(ctx context.Context, tx *sql.Tx, id int64, l CableLook) error {
 	}
 	if b.Valid {
 		l.Exit = ""
+	} else if room != 0 {
+		var err error
+		if l.Exit, err = roomName(ctx, tx, room); err != nil {
+			return err
+		}
 	} else if l.Exit == "" {
 		return fmt.Errorf("%w: say where a cable that leaves the rack goes", ErrInvalid)
 	}
@@ -1081,10 +1157,11 @@ func updateCable(ctx context.Context, tx *sql.Tx, id int64, l CableLook) error {
 	if b.Valid {
 		bItem = b.Int64
 	}
-	// A cable plugged in at both ends no longer runs to a wall jack (M23).
-	_, err := tx.ExecContext(ctx, `UPDATE rack_cable SET color = ?, label = ?, media = ?, speed_mbps = ?, exit = ?, a_port = ?, b_item = ?, b_port = ?,
+	// A cable plugged in at both ends, or sent to a room, no longer runs to a wall jack (M23).
+	offJack := b.Valid || toRoom
+	_, err := tx.ExecContext(ctx, `UPDATE rack_cable SET color = ?, label = ?, media = ?, speed_mbps = ?, exit = ?, a_port = ?, b_item = ?, b_port = ?, b_room = ?,
 			jack_id = CASE WHEN ? THEN NULL ELSE jack_id END, jack_port = CASE WHEN ? THEN 0 ELSE jack_port END WHERE id = ?`,
-		l.Color, l.Label, l.Media, l.SpeedMbps, l.Exit, l.APort, bItem, l.BPort, b.Valid, b.Valid, id)
+		l.Color, l.Label, l.Media, l.SpeedMbps, l.Exit, l.APort, bItem, l.BPort, nullID(room), offJack, offJack, id)
 	return err
 }
 

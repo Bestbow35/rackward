@@ -36,7 +36,7 @@ type Feed struct {
 	RackItemID int64  `json:"rack_item_id,omitempty"`
 }
 
-// Item is a rack item.
+// Item is a rack item. One in a room has no RackID, and the room's name as Rack.
 type Item struct {
 	ID       int64  `json:"id"`
 	RackID   int64  `json:"rack_id"`
@@ -526,6 +526,9 @@ func (a *assess) racks() []RackTotal {
 	byRack := map[int64]*RackTotal{}
 	var order []int64
 	for _, it := range a.in.Items {
+		if it.RackID == 0 {
+			continue // in a room
+		}
 		r := byRack[it.RackID]
 		if r == nil {
 			r = &RackTotal{ID: it.RackID, Name: it.Rack}

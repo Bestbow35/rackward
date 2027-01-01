@@ -22,6 +22,7 @@ type PowerData interface {
 	PowerFeeds(ctx context.Context) ([]store.PowerFeed, error)
 	SetPowerFeeds(ctx context.Context, feed string, targets []store.PowerFeed) error
 	Racks(ctx context.Context) ([]store.Rack, error)
+	Rooms(ctx context.Context) ([]store.HomeRoom, error)
 	Setting(ctx context.Context, key string) (string, bool, error)
 	SetSetting(ctx context.Context, key, value string) error
 }
@@ -48,7 +49,7 @@ type PowerChoice struct {
 	RackItemID int64  `json:"rack_item_id,omitempty"`
 	Name       string `json:"name"`
 	Kind       string `json:"kind"`
-	Rack       string `json:"rack,omitempty"`
+	Rack       string `json:"rack,omitempty"` // or the room it is in
 }
 
 // PowerReport is the Power page.
@@ -131,7 +132,7 @@ func (s *server) buildPower(ctx context.Context, pd PowerData, now time.Time) (*
 	if err != nil {
 		return nil, err
 	}
-	racks, err := pd.Racks(ctx)
+	racks, rooms, err := racksAndRooms(ctx, pd)
 	if err != nil {
 		return nil, err
 	}
@@ -162,17 +163,23 @@ func (s *server) buildPower(ctx context.Context, pd PowerData, now time.Time) (*
 		return id
 	}
 	linked := map[string]string{}
-	for _, rk := range racks {
-		for _, it := range rk.Items {
-			in.Items = append(in.Items, power.Item{ID: it.ID, RackID: rk.ID, Rack: rk.Name, Kind: it.Kind,
+	gear := func(place string, items []store.RackItem) {
+		for _, it := range items {
+			in.Items = append(in.Items, power.Item{ID: it.ID, RackID: it.RackID, Rack: place, Kind: it.Kind,
 				DeviceID: it.DeviceID, Label: cmp.Or(it.Label, it.Model, name(it.DeviceID))})
 			if it.DeviceID != "" {
-				linked[it.DeviceID] = rk.Name
+				linked[it.DeviceID] = place
 			} else if it.Kind != "blank" && it.Kind != "cable" && it.Kind != "shelf" && it.Kind != "patch" {
 				rep.Choices = append(rep.Choices, PowerChoice{RackItemID: it.ID, Name: cmp.Or(it.Label, it.Model, it.Kind),
-					Kind: it.Kind, Rack: rk.Name})
+					Kind: it.Kind, Rack: place})
 			}
 		}
+	}
+	for _, rk := range racks {
+		gear(rk.Name, rk.Items)
+	}
+	for _, rm := range rooms {
+		gear(rm.Name, rm.Items)
 	}
 	for _, d := range st.Devices {
 		if !d.Present || d.ParentID != "" {

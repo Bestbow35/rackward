@@ -46,7 +46,7 @@ func (s *server) floorInput(ctx context.Context, fd FloorData) (floorplan.Input,
 		return in, fmt.Errorf("load floors: %w", err)
 	}
 	if rd, ok := s.data.(RackData); ok {
-		if in.Racks, err = rd.Racks(ctx); err != nil {
+		if in.Racks, in.Rooms, err = racksAndRooms(ctx, rd); err != nil {
 			return in, fmt.Errorf("load racks: %w", err)
 		}
 		if in.Cables, err = rd.RackCables(ctx); err != nil {

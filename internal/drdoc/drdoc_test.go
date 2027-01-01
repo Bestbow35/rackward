@@ -58,6 +58,7 @@ func testInput() *Input {
 		Feeds: []store.PowerFeed{{Feed: "ups:ups/ups", DeviceID: "pve"}, {Feed: "ups:ups/ups", DeviceID: "nas", Outlet: "3"}},
 		BMCs:  []store.BMC{{DeviceID: "idrac", HostDeviceID: "pve"}},
 		Racks: []store.Rack{{Name: "Rack A", Items: []store.RackItem{{DeviceID: "pve", Position: 10, Height: 2}}}},
+		Rooms: []store.HomeRoom{{Name: "Den", Items: []store.RackItem{{DeviceID: "nas", Spot: "Cupboard"}}}},
 		Notes: notes,
 		Creds: []store.CredentialRef{{Subject: "device:pve", Location: "Vault › pve root"}},
 		Media: &store.MediaState{},
@@ -87,6 +88,7 @@ func TestBuild(t *testing.T) {
 		"- **Uplink:** core port Port5",
 		"- **Management controller:** idrac at 10.0.0.5",
 		"- **Rack:** Rack A · U10–U11",
+		"- **Room:** Den · Cupboard",
 		"- **Power:** on ups outlet 3",
 		"- **Credentials:** Vault › pve root",                             // never a secret, a place
 		"- **Credentials:** *not recorded*",                               // the others

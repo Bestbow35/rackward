@@ -51,24 +51,22 @@ func (s *server) assetsData(w http.ResponseWriter) (AssetsData, bool) {
 	return a, ok
 }
 
-// rackPlaces says where each device is mounted: "<rack> · U<n>".
+// rackPlaces says where each device is mounted or placed: "<rack> · U<n>", "<room> · <where>".
 func (s *server) rackPlaces(ctx context.Context) (map[string]string, error) {
 	out := map[string]string{}
 	rd, ok := s.data.(RackData)
 	if !ok {
 		return out, nil
 	}
-	racks, err := rd.Racks(ctx)
+	racks, rooms, err := racksAndRooms(ctx, rd)
 	if err != nil {
 		return nil, err
 	}
-	for _, rk := range racks {
-		for _, it := range rk.Items {
-			if it.DeviceID != "" {
-				out[it.DeviceID] = rk.Name + " · " + rackSpot(rk, it)
-			}
+	placedGear(racks, rooms, func(it store.RackItem, where string) {
+		if it.DeviceID != "" {
+			out[it.DeviceID] = where
 		}
-	}
+	})
 	return out, nil
 }
 

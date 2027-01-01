@@ -57,12 +57,8 @@ func (s *server) bmcIndex(ctx context.Context, ix *index) (map[string]*BMCRef, m
 	}
 	items := map[int64]store.RackItem{}
 	if rd, ok := s.data.(RackData); ok {
-		if racks, err := rd.Racks(ctx); err == nil {
-			for _, r := range racks {
-				for _, it := range r.Items {
-					items[it.ID] = it
-				}
-			}
+		if racks, rooms, err := racksAndRooms(ctx, rd); err == nil {
+			placedGear(racks, rooms, func(it store.RackItem, _ string) { items[it.ID] = it })
 		}
 	}
 	for _, b := range bs {

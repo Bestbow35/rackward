@@ -32,6 +32,7 @@ type ShowcaseData interface {
 	Setting(ctx context.Context, key string) (string, bool, error)
 	SetSetting(ctx context.Context, key, value string) error
 	Racks(ctx context.Context) ([]store.Rack, error)
+	Rooms(ctx context.Context) ([]store.HomeRoom, error)
 	Assets(ctx context.Context) ([]store.Asset, error)
 	AddShare(ctx context.Context, sh store.Share) (int64, error)
 	Shares(ctx context.Context) ([]store.Share, error)

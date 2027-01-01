@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Undo for the racks (decision 0111). Every change to a rack, an item or a
+// Undo for the racks (decision 0111). Every change to a rack, a room, an item or a
 // cable goes through rackChange, which keeps the tables as they were. An undo
 // puts that back in one transaction, with the same IDs, so what points at an
 // item (its cables, power feeds, floor plan place, controller) is right again.
@@ -33,7 +33,7 @@ type RackUndo struct {
 // rackTables are what a change is judged by; rackRefTables point at racks and
 // items, and lose their rows when one is deleted.
 var (
-	rackTables    = []string{"rack", "rack_item", "rack_cable"}
+	rackTables    = []string{"room", "rack", "rack_item", "rack_cable"}
 	rackRefTables = []string{"power_feed", "floor_item", "device_bmc"}
 )
 
@@ -270,7 +270,7 @@ func putRackImage(ctx context.Context, tx *sql.Tx, old, now rackImage) error {
 		}
 		return m
 	}
-	racks, items := had("rack"), had("rack_item")
+	rooms, racks, items := had("room"), had("rack"), had("rack_item")
 	have := map[string]bool{}
 	for _, r := range now["rack_item"] {
 		if items[rowID(r)] == nil {
@@ -283,6 +283,22 @@ func putRackImage(ctx context.Context, tx *sql.Tx, old, now rackImage) error {
 		// Out of the way of the unique device links and shelves while rows are put back.
 		if err := exec(`UPDATE rack_item SET device_id = NULL, shelf_id = NULL WHERE id = ?`, r["id"]); err != nil {
 			return err
+		}
+	}
+	// Rooms before the racks and gear that point at them, with names that are free while they are put back.
+	for _, r := range now["room"] {
+		have["m"+rowID(r)] = rooms[rowID(r)] != nil
+		if err := exec(`UPDATE room SET grp = char(1) || id WHERE id = ?`, r["id"]); err != nil {
+			return err
+		}
+	}
+	for _, r := range old["room"] {
+		if have["m"+rowID(r)] {
+			if err := updateRow(ctx, tx, "room", r); err != nil {
+				return err
+			}
+		} else if err := insertRow(ctx, tx, "room", r); err != nil {
+			return fmt.Errorf("store: put back a room: %w", err)
 		}
 	}
 	for _, r := range now["rack"] {
@@ -324,6 +340,13 @@ func putRackImage(ctx context.Context, tx *sql.Tx, old, now rackImage) error {
 	for _, r := range now["rack"] {
 		if racks[rowID(r)] == nil {
 			if err := exec(`DELETE FROM rack WHERE id = ?`, r["id"]); err != nil {
+				return err
+			}
+		}
+	}
+	for _, r := range now["room"] {
+		if rooms[rowID(r)] == nil { // what was put in it since is where it was, or gone
+			if err := exec(`DELETE FROM room WHERE id = ?`, r["id"]); err != nil {
 				return err
 			}
 		}

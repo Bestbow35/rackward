@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/model"
+	"github.com/Bestbow35/rackward/internal/store"
 )
 
 // Device inventory export (M30): GET /api/devices.csv and /api/devices.md,
@@ -32,7 +33,7 @@ var networkKinds = []model.DeviceKind{model.KindSwitch, model.KindRouter, model.
 
 // exportPlaces are where devices are: rack and units, and floor.
 type exportPlaces struct {
-	rack  map[string]string // device → "Rack A · U12" (or "U12–13")
+	rack  map[string]string // device → "Rack A · U12" (or "U12–13"), "Living room · TV stand"
 	floor map[string]string // device → floor name (placed on it, or in a rack placed on it)
 }
 
@@ -40,7 +41,7 @@ func (s *server) exportPlaces(ctx context.Context) (exportPlaces, error) {
 	p := exportPlaces{rack: map[string]string{}, floor: map[string]string{}}
 	rackOf := map[int64][]string{} // rack → its devices
 	if rd, ok := s.data.(RackData); ok {
-		racks, err := rd.Racks(ctx)
+		racks, rooms, err := racksAndRooms(ctx, rd)
 		if err != nil {
 			return p, fmt.Errorf("load racks: %w", err)
 		}
@@ -60,6 +61,11 @@ func (s *server) exportPlaces(ctx context.Context) (exportPlaces, error) {
 				rackOf[rk.ID] = append(rackOf[rk.ID], it.DeviceID)
 			}
 		}
+		placedGear(nil, rooms, func(it store.RackItem, where string) {
+			if it.DeviceID != "" {
+				p.rack[it.DeviceID] = where
+			}
+		})
 	}
 	if fd, ok := s.data.(FloorData); ok {
 		floors, err := fd.Floors(ctx)

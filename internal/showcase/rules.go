@@ -143,6 +143,8 @@ var rules = func() map[string]rule {
 	// racks: an item goes by its device, or by what it is
 	m["racks.name"] = named("Rack")
 	m["racks:items.label"] = named("Item")
+	m["rooms.name"], m["rooms.group"] = named("Room"), named("Group")
+	m["items.spot"] = rDrop // what somebody typed about their home
 	m["racks:cables.label"] = named("Cable")
 	m["racks:parts"] = rKeep
 

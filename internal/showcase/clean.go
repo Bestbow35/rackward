@@ -280,6 +280,9 @@ func (c *cleaner) apply(r rule, s string, path []string, parent map[string]any_)
 		return r.noun
 	case isRackU:
 		a, b, ok := strings.Cut(s, " · ")
+		if f := n.own["Room\x00"+a]; f != "" {
+			return f // gear in a room: where in it is what somebody typed
+		}
 		if !ok {
 			return n.name(r.noun, s, false)
 		}

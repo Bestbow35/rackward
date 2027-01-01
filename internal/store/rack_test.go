@@ -88,10 +88,10 @@ func TestRacks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.UpdateRack(ctx, a, "Main rack", 10, 19); !errors.Is(err, ErrConflict) {
+	if err := s.UpdateRack(ctx, a, "Main rack", 10, 19, nil); !errors.Is(err, ErrConflict) {
 		t.Errorf("shrinking below the patch panel at U11: %v", err)
 	}
-	if err := s.UpdateRack(ctx, a, "Main", 11, 19); err != nil {
+	if err := s.UpdateRack(ctx, a, "Main", 11, 19, nil); err != nil {
 		t.Errorf("resize to what is mounted: %v", err)
 	}
 	if err := s.UpdateRackItem(ctx, patch, RackItem{RackID: a, Kind: "patch", Position: 10, Height: 1}); !errors.Is(err, ErrConflict) {

@@ -37,6 +37,7 @@ type Source interface {
 	PowerFeeds(ctx context.Context) ([]store.PowerFeed, error)
 	BMCs(ctx context.Context) ([]store.BMC, error)
 	Racks(ctx context.Context) ([]store.Rack, error)
+	Rooms(ctx context.Context) ([]store.HomeRoom, error)
 	NoteList(ctx context.Context, q store.NoteQuery) ([]store.Note, error)
 	CredentialRefs(ctx context.Context) ([]store.CredentialRef, error)
 }
@@ -57,6 +58,7 @@ type Input struct {
 	Feeds    []store.PowerFeed
 	BMCs     []store.BMC
 	Racks    []store.Rack
+	Rooms    []store.HomeRoom
 	Notes    []store.Note
 	Creds    []store.CredentialRef
 }
@@ -81,6 +83,9 @@ func Load(ctx context.Context, src Source, o Options) (*Input, error) {
 		return nil, err
 	}
 	if in.Racks, err = src.Racks(ctx); err != nil {
+		return nil, err
+	}
+	if in.Rooms, err = src.Rooms(ctx); err != nil {
 		return nil, err
 	}
 	if in.Notes, err = src.NoteList(ctx, store.NoteQuery{}); err != nil {
@@ -148,6 +153,7 @@ type builder struct {
 	creds   map[string]string       // subject → location
 	bmcOf   map[string]string       // host device → controller device
 	rackOf  map[string]string       // device → "rack · U5"
+	roomOf  map[string]string       // device → "Living room · TV stand"
 	feeds   map[string][]store.PowerFeed
 	power   map[string]*diff.PowerState // device → its UPS / PDU / plug reading
 	configs map[string][]diff.ConfigState
@@ -171,7 +177,7 @@ func Build(in *Input) *Doc {
 	}
 	b := &builder{in: in, dev: map[string]*diff.Device{}, guests: map[string][]*diff.Device{},
 		svcsOf: map[string][]store.Service{}, notesOf: map[string][]store.Note{}, creds: map[string]string{},
-		bmcOf: map[string]string{}, rackOf: map[string]string{}, feeds: map[string][]store.PowerFeed{},
+		bmcOf: map[string]string{}, rackOf: map[string]string{}, roomOf: map[string]string{}, feeds: map[string][]store.PowerFeed{},
 		power: map[string]*diff.PowerState{}, configs: map[string][]diff.ConfigState{}, backups: map[string]backup.Item{},
 		hosted: map[string][]backup.Item{}, boot: map[string]bootInfo{}}
 	b.index()
@@ -234,6 +240,13 @@ func (b *builder) index() {
 				continue
 			}
 			b.rackOf[it.DeviceID] = r.Name + " · " + r.Where(it)
+		}
+	}
+	for _, r := range b.in.Rooms {
+		for _, it := range r.Items {
+			if it.DeviceID != "" {
+				b.roomOf[it.DeviceID] = r.Where(it)
+			}
 		}
 	}
 	for i := range st.Power {
@@ -669,6 +682,9 @@ func (b *builder) device(e *entry) {
 	}
 	if r := b.rackOf[id]; r != "" {
 		b.p("- **Rack:** %s\n", esc(r))
+	}
+	if r := b.roomOf[id]; r != "" {
+		b.p("- **Room:** %s\n", esc(r))
 	}
 	if fs := b.feeds[id]; len(fs) > 0 {
 		var on []string
