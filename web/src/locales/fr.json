@@ -3960,6 +3960,98 @@
   "· layout not checked": "· disposition non vérifiée",
   "… and {n} more": "… et {n} de plus",
   "↑ leaves the rack": "↑ sort de la baie",
+  "(none)": "(aucun)",
+  "Add them in this order. Rackward finds the rest from these: VMs and containers from your servers, web apps from those, and cables from your switches.": "Ajoutez les sources dans cet ordre. Rackward découvre les VM et les conteneurs à partir des serveurs, puis les applications web qui y sont hébergées. Les commutateurs lui permettent d’identifier les câbles.",
+  "Add {name}": "Ajouter {name}",
+  "Checking the certificate…": "Vérification du certificat…",
+  "Common causes are listed under “If it doesn't work” in the guide.": "La rubrique « En cas de problème » du guide présente les causes fréquentes.",
+  "Didn't work: {error}": "Échec du test : {error}",
+  "Discard changes": "Abandonner les modifications",
+  "Failed": "Échec",
+  "Find a source": "Rechercher une source",
+  "Full version, with commands to check the access: {file} {section}.": "Guide complet et commandes pour vérifier l’accès : {file} {section}.",
+  "How to set up {name}": "Configurer {name}",
+  "If it doesn't work": "En cas de problème",
+  "It works, with these warnings. The guide says what to change:": "Test réussi avec des avertissements. Le guide indique les corrections à apporter.",
+  "Its sources are built in, so there's nothing to set up, and nothing on your network is contacted. To add your own, run {command} without {option}.": "Les sources sont intégrées. Vous n’avez rien à configurer et Rackward ne contacte aucun appareil de votre réseau. Pour ajouter vos propres sources, lancez {command} sans {option}.",
+  "None yet. Pick one below: start with your network (router, switches, Wi-Fi), then your servers and NAS. Each one has a step-by-step guide, and the map fills in on the first scan after you save.": "Aucune source pour le moment. Choisissez-en une ci-dessous. Commencez par le réseau (routeur, commutateurs, Wi-Fi), puis ajoutez vos serveurs et NAS. Chaque source dispose d’un guide détaillé. La carte se remplit dès la première collecte après l’enregistrement.",
+  "Not listed? A switch or router that speaks SNMP works as an {kind}. A dumb switch can be added by hand on the map (Add → Device).": "Votre modèle ne figure pas dans la liste ? Pour un commutateur ou un routeur compatible SNMP, choisissez {kind}. Pour un commutateur non administrable, utilisez Ajouter → Appareil sur la carte réseau.",
+  "Not read yet": "Aucune collecte",
+  "Nothing here is called “{text}”.": "Aucune source ne correspond à « {text} ».",
+  "Put back what you typed last time and didn't save (passwords and keys aren't kept).": "Votre dernière saisie non enregistrée a été restaurée. Les mots de passe et les clés ne sont pas conservés.",
+  "Put back what you typed last time and didn't save.": "Votre dernière saisie non enregistrée a été restaurée.",
+  "Read it in {time} s: {counts}.": "Collecte en {time} s : {counts}.",
+  "Read-only access is enough. Passwords, tokens and keys are stored encrypted (with {file} next to the database: back it up with the database) and never shown again. A change applies on the next scan, which starts right away.": "Un accès en lecture seule suffit. Les mots de passe, jetons et clés sont chiffrés et ne seront plus affichés. Sauvegardez le fichier {file}, situé à côté de la base de données, avec celle-ci. Une nouvelle collecte démarre dès l’enregistrement et applique les modifications.",
+  "Read-only?": "Accès en lecture seule ?",
+  "Remove {name}? Devices only it reported are marked gone after two scans.": "Supprimer {name} ? Après deux collectes, les appareils détectés uniquement par cette source seront marqués comme absents.",
+  "Set for you once you've typed the address.": "Cette option se règle automatiquement après la saisie de l’adresse.",
+  "Set in {file}": "Configurée dans {file}",
+  "Steps": "Étapes",
+  "Test": "Tester",
+  "Test fills in the device's own name when it reads just one. It can't be changed after saving.": "Si le test ne détecte qu’un appareil, Rackward propose son nom pour la source. Une fois la source enregistrée, vous ne pourrez plus la renommer.",
+  "This is the demo lab": "Environnement de démonstration",
+  "Turn off": "Désactiver",
+  "Turn on": "Activer",
+  "Turned off": "Désactivée",
+  "Where Rackward reads your network from. Read-only access is enough.": "Ces sources permettent à Rackward de découvrir votre réseau. Un accès en lecture seule suffit.",
+  "You need": "Prérequis",
+  "Your sources": "Vos sources",
+  "added": "déjà ajoutée",
+  "leave empty to keep the current one": "laisser vide pour conserver la valeur actuelle",
+  "nothing reported": "aucune donnée",
+  "{n} added": "Déjà ajoutées : {n}",
+  "{n} addresses": {
+    "one": "{n} adresse",
+    "many": "{n} adresses",
+    "other": "{n} adresses"
+  },
+  "{n} backup copies": {
+    "one": "{n} copie de sauvegarde",
+    "many": "{n} copies de sauvegarde",
+    "other": "{n} copies de sauvegarde"
+  },
+  "{n} backup jobs": {
+    "one": "{n} tâche de sauvegarde",
+    "many": "{n} tâches de sauvegarde",
+    "other": "{n} tâches de sauvegarde"
+  },
+  "{n} dhcp leases": {
+    "one": "{n} bail DHCP",
+    "many": "{n} baux DHCP",
+    "other": "{n} baux DHCP"
+  },
+  "{n} dns records": {
+    "one": "{n} enregistrement DNS",
+    "many": "{n} enregistrements DNS",
+    "other": "{n} enregistrements DNS"
+  },
+  "{n} mac table": {
+    "one": "{n} entrée dans la table MAC",
+    "many": "{n} entrées dans la table MAC",
+    "other": "{n} entrées dans la table MAC"
+  },
+  "{n} neighbors": {
+    "one": "{n} voisin",
+    "many": "{n} voisins",
+    "other": "{n} voisins"
+  },
+  "{n} not answering": "Sans réponse : {n}",
+  "{n} power readings": {
+    "one": "{n} mesure électrique",
+    "many": "{n} mesures électriques",
+    "other": "{n} mesures électriques"
+  },
+  "{n} routes": {
+    "one": "{n} route",
+    "many": "{n} routes",
+    "other": "{n} routes"
+  },
+  "{n} sources": {
+    "one": "{n} source",
+    "many": "{n} sources",
+    "other": "{n} sources"
+  },
+  "{n} turned off": "Désactivées : {n}",
   "Domain": "Domaine",
   "Proxy": "Proxy",
   "Tunnel": "Tunnel",
