@@ -118,6 +118,7 @@ func TestBondMembers(t *testing.T) {
 func TestBondMembersWithSystemPorts(t *testing.T) {
 	for _, tc := range []struct{ name, reply, parent string }{
 		{"unavailable", "", ""},
+		{"wrong parent type", strings.Replace(bondList, `"type":"bond"`, `"type":"bridge"`, 1), ""},
 		{"malformed", `{"success":true,"data":{}}`, ""},
 		{"unknown state", strings.ReplaceAll(bondList, "connected", "unknown"), "bond0"},
 		{"degraded", strings.Replace(bondList, `"status":"connected","speed":1000`, `"status":"disconnected","speed":-1`, 1), "bond0"},

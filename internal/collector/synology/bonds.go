@@ -33,7 +33,7 @@ func (l BondLink) apply(p *model.Interface) bool {
 
 // On some systems both Network and System list just bond0. Only the bond
 // list identifies its members. It supplies no per-port MAC or remote port.
-func parseBonds(snap *collector.Snapshot, raw collector.Raw) int {
+func parseBonds(snap *collector.Snapshot, raw collector.Raw, primary *Network) int {
 	bonds, err := decode[Bonds](raw, FileBonds)
 	if err != nil {
 		snap.Warnf("SYNO.Core.Network.Bond: unreadable bond list")
@@ -49,6 +49,16 @@ func parseBonds(snap *collector.Snapshot, raw collector.Raw) int {
 			count[m.Name]++
 		}
 	}
+	// Network already classified the logical interfaces. Require the bond
+	// list to agree on the parent name and type before adding any ports.
+	types := make(map[string]string)
+	for _, i := range primary.Interfaces {
+		if isBond(i.ID) {
+			types[i.ID] = "bond" // Network can omit the type on bondN
+		} else if !isLAN(i.Type) {
+			types[i.ID] = i.Type
+		}
+	}
 	ports := make(map[string]int)
 	for i, p := range snap.Interfaces {
 		if _, exists := ports[p.Name]; exists {
@@ -60,7 +70,10 @@ func parseBonds(snap *collector.Snapshot, raw collector.Raw) int {
 	members := 0
 	for _, b := range *bonds {
 		parent, ok := ports[b.Name]
-		if !ok || parent < 0 || !isBond(b.Name) || b.Type != "bond" || count[b.Name] != 1 || snap.Interfaces[parent].Kind != model.IfBond {
+		if !ok || parent < 0 || count[b.Name] != 1 || snap.Interfaces[parent].Kind != model.IfBond {
+			continue
+		}
+		if b.Type == "" || b.Type != types[b.Name] {
 			continue
 		}
 		b.apply(&snap.Interfaces[parent])

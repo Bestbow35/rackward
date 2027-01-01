@@ -219,7 +219,7 @@ func parsePortDetails(snap *collector.Snapshot, raw collector.Raw, primary *Netw
 		added = parseSystemNetwork(snap, n, primary)
 	}
 	if primary.hasBond() {
-		added += parseBonds(snap, raw)
+		added += parseBonds(snap, raw, primary)
 	}
 	if added != 0 {
 		return
