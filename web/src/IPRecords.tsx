@@ -434,6 +434,7 @@ export function AddressForm({ rep, start, row, devices, onOpen, onDone }: {
   const drop = async (sure: string) => {
     if (sure && !window.confirm(sure)) return;
     draft.clear();
+    await saver.drop();
     try {
       if (idRef.current) await api.removeIPRecord(idRef.current);
       onDone(changed.current || idRef.current !== 0);

@@ -240,6 +240,7 @@ function AssetForm({
   };
   const discard = async () => {
     draft.clear();
+    await saver.drop();
     if (idRef.current && !asset) {
       try {
         await api.removeAsset(idRef.current);
