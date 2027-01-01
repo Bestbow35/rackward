@@ -16,3 +16,8 @@ devices (keepalived, VRRP, a cluster) was reported as an IP conflict, and as a c
   comes or goes as a device's management IP, and no "written down with another MAC". An open conflict is closed with
   `ip_conflict_cleared` in the next cycle, so its alert ends.
 - A scan reads both and changes neither.
+
+## Added: picking a discovered VLAN (2027-01-01)
+- The subnet offers the VLANs a source reports (`VLAN.found`) and takes any other number. A number a source reports links
+  the subnet to that VLAN, whether it was picked, typed, or found by a later scan. A VLAN only someone's assignment lists
+  shows as "by hand".

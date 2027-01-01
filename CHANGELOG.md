@@ -6,6 +6,10 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Pick a subnet's VLAN from the ones Rackward found,** or type any number. A number that a source reports links the subnet to that VLAN: its name shows in the list, and a click opens it.
+
 ## v1.39.0 — 2027-01-01
 
 - **Gear stays in the rack when its device leaves the inventory,** whether you removed the device or its source no longer lists it. It keeps its place, name and model, the cables on it,

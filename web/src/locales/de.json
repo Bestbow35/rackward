@@ -3969,5 +3969,8 @@
   "Add a name": "Namen hinzufügen",
   "Name of {subnet}": "Name von {subnet}",
   "Its source calls it “{name}”. Leave this empty to use that.": "Die Quelle nennt es „{name}“. Lass das Feld leer, um diesen Namen zu verwenden.",
-  "Its source gives it no name. Leave this empty to have none.": "Die Quelle gibt ihm keinen Namen. Lass das Feld leer, um keinen zu verwenden."
+  "Its source gives it no name. Leave this empty to have none.": "Die Quelle gibt ihm keinen Namen. Lass das Feld leer, um keinen zu verwenden.",
+  "Choose a VLAN": "VLAN wählen",
+  "Another number…": "Andere Nummer …",
+  "VLAN number": "VLAN-Nummer"
 }

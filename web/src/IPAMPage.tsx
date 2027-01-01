@@ -5,7 +5,7 @@
 // one list of every address with what is written down about it (decision 0199).
 // A subnet can be given a name of its own (decision 0200).
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { api, HttpError, type AssetsReport, type DeviceDTO, type IPAMReport, type IPRow, type SubnetDTO, type VLANPort } from "./api";
+import { api, HttpError, type AssetsReport, type DeviceDTO, type IPAMReport, type IPRow, type SubnetDTO, type VLANDTO, type VLANPort } from "./api";
 import { errText } from "./autosave";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
@@ -56,12 +56,23 @@ function countsText(s: SubnetDTO): string {
     .join(" · ");
 }
 
-/** The VLAN a subnet is on: what the sources report, or what someone says instead (decision 0208). */
-function SubnetVLAN({ s, save }: { s: SubnetDTO; save: (vlan: number) => void }) {
+/** The VLAN a subnet is on (decision 0208): one the sources report, picked from a list, or any number typed in. */
+function SubnetVLAN({ s, vlans, save }: { s: SubnetDTO; vlans: VLANDTO[]; save: (vlan: number) => void }) {
+  const found = vlans.filter((x) => x.found);
+  const known = (id: number) => found.find((x) => x.id === id);
+  const label = (x: VLANDTO) => (x.name ? `${x.id} · ${x.name}` : String(x.id));
   const [v, setV] = useState(String(s.vlan ?? ""));
-  useEffect(() => setV(String(s.vlan ?? "")), [s.vlan]);
+  const [typing, setTyping] = useState(!!s.vlan && !known(s.vlan));
+  useEffect(() => {
+    setV(String(s.vlan ?? ""));
+    setTyping(!!s.vlan && !known(s.vlan));
+    // Only another VLAN on the subnet resets the field: a reload must not undo what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.vlan]);
   const n = Number(v);
   const valid = Number.isInteger(n) && n >= 1 && n <= 4094;
+  const input = typing || found.length === 0;
+  const match = input && valid ? known(n) : undefined;
   return (
     <form
       className="ip-vlan"
@@ -70,9 +81,34 @@ function SubnetVLAN({ s, save }: { s: SubnetDTO; save: (vlan: number) => void })
         if (valid) save(n);
       }}
     >
-      <label>
-        VLAN <input type="number" min={1} max={4094} value={v} onChange={(e) => setV(e.target.value)} placeholder="20" />
-      </label>
+      {found.length > 0 && (
+        <label>
+          VLAN{" "}
+          <select
+            value={typing ? "other" : v}
+            onChange={(e) => {
+              const other = e.target.value === "other";
+              setTyping(other);
+              setV(other ? "" : e.target.value);
+            }}
+          >
+            <option value="">{t("Choose a VLAN")}</option>
+            {found.map((x) => (
+              <option key={x.id} value={x.id}>
+                {label(x)}
+              </option>
+            ))}
+            <option value="other">{t("Another number…")}</option>
+          </select>
+        </label>
+      )}
+      {input && (
+        <label>
+          {found.length === 0 && "VLAN "}
+          <input type="number" min={1} max={4094} value={v} onChange={(e) => setV(e.target.value)} placeholder="20" aria-label={t("VLAN number")} />
+        </label>
+      )}
+      {match && <span className="muted small">{t("Discovered: VLAN {id}", { id: label(match) })}</span>}
       <button type="submit" disabled={!valid || (n === s.vlan && !!s.vlan_by_hand)}>
         {t("Assign")}
       </button>
@@ -88,7 +124,7 @@ function SubnetVLAN({ s, save }: { s: SubnetDTO; save: (vlan: number) => void })
   );
 }
 
-function SubnetDetail({ s, edit }: { s: SubnetDTO; edit?: Edit }) {
+function SubnetDetail({ s, vlans, edit }: { s: SubnetDTO; vlans: VLANDTO[]; edit?: Edit }) {
   const [all, setAll] = useState(false);
   const rows = all ? s.ips : s.ips.filter(worthShowing);
   const outside = s.free.filter((f) => !f.in_pool);
@@ -96,7 +132,7 @@ function SubnetDetail({ s, edit }: { s: SubnetDTO; edit?: Edit }) {
   return (
     <div className="ip-detail">
       <div className="ip-detail-head">
-        {edit && <SubnetVLAN s={s} save={(v) => edit.vlan(s, v)} />}
+        {edit && <SubnetVLAN s={s} vlans={vlans} save={(v) => edit.vlan(s, v)} />}
         {s.gateway && (
           <span>
             Gateway <span className="mono">{s.gateway}</span>
@@ -223,7 +259,7 @@ function IPLine({ r, edit, onAbout }: { r: IPRow; edit?: Edit; onAbout: () => vo
   );
 }
 
-function Subnets({ rep, q, edit }: { rep: IPAMReport; q: string; edit?: Edit }) {
+function Subnets({ rep, q, edit, onVLAN }: { rep: IPAMReport; q: string; edit?: Edit; onVLAN: (id: number) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const shown = useMemo(() => {
     const words = wordsOf(q);
@@ -258,7 +294,20 @@ function Subnets({ rep, q, edit }: { rep: IPAMReport; q: string; edit?: Edit }) 
                   </div>
                 </td>
                 <td>
-                  {s.vlan ? s.vlan : <span className="muted">—</span>}
+                  {s.vlan ? (
+                    <button
+                      type="button"
+                      className="linklike"
+                      onClick={(e) => {
+                        e.stopPropagation(); // the row opens the subnet
+                        onVLAN(s.vlan!);
+                      }}
+                    >
+                      {[s.vlan, rep.vlans.find((v) => v.id === s.vlan && v.found)?.name].filter(Boolean).join(" · ")}
+                    </button>
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
                   {s.vlan_by_hand && <div className="small muted">{t("by hand")}</div>}
                 </td>
                 <td>
@@ -278,7 +327,7 @@ function Subnets({ rep, q, edit }: { rep: IPAMReport; q: string; edit?: Edit }) 
               {open === s.cidr && (
                 <tr className="row-detail">
                   <td colSpan={5}>
-                    <SubnetDetail s={s} edit={edit} />
+                    <SubnetDetail s={s} vlans={rep.vlans} edit={edit} />
                   </td>
                 </tr>
               )}
@@ -298,8 +347,8 @@ function cell(p: VLANPort, vid: number): { t: string; cls: string; title: string
   return { t: "", cls: "", title: "" };
 }
 
-function VLANs({ rep }: { rep: IPAMReport }) {
-  const [open, setOpen] = useState<number | null>(null);
+function VLANs({ rep, start }: { rep: IPAMReport; start: number | null }) {
+  const [open, setOpen] = useState(start);
   const vids = rep.vlans.map((v) => v.id);
   const name = (id: number) => rep.vlans.find((v) => v.id === id)?.name;
   return (
@@ -320,7 +369,10 @@ function VLANs({ rep }: { rep: IPAMReport }) {
             {rep.vlans.map((v) => (
               <Fragment key={v.id}>
                 <tr className={`clickable ${open === v.id ? "row-sel" : ""}`} onClick={() => setOpen(open === v.id ? null : v.id)} aria-expanded={open === v.id}>
-                  <td className="mono">{v.id}</td>
+                  <td className="mono">
+                    {v.id}
+                    {!v.found && <div className="small muted">{t("by hand")}</div>}
+                  </td>
                   <td>{v.name || <span className="muted">—</span>}</td>
                   <td className="mono small">{(v.subnets ?? []).join(", ") || <span className="muted">—</span>}</td>
                   <td className="num">{v.ports}</td>
@@ -432,6 +484,8 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
   useEffect(() => void load(), [load]);
   const stream = useStream({ onEvents: load, onCycle: load, onError: () => undefined });
   const go = (tab?: Tab) => (window.location.hash = href({ page: "ipam", tab }));
+  const [vlan, setVLAN] = useState<number | null>(null); // the VLAN the VLAN tab opens with
+  const showVLAN = (id: number) => (setVLAN(id), go("vlans"));
 
   // The list also says what kind of device it is and where its asset record puts it; the form lets one be chosen.
   const more = tab === "all";
@@ -582,7 +636,7 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
         {rep && tab === "all" && (
           <AllAddresses rep={rep} q={q} filter={filter} onFilter={setFilter} cidr={cidr} onSubnet={setCidr} assets={assets} devices={devices} onEdit={edit?.about} onInUse={edit?.inUse} />
         )}
-        {rep && !tab && <Subnets rep={rep} q={q} edit={edit} />}
+        {rep && !tab && <Subnets rep={rep} q={q} edit={edit} onVLAN={showVLAN} />}
         {rep && !tab && rep.outside.length > 0 && (
           <section className="card ip-card">
             <h3>Outside every known subnet</h3>
@@ -605,7 +659,7 @@ export function IPAMPage({ tab, onLoggedOut }: { tab?: Tab; onLoggedOut: () => v
             </table>
           </section>
         )}
-        {rep && tab === "vlans" && (rep.vlans.length > 0 || rep.switches.length > 0) && <VLANs rep={rep} />}
+        {rep && tab === "vlans" && (rep.vlans.length > 0 || rep.switches.length > 0) && <VLANs rep={rep} start={vlan} />}
         {rep && form && (
           <AddressForm
             key={form.start.id ?? `${form.start.cidr} ${form.start.input.ip}`}

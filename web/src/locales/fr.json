@@ -4122,5 +4122,8 @@
   "It presents {fingerprint}": "Il présente {fingerprint}",
   "Remember this certificate": "Mémoriser ce certificat",
   "Verify it as usual": "Le vérifier normalement",
-  "Check the certificate": "Vérifier le certificat"
+  "Check the certificate": "Vérifier le certificat",
+  "Choose a VLAN": "Choisir un VLAN",
+  "Another number…": "Autre numéro…",
+  "VLAN number": "Numéro de VLAN"
 }
