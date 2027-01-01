@@ -205,6 +205,7 @@ func only(cfg *config.Config, target string) *config.Config {
 		return func(x config.DockerManager) bool { return keep(kind, x.Name) }
 	}
 	cs.Komodo, cs.Arcane, cs.Dockhand = filter(cs.Komodo, dm("komodo")), filter(cs.Arcane, dm("arcane")), filter(cs.Dockhand, dm("dockhand"))
+	cs.CrowdSec = filter(cs.CrowdSec, func(x config.CrowdSec) bool { return keep("crowdsec", x.Name) })
 	cs.Headscale = filter(cs.Headscale, func(x config.Headscale) bool { return keep("headscale", x.Name) })
 	cs.NetBird = filter(cs.NetBird, func(x config.NetBird) bool { return keep("netbird", x.Name) })
 	cs.Pangolin = filter(cs.Pangolin, func(x config.Pangolin) bool { return keep("pangolin", x.Name) })

@@ -51,6 +51,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
     - 11b. [Reverse proxies, tunnels and certificates](#11b-reverse-proxies-tunnels-and-certificates)
     - 11c. [Headscale](#11c-headscale)
     - 11d. [NetBird](#11d-netbird)
+    - 11e. [CrowdSec](#11e-crowdsec)
 12. [Alerts](#12-alerts)
 13. [Media stack (Seerr, Sonarr, Radarr, …)](#13-media-stack-seerr-sonarr-radarr-)
 14. [Health (disks, pools, storage, backups)](#14-health-disks-pools-storage-backups)
@@ -82,6 +83,7 @@ proving it works *and* that it really is read-only, and adding it to the config.
 | Caddy (§11b) | Caddy 2.6.2 (Debian's) and 2.11.9 | ✅ the read-only window (changes and other paths answer 403); one and several names, wildcard sites, `handle_path`, two targets, an HTTPS target, a login in front, other ports; certificates of its local CA (2026-12-28) |
 | Headscale (§11c) | Headscale 0.29.9 with four Tailscale clients | ✅ machines, connected or not, approved and waiting routes, keys that end soon or ended, Rackward's own key, a wrong key, an event for a newly approved route (2026-12-28). ⚠️ matching with known devices: the demo only; versions before 0.29: from its release notes |
 | NetBird (§11d) | NetBird 0.86.1, own server, with four clients | ✅ machines, a network with a subnet and a host name, an older route, an exit node, a user's sign-in with its end, the token's end, a wrong token, changes refused to the roles Auditor and User (2026-12-28). ⚠️ the hosted service, routers given as groups, the newer exit node list: from its API description; matching by MAC or serial number: tests only |
+| CrowdSec (§11e) | CrowdSec 1.8.3 in Docker | ✅ its own SSH ban, bans and a captcha by hand (address, range, country), 20,000 listed addresses counted, a wrong key, another program's address, a change refused to the key, the commands to unblock and to allow (2027-01-01). ⚠️ the community blocklist, AppSec and the console's blocks: from its source and documentation; a package install's steps: from its documentation |
 | Start page: app pages and icons (§11a) | 35 web services on PVE 9.2 guests + Proxmox, TrueNAS, UniFi, SwOS UIs | ✅ 30 recognised, 17 own icons, forwards folded (2026-11-23) |
 | Alerts (targets, rules, one message per root cause) | dev lab, `generic+http` webhook target | ✅ §12 incl. test send; host cut off → 1 message (2026-11-21) |
 | Media stack | Seerr 3.3, Sonarr 4.0, Radarr 6.3, Prowlarr 2.4, qBittorrent 4.5, FlareSolverr 3.3, Byparr, FileFlows 26.07, Plex 1.43 | ✅ every step in §13 incl. the route (2026-11-21) and in-app setup (2026-11-22); FileFlows 26.11 without a subscription: up + version only (web page), test and suggestion (2026-11-22); FileFlows 26.12 with its Fenrus Dashboard Endpoint: counts and space saved (2026-12-19); qBittorrent 5.3 read, paused and resumed (2026-12-28) |
@@ -2962,6 +2964,50 @@ collectors:
 - **Sign-ins:** a warning 14 days before one ends, and again 3 days before, only where sign-ins last 30 days or longer. Machines added with a setup key never have to sign in again. The end of Rackward's own token is
   told when the service user has only that one.
 - **Not kept:** where a machine connects from (its public address and city) and the e-mail addresses of your users.
+
+---
+
+## 11e. CrowdSec
+
+**Rackward reads,** from CrowdSec's Local API: which addresses it blocks by its own decision or yours, why, and until when; and how many more its blocklists hold (decision 0211).
+
+### Create a key
+On the CrowdSec host (in Docker, put `docker exec crowdsec` in front):
+```sh
+cscli bouncers add rackward
+```
+It is shown only once. Copy it to `RACKWARD_CROWDSEC_KEY`. CrowdSec calls anything that reads its decisions a *bouncer*. Such a key **can only read**: CrowdSec itself refuses it a change (HTTP 401).
+
+### Let Rackward reach it
+Installed as a package, the Local API answers only on its own machine (`127.0.0.1:8080`). To open it to your network:
+1. In `/etc/crowdsec/config.yaml`, under `api` → `server`, set `listen_uri` to that machine's address, e.g. `10.0.0.5:8080`.
+2. Set the same address as `url` in `/etc/crowdsec/local_api_credentials.yaml`, and in the configuration of each bouncer on that machine, or they lose the connection.
+3. `sudo systemctl restart crowdsec`
+
+In Docker, publish port 8080 to your network. Never open it to the internet.
+
+### Verify
+```sh
+curl -s -H "X-Api-Key: $RACKWARD_CROWDSEC_KEY" "http://10.0.0.5:8080/v1/decisions?origins=crowdsec,cscli" | head -c 400; echo   # null = nothing blocked
+curl -s -X DELETE -H "X-Api-Key: $RACKWARD_CROWDSEC_KEY" http://10.0.0.5:8080/v1/decisions/0 -o /dev/null -w '%{http_code}\n'         # 401: it can't change anything
+```
+
+### Config
+**In the app (easiest):** Sources → **CrowdSec** → address and key, **Test**, **Save**. **Or** in `config.yaml`:
+```yaml
+collectors:
+  crowdsec:
+    - name: crowdsec
+      enabled: true
+      url: "http://10.0.0.5:8080"
+      api_key: ${RACKWARD_CROWDSEC_KEY}
+```
+
+### Notes
+- **Where it shows:** *Exposure*. An address of yours among them (a device, your network, your own internet address) is at the top, with the commands that let it in again and keep it in. Rackward only shows them.
+- **Blocklists** (the community list, lists you subscribe to or import) hold tens of thousands of addresses: they are only counted, with health (`schedule.health`). Whether one of yours is on such a list isn't looked up.
+- **CrowdSec decides, a bouncer blocks.** Whether you have a bouncer in your firewall or proxy can't be read with this key; `cscli bouncers list` shows it. Rackward is on that list too, and blocks nothing.
+- The newest 200 blocks are kept. Which machine was attacked, and when, isn't in what a bouncer may read.
 
 ---
 

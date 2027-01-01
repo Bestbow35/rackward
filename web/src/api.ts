@@ -2713,12 +2713,45 @@ export interface ExposureDTO {
   accepted?: { note?: string; by?: string; at: string; lapsed?: boolean };
 }
 
+export interface BlockCount {
+  scenario: string; // "" = by hand
+  count: number;
+}
+
+export interface Blocked {
+  id: number;
+  scope: string; // ip | range | country | as
+  value: string;
+  type: string; // ban | captcha
+  scenario?: string;
+  by_hand?: boolean;
+  until: string;
+  own?: boolean;
+  wan?: boolean;
+  devices?: { device_id: string; device_name: string }[];
+  more?: number;
+}
+
+export interface Blocker {
+  source: string;
+  kind: string;
+  device_id?: string;
+  device_name?: string;
+  read_at: string;
+  total: number;
+  blocked: Blocked[];
+  causes: BlockCount[];
+  lists?: { read_at: string; total: number; lists: BlockCount[] };
+}
+
 export interface ExposureReport {
   items: ExposureDTO[];
   upnp: { source: string; router_id?: string; router_name?: string; enabled: boolean; mappings: number; mappings_unknown?: boolean }[];
   off: string[];
   /** Open to a private network's machines, not to the internet (decision 0178). */
   private: { key: string; label: string; source: string; device_id?: string; device_name?: string }[];
+  /** What CrowdSec keeps out (decision 0211). */
+  blockers: Blocker[];
   counts: { danger: number; warning: number; ok: number; accepted: number };
   have: { routers: number; proxies: number; tunnels: number };
 }

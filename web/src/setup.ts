@@ -25,7 +25,7 @@ export interface Progress {
 
 // Listed with the network or the servers, but they only add names, addresses or printers: with nothing else connected
 // there's no router, switch or server yet, so they don't finish that step.
-const extrasOnly = new Set(["pihole", "adguard", "technitium", "telltaledns", "kea", "headscale", "netbird", "cups"]);
+const extrasOnly = new Set(["pihole", "adguard", "technitium", "telltaledns", "kea", "headscale", "netbird", "cups", "crowdsec"]);
 
 /** The category whose step this source finishes, "" for none. */
 export function stepCategory(s: SetupState, x: SourceInfo): string {

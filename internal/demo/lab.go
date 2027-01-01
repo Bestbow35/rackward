@@ -144,6 +144,7 @@ func (l *Lab) Collectors() []collector.Collector {
 		&source{lab: l, name: "demo-power", build: buildPower(l)},
 		&source{lab: l, name: "demo-linux", build: linuxHost},
 		&source{lab: l, name: "demo-headscale", build: buildPrivateNet},
+		&source{lab: l, name: "demo-crowdsec", build: buildBlocked},
 		&source{lab: l, name: "demo-cups", build: buildCUPS},
 	}
 }

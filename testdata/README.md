@@ -30,6 +30,7 @@ directory can be replayed with `rackward probe <kind> -replay <dir>`.
 | `<kind>/synthetic-logs/` | **SYNTHETIC** log reads for proxmox, truenas, unifi, mikrotik (decision 0021), hand-written in the shapes seen on the lab; each has a README |
 | `headscale/synthetic-0.29/` | a real Headscale 0.29.9's answers about throwaway clients with made-up names (decision 0178); see its README |
 | `netbird/synthetic-0.86/` | a real NetBird 0.86.1's answers about throwaway clients with made-up names (decision 0179); see its README |
+| `crowdsec/synthetic-1.8/` | a real CrowdSec 1.8.3's answers about made-up attackers (decision 0211); see its README |
 | `omada/synthetic-6.4/` | **SYNTHETIC** TP-Link Omada site (decision 0175), hand-written from the Open API's description; see its README. Replace with a recording |
 | `gate/expected-topology.yaml` | scrubbed answer key for the recordings above (`TestFixtureGate`) |
 | `config/` | sample configs |

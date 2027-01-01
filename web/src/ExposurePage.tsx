@@ -5,6 +5,7 @@ import { t, tc, tn } from "./i18n";
 import { rich } from "./rich";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type ExposureDTO, type ExposureLevel, type ExposureReport } from "./api";
+import { BlockedCards, OwnBlocked } from "./BlockedCard";
 import { RouteChain } from "./DomainsPage";
 import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
@@ -190,6 +191,8 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
         </PageHeader>
         {err && <p className="error">{err}</p>}
 
+        {rep && <OwnBlocked blockers={rep.blockers} />}
+
         {none && (
           <section className="card">
             <h3>{t("Rackward doesn't read your router yet")}</h3>
@@ -312,6 +315,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
             </table>
           </section>
         )}
+        {rep && <BlockedCards blockers={rep.blockers} />}
         {rep && rep.private.length > 0 && (
           <section className="card">
             <h3>{t("Open to your private network")}</h3>

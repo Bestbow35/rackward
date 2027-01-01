@@ -275,6 +275,7 @@ type Collectors struct {
 	UniFi     []UniFi     `yaml:"unifi"`
 	Omada     []Omada     `yaml:"omada"`
 	Headscale []Headscale `yaml:"headscale"`
+	CrowdSec  []CrowdSec  `yaml:"crowdsec"`
 	NetBird   []NetBird   `yaml:"netbird"`
 	MikroTik  []MikroTik  `yaml:"mikrotik"`
 	SwOS      []SwOS      `yaml:"swos"`
@@ -536,6 +537,13 @@ type Pangolin struct {
 // Headscale is a Headscale server: the machines of a private network
 // (decision 0178). Its API keys can't be limited; only GET is sent.
 type Headscale struct {
+	Common `yaml:",inline"`
+	APIKey string `yaml:"api_key"`
+}
+
+// CrowdSec is a CrowdSec Local API: what it blocks (decision 0211), read with
+// the key of a bouncer, which can only read.
+type CrowdSec struct {
 	Common `yaml:",inline"`
 	APIKey string `yaml:"api_key"`
 }

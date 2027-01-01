@@ -430,6 +430,14 @@ var specs = []KindSpec{
 			{Name: "account_id", Label: "Account ID", Type: "text",
 				Help: "On your account's home page in the Cloudflare dashboard. A token that can only read tunnels can't look it up itself."},
 		}},
+	{Kind: "crowdsec", Label: "CrowdSec",
+		Help: "Which addresses it blocks and why, next to what the internet can reach, and whether one of them is yours (setup guide §11e). A bouncer's key, which can only read.",
+		Fields: []Field{
+			{Name: "url", Label: "Address of its Local API", Type: "text", Required: true, Placeholder: "http://10.0.0.5:8080"},
+			{Name: "api_key", Label: "Bouncer key", Type: "password", Secret: true, Required: true, Help: "On the CrowdSec host: cscli bouncers add rackward"},
+			insecureField,
+			certField,
+		}},
 	{Kind: "headscale", Label: "Headscale",
 		Help: "Your own server for a private network with the Tailscale apps: every machine in it, what is open through which one, and whose key runs out soon (setup guide §11c). GET only.",
 		Fields: []Field{
@@ -775,6 +783,7 @@ func (c *Catalog) configEntries() []struct {
 	add("traefik", cc.Traefik)
 	add("cloudflare", cc.Cloudflare)
 	add("pangolin", cc.Pangolin)
+	add("crowdsec", cc.CrowdSec)
 	add("headscale", cc.Headscale)
 	add("netbird", cc.NetBird)
 	add("openwrt", cc.OpenWrt)

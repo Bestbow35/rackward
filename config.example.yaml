@@ -441,6 +441,12 @@ collectors:
       enabled: false
       url: "https://headscale.example.com"
       api_key: ${RACKWARD_HEADSCALE_KEY}
+  # CrowdSec (setup guide §11e): a bouncer's key, which can only read.
+  crowdsec:
+    - name: crowdsec
+      enabled: false
+      url: "http://10.0.0.5:8080"
+      api_key: ${RACKWARD_CROWDSEC_KEY}
   # NetBird (setup guide §11d): the token of a service user with the role Auditor or User.
   netbird:
     - name: netbird

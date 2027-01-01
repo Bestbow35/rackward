@@ -11194,6 +11194,21 @@ button.ip-edit:hover {
   border-color: color-mix(in srgb, var(--warn) 40%, var(--line));
 }
 
+/* What CrowdSec blocks (decision 0211). */
+.blk-own summary {
+  cursor: pointer;
+  margin-top: 6px;
+}
+.blk-causes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.blk-tbl td.mono {
+  min-width: 17ch;
+  overflow-wrap: anywhere;
+}
+
 /* --- Backups (M18) ------------------------------------------------------------- */
 .bk-empty {
   padding: 8px 16px 14px;

@@ -1,0 +1,9 @@
+[
+ {"duration": "59m56s", "id": 3, "origin": "cscli", "scenario": "manual 'ban' from 'localhost'", "scope": "Country", "type": "ban", "value": "XX"},
+ {"duration": "3h59m55s", "id": 1, "origin": "cscli", "scenario": "manual test", "scope": "Ip", "type": "ban", "value": "203.0.113.9"},
+ {"duration": "3h59m59s", "id": 8, "origin": "crowdsec", "scenario": "crowdsecurity/http-generic-bf", "scope": "Ip", "type": "ban", "value": "10.0.0.71"},
+ {"duration": "23h59m55s", "id": 2, "origin": "cscli", "scenario": "manual 'captcha' from 'localhost'", "scope": "Range", "type": "captcha", "value": "198.51.100.0/24"},
+ {"duration": "3h59m31s", "id": 9, "origin": "crowdsec", "scenario": "crowdsecurity/ssh-bf", "scope": "Ip", "type": "ban", "value": "203.0.113.77"},
+ {"duration": "1h0m0s", "id": 10, "origin": "crowdsec", "scenario": "crowdsecurity/ssh-slow-bf", "scope": "Ip", "type": "ban", "value": "203.0.113.77"},
+ {"duration": "-2s", "id": 11, "origin": "crowdsec", "scenario": "crowdsecurity/ssh-bf", "scope": "Ip", "type": "ban", "value": "203.0.113.78"}
+]

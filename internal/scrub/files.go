@@ -15,6 +15,7 @@ import (
 
 	"github.com/Bestbow35/rackward/internal/collector"
 	"github.com/Bestbow35/rackward/internal/collector/backupapps"
+	"github.com/Bestbow35/rackward/internal/collector/crowdsec"
 	"github.com/Bestbow35/rackward/internal/collector/cups"
 	"github.com/Bestbow35/rackward/internal/collector/dns"
 	"github.com/Bestbow35/rackward/internal/collector/docker"
@@ -71,6 +72,7 @@ func mediaWireTypes(raw collector.Raw) (func(string) any, error) {
 var wireTypes = map[string]func(file string) any{
 	unifi.Kind:      unifi.WireType,
 	headscale.Kind:  headscale.WireType,
+	crowdsec.Kind:   crowdsec.WireType,
 	netbird.Kind:    netbird.WireType,
 	omada.Kind:      omada.WireType,
 	proxmox.Kind:    proxmox.WireType,
