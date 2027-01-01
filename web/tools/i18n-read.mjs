@@ -48,3 +48,15 @@ export function alertTextsIn(src) {
   }
   return [...keys].map((text) => `alert topic::${text}`);
 }
+
+// Token permissions are described by the server, sometimes across several Go
+// string literals. Key the translation by the full text so a changed permission
+// is shown as sent until the translation catches up.
+export function tokenScopeTextsIn(src) {
+  const scopes = src.match(/var tokenScopes = \[\]TokenScope\{([\s\S]*?)\n\}/)?.[1] ?? "";
+  const fields = new RegExp(String.raw`\b(?:Label|About):\s*(${STR}(?:\s*\+\s*${STR})*)\s*(?=[,}])`, "g");
+  return [...scopes.matchAll(fields)].map(([, expression]) => {
+    const text = [...expression.matchAll(new RegExp(STR, "g"))].map(([part]) => value(part)).join("");
+    return `token scope::${text}`;
+  });
+}

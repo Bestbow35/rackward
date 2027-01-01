@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 // Takes a picture of a page in a same-origin frame, exactly as this browser
 // draws it (decision 0132): the page's own elements and styles inside an SVG,
 // painted on a canvas. No server, no headless browser, no library.
@@ -49,7 +50,7 @@ export async function settled(win: Window, quiet = 350, longest = 25_000): Promi
       else if (Date.now() - changed >= quiet) return;
       await sleep(60);
     }
-    if (!doc.querySelector(".content > *")) throw new Error("The page could not be drawn.");
+    if (!doc.querySelector(".content > *")) throw new Error(tr("The page could not be drawn."));
   } finally {
     seen.disconnect();
   }
@@ -195,7 +196,7 @@ function load(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("This browser could not draw the picture."));
+    img.onerror = () => reject(new Error(tr("This browser could not draw the picture.")));
     img.src = url;
   });
 }
@@ -208,7 +209,7 @@ export async function paint(svg: string, box: Box, scale: number): Promise<Blob>
   c.width = Math.max(1, Math.round(box.width * scale));
   c.height = Math.max(1, Math.round(box.height * scale));
   const ctx = c.getContext("2d");
-  if (!ctx) throw new Error("This browser can't draw pictures.");
+  if (!ctx) throw new Error(tr("This browser can't draw pictures."));
   const draw = () => {
     ctx.setTransform(scale, 0, 0, scale, -box.x * scale, -box.y * scale);
     ctx.drawImage(img, 0, 0);
@@ -218,7 +219,7 @@ export async function paint(svg: string, box: Box, scale: number): Promise<Blob>
     await sleep(300); // Safari paints pictures within the picture only the second time
     draw();
   }
-  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("The picture is too big for this browser."))), "image/png"));
+  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error(tr("The picture is too big for this browser.")))), "image/png"));
 }
 
 /** A picture of what the frame shows now, or of the box in it. */

@@ -1,6 +1,8 @@
 // Exposure (M17, decision 0032): what the internet can reach — port forwards,
 // UPnP mappings, tunnels' names, VPN servers and names on a proxy a forward
 // reaches — each traced to the service and switch port behind it, and graded.
+import { t, tc, tn } from "./i18n";
+import { rich } from "./rich";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type ExposureDTO, type ExposureLevel, type ExposureReport } from "./api";
 import { RouteChain } from "./DomainsPage";
@@ -10,20 +12,67 @@ import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 import { AdminLink, useCanEdit } from "./role";
 
-const levelText: Record<ExposureLevel, string> = { danger: "Fix", warning: "Check", ok: "OK" };
+const levelText: Record<ExposureLevel, string> = { danger: tc("exposure", "Fix"), warning: tc("exposure", "Check"), ok: t("OK") };
 const kindText: Record<ExposureDTO["kind"], string> = {
-  forward: "Port forward",
+  forward: t("Port forward"),
   upnp: "UPnP",
-  tunnel: "Tunnel",
-  domain: "Proxied name",
+  tunnel: t("Tunnel"),
+  domain: t("Proxied name"),
   vpn: "VPN",
 };
 
+// Only the wording in internal/exposure/grade.go. A new reason stays in the server's own words.
+const reasons = new Map([
+  ["a VPN: a client needs its key to get in", t("a VPN: a client needs its key to get in")],
+  ["opened by a device on its own (UPnP), not by you", t("opened by a device on its own (UPnP), not by you")],
+  ["encrypted (HTTPS)", t("encrypted (HTTPS)")],
+  ["plain HTTP: logins cross the internet unencrypted", t("plain HTTP: logins cross the internet unencrypted")],
+  ["nothing in front asks for a login, and Rackward can't tell whether the app does", t("nothing in front asks for a login, and Rackward can't tell whether the app does")],
+  ["Rackward can't tell whether it asks for a login", t("Rackward can't tell whether it asks for a login")],
+  ["no service Rackward knows answers there", t("no service Rackward knows answers there")],
+  ["not a web page: check what listens on it", t("not a web page: check what listens on it")],
+  ["goes to an address no known device has", t("goes to an address no known device has")],
+]);
+const portServices = new Map([
+  ["FTP (passwords in the clear)", t("FTP (passwords in the clear)")],
+  ["Telnet (passwords in the clear)", t("Telnet (passwords in the clear)")],
+  ["DNS (an open resolver gets abused)", t("DNS (an open resolver gets abused)")],
+  ["the Docker API without TLS (full control of the host)", t("the Docker API without TLS (full control of the host)")],
+  ["the Docker API", t("the Docker API")],
+  ["Remote Desktop", t("Remote Desktop")],
+  ["the Proxmox VE web UI", t("the Proxmox VE web UI")],
+]);
+
+export function exposureReason(reason: string): string {
+  const fixed = reasons.get(reason);
+  if (fixed) return fixed;
+  const port = /^port (\d+): (.+) should be reached through a VPN, not opened to the internet$/.exec(reason);
+  if (port) return t("port {port}: {service} should be reached through a VPN, not opened to the internet", {
+    port: port[1]!, service: portServices.get(port[2]!) ?? port[2]!,
+  });
+  const peer = /^a site-to-site tunnel: accepts only (.+)$/.exec(reason);
+  if (peer) return t("a site-to-site tunnel: accepts only {peer}", { peer: peer[1]! });
+  const login = /^asks for a login first: (.+)$/.exec(reason);
+  if (login) return t("asks for a login first: {login}", { login: login[1]! });
+  const status = /^asks for a login \(HTTP (401|403)\)$/.exec(reason);
+  if (status) return t("asks for a login (HTTP {status})", { status: status[1]! });
+  const app = /^(.+) (manages your lab: a VPN keeps it off the internet altogether|manages your lab: keep it behind a VPN|has no login by default: anyone can use it|has its own login)$/.exec(reason);
+  if (!app) return reason;
+  const name = app[1]!;
+  switch (app[2]) {
+    case "manages your lab: a VPN keeps it off the internet altogether": return t("{name} manages your lab: a VPN keeps it off the internet altogether", { name });
+    case "manages your lab: keep it behind a VPN": return t("{name} manages your lab: keep it behind a VPN", { name });
+    case "has no login by default: anyone can use it": return t("{name} has no login by default: anyone can use it", { name });
+    case "has its own login": return t("{name} has its own login", { name });
+    default: return reason;
+  }
+}
+
 function where(x: ExposureDTO): string {
   if (x.kind === "vpn") return x.router_name || x.source;
-  if (x.service_name && x.device_name) return `${x.service_name} on ${x.device_name}`;
+  if (x.service_name && x.device_name) return t("{service} on {device}", { service: x.service_name, device: x.device_name });
   if (x.device_name) return x.device_name;
-  if (x.target_ip) return `${x.target_ip}${x.target_port ? ":" + x.target_port : ""} (no known device)`;
+  if (x.target_ip) return t("{target} (no known device)", { target: `${x.target_ip}${x.target_port ? ":" + x.target_port : ""}` });
   return x.backend ?? "";
 }
 
@@ -40,7 +89,7 @@ function AcceptForm({ x, onDone, onClose }: { x: ExposureDTO; onDone: () => void
     api
       .acceptExposure(x.key, on, on ? note.trim() : "")
       .then(onDone)
-      .catch((e) => (setErr(e instanceof HttpError ? e.message : "Could not save it."), setBusy(false)));
+      .catch((e) => (setErr(e instanceof HttpError ? e.message : t("Could not save it.")), setBusy(false)));
   };
   return (
     <form
@@ -52,22 +101,22 @@ function AcceptForm({ x, onDone, onClose }: { x: ExposureDTO; onDone: () => void
     >
       <label className="grow">
         <span>
-          Why is it fine? <span className="muted">(optional)</span>
+          {t("Why is it fine?")} <span className="muted">{t("(optional)")}</span>
         </span>
-        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} autoFocus placeholder="The proxy has to be reachable; it asks for a login" />
+        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} autoFocus placeholder={t("The proxy has to be reachable; it asks for a login")} />
       </label>
       <button className="primary" disabled={busy}>
-        {accepted(x) ? "Save" : "Accept"}
+        {accepted(x) ? t("Save") : tc("exposure", "Accept")}
       </button>
       {accepted(x) && (
         <button type="button" disabled={busy} onClick={() => save(false)}>
-          Stop accepting
+          {t("Stop accepting")}
         </button>
       )}
       <button type="button" disabled={busy} onClick={onClose}>
-        Cancel
+        {t("Cancel")}
       </button>
-      <p className="muted small">It turns green and isn't counted any more. If it ever leads somewhere else or gets riskier, it comes back.</p>
+      <p className="muted small">{t("It turns green and isn't counted any more. If it ever leads somewhere else or gets riskier, it comes back.")}</p>
       {err && <p className="error small">{err}</p>}
     </form>
   );
@@ -86,7 +135,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
       .then((r) => (setRep(r), setErr("")))
       .catch((x) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not load the exposure audit.");
+        else setErr(x instanceof HttpError ? x.message : t("Could not load the exposure audit."));
       });
   }, [onLoggedOut]);
   useEffect(load, [load]);
@@ -99,34 +148,34 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
       <PageBar stream={stream} current="exposure" />
       <main className="page-body">
         <PageHeader
-          title="Exposure"
+          title={t("Exposure")}
           sub={
             rep && (
               <>
-                {rep.items.length} thing{rep.items.length === 1 ? "" : "s"} the internet can reach
+                {tn(rep.items.length, "{n} thing the internet can reach", "{n} things the internet can reach")}
                 {rep.counts.danger > 0 && (
                   <>
                     {" · "}
-                    <span className="bad">{rep.counts.danger} to fix</span>
+                    <span className="bad">{tn(rep.counts.danger, "{n} to fix", "{n} to fix")}</span>
                   </>
                 )}
                 {rep.counts.warning > 0 && (
                   <>
                     {" · "}
-                    <span className="warn-text">{rep.counts.warning} to check</span>
+                    <span className="warn-text">{t("{n} to check", { n: rep.counts.warning })}</span>
                   </>
                 )}
-                {rep.counts.accepted > 0 && <> · {rep.counts.accepted} accepted</>}
+                {rep.counts.accepted > 0 && <> · {tn(rep.counts.accepted, "{n} accepted", "{n} accepted")}</>}
               </>
             )
           }
         >
-          <span className="seg" role="group" aria-label="Show">
+          <span className="seg" role="group" aria-label={t("Show")}>
             <button aria-pressed={show === "all"} onClick={() => setShow("all")}>
-              All
+              {t("All")}
             </button>
             <button aria-pressed={show === "problems"} onClick={() => setShow("problems")}>
-              Needs a look
+              {t("Needs a look")}
             </button>
           </span>
         </PageHeader>
@@ -134,32 +183,33 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {none && (
           <section className="card">
-            <h3>Rackward doesn't read your router yet</h3>
+            <h3>{t("Rackward doesn't read your router yet")}</h3>
             <p className="muted">
-              Port forwards, UPnP and VPN servers come from your router (UniFi, OpenWrt, OPNsense, pfSense); tunnel names from
-              Cloudflare Tunnel or Pangolin; proxied names from your reverse proxy. Add them on the <AdminLink to={{ page: "sources" }}>Sources</AdminLink> page.
+              {rich("Port forwards, UPnP and VPN servers come from your router (UniFi, OpenWrt, OPNsense, pfSense); tunnel names from Cloudflare Tunnel or Pangolin; proxied names from your reverse proxy. Add them on the {sources} page.", {
+                sources: <AdminLink to={{ page: "sources" }}>{t("Sources")}</AdminLink>,
+              })}
             </p>
           </section>
         )}
 
         {rep?.upnp.map((u) => (
           <section className={`card ex-upnp ${u.enabled ? "ex-upnp-on" : ""}`} key={u.source}>
-            <strong>UPnP on {u.router_name || u.source}:</strong>{" "}
+            <strong>{t("UPnP on {router}:", { router: u.router_name || u.source })}</strong>{" "}
             {u.enabled ? (
               <>
-                <span className="warn-text">on</span> — any device on your network can open ports to the internet by itself.
-                {u.mappings_unknown ? " This router doesn't list what it opened." : ` ${u.mappings} open now (listed below).`} Turn it
-                off unless a game console or app needs it.
+                {rich("{on} — any device on your network can open ports to the internet by itself.", { on: <span className="warn-text">{tc("UPnP", "on")}</span> })}{" "}
+                {u.mappings_unknown ? t("This router doesn't list what it opened.") : tn(u.mappings, "{n} open now (listed below).", "{n} open now (listed below).")}{" "}
+                {t("Turn it off unless a game console or app needs it.")}
               </>
             ) : (
-              <span className="ok">off</span>
+              <span className="ok">{tc("UPnP", "off")}</span>
             )}
           </section>
         ))}
 
         {rep && rep.items.length === 0 && !none && (
           <section className="card">
-            <p className="muted">Nothing is reachable from the internet that Rackward can see: no forwards, tunnels or VPN servers.</p>
+            <p className="muted">{t("Nothing is reachable from the internet that Rackward can see: no forwards, tunnels or VPN servers.")}</p>
           </section>
         )}
 
@@ -169,9 +219,9 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
               <thead>
                 <tr>
                   <th></th>
-                  <th>Reachable as</th>
-                  <th>Goes to</th>
-                  <th>Why</th>
+                  <th>{t("Reachable as")}</th>
+                  <th>{t("Goes to")}</th>
+                  <th>{tc("exposure", "Why")}</th>
                   <th></th>
                 </tr>
               </thead>
@@ -184,7 +234,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       aria-expanded={open === x.key}
                     >
                       <td>
-                        <span className={`ex-level ex-${accepted(x) ? "ok" : x.level}`}>{accepted(x) ? "Accepted" : levelText[x.level]}</span>
+                        <span className={`ex-level ex-${accepted(x) ? "ok" : x.level}`}>{accepted(x) ? tc("exposure", "Accepted") : levelText[x.level]}</span>
                       </td>
                       <td>
                         {x.host ? (
@@ -196,7 +246,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                         )}
                         <div className="muted small">
                           {kindText[x.kind]} · {x.kind === "domain" ? x.via : x.kind === "tunnel" ? x.via : x.router_name || x.source}
-                          {x.since && <> · since {timeAgo(x.since)}</>}
+                          {x.since && <> · {tc("exposure", "since {when}", { when: timeAgo(x.since) })}</>}
                         </div>
                       </td>
                       <td>
@@ -205,17 +255,18 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       <td className="small">
                         {x.accepted && (
                           <p className={`ex-note ${x.accepted.lapsed ? "warn-text" : ""}`}>
-                            {x.accepted.lapsed && "You accepted this before, but it leads somewhere else now or got riskier. "}
+                            {x.accepted.lapsed && <>{t("You accepted this before, but it leads somewhere else now or got riskier.")} </>}
                             {x.accepted.note && <>“{x.accepted.note}” </>}
                             <span className="muted">
-                              accepted {timeAgo(x.accepted.at)}
-                              {x.accepted.by && ` by ${x.accepted.by}`}
+                              {x.accepted.by
+                                ? t("accepted {when} by {user}", { when: timeAgo(x.accepted.at), user: x.accepted.by })
+                                : t("accepted {when}", { when: timeAgo(x.accepted.at) })}
                             </span>
                           </p>
                         )}
                         <ul className={`ex-why ${accepted(x) ? "muted" : ""}`}>
                           {x.reasons.map((r) => (
-                            <li key={r}>{r}</li>
+                            <li key={r}>{exposureReason(r)}</li>
                           ))}
                         </ul>
                       </td>
@@ -223,11 +274,11 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
                         {edits && x.level !== "ok" && accepting !== x.key && (
                           <button
                             className="linklike"
-                            aria-label={`${accepted(x) ? "Change what you accepted" : "Accept"}: ${x.label}`}
-                            title={accepted(x) ? undefined : "You know about it and it is meant to be there"}
+                            aria-label={`${accepted(x) ? t("Change what you accepted") : tc("exposure", "Accept")}: ${x.label}`}
+                            title={accepted(x) ? undefined : t("You know about it and it is meant to be there")}
                             onClick={() => setAccepting(x.key)}
                           >
-                            {accepted(x) ? "Change" : "Accept…"}
+                            {accepted(x) ? t("Change") : t("Accept…")}
                           </button>
                         )}
                       </td>
@@ -254,8 +305,8 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
         )}
         {rep && rep.private.length > 0 && (
           <section className="card">
-            <h3>Open to your private network</h3>
-            <p className="muted small">Not to the internet: only machines that signed in to it can use these.</p>
+            <h3>{t("Open to your private network")}</h3>
+            <p className="muted small">{t("Not to the internet: only machines that signed in to it can use these.")}</p>
             <ul className="plain">
               {rep.private.map((x) => (
                 <li key={x.key}>
@@ -277,7 +328,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
         )}
         {rep && rep.off.length > 0 && (
           <section className="card">
-            <h3>Configured but turned off</h3>
+            <h3>{t("Configured but turned off")}</h3>
             <ul className="muted small">
               {rep.off.map((o) => (
                 <li key={o} className="mono">
@@ -289,8 +340,7 @@ export function ExposurePage({ onLoggedOut }: { onLoggedOut: () => void }) {
         )}
         {rep && rep.items.length > 0 && (
           <p className="muted small">
-            Names on a reverse proxy count when a forward on 80 / 443 reaches the proxy. Whether a service is outdated comes with
-            update tracking.
+            {t("Names on a reverse proxy count when a forward on 80 / 443 reaches the proxy. Whether a service is outdated comes with update tracking.")}
           </p>
         )}
       </main>

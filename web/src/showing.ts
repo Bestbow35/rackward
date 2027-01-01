@@ -69,7 +69,8 @@ function close(s: Showing) {
     if (to === null) {
       // What a page saves by itself (the map, where it put a new device) is dropped without a word.
       if (method !== "GET" && !navigator.userActivation?.isActive) return new Response(null, { status: 204 });
-      return Response.json({ error: "This is a picture of the page: nothing here can be changed." }, { status: 403 });
+      const { t } = await import("./i18n");
+      return Response.json({ error: t("This is a picture of the page: nothing here can be changed.") }, { status: 403 });
     }
     busy++;
     try {

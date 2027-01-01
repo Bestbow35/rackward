@@ -2,6 +2,10 @@
 // battery, runtime and what it powers, the order things go down in a power
 // cut, PDUs, smart plugs and servers' own readings. What each UPS, PDU or plug
 // powers is typed in here (nothing can discover a power cable).
+import { language, t, tc, tn } from "./i18n";
+import { rich } from "./rich";
+import { kindLabel } from "./DeviceNodeView";
+import { kindNames } from "./hardware";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type PowerChoice, type PowerMeter, type PowerReport, type PowerTarget } from "./api";
 import { PageBar, PageHeader } from "./Shell";
@@ -32,12 +36,23 @@ function money(v: number, cur: string): string {
   return cur.length === 1 ? `${cur}${n}` : `${n} ${cur}`;
 }
 
-const stateText: Record<string, string> = {
-  online: "On mains",
-  on_battery: "On battery",
-  bypass: "Bypass",
-  off: "Output off",
-  unknown: "Unknown",
+const powerKinds: Record<string, string> = { ...kindNames, ...kindLabel };
+const testResult: Record<string, string> = { passed: tc("self-test", "passed"), failed: tc("self-test", "failed"), "in progress": t("in progress") };
+const stepText: Record<string, string> = {
+  "at low battery": t("at low battery"),
+  "when the battery is empty": t("when the battery is empty"),
+  "not on a UPS: off at once": t("not on a UPS: off at once"),
+  "guests on those hosts stop first": t("guests on those hosts stop first"),
+  "machines watching this UPS shut down": t("machines watching this UPS shut down"),
+  "everything else on it loses power": t("everything else on it loses power"),
+};
+
+export const stateText: Record<string, string> = {
+  online: t("On mains"),
+  on_battery: t("On battery"),
+  bypass: t("Bypass"),
+  off: t("Output off"),
+  unknown: tc("UPS", "Unknown"),
 };
 
 function upsLevel(m: PowerMeter): "ok" | "warning" | "danger" {
@@ -47,19 +62,19 @@ function upsLevel(m: PowerMeter): "ok" | "warning" | "danger" {
 }
 
 function kindText(m: PowerMeter): string {
-  return m.kind === "ups" ? "UPS" : m.kind === "pdu" ? "PDU" : m.kind === "plug" ? "Smart plug" : "Server";
+  return m.kind === "ups" ? t("UPS") : m.kind === "pdu" ? t("PDU") : m.kind === "plug" ? t("Smart plug") : t("Server");
 }
 
 function TargetList({ ts }: { ts: PowerTarget[] }) {
   return (
     <ul className="pw-tree">
-      {ts.map((t, i) => (
-        <li key={`${t.device_id ?? t.rack_item_id}-${i}`}>
-          <span className={`dot ${t.up ? "dot-up" : "dot-down"}`} />
-          {t.device_id ? <a href={href({ page: "device", id: t.device_id })}>{t.name}</a> : <span>{t.name}</span>}
-          {t.outlet && <span className="muted small"> · outlet {t.outlet}</span>}
-          {t.watts !== undefined && <span className="pw-w">{watts(t.watts)}</span>}
-          {t.children && t.children.length > 0 && <TargetList ts={t.children} />}
+      {ts.map((target, i) => (
+        <li key={`${target.device_id ?? target.rack_item_id}-${i}`}>
+          <span className={`dot ${target.up ? "dot-up" : "dot-down"}`} />
+          {target.device_id ? <a href={href({ page: "device", id: target.device_id })}>{target.name}</a> : <span>{target.name}</span>}
+          {target.outlet && <span className="muted small"> · {t("outlet {name}", { name: target.outlet })}</span>}
+          {target.watts !== undefined && <span className="pw-w">{watts(target.watts)}</span>}
+          {target.children && target.children.length > 0 && <TargetList ts={target.children} />}
         </li>
       ))}
     </ul>
@@ -122,14 +137,15 @@ function FeedEditor({
   };
   return (
     <div className="modal-back" onClick={close}>
-      <section className="card modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="What it powers">
-        <h3>What's plugged into {meter.device_name}?</h3>
+      <section className="card modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t("What it powers")}>
+        <h3>{t("What's plugged into {device}?", { device: meter.device_name })}</h3>
         <p className="muted small">
-          Tick everything plugged into this {kindText(meter).toLowerCase()}
-          {outlets.length > 0 ? ", and the outlet if you know it" : ""}. A PDU or smart plug on it brings what it powers along.
-          Nothing can discover a power cable: this is yours to keep right.
+          {outlets.length > 0
+            ? t("Tick everything plugged into this device, and the outlet if you know it.")
+            : t("Tick everything plugged into this device.")}{" "}
+          {t("A PDU or smart plug on it brings what it powers along. Nothing can discover a power cable: this is yours to keep right.")}
         </p>
-        <input className="pw-search" placeholder="Search devices and rack items" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="pw-search" placeholder={t("Search devices and rack items")} value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="pw-choices">
           {choices.map((c) => {
             const k = ckey(c);
@@ -140,14 +156,14 @@ function FeedEditor({
                   <input type="checkbox" checked={on} onChange={() => toggle(c)} /> {c.name}
                   <span className="muted small">
                     {" "}
-                    {c.kind}
+                    {powerKinds[c.kind] ?? c.kind}
                     {c.rack ? ` · ${c.rack}` : ""}
                   </span>
                 </label>
                 {on &&
                   (outlets.length > 0 ? (
-                    <select value={sel[k]} onChange={(e) => setSel({ ...sel, [k]: e.target.value })} aria-label="Outlet">
-                      <option value="">outlet?</option>
+                    <select value={sel[k]} onChange={(e) => setSel({ ...sel, [k]: e.target.value })} aria-label={t("Outlet")}>
+                      <option value="">{t("outlet?")}</option>
                       {sel[k] && !outlets.some((o) => o.id === sel[k]) && <option value={sel[k]}>{sel[k]}</option>}
                       {outlets.map((o) => (
                         <option key={o.id} value={o.id}>
@@ -156,17 +172,17 @@ function FeedEditor({
                       ))}
                     </select>
                   ) : (
-                    <input className="pw-outlet" placeholder="outlet" value={sel[k]} onChange={(e) => setSel({ ...sel, [k]: e.target.value })} />
+                    <input className="pw-outlet" placeholder={t("outlet")} value={sel[k]} onChange={(e) => setSel({ ...sel, [k]: e.target.value })} />
                   ))}
               </div>
             );
           })}
-          {choices.length === 0 && <p className="muted small">Nothing matches.</p>}
+          {choices.length === 0 && <p className="muted small">{t("Nothing matches.")}</p>}
         </div>
         <div className="pw-actions">
           <SaveStatus state={saver.state} error={saver.error} />
           <button className="primary" onClick={close}>
-            Done
+            {t("Done")}
           </button>
         </div>
       </section>
@@ -186,9 +202,9 @@ function Rated({ meter, onSaved }: { meter: PowerMeter; onSaved: () => void }) {
   const save = () => void saver.flush();
   return (
     <label className="pw-rated small">
-      Rated power{" "}
+      {t("Rated power")}{" "}
       <input inputMode="numeric" value={v} placeholder={meter.rated_w ? String(meter.rated_w) : "W"} onChange={(e) => setV(e.target.value)} onBlur={save} />{" "}
-      W <span className="muted">(on its label; the UPS reports only its load)</span> <SaveStatus state={saver.state} error={saver.error} />
+      W <span className="muted">{t("(on its label; the UPS reports only its load)")}</span> <SaveStatus state={saver.state} error={saver.error} />
     </label>
   );
 }
@@ -205,18 +221,18 @@ function UPSCard({ m, onEdit, onSaved }: { m: PowerMeter; onEdit: () => void; on
             {m.name !== "ups" && <span className="muted"> · {m.name}</span>}
           </h3>
           <div className="muted small">
-            {[m.vendor, m.model].filter(Boolean).join(" ")} {m.via && <>· {m.via}</>} · read {timeAgo(m.read_at)}
+            {[m.vendor, m.model].filter(Boolean).join(" ")} {m.via && <>· {m.via}</>} · {t("read {when}", { when: timeAgo(m.read_at) })}
           </div>
         </div>
         <span className={`ex-level ex-${level}`}>
-          {m.low_battery ? "Battery low" : stateText[m.state ?? "unknown"]}
-          {m.state === "on_battery" && m.on_battery_s ? ` for ${duration(m.on_battery_s)}` : ""}
+          {m.low_battery ? t("Battery low") : stateText[m.state ?? "unknown"]}
+          {m.state === "on_battery" && m.on_battery_s ? ` ${t("for {duration}", { duration: duration(m.on_battery_s) })}` : ""}
         </span>
       </header>
       <div className="pw-figs">
         <div className="pw-fig">
           <span className="pw-fig-v">{m.charge_pct !== undefined ? `${Math.round(m.charge_pct)}%` : "—"}</span>
-          <span className="pw-fig-l">battery</span>
+          <span className="pw-fig-l">{t("battery")}</span>
           {m.charge_pct !== undefined && (
             <span className="pw-bar">
               <span style={{ width: `${Math.min(100, m.charge_pct)}%` }} />
@@ -225,74 +241,73 @@ function UPSCard({ m, onEdit, onSaved }: { m: PowerMeter; onEdit: () => void; on
         </div>
         <div className="pw-fig">
           <span className="pw-fig-v">{m.runtime_s !== undefined ? duration(m.runtime_s) : "—"}</span>
-          <span className="pw-fig-l">runtime at this load</span>
+          <span className="pw-fig-l">{t("runtime at this load")}</span>
         </div>
         <div className="pw-fig">
           <span className="pw-fig-v">{m.load_pct !== undefined ? `${Math.round(m.load_pct)}%` : "—"}</span>
-          <span className="pw-fig-l">load{m.draw_w !== undefined && <> · {watts(m.draw_w, m.estimated)}</>}</span>
+          <span className="pw-fig-l">{tc("UPS", "load")}{m.draw_w !== undefined && <> · {watts(m.draw_w, m.estimated)}</>}</span>
         </div>
         <div className="pw-fig">
           <span className="pw-fig-v">{m.volts_in !== undefined ? `${Math.round(m.volts_in)} V` : "—"}</span>
-          <span className="pw-fig-l">mains in</span>
+          <span className="pw-fig-l">{t("mains in")}</span>
         </div>
         {m.temp_c !== undefined && (
           <div className="pw-fig">
             <span className="pw-fig-v">{m.temp_c.toFixed(0)} °C</span>
-            <span className="pw-fig-l">battery temp.</span>
+            <span className="pw-fig-l">{t("battery temp.")}</span>
           </div>
         )}
       </div>
       <div className="pw-notes small">
-        {m.replace_battery && <span className="bad">Battery needs replacing. </span>}
-        {m.overload && <span className="bad">Overloaded. </span>}
+        {m.replace_battery && <span className="bad">{t("Battery needs replacing.")} </span>}
+        {m.overload && <span className="bad">{t("Overloaded.")} </span>}
         {m.test_result && (
           <span className={m.test_result === "failed" ? "bad" : "muted"}>
-            Last self-test: {m.test_result}
+            {t("Last self-test: {result}", { result: testResult[m.test_result] ?? m.test_result })}
             {m.test_date ? ` (${m.test_date})` : ""}.{" "}
           </span>
         )}
-        {m.low_runtime_s !== undefined && <span className="muted">Signals low battery with {duration(m.low_runtime_s)} left.</span>}
+        {m.low_runtime_s !== undefined && <span className="muted">{t("Signals low battery with {duration} left.", { duration: duration(m.low_runtime_s) })}</span>}
       </div>
       {m.watts === undefined && <RatedInput meter={m} onSaved={onSaved} />}
 
       <div className="pw-cols">
         <div>
           <h4>
-            What's on it{" "}
+            {t("What's on it")}{" "}
             {edits && (
               <button className="linklike small" onClick={onEdit}>
-                {m.powers && m.powers.length > 0 ? "Edit" : "Say what's plugged in"}
+                {m.powers && m.powers.length > 0 ? t("Edit") : t("Say what's plugged in")}
               </button>
             )}
           </h4>
           {m.powers && m.powers.length > 0 ? (
             <TargetList ts={m.powers} />
           ) : (
-            <p className="muted small">Nobody has said yet.{edits && " Nothing can discover a power cable: tick what's plugged into it."}</p>
+            <p className="muted small">{t("Nobody has said yet.")}{edits && <> {t("Nothing can discover a power cable: tick what's plugged into it.")}</>}</p>
           )}
           {m.clients && m.clients.length > 0 && (
-            <p className="small muted">Watching it to shut down on low battery: {m.clients.join(", ")}.</p>
+            <p className="small muted">{t("Watching it to shut down on low battery: {clients}.", { clients: m.clients.join(", ") })}</p>
           )}
         </div>
         <div>
-          <h4>In a power cut</h4>
+          <h4>{t("In a power cut")}</h4>
           {m.shutdown && m.shutdown.length > 0 ? (
             <ol className="pw-steps">
               {m.shutdown.map((s, i) => (
                 <li key={i}>
-                  <strong>{s.at === "now" ? "At once" : s.after_s !== undefined ? `After ~${duration(s.after_s)}` : s.at}</strong>
-                  {s.at !== "now" && s.after_s !== undefined && <span className="muted"> ({s.at})</span>}: {s.what}
+                  <strong>{s.at === "now" ? t("At once") : s.after_s !== undefined ? t("After ~{duration}", { duration: duration(s.after_s) }) : (stepText[s.at] ?? s.at)}</strong>
+                  {s.at !== "now" && s.after_s !== undefined && <span className="muted"> ({stepText[s.at] ?? s.at})</span>}: {stepText[s.what] ?? s.what}
                   <div className="small">{s.targets.join(", ")}</div>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="muted small">{edits ? "Say what's plugged into it to see the order things go down." : "Not known: nobody has said what's plugged into it."}</p>
+            <p className="muted small">{edits ? t("Say what's plugged into it to see the order things go down.") : t("Not known: nobody has said what's plugged into it.")}</p>
           )}
           {(!m.clients || m.clients.length === 0) && m.powers && m.powers.length > 0 && (
             <p className="small muted">
-              Nothing is set to shut down cleanly on this UPS's signal (NUT's upsmon, PowerChute, the NAS's UPS service): everything on it
-              just loses power when the battery is empty.
+              {t("Nothing is set to shut down cleanly on this UPS's signal (NUT's upsmon, PowerChute, the NAS's UPS service): everything on it just loses power when the battery is empty.")}
             </p>
           )}
         </div>
@@ -312,24 +327,24 @@ function History({ rep }: { rep: PowerReport }) {
   const bw = Math.max(1, (W / (span / 3600e3)) * 0.8);
   return (
     <section className="card">
-      <h3>The lab over the last 7 days</h3>
-      <svg className="pw-chart" viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label="Hourly draw, last 7 days">
+      <h3>{t("The lab over the last 7 days")}</h3>
+      <svg className="pw-chart" viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label={t("Hourly draw, last 7 days")}>
         {h.map((x) => {
           const t = new Date(x.hour).getTime();
           const bh = (x.watts / max) * H;
           return (
             <rect key={x.hour} x={((t - first) / span) * (W - bw)} y={H - bh} width={bw} height={bh}>
               <title>
-                {new Date(x.hour).toLocaleString()}: {watts(x.watts)}
+                {new Date(x.hour).toLocaleString(language)}: {watts(x.watts)}
               </title>
             </rect>
           );
         })}
         <text x={0} y={H + 12} className="pw-axis">
-          {new Date(first).toLocaleDateString()}
+          {new Date(first).toLocaleDateString(language)}
         </text>
         <text x={W} y={H + 12} textAnchor="end" className="pw-axis">
-          peak {watts(max)}
+          {t("peak {power}", { power: watts(max) })}
         </text>
       </svg>
     </section>
@@ -356,13 +371,13 @@ function Price({ rep, onSaved }: { rep: PowerReport; onSaved: () => void }) {
   return (
     <form className="pw-price" onSubmit={save}>
       <label className="small">
-        Price per kWh <input inputMode="decimal" value={price} placeholder="0.25" onChange={(e) => setPrice(e.target.value)} />
+        {t("Price per kWh")} <input inputMode="decimal" value={price} placeholder="0.25" onChange={(e) => setPrice(e.target.value)} />
       </label>
       <label className="small">
-        Currency <input value={cur} placeholder="€, $, kr" maxLength={8} onChange={(e) => setCur(e.target.value)} />
+        {t("Currency")} <input value={cur} placeholder="€, $, kr" maxLength={8} onChange={(e) => setCur(e.target.value)} />
       </label>
       <SaveStatus state={saver.state} error={saver.error} />
-      {saver.invalid && <span className="warn-text small">The price is a number, like 0.25.</span>}
+      {saver.invalid && <span className="warn-text small">{t("The price is a number, like 0.25.")}</span>}
     </form>
   );
 }
@@ -378,7 +393,7 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       .then((r) => (setRep(r), setErr("")))
       .catch((x) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(x instanceof HttpError ? x.message : "Could not load the power readings.");
+        else setErr(x instanceof HttpError ? x.message : t("Could not load the power readings."));
       });
   }, [onLoggedOut]);
   useEffect(load, [load]);
@@ -393,18 +408,18 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       <PageBar stream={stream} current="power" />
       <main className="page-body">
         <PageHeader
-          title="Power"
+          title={t("Power")}
           sub={
             rep && !none && (
               <>
-                The lab draws <strong>{watts(rep.lab.watts, rep.lab.estimated)}</strong> now
-                {rep.hours_30d > 0 && <> · {rep.kwh_month} kWh a month at the last {Math.max(1, Math.round(rep.hours_30d / 24))} days' average</>}
-                {rep.price_per_kwh > 0 && rep.cost_month > 0 && <> · about {money(rep.cost_month, rep.currency)} a month</>}
+                {rich("The lab draws {power} now", { power: <strong>{watts(rep.lab.watts, rep.lab.estimated)}</strong> })}
+                {rep.hours_30d > 0 && <> · {tn(Math.max(1, Math.round(rep.hours_30d / 24)), "{kwh} kWh a month at the last {n} day's average", "{kwh} kWh a month at the last {n} days' average", { kwh: rep.kwh_month })}</>}
+                {rep.price_per_kwh > 0 && rep.cost_month > 0 && <> · {t("about {cost} a month", { cost: money(rep.cost_month, rep.currency) })}</>}
                 {onBattery > 0 && (
                   <>
                     {" · "}
                     <span className="bad">
-                      {onBattery} UPS{onBattery === 1 ? "" : "es"} on battery
+                      {tn(onBattery, "{n} UPS on battery", "{n} UPSes on battery")}
                     </span>
                   </>
                 )}
@@ -418,15 +433,15 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {none && (
           <section className="card">
-            <h3>Rackward doesn't read any power yet</h3>
+            <h3>{t("Rackward doesn't read any power yet")}</h3>
             <p className="muted">
-              This page needs a power source: a UPS or PDU with a network card (as an SNMP device), a UPS on a NUT server (TrueNAS, Synology,
-              Unraid and OPNsense have one built in), a Shelly or Tasmota smart plug, or a server's management controller (iDRAC, iLO) over
-              Redfish. Add one on the <AdminLink to={{ page: "sources", add: "power" }}>Sources</AdminLink> page.
+              {rich("This page needs a power source: a UPS or PDU with a network card (as an SNMP device), a UPS on a NUT server (TrueNAS, Synology, Unraid and OPNsense have one built in), a Shelly or Tasmota smart plug, or a server's management controller (iDRAC, iLO) over Redfish. Add one on the {sources} page.", {
+                sources: <AdminLink to={{ page: "sources", add: "power" }}>{t("Sources")}</AdminLink>,
+              })}
             </p>
             {rep && rep.sources > 0 && (
               <p className="muted small">
-                Your SNMP sources are read for a UPS or PDU too; none of them answered as one.
+                {t("Your SNMP sources are read for a UPS or PDU too; none of them answered as one.")}
               </p>
             )}
           </section>
@@ -438,10 +453,9 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {rep && (rep.no_ups ?? []).length > 0 && ups.length > 0 && (
           <section className="card">
-            <h3>Not on a UPS</h3>
+            <h3>{t("Not on a UPS")}</h3>
             <p className="muted small">
-              Network gear and servers nobody has put on a UPS: they go off the moment the mains does (or tick them under the UPS that powers
-              them).
+              {t("Network gear and servers nobody has put on a UPS: they go off the moment the mains does (or tick them under the UPS that powers them).")}
             </p>
             <p className="small">
               {(rep.no_ups ?? []).map((d, i) => (
@@ -456,14 +470,14 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {meters.length > 0 && (
           <section className="card ip-card">
-            <h3>PDUs, smart plugs and servers</h3>
+            <h3>{t("PDUs, smart plugs and servers")}</h3>
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>What</th>
-                  <th>Now</th>
-                  <th>24 h average</th>
-                  <th>Powers</th>
+                  <th>{tc("meter", "What")}</th>
+                  <th>{t("Now")}</th>
+                  <th>{t("24 h average")}</th>
+                  <th>{t("Powers")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -474,26 +488,26 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       <div className="muted small">
                         {kindText(m)}
                         {m.model ? ` · ${m.model}` : ""}
-                        {m.on === false ? " · relay off" : ""}
+                        {m.on === false ? ` · ${t("relay off")}` : ""}
                       </div>
                     </td>
                     <td>{watts(m.draw_w, m.estimated) || <span className="muted">—</span>}</td>
                     <td>{watts(m.avg_24h_w)}</td>
                     <td className="small">
                       {m.kind === "server" ? (
-                        <span className="muted">its own reading</span>
+                        <span className="muted">{t("its own reading")}</span>
                       ) : (
                         <>
-                          {m.powers && m.powers.length > 0 ? m.powers.map((t) => t.name).join(", ") : <span className="muted">not said</span>}{" "}
+                          {m.powers && m.powers.length > 0 ? m.powers.map((target) => target.name).join(", ") : <span className="muted">{t("not said")}</span>}{" "}
                           {edits && (
                             <button className="linklike small" onClick={() => setEdit(m)}>
-                              Edit
+                              {t("Edit")}
                             </button>
                           )}
                           {m.outlets && m.outlets.length > 0 && (
                             <div className="muted">
                               {m.outlets
-                                .map((o) => `${o.id}${o.name ? ` ${o.name}` : ""}${o.on === false ? " (off)" : o.watts !== undefined ? ` ${watts(o.watts)}` : ""}`)
+                                .map((o) => `${o.id}${o.name ? ` ${o.name}` : ""}${o.on === false ? ` (${tc("outlet", "off")})` : o.watts !== undefined ? ` ${watts(o.watts)}` : ""}`)
                                 .join(" · ")}
                             </div>
                           )}
@@ -509,14 +523,14 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {rep && (rep.devices ?? []).length > 0 && (
           <section className="card ip-card">
-            <h3>Who draws what</h3>
+            <h3>{t("Who draws what")}</h3>
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>Device</th>
-                  <th>Now</th>
-                  <th>Rack</th>
-                  <th>On a UPS</th>
+                  <th>{t("Device")}</th>
+                  <th>{t("Now")}</th>
+                  <th>{t("Rack")}</th>
+                  <th>{t("On a UPS")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -524,11 +538,11 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   <tr key={d.device_id ?? `i${d.rack_item_id}`}>
                     <td>
                       {d.device_id ? <a href={href({ page: "device", id: d.device_id })}>{d.name}</a> : d.name}
-                      <div className="muted small">{d.kind}</div>
+                      <div className="muted small">{powerKinds[d.kind] ?? d.kind}</div>
                     </td>
-                    <td>{watts(d.watts, d.estimated) || <span className="muted">not measured</span>}</td>
+                    <td>{watts(d.watts, d.estimated) || <span className="muted">{t("not measured")}</span>}</td>
                     <td>{d.rack ?? ""}</td>
-                    <td>{d.ups && d.ups.length > 0 ? "yes" : <span className="muted">no</span>}</td>
+                    <td>{d.ups && d.ups.length > 0 ? t("yes") : <span className="muted">{t("no")}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -538,13 +552,13 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
 
         {rep && (rep.racks ?? []).some((r) => r.total.meters > 0) && (
           <section className="card ip-card">
-            <h3>Racks</h3>
+            <h3>{t("Racks")}</h3>
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>Rack</th>
-                  <th>Now</th>
-                  <th>Not measured</th>
+                  <th>{t("Rack")}</th>
+                  <th>{t("Now")}</th>
+                  <th>{t("Not measured")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -554,7 +568,7 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       <a href={href({ page: "racks", rack: r.id })}>{r.name}</a>
                     </td>
                     <td>{r.total.meters > 0 ? watts(r.total.watts, r.total.estimated) : <span className="muted">—</span>}</td>
-                    <td className="small muted">{r.unmeasured > 0 ? `${r.unmeasured} of ${r.items} items` : ""}</td>
+                    <td className="small muted">{r.unmeasured > 0 ? tn(r.items, "{count} of {n} item", "{count} of {n} items", { count: r.unmeasured }) : ""}</td>
                   </tr>
                 ))}
               </tbody>
@@ -565,8 +579,7 @@ export function PowerPage({ onLoggedOut }: { onLoggedOut: () => void }) {
         {rep && <History rep={rep} />}
         {rep && !none && (
           <p className="muted small pw-foot">
-            Totals count each watt once: a PDU or plug on a UPS is inside the UPS's figure, a server on a measured outlet inside that
-            outlet's. ≈ marks a UPS's load × its rated power. Hourly averages only, kept a year.
+            {t("Totals count each watt once: a PDU or plug on a UPS is inside the UPS's figure, a server on a measured outlet inside that outlet's. ≈ marks a UPS's load × its rated power. Hourly averages only, kept a year.")}
           </p>
         )}
         {edit && rep && <FeedEditor meter={edit} rep={rep} onClose={() => setEdit(null)} onSaved={load} />}

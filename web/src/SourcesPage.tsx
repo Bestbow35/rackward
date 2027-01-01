@@ -296,7 +296,7 @@ export function SourcesPage({ add, url, demo, onLoggedOut }: {
             })}
             {q && !kinds.some(found) && <p className="muted">{t("Nothing here is called “{text}”.", { text: find.trim() })}</p>}
             <p className="muted small src-note">
-              {rich("Not listed? A switch or router that speaks SNMP works as an {kind}. A dumb switch can be added by hand on the map (Add → Device).", { kind: <em>SNMP device</em> })}
+              {rich("Not listed? A switch or router that speaks SNMP works as an {kind}. A dumb switch can be added by hand on the map (Add → Device).", { kind: <em>{t("SNMP device")}</em> })}
             </p>
           </section>
         )}

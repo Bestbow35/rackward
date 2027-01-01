@@ -1,6 +1,8 @@
 // The Backups page's parts for people's own scripts and for restores
 // (decision 0157): links a script calls when it finishes, and when a restore
 // was last tried.
+import { language, tc, tr, tn } from "./i18n";
+import { rich } from "./rich";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, HttpError, type BackupsReport, type CheckIn, type CheckInMade, type DeviceDTO, type RestoreTest } from "./api";
 import { every, fairLate, HOW, span, split, stateLevel, stateText, UNITS } from "./checkin";
@@ -26,7 +28,7 @@ function Amount({ label, minutes, onChange }: { label: string; minutes: number; 
       {label}
       <span className="bks-amount">
         <input type="number" min={1} value={text} onChange={(e) => put(e.target.value, unit)} aria-label={label} required />
-        <select value={unit} onChange={(e) => put(text, Number(e.target.value))} aria-label={`${label}: unit`}>
+        <select value={unit} onChange={(e) => put(text, Number(e.target.value))} aria-label={tr("{label}: unit", { label })}>
           {UNITS.map((u) => (
             <option key={u.min} value={u.min}>
               {u.many}
@@ -64,21 +66,21 @@ function CheckInForm({ old, onDone, onCancel }: { old?: CheckIn; onDone: (made?:
         onDone();
       } else onDone(await api.addCheckIn(b), b.name);
     } catch (x) {
-      setErr(said(x, "Could not save it."));
+      setErr(said(x, tr("Could not save it.")));
       setBusy(false);
     }
   };
   return (
     <form className="form-grid bks-form" onSubmit={(e) => void submit(e)}>
       <label>
-        Name
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder="Photos to the USB disk" required autoFocus />
+        {tr("Name")}
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={tr("Photos to the USB disk")} required autoFocus />
       </label>
       <label>
-        What it backs up <span className="muted">(a good run then counts as its backup)</span>
+        {tr("What it backs up")} <span className="muted">{tr("(a good run then counts as its backup)")}</span>
         <select value={device} onChange={(e) => setDevice(e.target.value)}>
-          <option value="">Nothing on this list</option>
-          {old?.device_id && !devices.some((d) => d.id === old.device_id) && <option value={old.device_id}>{old.device_name || "The one set now"}</option>}
+          <option value="">{tr("Nothing on this list")}</option>
+          {old?.device_id && !devices.some((d) => d.id === old.device_id) && <option value={old.device_id}>{old.device_name || tr("The one set now")}</option>}
           {devices.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -87,14 +89,14 @@ function CheckInForm({ old, onDone, onCancel }: { old?: CheckIn; onDone: (made?:
         </select>
       </label>
       <Amount
-        label="It runs every"
+        label={tr("It runs every")}
         minutes={everyMin}
         onChange={(m) => {
           setEvery(m);
           if (!ownLate) setLate(fairLate(m));
         }}
       />
-      <Amount key={ownLate ? "own" : late} label="Tell me when it is late by" minutes={late} onChange={(m) => (setOwnLate(true), setLate(m))} />
+      <Amount key={ownLate ? "own" : late} label={tr("Tell me when it is late by")} minutes={late} onChange={(m) => (setOwnLate(true), setLate(m))} />
       {err && (
         <p className="error wide" role="alert">
           {err}
@@ -102,10 +104,10 @@ function CheckInForm({ old, onDone, onCancel }: { old?: CheckIn; onDone: (made?:
       )}
       <div className="form-actions wide">
         <button className="primary" type="submit" disabled={busy || !name.trim()}>
-          {old ? "Save" : "Make the link"}
+          {old ? tr("Save") : tr("Make the link")}
         </button>
         <button type="button" onClick={onCancel}>
-          Cancel
+          {tr("Cancel")}
         </button>
       </div>
     </form>
@@ -120,14 +122,14 @@ function LinkMade({ made, name, onClose }: { made: CheckInMade; name: string; on
   return (
     <div className="bks-made" role="status">
       <p>
-        <strong>Copy the link for &quot;{name}&quot; now: it is shown once.</strong> All it can do is say that this script ran. Opening it in a browser counts as a run too.
+        {rich("{label} All it can do is say that this script ran. Opening it in a browser counts as a run too.", { label: <strong>{tr("Copy the link for \"{name}\" now: it is shown once.", { name })}</strong> })}
       </p>
       <label className="bks-address">
-        Rackward&apos;s address, as the script reaches it
+        {tr("Rackward's address, as the script reaches it")}
         <input value={address} onChange={(e) => setAddress(e.target.value)} spellCheck={false} />
       </label>
-      {/^https?:\/\/(localhost|127\.)/.test(address) && <p className="warn-text small">This address only works on the machine Rackward runs on.</p>}
-      <span className="seg" role="group" aria-label="Where it goes">
+      {/^https?:\/\/(localhost|127\.)/.test(address) && <p className="warn-text small">{tr("This address only works on the machine Rackward runs on.")}</p>}
+      <span className="seg" role="group" aria-label={tr("Where it goes")}>
         {HOW.map((x) => (
           <button key={x.id} aria-pressed={how === x.id} onClick={() => setHow(x.id)}>
             {x.label}
@@ -136,10 +138,10 @@ function LinkMade({ made, name, onClose }: { made: CheckInMade; name: string; on
       </span>
       <CodeBlock code={h.code(link)} />
       <p className="muted small">
-        {h.note} Any other program can open the link as it is after a good run, and with <code>/fail</code> behind it after a bad one.
+        {rich("{note} Any other program can open the link as it is after a good run, and with {code} behind it after a bad one.", { note: h.note, code: <code>/fail</code> })}
       </p>
       <button className="primary" onClick={onClose}>
-        <Icon name="check" size={15} /> I&apos;ve copied it
+        <Icon name="check" size={15} /> {tr("I've copied it")}
       </button>
     </div>
   );
@@ -160,27 +162,27 @@ export function CheckInsCard({ list, reload }: { list: CheckIn[]; reload: () => 
     reload();
   };
   const again = (c: CheckIn) => {
-    if (!window.confirm(`Make a new link for "${c.name}"? The old one stops working at once.`)) return;
-    void act(api.newCheckInLink(c.id).then((m) => setMade({ made: m, name: c.name })), "Could not make a new link.");
+    if (!window.confirm(tr("Make a new link for \"{name}\"? The old one stops working at once.", { name: c.name }))) return;
+    void act(api.newCheckInLink(c.id).then((m) => setMade({ made: m, name: c.name })), tr("Could not make a new link."));
   };
   const remove = (c: CheckIn) => {
-    if (!window.confirm(`Remove "${c.name}"? Its link stops working, and nobody is told when the script stops running.`)) return;
-    void act(api.deleteCheckIn(c.id), "Could not remove it.");
+    if (!window.confirm(tr("Remove \"{name}\"? Its link stops working, and nobody is told when the script stops running.", { name: c.name }))) return;
+    void act(api.deleteCheckIn(c.id), tc("check-in link", "Could not remove it."));
   };
   if (!edits && list.length === 0) return null;
   return (
     <section className="card bks" aria-labelledby="bks-scripts">
       <div className="bks-head">
-        <h3 id="bks-scripts">Your own scripts</h3>
+        <h3 id="bks-scripts">{tr("Your own scripts")}</h3>
         {edits && form !== -1 && !made && (
           <button onClick={() => open(-1)}>
-            <Icon name="plus" size={15} /> Add a script
+            <Icon name="plus" size={15} /> {tr("Add a script")}
           </button>
         )}
       </div>
       {(list.length === 0 || form === -1) && !made && (
         <p className="muted bks-intro">
-          rsync, restic, Borg, rclone or anything else: the script calls a link when it finishes. You are told when it says it failed, and when the call doesn&apos;t come.
+          {tr("rsync, restic, Borg, rclone or anything else: the script calls a link when it finishes. You are told when it says it failed, and when the call doesn't come.")}
         </p>
       )}
       {err && (
@@ -203,11 +205,11 @@ export function CheckInsCard({ list, reload }: { list: CheckIn[]; reload: () => 
         <table className="tbl bks-tbl">
           <thead>
             <tr>
-              <th aria-label="State" />
-              <th>Script</th>
-              <th>Last call</th>
-              <th>Last good run</th>
-              {edits && <th aria-label="Actions" />}
+              <th aria-label={tr("State")} />
+              <th>{tr("Script")}</th>
+              <th>{tr("Last call")}</th>
+              <th>{tr("Last good run")}</th>
+              {edits && <th aria-label={tr("Actions")} />}
             </tr>
           </thead>
           <tbody>
@@ -229,31 +231,31 @@ export function CheckInsCard({ list, reload }: { list: CheckIn[]; reload: () => 
                       {every(c.every_min)}
                       {c.device_id && c.device_name && (
                         <>
-                          {" · backs up "}
+                          {tr(" · backs up ")}
                           <a href={href({ page: "device", id: c.device_id })}>{c.device_name}</a>
                         </>
                       )}
                     </div>
                   </td>
                   <td>
-                    {c.last_at ? timeAgo(c.last_at) : <span className="muted">none yet</span>}
-                    {c.state === "late" && <div className="small bad">due {timeAgo(c.due_at)}</div>}
+                    {c.last_at ? timeAgo(c.last_at) : <span className="muted">{tr("none yet")}</span>}
+                    {c.state === "late" && <div className="small bad">{tr("due {timeAgo}", { timeAgo: timeAgo(c.due_at) })}</div>}
                     {c.last_status === "failed" && (
-                      <div className="small bad">said it failed{(c.last_code ?? 0) > 0 && ` (exit code ${c.last_code})`}</div>
+                      <div className="small bad">{tr("said it failed")}{(c.last_code ?? 0) > 0 && tr(" (exit code {lastCode})", { lastCode: c.last_code! })}</div>
                     )}
-                    {c.state === "waiting" && <div className="small muted">told if none comes in {span(c.every_min + c.late_min)}</div>}
+                    {c.state === "waiting" && <div className="small muted">{tr("told if none comes in {label}", { label: span(c.every_min + c.late_min) })}</div>}
                   </td>
-                  <td>{c.last_ok ? timeAgo(c.last_ok) : <span className="muted">none yet</span>}</td>
+                  <td>{c.last_ok ? timeAgo(c.last_ok) : <span className="muted">{tr("none yet")}</span>}</td>
                   {edits && (
                     <td className="bks-act">
-                      <button className="linklike small" onClick={() => open(c.id)} aria-label={`Change ${c.name}`}>
-                        Change
+                      <button className="linklike small" onClick={() => open(c.id)} aria-label={tr("Change {name}", { name: c.name })}>
+                        {tr("Change")}
                       </button>
-                      <button className="linklike small" onClick={() => again(c)} aria-label={`New link for ${c.name}`}>
-                        New link
+                      <button className="linklike small" onClick={() => again(c)} aria-label={tr("New link for {name}", { name: c.name })}>
+                        {tr("New link")}
                       </button>
-                      <button className="linklike small" onClick={() => remove(c)} aria-label={`Remove ${c.name}`}>
-                        Remove
+                      <button className="linklike small" onClick={() => remove(c)} aria-label={tr("Remove {name}", { name: c.name })}>
+                        {tr("Remove")}
                       </button>
                     </td>
                   )}
@@ -268,7 +270,7 @@ export function CheckInsCard({ list, reload }: { list: CheckIn[]; reload: () => 
 }
 
 const today = () => new Date().toLocaleDateString("sv"); // YYYY-MM-DD, local
-const day = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const day = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
 
 function RestoreForm({ x, onDone, onCancel }: { x: RestoreTest; onDone: () => void; onCancel: () => void }) {
   const [tested, setTested] = useState(today());
@@ -278,7 +280,7 @@ function RestoreForm({ x, onDone, onCancel }: { x: RestoreTest; onDone: () => vo
     void api
       .saveRestoreTest({ key: x.key, tested: date, note: date ? note.trim() : "" })
       .then(onDone)
-      .catch((e: unknown) => setErr(said(e, "Could not save it.")));
+      .catch((e: unknown) => setErr(said(e, tr("Could not save it."))));
   return (
     <form
       className="bks-restore"
@@ -288,22 +290,22 @@ function RestoreForm({ x, onDone, onCancel }: { x: RestoreTest; onDone: () => vo
       }}
     >
       <label>
-        Tried on
+        {tr("Tried on")}
         <input type="date" value={tested} max={today()} onChange={(e) => setTested(e.target.value)} required />
       </label>
       <label className="bks-note">
-        Note
-        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="What came back, how long it took" autoFocus />
+        {tr("Note")}
+        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder={tr("What came back, how long it took")} autoFocus />
       </label>
       <button className="primary" type="submit">
-        Save
+        {tr("Save")}
       </button>
       <button type="button" onClick={onCancel}>
-        Cancel
+        {tr("Cancel")}
       </button>
       {x.tested && (
         <button type="button" className="linklike small" onClick={() => save("")}>
-          Never tried after all
+          {tr("Never tried after all")}
         </button>
       )}
       {err && (
@@ -316,10 +318,10 @@ function RestoreForm({ x, onDone, onCancel }: { x: RestoreTest; onDone: () => vo
 }
 
 const reminders = [
-  { days: 90, label: "after 3 months" },
-  { days: 180, label: "after half a year" },
-  { days: 365, label: "after a year" },
-  { days: 0, label: "never" },
+  { days: 90, label: tr("after 3 months") },
+  { days: 180, label: tr("after half a year") },
+  { days: 365, label: tr("after a year") },
+  { days: 0, label: tr("never") },
 ];
 
 export function RestoresCard({ rep, system, reload }: { rep: BackupsReport; system: (kind: string) => string; reload: () => void }) {
@@ -327,21 +329,21 @@ export function RestoresCard({ rep, system, reload }: { rep: BackupsReport; syst
   const [form, open, close] = useViewState("restore", "");
   const [err, setErr] = useState("");
   if (rep.restores.length === 0) return null;
-  const choices = reminders.some((r) => r.days === rep.restore_days) ? reminders : [...reminders, { days: rep.restore_days, label: `after ${rep.restore_days} days` }];
+  const choices = reminders.some((r) => r.days === rep.restore_days) ? reminders : [...reminders, { days: rep.restore_days, label: tn(rep.restore_days, "after {n} day", "after {n} days") }];
   const remind = (days: number) => {
     setErr("");
     api
       .setRestoreDays(days)
       .then(reload)
-      .catch((e: unknown) => setErr(said(e, "Could not save the reminder.")));
+      .catch((e: unknown) => setErr(said(e, tr("Could not save the reminder."))));
   };
   return (
     <section className="card bks" aria-labelledby="bks-restores">
       <div className="bks-head">
-        <h3 id="bks-restores">Restores you have tried</h3>
+        <h3 id="bks-restores">{tr("Restores you have tried")}</h3>
         {edits && (
           <label className="bks-remind small">
-            Remind me
+            {tr("Remind me")}
             <select value={rep.restore_days} onChange={(e) => remind(Number(e.target.value))}>
               {choices.map((r) => (
                 <option key={r.days} value={r.days}>
@@ -352,7 +354,7 @@ export function RestoresCard({ rep, system, reload }: { rep: BackupsReport; syst
           </label>
         )}
       </div>
-      <p className="muted bks-intro">Only a restore shows that a backup works. Bring one file or one machine back now and then, and write it down here.</p>
+      <p className="muted bks-intro">{tr("Only a restore shows that a backup works. Bring one file or one machine back now and then, and write it down here.")}</p>
       {err && (
         <p className="error" role="alert">
           {err}
@@ -361,10 +363,10 @@ export function RestoresCard({ rep, system, reload }: { rep: BackupsReport; syst
       <table className="tbl bks-tbl">
         <thead>
           <tr>
-            <th>Backups on</th>
-            <th>Last tried</th>
-            <th>Note</th>
-            {edits && <th aria-label="Actions" />}
+            <th>{tr("Backups on")}</th>
+            <th>{tr("Last tried")}</th>
+            <th>{tr("Note")}</th>
+            {edits && <th aria-label={tr("Actions")} />}
           </tr>
         </thead>
         <tbody>
@@ -383,14 +385,14 @@ export function RestoresCard({ rep, system, reload }: { rep: BackupsReport; syst
                   <div className="muted small">{system(x.kind)}</div>
                 </td>
                 <td>
-                  {x.tested ? day(x.tested) : <span className="muted">never</span>}
-                  {x.over && <div className="small warn-text">time to try one</div>}
+                  {x.tested ? day(x.tested) : <span className="muted">{tr("never")}</span>}
+                  {x.over && <div className="small warn-text">{tr("time to try one")}</div>}
                 </td>
                 <td className="small">{x.note}</td>
                 {edits && (
                   <td className="bks-act">
-                    <button className="linklike small" onClick={() => open(x.key)} aria-label={`Write down a restore from ${x.name}`}>
-                      I tried one
+                    <button className="linklike small" onClick={() => open(x.key)} aria-label={tr("Write down a restore from {name}", { name: x.name })}>
+                      {tr("I tried one")}
                     </button>
                   </td>
                 )}

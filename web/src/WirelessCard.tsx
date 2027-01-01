@@ -1,10 +1,12 @@
 // A device's Wi-Fi on its page (decision 0045): the access point it's on, or,
 // for an access point, every device on it.
+import { t } from "./i18n";
+import { rich } from "./rich";
 import type { WirelessLink } from "./api";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useState } from "react";
-import { originText, rateText, signalColor, signalText, wifiText } from "./wifi";
+import { originText, qualityText, rateText, signalColor, signalText, wifiText } from "./wifi";
 import { WifiByHand, WifiForm } from "./WifiForm";
 import { useCanEdit } from "./role";
 
@@ -12,7 +14,7 @@ function Signal({ w }: { w: WirelessLink }) {
   return (
     <>
       <span className="wifi-dot" style={{ background: signalColor(w.quality) }} aria-hidden="true" />
-      {signalText(w) || "—"} <span className="muted">{w.quality ?? originText(w)}</span>
+      {signalText(w) || "—"} <span className="muted">{qualityText(w.quality) || originText(w)}</span>
     </>
   );
 }
@@ -27,18 +29,18 @@ export function WirelessCard({ id, name, links, offer, onChanged }: { id: string
     <>
       {!mine && offer && edits && (
         <section className="card">
-          <h3>Connection</h3>
-          <p className="muted">No source says how it is connected.</p>
-          <button onClick={() => setAdding(true)}>It's on Wi-Fi…</button>
+          <h3>{t("Connection")}</h3>
+          <p className="muted">{t("No source says how it is connected.")}</p>
+          <button onClick={() => setAdding(true)}>{t("It's on Wi-Fi…")}</button>
           {adding && <WifiForm device={{ id, name }} onClose={() => setAdding(false)} onDone={() => (setAdding(false), onChanged())} />}
         </section>
       )}
       {mine && (
         <section className="card">
-          <h3>Wi-Fi</h3>
+          <h3>{t("Wi-Fi")}</h3>
           <p>
             <span className="wifi-dot" style={{ background: signalColor(mine.quality) }} aria-hidden="true" />
-            On <a href={href({ page: "device", id: mine.ap_id })}>{mine.ap_name}</a> · {wifiText(mine)}
+            {rich("On {ap}", { ap: <a href={href({ page: "device", id: mine.ap_id })}>{mine.ap_name}</a> })} · {wifiText(mine)}
           </p>
           {mine.by_hand ? (
             <div className="row">
@@ -46,7 +48,7 @@ export function WirelessCard({ id, name, links, offer, onChanged }: { id: string
             </div>
           ) : (
             <p className="muted small">
-              {[rateText(mine), `as ${mine.source} said ${timeAgo(mine.read_at)}`].filter(Boolean).join(" · ")}
+              {[rateText(mine), t("as {source} said {when}", { source: mine.source, when: timeAgo(mine.read_at) })].filter(Boolean).join(" · ")}
             </p>
           )}
         </section>
@@ -54,15 +56,15 @@ export function WirelessCard({ id, name, links, offer, onChanged }: { id: string
       {clients.length > 0 && (
         <section className="card">
           <h3>
-            On Wi-Fi here <span className="count">{clients.length}</span>
+            {t("On Wi-Fi here")} <span className="count">{clients.length}</span>
           </h3>
           <table className="tbl">
             <thead>
               <tr>
-                <th>Device</th>
-                <th>Band</th>
-                <th>Channel</th>
-                <th>Signal</th>
+                <th>{t("Device")}</th>
+                <th>{t("Band")}</th>
+                <th>{t("Channel")}</th>
+                <th>{t("Signal")}</th>
               </tr>
             </thead>
             <tbody>

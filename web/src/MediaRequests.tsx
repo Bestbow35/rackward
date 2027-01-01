@@ -1,5 +1,6 @@
 // The Media page's requests (decision 0087): grouped by what each waits for, what needs a hand first, with where to
 // deal with it. A row opens on what happened to it, what comes next, and links to it in its apps.
+import { tc, tr } from "./i18n";
 import { useEffect, useState } from "react";
 import type { MediaAppDTO, MediaRequestDTO } from "./api";
 import { Icon } from "./Icons";
@@ -11,17 +12,17 @@ import { ago, appName, day, nameIn, sentence, takesRequests } from "./mediaNames
 export type AppLinks = Record<string, (path?: string) => string>;
 
 const SHOWS: { id: Show; label: string }[] = [
-  { id: "open", label: "In flight" },
-  { id: "stuck", label: "Stuck" },
-  { id: "done", label: "Ready" },
-  { id: "all", label: "All" },
+  { id: "open", label: tr("In flight") },
+  { id: "stuck", label: tr("Stuck") },
+  { id: "done", label: tr("Ready") },
+  { id: "all", label: tc("media requests", "All") },
 ];
 
 const EMPTY: Record<Show, string> = {
-  open: "Nothing is on its way. New requests show up here by themselves.",
-  stuck: "Nothing is stuck.",
-  done: "None of the latest requests is ready yet.",
-  all: "No requests yet.",
+  open: tr("Nothing is on its way. New requests show up here by themselves."),
+  stuck: tr("Nothing is stuck."),
+  done: tr("None of the latest requests is ready yet."),
+  all: tr("No requests yet."),
 };
 
 function Ext({ to, children }: { to: string; children: React.ReactNode }) {
@@ -51,14 +52,14 @@ export function MediaRequests({ reqs, apps, on, links, show, node, open, onShow,
   const [query, setQuery] = useState("");
   const found = pick(reqs, show, node, query, on);
   const groups = groupRequests(found, apps);
-  const askers = apps.filter(takesRequests).map((a) => appName(a.name, a.kind)).join(" and ");
+  const askers = apps.filter(takesRequests).map((a) => appName(a.name, a.kind)).join(tr(" and "));
   const finders = (["sonarr", "radarr", "lidarr", "chaptarr"] as const).filter((id) => on.has(id));
-  const arrs = [...new Set(finders.map((id) => cardName(id, apps)))].join(", ").replace(/, ([^,]+)$/, " and $1");
+  const arrs = [...new Set(finders.map((id) => cardName(id, apps)))].join(", ").replace(/, ([^,]+)$/, tr(" and ") + "$1");
   return (
-    <section className="card mr" id="media-requests" aria-label="Requests">
+    <section className="card mr" id="media-requests" aria-label={tr("Requests")}>
       <div className="mr-bar">
-        <h3>Requests</h3>
-        <span className="seg" role="group" aria-label="Which requests">
+        <h3>{tr("Requests")}</h3>
+        <span className="seg" role="group" aria-label={tr("Which requests")}>
           {SHOWS.map((s) => (
             <button key={s.id} type="button" aria-pressed={!node && s.id === show} onClick={() => (onNode(undefined), onShow(s.id))}>
               {s.label} <span className="mr-n">{reqs.filter(shown[s.id]).length}</span>
@@ -66,24 +67,24 @@ export function MediaRequests({ reqs, apps, on, links, show, node, open, onShow,
           ))}
         </span>
         {node && (
-          <button type="button" className="small mr-at" onClick={() => onNode(undefined)} title="Show the rest again">
-            At {cardName(node, apps)} <Icon name="close" size={12} />
+          <button type="button" className="small mr-at" onClick={() => onNode(undefined)} title={tr("Show the rest again")}>
+            {tr("At {cardName}", { cardName: cardName(node, apps) })} <Icon name="close" size={12} />
           </button>
         )}
         <label className="search-box mr-search">
           <Icon name="search" size={15} />
-          <input type="search" value={query} placeholder="Find a title" aria-label="Find a title" onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" value={query} placeholder={tr("Find a title")} aria-label={tr("Find a title")} onChange={(e) => setQuery(e.target.value)} />
         </label>
       </div>
       {groups.length === 0 && (
-        <p className="muted mr-none">{query ? `Nothing here matches “${query}”.` : node ? `Nothing is at ${cardName(node, apps)} now.` : EMPTY[show]}</p>
+        <p className="muted mr-none">{query ? tr("Nothing here matches “{query}”.", { query }) : node ? tr("Nothing is at {cardName} now.", { cardName: cardName(node, apps) }) : EMPTY[show]}</p>
       )}
       {groups.map((g) => (
         <GroupList key={g.id} g={g} apps={apps} links={links} open={open} all={!!query} onOpen={onOpen} onDiagram={onDiagram} />
       ))}
       {reqs.length > 0 && (
         <p className="muted small mr-foot">
-          {[askers && `the latest requests in ${askers}`, arrs && `the downloads ${arrs} found`].filter(Boolean).map((s, i) => (i ? s : sentence(String(s)))).join(", and ")}.
+          {[askers && tr("the latest requests in {askers}", { askers }), arrs && tr("the downloads {arrs} found", { arrs })].filter(Boolean).map((s, i) => (i ? s : sentence(String(s)))).join(tr(", and "))}.
         </p>
       )}
     </section>
@@ -130,19 +131,19 @@ function GroupList({ g, apps, links, open, all, onOpen, onDiagram }: {
       </ul>
       {g.items.length > rows.length && (
         <button type="button" className="linklike small mr-more" onClick={() => setMore(true)}>
-          Show all {g.items.length}
+          {tr("Show all {items}", { items: g.items.length })}
         </button>
       )}
       {more && !all && (
         <button type="button" className="linklike small mr-more" onClick={() => setMore(false)}>
-          Show fewer
+          {tr("Show fewer")}
         </button>
       )}
     </section>
   );
 }
 
-const LANE: Record<Lane, string> = { movies: "Movie", tv: "TV", music: "Music", books: "Book" };
+const LANE: Record<Lane, string> = { movies: tr("Movie"), tv: tc("media type", "TV"), music: tr("Music"), books: tr("Book") };
 
 // Stages whose group already says all there is to say about a request.
 const QUIET = ["pending", "declined", "sending", "unreleased", "available"];
@@ -161,7 +162,7 @@ function Row({ r, apps, links, open, onOpen, onDiagram }: {
   const said = r.stage === "sending" && (r.waits || r.held || r.stuck) && apps.some((a) => a.name === r.app && a.kind !== "seerr");
   const note = (QUIET.includes(r.stage) && !said) || r.blocked ? "" : why(r);
   const pct = r.stage === "downloading" && r.progress !== undefined ? Math.round(r.progress * 100) : undefined;
-  const from = r.requested_at ? `${r.monitored ? `found by ${nameIn(apps, r.app)}` : "requested"} ${day(r.requested_at, now)}` : "";
+  const from = r.requested_at ? `${r.monitored ? tr("found by {nameIn}", { nameIn: nameIn(apps, r.app) }) : tr("requested")} ${day(r.requested_at, now)}` : "";
   return (
     <li className={open ? "open" : ""} id={`mr-${r.key}`}>
       <button type="button" className="mr-row" aria-expanded={open} onClick={() => onOpen(open ? undefined : r.key)}>
@@ -180,7 +181,7 @@ function Row({ r, apps, links, open, onOpen, onDiagram }: {
         </span>
         <span className={`mr-note ${isStuck(r) ? "stuck" : ""}`}>
           {pct !== undefined && (
-            <span className="mr-prog" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Downloaded">
+            <span className="mr-prog" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={tr("Downloaded")}>
               <span>
                 <i style={{ width: `${pct}%` }} />
               </span>
@@ -189,7 +190,7 @@ function Row({ r, apps, links, open, onOpen, onDiagram }: {
           )}
           {note && <span className="mr-why">{note}</span>}
         </span>
-        <span className="mr-time" title={r.stage === "available" ? "Ready since" : "At this stage for"}>
+        <span className="mr-time" title={r.stage === "available" ? tr("Ready since") : tr("At this stage for")}>
           {r.stage === "available" ? (r.available_at ? day(r.available_at, now) : "") : ago(r.since, now)}
         </span>
         <span className={`chev ${open ? "open" : ""}`} aria-hidden="true">
@@ -210,7 +211,7 @@ function Detail({ r, apps, links, onDiagram }: { r: MediaRequestDTO; apps: Media
       <ol className="mf-steps">
         {steps.map((s, i) => (
           <li key={i} className={`s-${s.state}`}>
-            <span className="mf-step-t">{s.t}</span>
+            <span className="mf-step-t">{s.t === "now" ? tr("now") : s.t === "next" ? tr("next") : s.t}</span>
             <span className="mf-step-dot" aria-hidden="true" />
             <span className="mf-step-body">
               <b>{s.app}</b> · {s.text}
@@ -220,17 +221,17 @@ function Detail({ r, apps, links, onDiagram }: { r: MediaRequestDTO; apps: Media
       </ol>
       <div className="mr-side">
         <div className="mr-links">
-          {r.manager && links[r.manager] && <Ext to={links[r.manager]!(r.manager_path)}>Open in {nameIn(apps, r.manager)}</Ext>}
+          {r.manager && links[r.manager] && <Ext to={links[r.manager]!(r.manager_path)}>{tr("Open in {nameIn}", { nameIn: nameIn(apps, r.manager) })}</Ext>}
           {here && links[here.name] && <Ext to={links[here.name]!()}>{nameIn(apps, here.name)}</Ext>}
           {asker && links[asker.name] && (at(r) === "seerr" || !r.manager_path) && (
-            <Ext to={links[asker.name]!(asker.kind === "seerr" ? "/requests" : "")}>{nameIn(apps, asker.name)} requests</Ext>
+            <Ext to={links[asker.name]!(asker.kind === "seerr" ? "/requests" : "")}>{tr("{nameIn} requests", { nameIn: nameIn(apps, asker.name) })}</Ext>
           )}
           <button type="button" className="small" onClick={onDiagram}>
-            See its route
+            {tr("See its route")}
           </button>
         </div>
-        {r.download_path && <Path label="Download" path={r.download_path} />}
-        {r.path && <Path label="In the library" path={r.path} />}
+        {r.download_path && <Path label={tc("download path", "Download")} path={r.download_path} />}
+        {r.path && <Path label={tr("In the library")} path={r.path} />}
       </div>
     </div>
   );
@@ -249,7 +250,7 @@ function Path({ label, path }: { label: string; path: string }) {
       <code>{path}</code>
       {navigator.clipboard && (
         <button type="button" className="linklike small" onClick={() => void navigator.clipboard.writeText(path).then(() => setCopied(true), () => undefined)}>
-          {copied ? "copied" : "copy"}
+          {copied ? tr("copied") : tr("copy")}
         </button>
       )}
     </div>

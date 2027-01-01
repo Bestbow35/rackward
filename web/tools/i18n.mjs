@@ -4,7 +4,7 @@
 //                            someone fills them in), gone ones removed. A language that isn't there yet is started.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { alertTextsIn, textsIn } from "./i18n-read.mjs";
+import { alertTextsIn, textsIn, tokenScopeTextsIn } from "./i18n-read.mjs";
 
 const src = fileURLToPath(new URL("../src/", import.meta.url));
 const texts = new Map(); // key -> counted?
@@ -13,6 +13,9 @@ for (const f of readdirSync(src).sort())
 
 const topics = new URL("../../internal/alert/topics.go", import.meta.url);
 for (const key of alertTextsIn(readFileSync(topics, "utf8"))) texts.set(key, false);
+
+const tokens = new URL("../../internal/api/tokens.go", import.meta.url);
+for (const key of tokenScopeTextsIn(readFileSync(tokens, "utf8"))) texts.set(key, false);
 
 const pathOf = (code) => `${src}locales/${code}.json`;
 const read = (code) => (existsSync(pathOf(code)) ? JSON.parse(readFileSync(pathOf(code), "utf8")) : {});

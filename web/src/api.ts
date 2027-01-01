@@ -1,5 +1,5 @@
 import type { Gear, OwnGear } from "./gear";
-import { tr } from "./i18n";
+import { language, tr } from "./i18n";
 // Types mirror internal/api (inventory.go, auth.go, stream.go).
 
 export type DeviceKind = "switch" | "router" | "ap" | "server" | "nas" | "unmanaged" | "client" | "other";
@@ -3487,7 +3487,7 @@ export async function labelsPDF(req: LabelRequest): Promise<Blob> {
 /** An amount in the lab's currency: "€ 1,234.50" style, by the browser's locale. */
 export function money(cents: number | undefined, currency: string): string {
   if (cents === undefined) return "—";
-  const n = (cents / 100).toLocaleString(undefined, { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+  const n = (cents / 100).toLocaleString(language, { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
   return currency ? `${n} ${currency}` : n;
 }
 

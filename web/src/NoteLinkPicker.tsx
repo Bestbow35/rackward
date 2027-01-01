@@ -1,6 +1,7 @@
 // The note editor's text box with a link picker (M29, decision 0057): typing
 // [[ lists notes, devices and services to link; the choice is written in its
 // ID form, so a link survives a rename.
+import { t } from "./i18n";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { api, type LinkTargets } from "./api";
 import { openLink, pickItems, type PickItem } from "./noteLinks";
@@ -45,7 +46,7 @@ export function LinkTextarea({
     const items = pickItems(targets, open.query);
     const typed = open.query.trim();
     // A note that doesn't exist yet can still be linked by its title.
-    return typed ? [...items, { key: "title", group: "Notes", label: `“${typed}”`, detail: "a note not written yet", link: typed }] : items;
+    return typed ? [...items, { key: "title", group: "Notes", label: `“${typed}”`, detail: t("a note not written yet"), link: typed }] : items;
   }, [open, targets]);
 
   useLayoutEffect(() => {
@@ -106,9 +107,9 @@ export function LinkTextarea({
     <div className="link-text">
       <div className="link-text-bar small muted">
         <button type="button" className="linklike" onClick={startLink}>
-          Link a note, device or service…
+          {t("Link a note, device or service…")}
         </button>
-        <span> or type [[</span>
+        <span> {t("or type [[")}</span>
       </div>
       <div className="link-picker-wrap">
         <textarea
@@ -133,7 +134,7 @@ export function LinkTextarea({
           onBlur={() => setOpen(null)}
         />
         {listing && (
-          <ul className="link-picker" role="listbox" id={`${id}-list`} aria-label="Link to">
+          <ul className="link-picker" role="listbox" id={`${id}-list`} aria-label={t("Link to")}>
             {options.map((o, i) => (
               <li
                 key={o.key}
@@ -148,7 +149,7 @@ export function LinkTextarea({
                 onMouseEnter={() => setSel(i)}
               >
                 <span className="link-picker-label">{o.label}</span>
-                <span className="small muted">{o.group === "Notes" ? o.detail : o.group === "Devices" ? `device · ${o.detail}` : "service"}</span>
+                <span className="small muted">{o.group === "Notes" ? o.detail : o.group === "Devices" ? t("device · {detail}", { detail: o.detail }) : t("service")}</span>
               </li>
             ))}
           </ul>

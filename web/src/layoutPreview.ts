@@ -1,6 +1,7 @@
 // Client-side copy of internal/faceplate place() for the layout editor's
 // preview, plus the editor's edits (decision 0083). The server stays the
 // authority: saving re-resolves on the server.
+import { t } from "./i18n";
 import type { Block, FaceplateGroup, Layout, PortSpec } from "./api";
 
 /** The switch's own name for port n of a group ("1/1/{n}" → "1/1/12"). */
@@ -14,7 +15,7 @@ export function slotTitle(g: FaceplateGroup, spec: PortSpec | undefined, n: numb
   if (g.name_pattern) return portNameFor(g, n);
   if (g.label && g.count === 1) return g.label;
   if (g.label) return `${g.label} ${n}`;
-  if (g.type === CONSOLE) return g.count === 1 ? "Console" : `Console ${n}`;
+  if (g.type === CONSOLE) return g.count === 1 ? t("Console") : t("Console {n}", { n });
   if (n !== index) return `${g.type.toUpperCase()} ${n}`;
   return "";
 }
@@ -65,15 +66,15 @@ export function previewBlocks(l: Layout): Block[] {
 
 /** How switches name their ports: suggestions for a group's port names (decision 0083). */
 export const namePatterns: { p: string; what: string }[] = [
-  { p: "{n}", what: "just the number" },
-  { p: "Port {n}", what: "UniFi, many smart switches" },
-  { p: "ether{n}", what: "MikroTik RouterOS, copper" },
+  { p: "{n}", what: t("just the number") },
+  { p: "Port {n}", what: t("UniFi, many smart switches") },
+  { p: "ether{n}", what: t("MikroTik RouterOS, copper") },
   { p: "sfp-sfpplus{n}", what: "MikroTik RouterOS, SFP+" },
-  { p: "1/1/{n}", what: "Brocade / Ruckus ICX, front ports" },
-  { p: "1/2/{n}", what: "Brocade / Ruckus ICX, SFP+ uplinks" },
+  { p: "1/1/{n}", what: t("Brocade / Ruckus ICX, front ports") },
+  { p: "1/2/{n}", what: t("Brocade / Ruckus ICX, SFP+ uplinks") },
   { p: "Gi1/0/{n}", what: "Cisco, 1 Gb" },
   { p: "Te1/1/{n}", what: "Cisco, 10 Gb" },
-  { p: "GigabitEthernet1/0/{n}", what: "Cisco, full name" },
+  { p: "GigabitEthernet1/0/{n}", what: t("Cisco, full name") },
   { p: "ethernet1/1/{n}", what: "Dell OS10" },
   { p: "swp{n}", what: "Cumulus Linux" },
   { p: "lan{n}", what: "OpenWrt" },
@@ -100,15 +101,15 @@ export function newGroup(prev?: FaceplateGroup): FaceplateGroup {
 /** Groups to start a custom panel from, one click each. */
 export const groupPresets: { name: string; group: FaceplateGroup }[] = [
   {
-    name: "Console + management (stacked)",
+    name: t("Console + management (stacked)"),
     group: { type: CONSOLE, count: 2, rows: 2, order: "odd-top", ports: [{ label: "Mgmt" }, { label: "Console" }] },
   },
-  { name: "Console ×1", group: { type: CONSOLE, count: 1, rows: 1, order: "sequential" } },
-  { name: "Management ×1", group: { type: "rj45", count: 1, rows: 1, order: "sequential", label: "Mgmt" } },
-  { name: "Management ×2", group: { type: "rj45", count: 2, rows: 2, order: "odd-top", start: 1, label: "Mgmt" } },
+  { name: t("Console ×1"), group: { type: CONSOLE, count: 1, rows: 1, order: "sequential" } },
+  { name: t("Management ×1"), group: { type: "rj45", count: 1, rows: 1, order: "sequential", label: "Mgmt" } },
+  { name: t("Management ×2"), group: { type: "rj45", count: 2, rows: 2, order: "odd-top", start: 1, label: "Mgmt" } },
   { name: "RJ45 ×8", group: { type: "rj45", count: 8, rows: 1, order: "sequential" } },
-  { name: "RJ45 ×24 (2 rows)", group: { type: "rj45", count: 24, rows: 2, order: "odd-top", cluster: 12 } },
-  { name: "RJ45 ×48 (2 rows)", group: { type: "rj45", count: 48, rows: 2, order: "odd-top", cluster: 12 } },
+  { name: t("RJ45 ×24 (2 rows)"), group: { type: "rj45", count: 24, rows: 2, order: "odd-top", cluster: 12 } },
+  { name: t("RJ45 ×48 (2 rows)"), group: { type: "rj45", count: 48, rows: 2, order: "odd-top", cluster: 12 } },
   { name: "SFP ×4", group: { type: "sfp", count: 4, rows: 1, order: "sequential", start: 1, label: "SFP" } },
   { name: "SFP+ ×2", group: { type: "sfp+", count: 2, rows: 1, order: "sequential", start: 1, label: "SFP+" } },
   { name: "SFP+ ×4", group: { type: "sfp+", count: 4, rows: 1, order: "sequential", start: 1, label: "SFP+" } },

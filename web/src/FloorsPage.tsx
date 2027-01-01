@@ -4,6 +4,11 @@
 // panels) or straight to a device, and trace it to its switch port. Placed
 // APs paint an estimate of Wi-Fi coverage, calibrated by the wireless clients
 // placed near them. Nothing here is discovered: the user draws it.
+import { t, tc, tn } from "./i18n";
+import { rich } from "./rich";
+import { kindLabel } from "./DeviceNodeView";
+import { kindNames } from "./hardware";
+import { qualityText } from "./wifi";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
@@ -24,7 +29,7 @@ import {
   type Trace,
   type WallMaterial,
 } from "./api";
-import { cableHex } from "./cables";
+import { cableHex, colorNames } from "./cables";
 import { gearChoices, gearLibrary, gearOf, useGear, wantGear } from "./gear";
 import { bandName, field, heatColors, levelOf, paint } from "./coverage";
 import { Icon } from "./Icons";
@@ -37,6 +42,14 @@ import { TOUCH, useMedia } from "./usePhone";
 import { takeFiles } from "./files";
 import { useCanEdit } from "./role";
 import { isBox, isDin, rails, spot } from "./boxView";
+
+const materialName: Record<WallMaterial, string> = {
+  drywall: t("drywall"), wood: t("wood"), glass: t("glass"), brick: t("brick"), concrete: t("concrete"), metal: t("metal"),
+};
+const iconName: Record<string, string> = {
+  ...kindLabel, camera: t("Camera"), computer: t("Computer"), phone: t("Phone"), printer: t("Printer"),
+  tv: t("TV"), speaker: t("Speaker"), sensor: t("Sensor"), other: t("Other"),
+};
 
 const PX = 48; // pixels per metre at 100 %
 type Mode = "select" | "wall" | "room" | "measure" | "place";
@@ -52,7 +65,7 @@ function errText(x: unknown, fallback: string): string {
 
 /** What a rack item is called: its device, label or model. */
 function rackItemName(it: RackItem, devs: Map<string, DeviceDTO>): string {
-  return (it.device_id && devs.get(it.device_id)?.name) || it.label || it.model || it.kind;
+  return (it.device_id && devs.get(it.device_id)?.name) || it.label || it.model || kindNames[it.kind] || it.kind;
 }
 
 /** The ports a jack can be wired to on a rack item ("r7" is a patch panel's back). */
@@ -61,30 +74,30 @@ function rackPorts(it: RackItem | undefined, live?: Ports): { key: string; text:
   if (it.kind === "patch") {
     const n = it.ports || 24;
     const out: { key: string; text: string }[] = [];
-    for (let i = 1; i <= n; i++) out.push({ key: `r${i}`, text: `back ${i}` });
-    for (let i = 1; i <= n; i++) out.push({ key: `${i}`, text: `front ${i}` });
+    for (let i = 1; i <= n; i++) out.push({ key: `r${i}`, text: t("back {n}", { n: i }) });
+    for (let i = 1; i <= n; i++) out.push({ key: `${i}`, text: t("front {n}", { n: i }) });
     return out;
   }
   const exact = gearOf(it, live, gearLibrary());
   if (exact) return gearChoices(exact, live).map((c) => ({ key: c.name, text: c.label }));
   if (live) return live.ports.filter((p) => p.physical).map((p) => ({ key: p.name, text: p.label ? `${p.name} (${p.label})` : p.name }));
   const out = [];
-  for (let i = 1; i <= (it.ports || 0); i++) out.push({ key: `p${i}`, text: `port ${i}` });
+  for (let i = 1; i <= (it.ports || 0); i++) out.push({ key: `p${i}`, text: t("port {n}", { n: i }) });
   return out;
 }
 
 function itemTitle(it: FloorItem, devs: Map<string, DeviceDTO>, racks: Map<number, Rack>, rackItems: Map<number, RackItem>): string {
   switch (it.kind) {
     case "jack":
-      return it.label || "Wall jack";
+      return it.label || t("Wall jack");
     case "rack":
-      return racks.get(it.rack_id ?? 0)?.name ?? "Rack";
+      return racks.get(it.rack_id ?? 0)?.name ?? t("Rack");
     case "panel": {
       const ri = rackItems.get(it.rack_item_id ?? 0);
-      return ri ? rackItemName(ri, devs) : "Patch panel";
+      return ri ? rackItemName(ri, devs) : t("Patch panel");
     }
   }
-  return (it.device_id && devs.get(it.device_id)?.name) || it.label || "Item";
+  return (it.device_id && devs.get(it.device_id)?.name) || it.label || t("Item");
 }
 
 function itemIcon(it: FloorItem, devs: Map<string, DeviceDTO>): string {
@@ -145,7 +158,7 @@ export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number;
       })
       .catch((x) => {
         if (x instanceof HttpError && x.status === 401) onLoggedOut();
-        else setErr(errText(x, "Could not load the floor plans."));
+        else setErr(errText(x, t("Could not load the floor plans.")));
       });
   }, [onLoggedOut]);
   useEffect(load, [load]);
@@ -161,11 +174,10 @@ export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number;
       <PageBar stream={stream} current="floors" />
       <main className="page-body fl-page">
         <PageHeader
-          title="Floor plans"
+          title={t("Floor plans")}
           sub={
             <>
-              Where things are: access points, wall jacks, racks and devices. Each jack traces through its patch panel to the switch port;
-              the access points show an estimate of Wi-Fi coverage.
+              {t("Where things are: access points, wall jacks, racks and devices. Each jack traces through its patch panel to the switch port; the access points show an estimate of Wi-Fi coverage.")}
             </>
           }
         >
@@ -180,14 +192,14 @@ export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number;
               </div>
               {edits && (
                 <button onClick={() => setAdding(true)}>
-                  <Icon name="plus" size={16} /> Floor
+                  <Icon name="plus" size={16} /> {t("Floor")}
                 </button>
               )}
             </>
           )}
         </PageHeader>
         {err && <p className="error">{err}</p>}
-        {rep && !edits && floors.length === 0 && <p className="muted">No floor plan has been drawn yet.</p>}
+        {rep && !edits && floors.length === 0 && <p className="muted">{t("No floor plan has been drawn yet.")}</p>}
         {rep && edits && (floors.length === 0 || adding) && (
           <NewFloor
             first={floors.length === 0}
@@ -208,7 +220,7 @@ export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number;
 }
 
 function NewFloor({ first, onAdded, onCancel }: { first: boolean; onAdded: (id: number) => void; onCancel?: () => void }) {
-  const [name, setName] = useState(first ? "Ground floor" : "");
+  const [name, setName] = useState(first ? t("Ground floor") : "");
   const [w, setW] = useState("15");
   const [h, setH] = useState("10");
   const [err, setErr] = useState("");
@@ -218,44 +230,42 @@ function NewFloor({ first, onAdded, onCancel }: { first: boolean; onAdded: (id: 
     e.preventDefault();
     api.addFloor(name, Number(w), Number(h)).then(
       (r) => (draft.clear(), onAdded(r.id)),
-      (x) => setErr(errText(x, "Could not add the floor.")),
+      (x) => setErr(errText(x, t("Could not add the floor."))),
     );
   };
   return (
     <section className="card">
-      <h3>{first ? "Draw your first floor" : "Add a floor"}</h3>
+      <h3>{first ? t("Draw your first floor") : t("Add a floor")}</h3>
       {first && (
         <p className="muted">
-          Optional: Rackward works without one. A floor plan shows where things are, traces each wall jack to its switch port, and estimates
-          Wi-Fi coverage from where the access points hang. Start with the floor's outer size; you can upload a plan image and fix the scale
-          later.
+          {t("Optional: Rackward works without one. A floor plan shows where things are, traces each wall jack to its switch port, and estimates Wi-Fi coverage from where the access points hang. Start with the floor's outer size; you can upload a plan image and fix the scale later.")}
         </p>
       )}
       <form className="form-grid" onSubmit={submit}>
         <label className="field">
-          <span className="field-label">Name</span>
-          <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Upstairs" required />
+          <span className="field-label">{t("Name")}</span>
+          <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={t("Upstairs")} required />
         </label>
         <label className="field">
-          <span className="field-label">Width (m)</span>
+          <span className="field-label">{t("Width (m)")}</span>
           <input inputMode="decimal" value={w} onChange={(e) => setW(e.target.value)} />
         </label>
         <label className="field">
-          <span className="field-label">Depth (m)</span>
+          <span className="field-label">{t("Depth (m)")}</span>
           <input inputMode="decimal" value={h} onChange={(e) => setH(e.target.value)} />
         </label>
         <div className="form-actions">
           <button type="submit" className="primary">
-            Add floor
+            {t("Add floor")}
           </button>
           {onCancel && (
-            <button type="button" onClick={() => (draft.clear(), onCancel())} title="Close and forget what was typed">
-              Discard
+            <button type="button" onClick={() => (draft.clear(), onCancel())} title={t("Close and forget what was typed")}>
+              {t("Discard")}
             </button>
           )}
         </div>
       </form>
-      {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setName(first ? "Ground floor" : ""), setW("15"), setH("10"))} />}
+      {draft.restored && <DraftNote onDiscard={() => (draft.clear(), setName(first ? t("Ground floor") : ""), setW("15"), setH("10"))} />}
       {err && <p className="error">{err}</p>}
     </section>
   );
@@ -361,13 +371,13 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
     setDrawing(d);
     api.editFloor(floor.id, { name: floor.name, width_m: W, height_m: H, drawing: d }).then(
       () => (setErr(""), reload()),
-      (x) => (setErr(errText(x, "Could not save the drawing.")), setDrawing(floor.drawing)),
+      (x) => (setErr(errText(x, t("Could not save the drawing."))), setDrawing(floor.drawing)),
     );
   };
 
   const finishDraft = () => {
     if (mode === "room" && draft.length >= 3) {
-      const name = window.prompt("Room name (optional)", "") ?? "";
+      const name = window.prompt(t("Room name (optional)"), "") ?? "";
       saveDrawing({ ...drawing, rooms: [...drawing.rooms, { name, points: draft.map((p) => [r2(p.x), r2(p.y)]) }] });
     }
     setDraft([]);
@@ -401,9 +411,9 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
     else {
       const it = floor.items.find((x) => x.id === sel.id);
       if (it?.kind === "jack" && it.jack_ports?.some((p) => p.cable_id || p.device_id)) {
-        if (!window.confirm(`Remove ${it.label}? Its in-wall cables stay in their racks, leaving to "${it.label}".`)) return;
+        if (!window.confirm(t("Remove {jack}? Its in-wall cables stay in their racks, leaving to \"{jack}\".", { jack: it.label ?? "" }))) return;
       }
-      api.unplace(sel.id).then(reload, (x) => setErr(errText(x, "Could not remove it.")));
+      api.unplace(sel.id).then(reload, (x) => setErr(errText(x, tc("floor plan", "Could not remove it."))));
     }
     setSel(null);
   };
@@ -418,7 +428,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
           setSel({ t: "item", id: r.id });
           reload();
         },
-        (x) => setErr(errText(x, "Could not place it.")),
+        (x) => setErr(errText(x, t("Could not place it."))),
       );
       return;
     }
@@ -448,11 +458,11 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
       const d = Math.hypot(p.x - a.x, p.y - a.y);
       setDraft([]);
       if (d < 0.05) return;
-      const real = Number(window.prompt(`This line is ${m(d)} on the plan. How long is it really (m)?`, (Math.round(d * 100) / 100).toString()));
+      const real = Number(window.prompt(t("This line is {length} on the plan. How long is it really (m)?", { length: m(d) }), (Math.round(d * 100) / 100).toString()));
       if (!real || real <= 0) return;
       api.scaleFloor(floor.id, real / d).then(
         () => (setMode("select"), reload(), window.setTimeout(fit, 50)),
-        (x) => setErr(errText(x, "Could not rescale the floor.")),
+        (x) => setErr(errText(x, t("Could not rescale the floor."))),
       );
       return;
     }
@@ -492,7 +502,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
       const next = { ...it, x: r2(p.x), y: r2(p.y) };
       api.editPlaced(it.id, next).then(
         () => (setDrag(null), reload()),
-        (x) => (setDrag(null), setErr(errText(x, "Could not move it."))),
+        (x) => (setDrag(null), setErr(errText(x, t("Could not move it.")))),
       );
     };
     el.addEventListener("pointermove", move as EventListener);
@@ -540,10 +550,10 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
         {edits && <div className="seg">
           {(
             [
-              ["select", "Select"],
-              ["wall", "Wall"],
-              ["room", "Room"],
-              ["measure", "Set scale"],
+              ["select", t("Select")],
+              ["wall", t("Wall")],
+              ["room", t("Room")],
+              ["measure", t("Set scale")],
             ] as [Mode, string][]
           ).map(([md, label]) => (
             <button key={md} aria-pressed={mode === md} onClick={() => changeMode(md)}>
@@ -553,11 +563,11 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
         </div>}
         {mode === "wall" && (
           <label className="small">
-            Material{" "}
+            {t("Material")}{" "}
             <select value={material} onChange={(e) => setMaterial(e.target.value as WallMaterial)}>
               {rep.materials.map((x) => (
                 <option key={x} value={x}>
-                  {x} ({rep.wall_loss_db[x]["5"]} dB at 5 GHz)
+                  {t("{material} ({loss} dB at 5 GHz)", { material: materialName[x] ?? x, loss: rep.wall_loss_db[x]["5"] })}
                 </option>
               ))}
             </select>
@@ -565,14 +575,14 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
         )}
         {edits && (
           <button onClick={() => (changeMode("place"), setSel(null))} aria-pressed={mode === "place"}>
-            <Icon name="plus" size={16} /> Place…
+            <Icon name="plus" size={16} /> {t("Place…")}
           </button>
         )}
         <span className="spacer" />
         {bands.length > 0 && (
           <div className="fl-heat-ctl">
             <label className="check small">
-              <input type="checkbox" checked={heatOn} onChange={(e) => setHeatOn(e.target.checked)} /> Wi-Fi coverage
+              <input type="checkbox" checked={heatOn} onChange={(e) => setHeatOn(e.target.checked)} /> {t("Wi-Fi coverage")}
             </label>
             {heatOn && (
               <div className="seg">
@@ -586,18 +596,18 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
           </div>
         )}
         <div className="seg">
-          <button title="Zoom out" onClick={() => pz.zoomBy(1 / 1.25)}>
+          <button title={t("Zoom out")} onClick={() => pz.zoomBy(1 / 1.25)}>
             −
           </button>
-          <button title="Fit" onClick={fit}>
+          <button title={t("Fit")} onClick={fit}>
             {Math.round(zoom * 100)} %
           </button>
-          <button title="Zoom in" onClick={() => pz.zoomBy(1.25)}>
+          <button title={t("Zoom in")} onClick={() => pz.zoomBy(1.25)}>
             +
           </button>
         </div>
         {edits && (
-          <button className="icon-btn ghost" title="Floor settings" onClick={() => setSettings((s) => !s)}>
+          <button className="icon-btn ghost" title={t("Floor settings")} onClick={() => setSettings((s) => !s)}>
             <Icon name="edit" size={18} />
           </button>
         )}
@@ -606,23 +616,27 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
         <p className="error">
           {err}{" "}
           <button className="linklike small" onClick={() => setErr("")}>
-            dismiss
+            {t("dismiss")}
           </button>
         </p>
       )}
       <p className="muted small fl-hint">
-        {!edits && `${touch ? "Tap" : "Click"} something to see what it is. ${touch ? "Pinch" : "Scroll"} to zoom, drag the plan to pan.`}
+        {!edits && (touch
+          ? t("Tap something to see what it is. Pinch to zoom, drag the plan to pan.")
+          : t("Click something to see what it is. Scroll to zoom, drag the plan to pan."))}
         {edits && mode === "select" &&
           (touch
-            ? "Tap something to select it, then drag it to move it. Drag the plan to pan, pinch to zoom."
-            : "Drag things to move them; click one to see and edit it. Scroll to zoom, drag the plan to pan.")}
+            ? t("Tap something to select it, then drag it to move it. Drag the plan to pan, pinch to zoom.")
+            : t("Drag things to move them; click one to see and edit it. Scroll to zoom, drag the plan to pan."))}
         {mode === "wall" &&
           (touch
-            ? "Tap to start a wall, tap again for each corner. Tap Select to finish. Ends snap to other walls."
-            : "Click to start a wall, click again for each corner. Double-click or Esc ends it. Ends snap to other walls.")}
-        {mode === "room" && (touch ? "Tap each corner; tap the first one again to close the room." : "Click each corner; click the first one again (or press Enter) to close the room.")}
-        {mode === "measure" && `${touch ? "Tap" : "Click"} both ends of something whose real length you know; everything is rescaled to match.`}
-        {mode === "place" && (placing ? `${touch ? "Tap" : "Click"} on the plan where it is.` : "Choose what to place from the list.")}
+            ? t("Tap to start a wall, tap again for each corner. Tap Select to finish. Ends snap to other walls.")
+            : t("Click to start a wall, click again for each corner. Double-click or Esc ends it. Ends snap to other walls."))}
+        {mode === "room" && (touch ? t("Tap each corner; tap the first one again to close the room.") : t("Click each corner; click the first one again (or press Enter) to close the room."))}
+        {mode === "measure" && (touch
+          ? t("Tap both ends of something whose real length you know; everything is rescaled to match.")
+          : t("Click both ends of something whose real length you know; everything is rescaled to match."))}
+        {mode === "place" && (placing ? (touch ? t("Tap on the plan where it is.") : t("Click on the plan where it is.")) : t("Choose what to place from the list."))}
       </p>
 
       <div className="fl-body">
@@ -733,7 +747,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
         {/* On a phone the panel is below the plan: this takes you to it. */}
         {(mode === "place" ? !placing : !!sel || settings) && (
           <button className="fl-jump" onClick={() => sideRef.current?.scrollIntoView({ block: "start", behavior: "smooth" })}>
-            {mode === "place" ? "Choose what to place" : settings ? "Floor settings" : "Details"} <Icon name="chevronDown" size={14} />
+            {mode === "place" ? t("Choose what to place") : settings ? t("Floor settings") : t("Details")} <Icon name="chevronDown" size={14} />
           </button>
         )}
 
@@ -791,19 +805,19 @@ function HeatLegend({ rep, cov, band }: { rep: FloorsReport; cov?: FloorCoverage
   const fit = cov?.fits.find((f) => f.band === band);
   return (
     <div className="fl-legend" data-nopan="">
-      <strong>Estimate</strong> · {bandName[band]}
+      <strong>{t("Estimate")}</strong> · {bandName[band]}
       {rep.levels.map((l, i) => (
-        <span key={l.name} className="fl-legend-item" title={`${l.name}: ${l.min_dbm} dBm or better`}>
+        <span key={l.name} className="fl-legend-item" title={t("{quality}: {min} dBm or better", { quality: qualityText(l.name), min: l.min_dbm })}>
           <span className={`fl-swatch l${i}`} /> {l.min_dbm}
         </span>
       ))}
-      <span className="fl-legend-item" title="weaker">
-        <span className="fl-swatch lnone" /> weaker
+      <span className="fl-legend-item" title={t("weaker")}>
+        <span className="fl-swatch lnone" /> {t("weaker")}
       </span>
       <span className="muted">
         {" "}
         · n = {fit?.exponent ?? "?"}
-        {fit?.basis === "measured" ? ` (${fit.samples} client${fit.samples === 1 ? "" : "s"})` : fit?.basis === "default" ? " (typical)" : ""}
+        {fit?.basis === "measured" ? ` (${tn(fit.samples, "{n} client", "{n} clients")})` : fit?.basis === "default" ? ` (${t("typical")})` : ""}
       </span>
     </div>
   );
@@ -829,11 +843,11 @@ function Overview({
     <div className="fl-panel">
       <h3>{floor.name}</h3>
       <p className="muted small">
-        {m(floor.width_m)} × {m(floor.height_m)} · {floor.items.length} placed · {floor.drawing.walls.length} walls
+        {m(floor.width_m)} × {m(floor.height_m)} · {tn(floor.items.length, "{n} item placed", "{n} items placed")} · {tn(floor.drawing.walls.length, "{n} wall", "{n} walls")}
       </p>
-      <h4>Wall jacks</h4>
+      <h4>{t("Wall jacks")}</h4>
       {jacks.length === 0 ? (
-        <p className="muted small">None yet.{edits && " Use Place… → Wall jack."}</p>
+        <p className="muted small">{tc("floor plan", "None yet.")}{edits && <> {t("Use Place… → Wall jack.")}</>}</p>
       ) : (
         <ul className="fl-list">
           {jacks.map((j) =>
@@ -849,7 +863,7 @@ function Overview({
                       → {tr.end.name} {tr.end.label || tr.end.iface || ""} <span className={`dot ${tr.end.up ? "dot-up" : "dot-down"}`} />
                     </span>
                   ) : (
-                    <span className="muted small">{tr?.problem ?? "not wired"}</span>
+                    <span className="muted small">{tr?.problem ? traceProblem(tr.problem) : t("not wired")}</span>
                   )}
                 </li>
               );
@@ -857,10 +871,10 @@ function Overview({
           )}
         </ul>
       )}
-      <h4>Access points</h4>
+      <h4>{t("Access points")}</h4>
       {(cov?.aps.length ?? 0) === 0 ? (
         <p className="muted small">
-          {edits ? "Place an access point (Place… → a device) to see its estimated coverage. Its radios are read from the Wi-Fi controller (UniFi)." : "None yet."}
+          {edits ? t("Place an access point (Place… → a device) to see its estimated coverage. Its radios are read from the Wi-Fi controller (UniFi).") : tc("floor plan", "None yet.")}
         </p>
       ) : (
         <ul className="fl-list">
@@ -870,7 +884,7 @@ function Overview({
                 {a.name}
               </button>{" "}
               <span className="muted small">
-                {a.radios.map((r) => `${bandName[r.band]} ch ${r.channel ?? "?"}`).join(" · ")} · {a.clients.length} clients
+                {a.radios.map((r) => t("{band} ch {channel}", { band: bandName[r.band], channel: r.channel ?? "?" })).join(" · ")} · {tn(a.clients.length, "{n} client", "{n} clients")}
               </span>
             </li>
           ))}
@@ -884,11 +898,12 @@ function Overview({
 function CoverageNote({ rep, cov }: { rep: FloorsReport; cov: FloorCoverageT }) {
   return (
     <>
-      <h4>About the coverage</h4>
+      <h4>{t("About the coverage")}</h4>
       <p className="muted small">
-        An estimate, not a survey: each access point's power and antenna, the distance, and the walls drawn (
-        {rep.materials.map((x) => `${x} ${rep.wall_loss_db[x]["5"]} dB`).join(", ")} at 5 GHz). How fast the signal fades (n) is fitted to
-        how well each access point hears the wireless clients placed on this plan, assuming a client sends at {rep.client_tx_dbm} dBm.
+        {t("An estimate, not a survey: each access point's power and antenna, the distance, and the walls drawn ({loss} at 5 GHz). How fast the signal fades (n) is fitted to how well each access point hears the wireless clients placed on this plan, assuming a client sends at {power} dBm.", {
+          loss: rep.materials.map((x) => `${materialName[x] ?? x} ${rep.wall_loss_db[x]["5"]} dB`).join(", "),
+          power: rep.client_tx_dbm,
+        })}
       </p>
       <ul className="fl-list small">
         {cov.fits.map((f) => (
@@ -896,10 +911,12 @@ function CoverageNote({ rep, cov }: { rep: FloorsReport; cov: FloorCoverageT }) 
             {bandName[f.band]}: n = {f.exponent}{" "}
             <span className="muted">
               {f.basis === "measured"
-                ? `from ${f.samples} placed client${f.samples === 1 ? "" : "s"}${f.mae_db !== undefined ? `, off by ${f.mae_db} dB on average` : ""}`
+                ? f.mae_db !== undefined
+                  ? tn(f.samples, "from {n} placed client, off by {error} dB on average", "from {n} placed clients, off by {error} dB on average", { error: f.mae_db })
+                  : tn(f.samples, "from {n} placed client", "from {n} placed clients")
                 : f.basis === "other bands"
-                  ? "from placed clients on other bands"
-                  : "typical indoor value: place a few wireless clients to calibrate it"}
+                  ? t("from placed clients on other bands")
+                  : t("typical indoor value: place a few wireless clients to calibrate it")}
             </span>
           </li>
         ))}
@@ -941,60 +958,58 @@ function FloorSettings({ floor, reload, onClose, onScale }: { floor: Floor; relo
         .then(() => api.editFloor(floor.id, { name, width_m: Number(w) || floor.width_m, height_m: depth }))
         .then(
           () => (reload(), setH(String(depth)), setErr("")),
-          (x) => setErr(errText(x, "Could not use that image.")),
+          (x) => setErr(errText(x, t("Could not use that image."))),
         )
         .finally(() => setBusy(false));
     };
-    img.onerror = () => (URL.revokeObjectURL(url), setBusy(false), setErr("That file isn't an image the browser can read."));
+    img.onerror = () => (URL.revokeObjectURL(url), setBusy(false), setErr(t("That file isn't an image the browser can read.")));
     img.src = url;
   };
   const remove = () => {
-    if (!window.confirm(`Remove ${floor.name} and everything placed on it? Racks and their cables stay.`)) return;
-    api.removeFloor(floor.id).then(() => navigate({ page: "floors" }, true), (x) => setErr(errText(x, "Could not remove the floor.")));
+    if (!window.confirm(t("Remove {floor} and everything placed on it? Racks and their cables stay.", { floor: floor.name }))) return;
+    api.removeFloor(floor.id).then(() => navigate({ page: "floors" }, true), (x) => setErr(errText(x, t("Could not remove the floor."))));
   };
   return (
     <div className="fl-panel">
-      <h3>Floor settings</h3>
+      <h3>{t("Floor settings")}</h3>
       <form className="fl-form" onSubmit={save}>
         <label className="field">
-          <span className="field-label">Name</span>
+          <span className="field-label">{t("Name")}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
         </label>
         <div className="row">
           <label className="field">
-            <span className="field-label">Width (m)</span>
+            <span className="field-label">{t("Width (m)")}</span>
             <input inputMode="decimal" value={w} onChange={(e) => setW(e.target.value)} />
           </label>
           <label className="field">
-            <span className="field-label">Depth (m)</span>
+            <span className="field-label">{t("Depth (m)")}</span>
             <input inputMode="decimal" value={h} onChange={(e) => setH(e.target.value)} />
           </label>
         </div>
         <div className="form-actions">
           <button type="submit" className="primary">
-            Done
+            {t("Done")}
           </button>
           <SaveStatus state={saver.state} error={saver.error} />
-          {saver.invalid && <span className="warn-text small">Not saved until it has a name and a width and depth above 0.</span>}
+          {saver.invalid && <span className="warn-text small">{t("Not saved until it has a name and a width and depth above 0.")}</span>}
         </div>
       </form>
-      <h4>Plan image</h4>
+      <h4>{t("Plan image")}</h4>
       <p className="muted small">
-        A PNG, JPEG or WebP of the floor plan (up to 10 MB), stretched over the whole floor; the depth follows the image. Then use{" "}
-        <button className="linklike small" onClick={onScale}>
-          Set scale
-        </button>{" "}
-        on a wall you know the length of.
+        {rich("A PNG, JPEG or WebP of the floor plan (up to 10 MB), stretched over the whole floor; the depth follows the image. Then use {scale} on a wall you know the length of.", {
+          scale: <button className="linklike small" onClick={onScale}>{t("Set scale")}</button>,
+        })}
       </p>
       <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={(e) => upload(takeFiles(e.target)[0])} />
       {floor.image_sha && (
-        <button className="linklike small" onClick={() => api.removeFloorImage(floor.id).then(reload, (x) => setErr(errText(x, "Could not remove it.")))}>
-          Remove the image
+        <button className="linklike small" onClick={() => api.removeFloorImage(floor.id).then(reload, (x) => setErr(errText(x, tc("floor plan", "Could not remove it."))))}>
+          {t("Remove the image")}
         </button>
       )}
-      <h4>Remove</h4>
+      <h4>{t("Remove")}</h4>
       <button className="danger" onClick={remove}>
-        Remove this floor
+        {t("Remove this floor")}
       </button>
       {err && <p className="error">{err}</p>}
     </div>
@@ -1004,24 +1019,25 @@ function FloorSettings({ floor, reload, onClose, onScale }: { floor: Floor; relo
 function WallPanel({ wall, rep, onChange, onRemove }: { wall: Drawing["walls"][number]; rep: FloorsReport; onChange: (m: WallMaterial) => void; onRemove: () => void }) {
   return (
     <div className="fl-panel">
-      <h3>Wall</h3>
-      <p className="muted small">{m(Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1))} long</p>
+      <h3>{t("Wall")}</h3>
+      <p className="muted small">{t("{length} long", { length: m(Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1)) })}</p>
       <label className="field">
-        <span className="field-label">Material</span>
+        <span className="field-label">{t("Material")}</span>
         <select value={wall.material} onChange={(e) => onChange(e.target.value as WallMaterial)}>
           {rep.materials.map((x) => (
             <option key={x} value={x}>
-              {x}
+              {materialName[x] ?? x}
             </option>
           ))}
         </select>
       </label>
       <p className="muted small">
-        Takes {rep.wall_loss_db[wall.material]["2.4"]} dB at 2.4 GHz, {rep.wall_loss_db[wall.material]["5"]} dB at 5 GHz,{" "}
-        {rep.wall_loss_db[wall.material]["6"]} dB at 6 GHz off the estimate.
+        {t("Takes {low} dB at 2.4 GHz, {mid} dB at 5 GHz, {high} dB at 6 GHz off the estimate.", {
+          low: rep.wall_loss_db[wall.material]["2.4"], mid: rep.wall_loss_db[wall.material]["5"], high: rep.wall_loss_db[wall.material]["6"],
+        })}
       </p>
       <button className="danger" onClick={onRemove}>
-        Remove wall
+        {t("Remove wall")}
       </button>
     </div>
   );
@@ -1033,7 +1049,7 @@ function RoomPanel({ name, onRename, onRemove }: { name: string; onRename: (n: s
   const saver = useSavedValue(v.trim(), async (n) => onRename(n), { delay: 900, valid: (n) => n !== "" });
   return (
     <div className="fl-panel">
-      <h3>Room</h3>
+      <h3>{t("Room")}</h3>
       <form
         className="fl-form"
         onSubmit={(e) => {
@@ -1042,14 +1058,14 @@ function RoomPanel({ name, onRename, onRemove }: { name: string; onRename: (n: s
         }}
       >
         <label className="field">
-          <span className="field-label">Name</span>
+          <span className="field-label">{t("Name")}</span>
           <input value={v} maxLength={60} onChange={(e) => setV(e.target.value)} />
         </label>
         <div className="form-actions">
           <SaveStatus state={saver.state} error={saver.error} />
           <span className="spacer" />
           <button type="button" className="danger" onClick={onRemove}>
-            Remove room
+            {t("Remove room")}
           </button>
         </div>
       </form>
@@ -1094,9 +1110,9 @@ function PlacePanel({
   const picked = (it: FloorItemInput) => placing && placing.kind === it.kind && placing.device_id === it.device_id && placing.rack_id === it.rack_id;
   return (
     <div className="fl-panel">
-      <h3>Place on {floor.name}</h3>
-      {placing && <p className="fl-placing small">Now click on the plan where it is. Esc to cancel.</p>}
-      <h4>Wall jack</h4>
+      <h3>{t("Place on {floor}", { floor: floor.name })}</h3>
+      {placing && <p className="fl-placing small">{t("Now click on the plan where it is. Esc to cancel.")}</p>}
+      <h4>{t("Wall jack")}</h4>
       <form
         className="row"
         onSubmit={(e) => {
@@ -1104,18 +1120,18 @@ function PlacePanel({
           onPick({ ...base, kind: "jack", label: jack.label.trim(), ports: Number(jack.ports) || 1 });
         }}
       >
-        <input placeholder="office 2" value={jack.label} maxLength={80} required onChange={(e) => setJack({ ...jack, label: e.target.value })} />
-        <select value={jack.ports} onChange={(e) => setJack({ ...jack, ports: e.target.value })} title="Ports">
+        <input placeholder={t("office 2")} value={jack.label} maxLength={80} required onChange={(e) => setJack({ ...jack, label: e.target.value })} />
+        <select value={jack.ports} onChange={(e) => setJack({ ...jack, ports: e.target.value })} title={t("Ports")}>
           {[1, 2, 3, 4, 6, 8, 12, 24].map((n) => (
             <option key={n} value={n}>
-              {n} port{n === 1 ? "" : "s"}
+              {tn(n, "{n} port", "{n} ports")}
             </option>
           ))}
         </select>
-        <button type="submit">Place</button>
+        <button type="submit">{tc("floor plan", "Place")}</button>
       </form>
-      <h4>A device</h4>
-      <input className="wide" placeholder="Search devices" value={q} onChange={(e) => setQ(e.target.value)} />
+      <h4>{t("A device")}</h4>
+      <input className="wide" placeholder={t("Search devices")} value={q} onChange={(e) => setQ(e.target.value)} />
       <ul className="fl-pick">
         {list.map((d) => {
           const it = { ...base, kind: "device" as const, device_id: d.id };
@@ -1123,16 +1139,16 @@ function PlacePanel({
             <li key={d.id}>
               <button className={picked(it) ? "sel" : ""} onClick={() => onPick(it)}>
                 <span className={`dot ${d.status === "up" ? "dot-up" : "dot-down"}`} /> {d.name}
-                <span className="muted small"> {d.kind}</span>
+                <span className="muted small"> {kindLabel[d.kind] ?? d.kind}</span>
               </button>
             </li>
           );
         })}
-        {list.length === 0 && <li className="muted small">Every device is placed (or none match).</li>}
+        {list.length === 0 && <li className="muted small">{t("Every device is placed (or none match).")}</li>}
       </ul>
       {racks.length > 0 && (
         <>
-          <h4>A rack or patch panel</h4>
+          <h4>{t("A rack or patch panel")}</h4>
           <ul className="fl-pick">
             {racks
               .filter((r) => !placedRacks.has(r.id))
@@ -1141,7 +1157,7 @@ function PlacePanel({
                 return (
                   <li key={`r${r.id}`}>
                     <button className={picked(it) ? "sel" : ""} onClick={() => onPick(it)}>
-                      {r.name} <span className="muted small">{isDin(r) ? rails(r.units) : isBox(r) ? `media box, ${r.units} holes` : `${r.units}U rack`}</span>
+                      {r.name} <span className="muted small">{isDin(r) ? rails(r.units) : isBox(r) ? tn(r.units, "media box, {n} hole", "media box, {n} holes") : t("{n}U rack", { n: r.units })}</span>
                     </button>
                   </li>
                 );
@@ -1154,7 +1170,7 @@ function PlacePanel({
                   return (
                     <li key={`p${i.id}`}>
                       <button className={placing?.rack_item_id === i.id ? "sel" : ""} onClick={() => onPick(it)}>
-                        {i.label || i.model || "Patch panel"} <span className="muted small">in {r.name} (if it's somewhere else)</span>
+                        {i.label || i.model || t("Patch panel")} <span className="muted small">{t("in {rack} (if it's somewhere else)", { rack: r.name })}</span>
                       </button>
                     </li>
                   );
@@ -1163,7 +1179,7 @@ function PlacePanel({
           </ul>
         </>
       )}
-      <h4>Something else</h4>
+      <h4>{t("Something else")}</h4>
       <form
         className="row"
         onSubmit={(e) => {
@@ -1171,17 +1187,17 @@ function PlacePanel({
           onPick({ ...base, kind: "other", label: other.label.trim(), icon: other.icon });
         }}
       >
-        <input placeholder="smoke detector" value={other.label} maxLength={80} required onChange={(e) => setOther({ ...other, label: e.target.value })} />
+        <input placeholder={t("smoke detector")} value={other.label} maxLength={80} required onChange={(e) => setOther({ ...other, label: e.target.value })} />
         <select value={other.icon} onChange={(e) => setOther({ ...other, icon: e.target.value })}>
           {rep.icons
             .filter((i) => i)
             .map((i) => (
               <option key={i} value={i}>
-                {i}
+                {iconName[i] ?? i}
               </option>
             ))}
         </select>
-        <button type="submit">Place</button>
+        <button type="submit">{tc("floor plan", "Place")}</button>
       </form>
     </div>
   );
@@ -1213,17 +1229,19 @@ function ItemPanel(p: ItemPanelProps) {
         {d && <span className={`dot ${d.status === "up" ? "dot-up" : "dot-down"}`} />} {title}
       </h3>
       <p className="muted small">
-        {item.kind === "jack" ? `Wall jack · ${item.ports} port${item.ports === 1 ? "" : "s"}` : item.kind === "rack" ? "Rack" : item.kind === "panel" ? "Patch panel" : (d?.kind ?? item.icon ?? "")}
-        {d?.mgmt_ip && ` · ${d.mgmt_ip}`} · at {m(item.x)}, {m(item.y)}
+        {item.kind === "jack" ? tn(item.ports ?? 1, "Wall jack · {n} port", "Wall jack · {n} ports")
+          : item.kind === "rack" ? t("Rack") : item.kind === "panel" ? t("Patch panel")
+          : d ? (kindLabel[d.kind] ?? d.kind) : (iconName[item.icon ?? ""] ?? item.icon ?? "")}
+        {d?.mgmt_ip && ` · ${d.mgmt_ip}`} · {t("at {x}, {y}", { x: m(item.x), y: m(item.y) })}
       </p>
       {d && (
         <p>
-          <a href={href({ page: "device", id: d.id })}>Open the device page</a>
+          <a href={href({ page: "device", id: d.id })}>{t("Open the device page")}</a>
         </p>
       )}
       {item.kind === "rack" && (
         <p>
-          <a href={href({ page: "racks", rack: item.rack_id })}>Open the rack</a>
+          <a href={href({ page: "racks", rack: item.rack_id })}>{t("Open the rack")}</a>
         </p>
       )}
       {item.kind === "jack" && <JackPanel {...p} />}
@@ -1232,7 +1250,7 @@ function ItemPanel(p: ItemPanelProps) {
       {edits && (item.kind === "other" || item.kind === "jack") && <RelabelForm key={item.id} item={item} maxPorts={p.rep.max_ports} reload={p.reload} />}
       {edits && (
         <button className="danger" onClick={p.onRemove}>
-          Remove from the plan
+          {t("Remove from the plan")}
         </button>
       )}
     </div>
@@ -1264,18 +1282,18 @@ function RelabelForm({ item, maxPorts, reload }: { item: FloorItem; maxPorts: nu
     >
       <div className="row">
         <label className="field">
-          <span className="field-label">Label</span>
+          <span className="field-label">{t("Label")}</span>
           <input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} />
         </label>
         {item.kind === "jack" && (
           <label className="field">
-            <span className="field-label">Ports</span>
+            <span className="field-label">{t("Ports")}</span>
             <input inputMode="numeric" value={ports} onChange={(e) => setPorts(e.target.value)} style={{ width: "4em" }} />
           </label>
         )}
         <SaveStatus state={saver.state} error={saver.error} />
       </div>
-      {saver.invalid && <p className="warn-text small">Not saved until the ports are a whole number from 1 to {maxPorts}.</p>}
+      {saver.invalid && <p className="warn-text small">{t("Not saved until the ports are a whole number from 1 to {max}.", { max: maxPorts })}</p>}
     </form>
   );
 }
@@ -1342,35 +1360,35 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
     [...r.items].sort((a, b) => (a.kind === "patch" ? 0 : 1) - (b.kind === "patch" ? 0 : 1) || b.position - a.position).map((it) => ({ r, it })),
   );
   const devList = [...devs.values()].filter((d) => !d.parent_id && d.kind !== "client").sort((a, b) => a.name.localeCompare(b.name));
-  const name = item.ports && item.ports > 1 ? `Port ${jp.port}` : "The cable";
+  const name = item.ports && item.ports > 1 ? t("Port {n}", { n: jp.port }) : t("The cable");
 
   return (
     <section className="fl-port">
       <h4>
-        {item.ports && item.ports > 1 ? `Port ${jp.port}` : "Cable"}
+        {item.ports && item.ports > 1 ? t("Port {n}", { n: jp.port }) : t("Cable")}
         {jp.label && <span className="muted small"> · {jp.label}</span>}
       </h4>
       {trace && <TraceView trace={trace} />}
       {!edits ? null : !editing ? (
         <button className="linklike small" onClick={() => setEditing(true)}>
-          {jp.cable_id || jp.device_id ? "Change where it goes" : "Say where it goes"}
+          {jp.cable_id || jp.device_id ? t("Change where it goes") : t("Say where it goes")}
         </button>
       ) : (
         <form className="fl-form" onSubmit={submit} onBlur={leave}>
           <div className="seg small">
             <button type="button" aria-pressed={to === "rack"} onClick={() => setTo("rack")} disabled={racks.length === 0}>
-              Into a rack
+              {t("Into a rack")}
             </button>
             <button type="button" aria-pressed={to === "device"} onClick={() => setTo("device")}>
-              Straight to a device
+              {t("Straight to a device")}
             </button>
           </div>
           {to === "rack" ? (
             <>
               <label className="field">
-                <span className="field-label">{name} runs to</span>
+                <span className="field-label">{t("{name} runs to", { name })}</span>
                 <select value={rackItem} onChange={(e) => (setRackItem(Number(e.target.value)), setRackPort(""))}>
-                  <option value={0}>— not wired —</option>
+                  <option value={0}>{t("— not wired —")}</option>
                   {sortedItems.map(({ r, it }) => (
                     <option key={it.id} value={it.id}>
                       {r.name} {spot(r, it.position, 1)} · {rackItemName(it, devs)}
@@ -1380,10 +1398,10 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
               </label>
               {rackItem > 0 && (
                 <label className="field">
-                  <span className="field-label">Port</span>
+                  <span className="field-label">{t("Port")}</span>
                   {exact ? (
                     <select value={rackPort} onChange={(e) => setRackPort(e.target.value)} required>
-                      {!options.some((o) => o.key === rackPort) && <option value={rackPort}>{rackPort || "Choose…"}</option>}
+                      {!options.some((o) => o.key === rackPort) && <option value={rackPort}>{rackPort || t("Choose…")}</option>}
                       {options.map((o) => (
                         <option key={o.key} value={o.key}>
                           {o.text}
@@ -1391,7 +1409,7 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
                       ))}
                     </select>
                   ) : (
-                  <input list={`fl-ports-${item.id}-${jp.port}`} value={rackPort} onChange={(e) => setRackPort(e.target.value)} placeholder={rackItems.get(rackItem)?.kind === "patch" ? "r7 (back 7)" : "port"} required />
+                  <input list={`fl-ports-${item.id}-${jp.port}`} value={rackPort} onChange={(e) => setRackPort(e.target.value)} placeholder={rackItems.get(rackItem)?.kind === "patch" ? t("r7 (back 7)") : t("port")} required />
                   )}
                   <datalist id={`fl-ports-${item.id}-${jp.port}`}>
                     {options.map((o) => (
@@ -1403,15 +1421,15 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
                 </label>
               )}
               {racks.length > 0 && rackItems.get(rackItem)?.kind === "patch" && (
-                <p className="muted small">An in-wall run usually ends on the panel's back (r1, r2…). Its front is cabled to the switch on the Racks page.</p>
+                <p className="muted small">{t("An in-wall run usually ends on the panel's back (r1, r2…). Its front is cabled to the switch on the Racks page.")}</p>
               )}
             </>
           ) : (
             <>
               <label className="field">
-                <span className="field-label">{name} goes to</span>
+                <span className="field-label">{t("{name} goes to", { name })}</span>
                 <select value={dev} onChange={(e) => (setDev(e.target.value), setIface(""))}>
-                  <option value="">— not wired —</option>
+                  <option value="">{t("— not wired —")}</option>
                   {devList.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
@@ -1421,7 +1439,7 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
               </label>
               {dev && (
                 <label className="field">
-                  <span className="field-label">Port</span>
+                  <span className="field-label">{t("Port")}</span>
                   <input list={`fl-if-${item.id}-${jp.port}`} value={iface} onChange={(e) => setIface(e.target.value)} />
                   <datalist id={`fl-if-${item.id}-${jp.port}`}>
                     {options.map((o) => (
@@ -1435,21 +1453,59 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
             </>
           )}
           <label className="field">
-            <span className="field-label">Port label (optional)</span>
-            <input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder="data, phone, AP" />
+            <span className="field-label">{t("Port label (optional)")}</span>
+            <input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder={t("data, phone, AP")} />
           </label>
           <div className="form-actions">
             <button type="submit" className="primary">
-              Done
+              {t("Done")}
             </button>
             <SaveStatus state={saver.state} error={saver.error} />
-            {saver.invalid && <span className="warn-text small">Not saved until it has a port.</span>}
+            {saver.invalid && <span className="warn-text small">{t("Not saved until it has a port.")}</span>}
           </div>
           {err && <p className="error">{err}</p>}
         </form>
       )}
     </section>
   );
+}
+
+// Standard trace messages from internal/floorplan/trace.go. Leave names and unknown text alone.
+const traceProblems = new Map([
+  ["not wired: say where its cable goes", t("not wired: say where its cable goes")],
+  ["its in-wall cable is gone", t("its in-wall cable is gone")],
+  ["the rack item it ends on is gone", t("the rack item it ends on is gone")],
+  ["the cables go round in a loop", t("the cables go round in a loop")],
+  ["too many patch panels in a row", t("too many patch panels in a row")],
+]);
+const panelSide = (side: string) => side === "front" ? tc("patch panel", "front") : tc("patch panel", "back");
+
+function traceProblem(text: string): string {
+  const unlinked = /^(.+) isn't linked to a device, so its port's state isn't known$/.exec(text);
+  if (unlinked) return t("{item} isn't linked to a device, so its port's state isn't known", { item: unlinked[1]! });
+  const loose = /^nothing is plugged into (.+)'s (front|back) port (\d+)$/.exec(text);
+  if (loose) return t("nothing is plugged into {item}'s {side} port {port}", { item: loose[1]!, side: panelSide(loose[2]!), port: loose[3]! });
+  const exit = /^the cable leaves the rack again \((.+)\)$/.exec(text);
+  return exit ? t("the cable leaves the rack again ({exit})", { exit: exit[1]! }) : (traceProblems.get(text) ?? text);
+}
+
+function hopText(h: Trace["hops"][number], trace: Trace): string {
+  if (h.kind === "jack" && h.text === `Wall jack ${trace.jack} (${trace.floor})`) return t("Wall jack {jack} ({floor})", { jack: trace.jack, floor: trace.floor });
+  if (h.kind === "run" && h.text === "In-wall cable") return t("In-wall cable");
+  if (h.kind === "panel") {
+    const m = /^(.+) port (\d+) \((front|back)\)$/.exec(h.text);
+    if (m) return t("{panel} port {port} ({side})", { panel: m[1]!, port: m[2]!, side: panelSide(m[3]!) });
+  }
+  if (h.kind === "cord") {
+    const exit = /^Cable out of the rack to (.+)$/.exec(h.text);
+    if (exit) return t("Cable out of the rack to {exit}", { exit: exit[1]! });
+    const prefix = h.color ? `Patch cord (${h.color})` : "Patch cord";
+    if (h.text === prefix || h.text.startsWith(prefix + " ")) {
+      const color = h.color ? ` (${colorNames[h.color] ?? h.color})` : "";
+      return t("Patch cord") + color + h.text.slice(prefix.length);
+    }
+  }
+  return h.text;
 }
 
 export function TraceView({ trace }: { trace: Trace }) {
@@ -1461,22 +1517,22 @@ export function TraceView({ trace }: { trace: Trace }) {
           <li key={i} className={`hop-${h.kind}`}>
             {h.color && <span className="fl-cord" style={{ background: cableHex[h.color] }} />}
             {h.kind === "port" && h.device_id ? (
-              <a href={href({ page: "device", id: h.device_id, port: h.iface || undefined })}>{h.text}</a>
+              <a href={href({ page: "device", id: h.device_id, port: h.iface || undefined })}>{hopText(h, trace)}</a>
             ) : h.kind === "panel" || (h.kind === "port" && h.rack_id) ? (
-              <a href={href({ page: "racks", rack: h.rack_id })}>{h.text}</a>
+              <a href={href({ page: "racks", rack: h.rack_id })}>{hopText(h, trace)}</a>
             ) : (
-              h.text
+              hopText(h, trace)
             )}
           </li>
         ))}
       </ol>
       {e && e.device_id && (
         <p className="small">
-          <span className={`dot ${e.up ? "dot-up" : "dot-down"}`} /> {e.known ? (e.up ? `up${e.speed_mbps ? ` at ${e.speed_mbps >= 1000 ? `${e.speed_mbps / 1000} G` : `${e.speed_mbps} M`}` : ""}` : "down") : "port not reported by the device"}
+          <span className={`dot ${e.up ? "dot-up" : "dot-down"}`} /> {e.known ? (e.up ? (e.speed_mbps ? t("up at {speed}", { speed: e.speed_mbps >= 1000 ? `${e.speed_mbps / 1000} G` : `${e.speed_mbps} M` }) : tc("status", "up")) : tc("status", "down")) : t("port not reported by the device")}
           {e.poe_watts ? ` · PoE ${e.poe_watts} W` : ""}
           {e.peers.length > 0 && (
             <>
-              {" · plugged in now: "}
+              {" · "}{t("plugged in now:")}{" "}
               {e.peers.map((pe, i) => (
                 <span key={pe.device_id}>
                   {i > 0 && ", "}
@@ -1485,10 +1541,10 @@ export function TraceView({ trace }: { trace: Trace }) {
               ))}
             </>
           )}
-          {e.known && e.peers.length === 0 && " · nothing seen on it"}
+          {e.known && e.peers.length === 0 && <> · {t("nothing seen on it")}</>}
         </p>
       )}
-      {trace.problem && <p className="small warn-text">{trace.problem}</p>}
+      {trace.problem && <p className="small warn-text">{traceProblem(trace.problem)}</p>}
     </div>
   );
 }
@@ -1496,15 +1552,15 @@ export function TraceView({ trace }: { trace: Trace }) {
 function APPanel({ ap, rep }: { ap: APCoverage; rep: FloorsReport }) {
   return (
     <div className="fl-ap">
-      <h4>Radios</h4>
+      <h4>{t("Radios")}</h4>
       <table className="tbl small">
         <thead>
           <tr>
-            <th>Band</th>
-            <th>Channel</th>
-            <th className="num">Power</th>
-            <th className="num">Clients</th>
-            <th className="num">Reach*</th>
+            <th>{t("Band")}</th>
+            <th>{t("Channel")}</th>
+            <th className="num">{tc("radio", "Power")}</th>
+            <th className="num">{t("Clients")}</th>
+            <th className="num">{t("Reach*")}</th>
           </tr>
         </thead>
         <tbody>
@@ -1512,11 +1568,11 @@ function APPanel({ ap, rep }: { ap: APCoverage; rep: FloorsReport }) {
             <tr key={r.band}>
               <td>{bandName[r.band]}</td>
               <td>
-                {r.channel ?? "auto"}
+                {r.channel ?? t("auto")}
                 {r.width_mhz ? ` · ${r.width_mhz} MHz` : ""}
               </td>
               <td className="num">
-                {r.tx_dbm} dBm{r.assumed ? " (assumed)" : ""}
+                {r.tx_dbm} dBm{r.assumed ? ` (${t("assumed")})` : ""}
               </td>
               <td className="num">{r.clients}</td>
               <td className="num">{m(r.reach_m)}</td>
@@ -1524,10 +1580,10 @@ function APPanel({ ap, rep }: { ap: APCoverage; rep: FloorsReport }) {
           ))}
         </tbody>
       </table>
-      <p className="muted small">* how far "{rep.levels[2]?.name}" reaches in open space, before walls.</p>
-      <h4>Clients, weakest first</h4>
+      <p className="muted small">{t("* how far \"{quality}\" reaches in open space, before walls.", { quality: qualityText(rep.levels[2]?.name) })}</p>
+      <h4>{t("Clients, weakest first")}</h4>
       {ap.clients.length === 0 ? (
-        <p className="muted small">No clients now.</p>
+        <p className="muted small">{t("No clients now.")}</p>
       ) : (
         <ul className="fl-list">
           {ap.clients.slice(0, 30).map((c) => (
@@ -1537,13 +1593,13 @@ function APPanel({ ap, rep }: { ap: APCoverage; rep: FloorsReport }) {
               <span className="muted small">
                 {" "}
                 {c.band ? bandName[c.band] : ""}
-                {c.placed ? " · placed" : ""}
+                {c.placed ? ` · ${t("placed")}` : ""}
               </span>
             </li>
           ))}
         </ul>
       )}
-      <p className="muted small">Signal is how well the access point hears each client (dBm). Placing clients on the plan calibrates the estimate.</p>
+      <p className="muted small">{t("Signal is how well the access point hears each client (dBm). Placing clients on the plan calibrates the estimate.")}</p>
     </div>
   );
 }
@@ -1554,18 +1610,22 @@ function ClientSignalNote({ item, rep, floor }: ItemPanelProps) {
   if (!s) return null;
   return (
     <div className="fl-ap">
-      <h4>Wi-Fi</h4>
+      <h4>{t("Wi-Fi")}</h4>
       <p className="small">
-        On <strong>{s.ap_name}</strong> ({bandName[s.band]}), heard at <strong>{s.signal_dbm} dBm</strong>
-        {s.dist_m !== undefined && ` · ${m(s.dist_m)} away`}
-        {s.walls_db ? ` through ${s.walls_db} dB of walls` : ""}.
+        {rich("On {ap} ({band}), heard at {signal}", {
+          ap: <strong>{s.ap_name}</strong>, band: bandName[s.band], signal: <strong>{s.signal_dbm} dBm</strong>,
+        })}
+        {s.dist_m !== undefined && ` · ${t("{distance} away", { distance: m(s.dist_m) })}`}
+        {s.walls_db ? ` ${t("through {loss} dB of walls", { loss: s.walls_db })}` : ""}.
       </p>
       {s.expected_dbm !== undefined ? (
         <p className="muted small">
-          The estimate expects {s.expected_dbm} dBm here ({Math.abs(Math.round((s.expected_dbm - s.signal_dbm) * 10) / 10)} dB off).
+          {t("The estimate expects {expected} dBm here ({error} dB off).", {
+            expected: s.expected_dbm, error: Math.abs(Math.round((s.expected_dbm - s.signal_dbm) * 10) / 10),
+          })}
         </p>
       ) : (
-        <p className="muted small">Place its access point on this floor to use it for the estimate.</p>
+        <p className="muted small">{t("Place its access point on this floor to use it for the estimate.")}</p>
       )}
     </div>
   );
