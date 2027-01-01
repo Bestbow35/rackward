@@ -2,7 +2,7 @@
 // dependencies, power feeds, configs and backups Rackward knows, plus the
 // notes, runbooks and credentials locations typed in. Exported as Markdown or
 // PDF (or printed) to keep somewhere that doesn't depend on the lab.
-import { language, t, tn } from "./i18n";
+import { dateLocale, t, tn } from "./i18n";
 import { rich } from "./rich";
 import { useCallback, useEffect, useState } from "react";
 import { api, HttpError, type DRDoc, type DRGap } from "./api";
@@ -47,7 +47,7 @@ export function RecoveryPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   guests: tn(doc.guests, "{n} guest", "{n} guests"),
                   services: tn(doc.services, "{n} service", "{n} services"),
                   documented: tn(doc.devices, "{done} of {n} device documented", "{done} of {n} devices documented", { done: doc.documented }),
-                  when: dateTime(new Date(doc.generated_at), undefined, language),
+                  when: dateTime(new Date(doc.generated_at), undefined, dateLocale),
                 })
               : t("Boot order, credentials locations, runbooks and backups for when the lab is down.")
           }

@@ -3,7 +3,7 @@
 // page in a frame that only gets scrubbed data (showing.ts); the picture is
 // taken from that frame (capture.ts), so what you see is what you post. Links
 // serve frozen pictures and are off until turned on here.
-import { language, tn, tr } from "./i18n";
+import { dateLocale, tn, tr } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { api, HttpError, statsCard, type SharePicture, type ShareLink, type ShowcaseReport, type ShowSize, type ShowSpec } from "./api";
 import { boxOf, hidden, MAX_HEIGHT, paint, settled, shoot, type Box, type Shot } from "./capture";
@@ -646,7 +646,7 @@ function ShareLinks({ rep, look, current, onChange, fail }: {
                   <td className="small" title={tr("Link made {when}", { when: timeAgo(s.created_at) })}>
                     {timeAgo(s.updated_at)}
                   </td>
-                  <td className="small">{s.expires_at ? (s.expired ? tr("expired") : new Date(s.expires_at).toLocaleDateString(language)) : tr("never")}</td>
+                  <td className="small">{s.expires_at ? (s.expired ? tr("expired") : new Date(s.expires_at).toLocaleDateString(dateLocale)) : tr("never")}</td>
                   <td className="small">
                     {s.views}
                     {s.last_viewed && <span className="muted"> · {tr("last {when}", { when: timeAgo(s.last_viewed) })}</span>}

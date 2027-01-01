@@ -9,7 +9,7 @@ import { api, type HomeInfo, type HomeTile, type InfoKind, type WidgetConfig, ty
 import { IconPicker, WidgetEditor, WidgetList } from "./HomeWidgets";
 import { Choice, Drawer, errText, SaveStatus, Toggle, useAutosave } from "./HomeDrawer";
 import { arrange, arrowStep, dndItem, dndList, type DragKind, type DragState } from "./homeDrag";
-import { language, t } from "./i18n";
+import { dateLocale, t } from "./i18n";
 import { Menu } from "./Menu";
 import { Icon, Logo } from "./Icons";
 import { dateTime, hourOptions } from "./timeFormat";
@@ -41,9 +41,9 @@ function formatNow(now: Date, locale: string | undefined, f: Intl.DateTimeFormat
   try {
     // a clock with its own locale or hours keeps them
     const own = locale || f.hour12 !== undefined || f.hourCycle !== undefined;
-    return new Intl.DateTimeFormat(locale || language, own ? f : { ...f, ...hourOptions() }).format(now);
+    return new Intl.DateTimeFormat(locale || dateLocale, own ? f : { ...f, ...hourOptions() }).format(now);
   } catch {
-    return dateTime(now, undefined, language); // a format the browser refuses
+    return dateTime(now, undefined, dateLocale); // a format the browser refuses
   }
 }
 

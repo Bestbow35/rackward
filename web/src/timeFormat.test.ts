@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { localeFor } from "./i18n";
 import { clockTime, dateTime, savedTimeFormat } from "./timeFormat";
 
 const sources = import.meta.glob<string>(["./*.ts", "./*.tsx", "!./*.test.*", "!./timeFormat.ts"], { query: "?raw", import: "default", eager: true });
@@ -33,6 +34,15 @@ describe("the time format", () => {
     expect(savedTimeFormat(() => { throw new Error("blocked"); })).toBe("auto");
   });
 
+  it("leaves dates in English to the browser: \"en\" alone means the American way", () => {
+    expect(localeFor("en")).toBeUndefined();
+    expect(localeFor("de")).toBe("de");
+    const american = Object.entries(sources).flatMap(([f, text]) =>
+      text.split("\n").filter((l) => /toLocale(Date|Time)String\(language\b|(clockTime|dateTime)\(.*, language\)/.test(l)).map((l) => `${f}: ${l.trim()}`),
+    );
+    expect(american).toEqual([]);
+  });
+
   it("is used wherever a time of day is shown", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(50);
     const missed = Object.entries(sources)
@@ -41,7 +51,7 @@ describe("the time format", () => {
           .filter((l) => /toLocaleTimeString|new Date\([^()]*(\([^()]*\)[^()]*)*\)\.toLocaleString/.test(l))
           .map((l) => `${f}: ${l.trim()}`),
       )
-      .filter((l) => !l.startsWith("./HomeOwn.tsx: time = now.toLocaleTimeString(language, {")); // a clock card has its own choice
+      .filter((l) => !l.startsWith("./HomeOwn.tsx: time = now.toLocaleTimeString(dateLocale, {")); // a clock card has its own choice
     expect(missed).toEqual([]);
   });
 });

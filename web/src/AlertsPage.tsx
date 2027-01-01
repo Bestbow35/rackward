@@ -13,7 +13,7 @@ import { AcceptHealthAlert } from "./AcceptHealth";
 import { FineOffButton } from "./FineOff";
 import { GoneButton } from "./Gone";
 import { FixSteps, ONLY_SHOWN } from "./HowToFix";
-import { language, tc, tn, tr } from "./i18n";
+import { dateLocale, language, tc, tn, tr } from "./i18n";
 import { rich } from "./rich";
 import { Icon } from "./Icons";
 import { every } from "./howOften";
@@ -39,7 +39,7 @@ function between(a: string, b?: string): string {
 }
 
 function when(iso: string): string {
-  return dateTime(new Date(iso), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }, language === "en" ? undefined : language);
+  return dateTime(new Date(iso), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }, dateLocale);
 }
 
 const STATE_TEXT: Record<IncidentDTO["state"], string> = {

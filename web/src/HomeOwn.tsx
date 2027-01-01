@@ -3,7 +3,7 @@
 import { healthText } from "./healthText";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { HomeProblem, WidgetAttention, WidgetClock, WidgetWeather } from "./api";
-import { language, tn, tr } from "./i18n";
+import { dateLocale, tn, tr } from "./i18n";
 import { Icon } from "./Icons";
 import { hourOptions } from "./timeFormat";
 
@@ -27,11 +27,11 @@ export function ClockView({ c }: { c: WidgetClock }) {
   let time = "";
   let date = "";
   try {
-    time = now.toLocaleTimeString(language, {
+    time = now.toLocaleTimeString(dateLocale, {
       ...zone, hour: "2-digit", minute: "2-digit", ...(c.seconds ? { second: "2-digit" } : {}),
       ...(c.hours === "auto" ? hourOptions() : c.hours === "24" ? { hourCycle: "h23" } : { hour12: true }),
     });
-    date = now.toLocaleDateString(language, { ...zone, weekday: "long", day: "numeric", month: "long" });
+    date = now.toLocaleDateString(dateLocale, { ...zone, weekday: "long", day: "numeric", month: "long" });
   } catch {
     return <p className="wg-empty warn-text small">{tr("{zone} isn't a time zone (one is written like Europe/Berlin)", { zone: c.zone })}</p>;
   }
@@ -129,7 +129,7 @@ export function WeatherView({ w }: { w: WidgetWeather }) {
         <ol className="wg-weather-days">
           {w.days.map((d) => (
             <li key={d.date} title={`${d.text}${d.rain !== undefined ? `, ${tr("{n} % chance of rain", { n: Math.round(d.rain) })}` : ""}`}>
-              <span className="muted">{d.date === today ? tr("Today") : new Date(`${d.date}T00:00:00`).toLocaleDateString(language, { weekday: "short" })}</span>
+              <span className="muted">{d.date === today ? tr("Today") : new Date(`${d.date}T00:00:00`).toLocaleDateString(dateLocale, { weekday: "short" })}</span>
               <WeatherIcon kind={d.kind} size={24} />
               <span><b>{deg(d.high)}</b> <span className="muted">{deg(d.low)}</span></span>
               <span className="wg-weather-rain">{d.rain ? `${Math.round(d.rain)} %` : ""}</span>

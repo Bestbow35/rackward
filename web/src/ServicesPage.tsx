@@ -18,7 +18,7 @@ import {
 import { diskSpace, fullest, runsFull } from "./fix";
 import { UsedBar } from "./HealthPage";
 import { Icon } from "./Icons";
-import { language, tc, tn, tr } from "./i18n";
+import { dateLocale, language, tc, tn, tr } from "./i18n";
 import { rich } from "./rich";
 import { SaveStatus, useSavedValue } from "./autosave";
 import { PageBar, PageHeader } from "./Shell";
@@ -120,8 +120,8 @@ function barTitle(b: UptimeBar, w: UptimeWindow): string {
   const start = new Date(b.start);
   const when =
     w === "24h"
-      ? clockTime(start, { hour: "2-digit", minute: "2-digit" }, language === "en" ? undefined : language)
-      : dateTime(start, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }, language === "en" ? undefined : language);
+      ? clockTime(start, { hour: "2-digit", minute: "2-digit" }, dateLocale)
+      : dateTime(start, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }, dateLocale);
   if (b.pct === null) return tr("{when}: no checks", { when });
   return tr("{when}: {pct} ({ok}, {failed})", {
     when, pct: fmtPct(b.pct),
@@ -438,7 +438,7 @@ function ServicePanel({
             {c.since && (
               <div>
                 <dt>{tr("Status since")}</dt>
-                <dd>{dateTime(new Date(c.since), undefined, language === "en" ? undefined : language)}</dd>
+                <dd>{dateTime(new Date(c.since), undefined, dateLocale)}</dd>
               </div>
             )}
           </dl>
@@ -489,7 +489,7 @@ function ServicePanel({
             {d.results.slice(0, 20).map((r) => (
               <li key={r.ts + r.detail}>
                 <span className={`dot dot-${r.ok ? "up" : "down"}`} />
-                <time className="mono small">{clockTime(new Date(r.ts), undefined, language === "en" ? undefined : language)}</time>
+                <time className="mono small">{clockTime(new Date(r.ts), undefined, dateLocale)}</time>
                 <span className={r.ok ? "" : "bad"}>{checkDetail(r.detail)}</span>
                 {r.ok && r.latency_ms !== null && <span className="muted small">{tr("{value} ms", { value: tenths(r.latency_ms) })}</span>}
               </li>

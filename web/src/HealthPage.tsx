@@ -4,7 +4,7 @@
 // config `health:` (full, worn, scrub or backup overdue). Refetches after
 // every cycle (health is re-read every schedule.health).
 import { healthText } from "./healthText";
-import { language, t, tc, tn } from "./i18n";
+import { dateLocale, language, t, tc, tn } from "./i18n";
 import { rich } from "./rich";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type HealthBadge, type HealthDTO, type HealthStatus } from "./api";
@@ -89,7 +89,7 @@ function facts(h: HealthDTO): string[] {
     if (typeof d.interface === "string") out.push(t("on {interface}", { interface: d.interface }));
     if (typeof d.address === "string") out.push(d.address);
   }
-  if (h.kind === "vpn_key" && h.not_after) out.push(t("until {date}", { date: new Date(h.not_after).toLocaleDateString(language, { year: "numeric", month: "short", day: "numeric" }) }));
+  if (h.kind === "vpn_key" && h.not_after) out.push(t("until {date}", { date: new Date(h.not_after).toLocaleDateString(dateLocale, { year: "numeric", month: "short", day: "numeric" }) }));
   if (h.kind === "ups") {
     const state: Record<string, string> = { online: t("on mains"), on_battery: t("on battery"), bypass: t("bypass"), off: t("output off") };
     if (typeof d.state === "string" && state[d.state]) out.push(state[d.state] ?? "");
@@ -115,7 +115,7 @@ function facts(h: HealthDTO): string[] {
     if (typeof d.location === "string" && d.location) out.push(d.location);
   }
   if (h.kind === "cert") {
-    if (h.not_after) out.push(t("expires {date}", { date: new Date(h.not_after).toLocaleDateString(language, { year: "numeric", month: "short", day: "numeric" }) }));
+    if (h.not_after) out.push(t("expires {date}", { date: new Date(h.not_after).toLocaleDateString(dateLocale, { year: "numeric", month: "short", day: "numeric" }) }));
     if (typeof d.issuer === "string" && d.issuer) out.push(d.issuer);
     if (d.trusted === false) out.push(t("not publicly trusted"));
   }
@@ -187,7 +187,7 @@ export function HealthTable({ items, showDevice = false, onChanged }: { items: H
               <UsedBar pct={h.used_pct} status={h.status} reasons={h.reasons} />
               <FullIn h={h} />
             </td>
-            <td className="small muted nowrap" title={t("read {when} from {source}", { when: dateTime(new Date(h.read_at), undefined, language), source: h.source })}>
+            <td className="small muted nowrap" title={t("read {when} from {source}", { when: dateTime(new Date(h.read_at), undefined, dateLocale), source: h.source })}>
               {timeAgo(h.since)}
             </td>
           </tr>

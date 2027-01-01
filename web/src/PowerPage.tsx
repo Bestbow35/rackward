@@ -2,7 +2,7 @@
 // battery, runtime and what it powers, the order things go down in a power
 // cut, PDUs, smart plugs and servers' own readings. What each UPS, PDU or plug
 // powers is typed in here (nothing can discover a power cable).
-import { language, t, tc, tn } from "./i18n";
+import { dateLocale, t, tc, tn } from "./i18n";
 import { rich } from "./rich";
 import { kindLabel } from "./DeviceNodeView";
 import { kindNames } from "./hardware";
@@ -336,13 +336,13 @@ function History({ rep }: { rep: PowerReport }) {
           return (
             <rect key={x.hour} x={((t - first) / span) * (W - bw)} y={H - bh} width={bw} height={bh}>
               <title>
-                {dateTime(new Date(x.hour), undefined, language)}: {watts(x.watts)}
+                {dateTime(new Date(x.hour), undefined, dateLocale)}: {watts(x.watts)}
               </title>
             </rect>
           );
         })}
         <text x={0} y={H + 12} className="pw-axis">
-          {new Date(first).toLocaleDateString(language)}
+          {new Date(first).toLocaleDateString(dateLocale)}
         </text>
         <text x={W} y={H + 12} textAnchor="end" className="pw-axis">
           {t("peak {power}", { power: watts(max) })}

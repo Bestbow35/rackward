@@ -2,7 +2,7 @@
 // blocking, upstreams, local records, DHCP pools, leases and reservations —
 // on its device page. Draws nothing for a device that isn't one. Refetches
 // after every cycle.
-import { language, t, tc, tn } from "./i18n";
+import { dateLocale, t, tc, tn } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { api, type DNSServerDTO } from "./api";
 import { HealthDot } from "./HealthPage";
@@ -22,7 +22,7 @@ function Blocking({ s }: { s: DNSServerDTO }) {
     <div>
       <span className={`dot dot-${on ? "up" : "warn"}`} /> <strong>{on ? t("Blocking on") : t("Blocking off")}</strong>
       {!on && s.blocking_until && (
-        <span className="muted small"> · {t("back on {time}", { time: clockTime(new Date(s.blocking_until), { timeStyle: "short" }, language) })}</span>
+        <span className="muted small"> · {t("back on {time}", { time: clockTime(new Date(s.blocking_until), { timeStyle: "short" }, dateLocale) })}</span>
       )}
     </div>
   );
@@ -155,7 +155,7 @@ function One({ s }: { s: DNSServerDTO }) {
                   </td>
                   <td className="mono small">{l.mac ?? ""}</td>
                   <td className="small muted">
-                    {l.expired ? tc("DHCP", "expired") : l.expires ? dateTime(new Date(l.expires), { dateStyle: "short", timeStyle: "short" }, language) : t("never")}
+                    {l.expired ? tc("DHCP", "expired") : l.expires ? dateTime(new Date(l.expires), { dateStyle: "short", timeStyle: "short" }, dateLocale) : t("never")}
                   </td>
                 </tr>
               ))}

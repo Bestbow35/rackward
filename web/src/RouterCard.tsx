@@ -2,7 +2,7 @@
 // it runs — WAN and gateways, networks and VLANs, port forwards, DHCP leases,
 // VPN peers — on its device page. Draws nothing for a device that isn't a
 // router source. Refetches after every cycle.
-import { language, t, tc, tn } from "./i18n";
+import { dateLocale, t, tc, tn } from "./i18n";
 import { rich } from "./rich";
 import { useCallback, useEffect, useState } from "react";
 import { api, type RouterDTO, type RouterNetwork } from "./api";
@@ -209,7 +209,7 @@ function One({ r }: { r: RouterDTO }) {
                   <td className="mono small">{l.mac ?? ""}</td>
                   <td className="small">{l.network ?? ""}</td>
                   <td className="small muted">
-                    {l.expired ? tc("DHCP", "expired") : l.expires ? dateTime(new Date(l.expires), { dateStyle: "short", timeStyle: "short" }, language) : t("never")}
+                    {l.expired ? tc("DHCP", "expired") : l.expires ? dateTime(new Date(l.expires), { dateStyle: "short", timeStyle: "short" }, dateLocale) : t("never")}
                   </td>
                 </tr>
               ))}

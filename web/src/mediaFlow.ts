@@ -1,7 +1,7 @@
 // The Media page's flow diagram as data (decisions 0086, 0087, 0094, 0098, 0100, 0127, 0134, 0153): which cards there are, what each one says, and
 // how one request lights up its route. Where they sit and how the lines run is in mediaLayout.ts. Pure: MediaFlowView.tsx
 // draws it, mediaFlow.test.ts checks it.
-import { language, tc, tr } from "./i18n";
+import { dateLocale, language, tc, tr } from "./i18n";
 import type { MediaAppDTO, MediaDTO, MediaLibraryDTO, MediaRequestDTO } from "./api";
 import { ago, appName, bytes, DOWNLOADERS, downloaderName, initials, isDownloader, isPlayer, isWhole, KINDS, nameIn, PLAYERS, plural, scanning, sentence, serverName, sumSpeeds, takesRequests } from "./mediaNames";
 import { cableDots, cables, type CableDots, type Cables } from "./mediaCables";
@@ -613,9 +613,9 @@ const SAYS: Record<string, (arr: string, server: string, client: string, indexer
 const clock = (iso: string, before?: string) => {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "";
-  const hm = clockTime(d, { hour: "2-digit", minute: "2-digit", hour12: false }, language);
+  const hm = clockTime(d, { hour: "2-digit", minute: "2-digit", hour12: false }, dateLocale);
   const same = before && new Date(before).toDateString() === d.toDateString();
-  return same ? hm : `${d.toLocaleDateString(language, { month: "short", day: "numeric" })} ${hm}`;
+  return same ? hm : `${d.toLocaleDateString(dateLocale, { month: "short", day: "numeric" })} ${hm}`;
 };
 
 /** The route as a timeline: what happened, what is happening, what comes next. apps names the app behind each step. */

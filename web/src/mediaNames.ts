@@ -1,5 +1,5 @@
 // What the Media page calls things (decision 0087): one name per app and per stage, on every view.
-import { language, tr, tn } from "./i18n";
+import { dateLocale, language, tr, tn } from "./i18n";
 import type { MediaAppDTO, MediaScanDTO } from "./api";
 
 /** Each kind of app: its name, its colour and a short mark for when Home has no icon for it. */
@@ -127,7 +127,7 @@ export function day(iso: string, now: number): string {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "";
   const year = d.getFullYear() === new Date(now).getFullYear() ? undefined : ("numeric" as const);
-  return d.toLocaleDateString(language, { month: "short", day: "numeric", year });
+  return d.toLocaleDateString(dateLocale, { month: "short", day: "numeric", year });
 }
 
 /** "11 days", "3 h", "<1 min": how long ago something began. */

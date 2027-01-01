@@ -37,6 +37,10 @@ export function savedLanguage(from: () => string | null = () => localStorage.get
 /** The language this page is drawn in. */
 export const language = savedLanguage();
 
+/** How dates and times are written. In English: as the browser does, since "en" alone means the American way. */
+export const localeFor = (lang: string): string | undefined => (lang === "en" ? undefined : lang);
+export const dateLocale = localeFor(language);
+
 let catalog: Catalog = {};
 /** For tests: draw with this catalog. */
 export function setCatalogForTest(c: Catalog) {

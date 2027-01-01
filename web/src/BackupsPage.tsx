@@ -5,7 +5,7 @@
 // jobs, scripts with a check-in link and tried restores: decision 0157.
 import { sourceDiagnostic } from "./sourceDiagnostic";
 import { healthText } from "./healthText";
-import { language, tc, tr, tn } from "./i18n";
+import { dateLocale, tc, tr, tn } from "./i18n";
 import { rich } from "./rich";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type BackupItem, type BackupJob, type BackupStatus, type BackupsReport, type RunStatus } from "./api";
@@ -347,7 +347,7 @@ export function BackupsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                       {j.failed && j.failed.length > 0 && <div className="small bad">{j.failed.join(", ")}</div>}
                       {j.last_status === "failed" && j.last_success && <div className="small muted">{tr("last OK {when}", { when: when(j.last_success) })}</div>}
                     </td>
-                    <td className="small">{j.next_run ? dateTime(new Date(j.next_run), undefined, language) : ""}</td>
+                    <td className="small">{j.next_run ? dateTime(new Date(j.next_run), undefined, dateLocale) : ""}</td>
                   </tr>
                 ))}
               </tbody>

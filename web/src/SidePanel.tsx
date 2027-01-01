@@ -3,7 +3,7 @@
 import { hypervisorRole } from "./hostRoles";
 import { useEffect, useState } from "react";
 import { api, guestIdShown, guestWord, type DeviceDetail, type DeviceLink, type Ports, type SuggestionDTO, type TopoNode, type WirelessLink } from "./api";
-import { language, t, tc } from "./i18n";
+import { dateLocale, t, tc } from "./i18n";
 import { rich } from "./rich";
 import { bandText, originText, qualityText, rateText, signalColor, signalText, wifiText } from "./wifi";
 import { WifiByHand } from "./WifiForm";
@@ -222,7 +222,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     ["MAC", d.macs?.[0], true],
     [t("Runs on"), d.parent_name],
     [t("Seen by"), d.sources.join(", ")],
-    [t("First seen"), new Date(d.first_seen).toLocaleDateString(language)],
+    [t("First seen"), new Date(d.first_seen).toLocaleDateString(dateLocale)],
     [t("Last seen"), timeAgo(d.last_seen)],
   ];
   const running = d.guests.filter((g) => g.present && g.status === "up").length;

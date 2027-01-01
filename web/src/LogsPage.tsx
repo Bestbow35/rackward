@@ -3,7 +3,7 @@
 // services, health, tasks, changes and security events — with a timeline,
 // filters kept in the URL, a detail panel, export, and the "send logs here"
 // guide for the syslog listener. New entries arrive over SSE.
-import { language, tr, tn } from "./i18n";
+import { dateLocale, language, tr, tn } from "./i18n";
 import { rich } from "./rich";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -113,7 +113,7 @@ export function SevDot({ s }: { s: Severity }) {
 }
 
 function fmtTime(iso: string) {
-  return clockTime(new Date(iso), { hour: "2-digit", minute: "2-digit", second: "2-digit" }, language);
+  return clockTime(new Date(iso), { hour: "2-digit", minute: "2-digit", second: "2-digit" }, dateLocale);
 }
 
 function dayLabel(d: Date): string {
@@ -121,10 +121,10 @@ function dayLabel(d: Date): string {
   const y = new Date();
   y.setDate(today.getDate() - 1);
   const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-  const date = d.toLocaleDateString(language, { weekday: "long", month: "short", day: "numeric" });
+  const date = d.toLocaleDateString(dateLocale, { weekday: "long", month: "short", day: "numeric" });
   if (same(d, today)) return tr("Today · {date}", { date });
   if (same(d, y)) return tr("Yesterday · {date}", { date });
-  return d.toLocaleDateString(language, { weekday: "long", year: "numeric", month: "short", day: "numeric" });
+  return d.toLocaleDateString(dateLocale, { weekday: "long", year: "numeric", month: "short", day: "numeric" });
 }
 
 function who(e: LogEntryDTO): ReactNode {
@@ -180,10 +180,10 @@ function Timeline({ sum, onPick }: { sum: LogSummary; onPick: (from: string, to:
   const fmt = (t: string) => {
     const d = new Date(t);
     return span >= 86400000
-      ? d.toLocaleDateString(language, { month: "short", day: "numeric" })
+      ? d.toLocaleDateString(dateLocale, { month: "short", day: "numeric" })
       : span >= 3600000
-        ? dateTime(d, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }, language)
-        : clockTime(d, { hour: "2-digit", minute: "2-digit" }, language);
+        ? dateTime(d, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }, dateLocale)
+        : clockTime(d, { hour: "2-digit", minute: "2-digit" }, dateLocale);
   };
   const ticks = [0, Math.floor(b.length / 2), b.length - 1];
   const h = hover !== null ? b[hover] : null;
@@ -317,7 +317,7 @@ function Detail({ e, repeats, onClose, onFilter }: {
       <h3>{e.message}</h3>
       <dl className="lg-fields">
         <Field k={tr("When")}>
-          {dateTime(new Date(e.ts), undefined, language)} <span className="muted">({timeAgo(e.ts)})</span>
+          {dateTime(new Date(e.ts), undefined, dateLocale)} <span className="muted">({timeAgo(e.ts)})</span>
           <div className="muted small mono">{e.ts}</div>
         </Field>
         {(e.device_id || e.host) && (
@@ -351,7 +351,7 @@ function Detail({ e, repeats, onClose, onFilter }: {
       </dl>
       {repeats.length > 0 && (
         <p className="muted small">
-          {tn(repeats.length, "The same thing happened {n} more time before this, back to {date}.", "The same thing happened {n} more times before this, back to {date}.", { date: dateTime(new Date(repeats[repeats.length - 1]?.ts ?? e.ts), undefined, language) })}
+          {tn(repeats.length, "The same thing happened {n} more time before this, back to {date}.", "The same thing happened {n} more times before this, back to {date}.", { date: dateTime(new Date(repeats[repeats.length - 1]?.ts ?? e.ts), undefined, dateLocale) })}
         </p>
       )}
       {e.attrs && Object.keys(e.attrs).length > 0 && (
@@ -915,7 +915,7 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
             <div className="lg-facets">
               {fixed && (
                 <span className="lg-facet">
-                  {dateTime(new Date(f.from!), undefined, language)} – {clockTime(new Date(f.to!), undefined, language)}
+                  {dateTime(new Date(f.from!), undefined, dateLocale)} – {clockTime(new Date(f.to!), undefined, dateLocale)}
                   <button aria-label={tr("Back to the time range")} onClick={() => set({ from: undefined, to: undefined, range: f.range ?? "24h" })}>
                     ×
                   </button>
@@ -1051,7 +1051,7 @@ export function LogsPage({ query, onLoggedOut }: { query?: string; onLoggedOut: 
                         onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), setSel(x))}
                         aria-label={`${sevLabel[x.e.severity]}: ${x.e.message}`}
                       >
-                        <td className="lg-c-time nowrap mono" title={dateTime(new Date(x.e.ts), undefined, language)}>
+                        <td className="lg-c-time nowrap mono" title={dateTime(new Date(x.e.ts), undefined, dateLocale)}>
                           <SevDot s={x.e.severity} /> {fmtTime(x.e.ts)}
                         </td>
                         <td className="lg-c-cat">
@@ -1137,7 +1137,7 @@ function Activity({ id }: { id: string }) {
               {e.message}
               {(e.actor || e.remote) && <span className="muted"> · {[e.actor, e.remote].filter(Boolean).join(tr(" from "))}</span>}
             </span>
-            <time className="muted" dateTime={e.ts} title={dateTime(new Date(e.ts), undefined, language)}>
+            <time className="muted" dateTime={e.ts} title={dateTime(new Date(e.ts), undefined, dateLocale)}>
               {timeAgo(e.ts)}
             </time>
           </li>
