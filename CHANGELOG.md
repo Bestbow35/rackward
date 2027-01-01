@@ -6,21 +6,21 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.38.0 — 2027-01-01
 
-- **Racks:** the Racknex UM-SBC-202 is no longer drawn as a UCTRONICS rack. (Contributed by magicdude4eva.)
-- **Gear library:** 21 more Racknex rack mounts, for Raspberry Pis and FRITZ!Box routers. (Contributed by magicdude4eva.)
-- **Racks:** a detailed drawing for the Synology DS1019+. (Contributed by magicdude4eva.)
-- **IP addresses: name a subnet.** Give one that has no name a name, or change one that says little, like "dhcp": click the pencil next to it under *Subnets*. Empty the field to go back to the name its
-  source gives it. Nothing changes on your router. (Contributed by dsmitty166.)
 - **Self-signed certificates are remembered.** When you add a source whose device signs its own certificate, Rackward used to stop checking it. Now it shows the certificate's
   fingerprint, to compare with your browser's, and from then on accepts only that one: no password or key is sent to a server that presents another. Sources you already have work
   as before; open one and press *Check the certificate* to remember its certificate. In `config.yaml` it is `cert_sha256`, for actions too. (Contributed by pepo72.)
+- **IP addresses: name a subnet.** Give one that has no name a name, or change one that says little, like "dhcp": click the pencil next to it under *Subnets*. Empty the field to go back to the name its
+  source gives it. Nothing changes on your router. (Contributed by dsmitty166.)
 - **Put many devices in a zone at once:** in *View → Devices not in a zone*, **Add 8 to Rack 01** takes in every device that already stands on that zone. Anywhere on the map, select devices and choose **Add to zone**. One *Undo* takes it all back. (Contributed by dsmitty166.)
 - **Wired devices can follow their switch into a zone:** check *Devices plugged into this zone's switches belong to it too* in a zone's editor, and its clients are in the zone, also those you plug in later. A zone you choose for a device yourself always wins, also *No zone*. Off unless you turn it on. (Contributed by dsmitty166.)
 - **A host is no longer blamed while something on it still answers:** containers inside a VM count too before Rackward says that a host isn't answering. When a container in a VM fails just before its whole host does, you get one message instead of two.
 - **Discard means discard:** an IP address note or asset record you discard right after typing is no longer added.
 - **No more doubles when something fails halfway:** if a device you add by hand is saved but its cable isn't, *Try again* keeps the same device. The same goes for a Home card and its widget.
+- **Racks:** the Racknex UM-SBC-202 is no longer drawn as a UCTRONICS rack. (Contributed by magicdude4eva.)
+- **Racks:** a detailed drawing for the Synology DS1019+. (Contributed by magicdude4eva.)
+- **Gear library:** 21 more Racknex rack mounts, for Raspberry Pis and FRITZ!Box routers. (Contributed by magicdude4eva.)
 - **Rackward in other languages:** the Sources page can be translated too, and German has it. Nothing changes for you yet: the choice of language stays hidden. (Contributed by Hellraiser28.)
 - **Do you use Floor plans?** We're thinking about removing that page and would like to hear from you first. Nothing changes in this version. Vote or tell us what you use it for: https://github.com/Bestbow35/rackward/discussions/137
 
