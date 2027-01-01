@@ -37,6 +37,8 @@ Rules in detail: package doc in `diff.go` and decision 0008.
 - A cable known only from a MAC table stays up while its port is up and in the same bond as another cable to the same place that was seen this cycle (`quiet`): a switch
   can learn an address on any port of a bond. An address that goes to another port of the bond is no `link_moved` (`sameTrunk`). It goes down as usual when its port
   is down or leaves the bond, or when no cable of the bond is seen (issue 93).
+  When a UniFi MAC table identifies a whole Synology bond, that link already includes its
+  members. Drop earlier MAC-table observations of those members without a link-down event.
 - Transient clients (observed-only, no LLDP/LACP link): `device_new` once, otherwise silent.
 - `manual_fields` are never overwritten; `source = manual` devices/links never age out. `ReportedName` follows the source also when `name` is
   locked (decision 0142): match on `Names()`, and use `SourceName()` where a name has to prove which device it is.

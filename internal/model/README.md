@@ -13,6 +13,8 @@ Service, Health, Link/Endpoint, Event. No DB or HTTP logic here.
 - `Device.Observed`: the record is another device's view (a controller's client list).
 - `Interface.Name` is what links refer to; `Label` is display only, never evidence;
   `Aliases` (ifname, altnames) help resolve neighbours' port IDs.
+- `NASPort.Fits` checks the full interface list. A confirmed jack may share its own parent
+  bond's MAC when DSM reports the membership. An unrelated interface still conflicts.
 - `Endpoint.Interface == ""` means the port is unknown (e.g. a host nobody reports NICs for).
 - `SourceManual` (M8): devices / interfaces / links added by hand; events `device_added | device_removed |
   link_added | link_removed`.

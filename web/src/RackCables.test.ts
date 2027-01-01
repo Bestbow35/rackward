@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RackCable, RackItem, TopoLink } from "./api";
+import type { Ports, RackCable, RackItem, TopoLink } from "./api";
 import { buildWires } from "./RackCables";
 
 const sw: RackItem = { id: 1, rack_id: 1, position: 1, height: 1, kind: "switch", device_id: "sw", label: "Switch" };
@@ -10,12 +10,36 @@ const link: TopoLink = {
   a: { device_id: "sw", interface: "p1", label: "" }, b: { device_id: "ctl", interface: "", label: "" },
 };
 
-function wires(items: RackItem[], cables: RackCable[] = [], links = [link]) {
+function wires(items: RackItem[], cables: RackCable[] = [], links = [link], live = new Map<string, Ports>()) {
   return buildWires({
     racks: [{ id: 1, name: "Lab", width: 19, units: 6, items: [sw, ...items] }],
-    cables, links, byId: new Map(), live: new Map(), showFound: true, bmcItem: new Map([["ctl", server.id]]),
+    cables, links, byId: new Map(), live, showFound: true, bmcItem: new Map([["ctl", server.id]]),
   });
 }
+
+describe("a MAC table link between two aggregates", () => {
+  const aggregate: TopoLink = {
+    ...link, id: "group", aggregate_only: true,
+    a: { device_id: "sw", interface: "LAG 1", label: "", is_bond: true },
+    b: { device_id: "host", interface: "ovs_bond0", label: "", is_bond: true },
+  };
+  const live = new Map<string, Ports>([["host", {
+    device_id: "host", name: "NAS", kind: "nas", faceplate: null, unattached: [],
+    ports: ["eth0", "eth1"].map((name) => ({ name, display: name, physical: true, oper_up: true, bond_parent: "ovs_bond0", source: "synology", links: [] })),
+  }]]);
+
+  it("draws only the cable routed by hand and keeps its chosen ports", () => {
+    expect(wires([server], [], [aggregate])).toEqual([]);
+    const cable = { id: 5, a_item: sw.id, a_port: "Port 1", b_item: server.id, b_port: "eth1", color: "blue", link_id: aggregate.id };
+    expect(wires([server], [cable], [aggregate], live)).toMatchObject([{ cable, link: aggregate, a: { port: "Port 1" }, b: { port: "eth1" } }]);
+  });
+
+  it("leaves all jacks available to the reported member cables", () => {
+    const member = (port: string) => ({ ...aggregate, id: port, a: { device_id: "sw", interface: port, label: "", bond: "LAG 1" } });
+    const out = wires([server], [], [member("Port 2"), aggregate, member("Port 1")], live);
+    expect(out.map((w) => [w.a.port, w.b?.port])).toEqual([["Port 2", "eth1"], ["Port 1", "eth0"]]);
+  });
+});
 
 describe("a controller with an older rack placement", () => {
   it("keeps the host's network cable separate from its management port", () => {

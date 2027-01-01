@@ -22,7 +22,8 @@ Fixtures: `testdata/synology/7.2/` (synthetic, shaped after py-synologydsm-api's
 ## Notes
 - Both network views may show only `bond0`. The [DS1019+ example](https://github.com/Bestbow35/rackward/issues/147#issuecomment-8291552666)
   shows how the optional bond list identifies physical ports in `slaves`. Match each unambiguous `ethN`
-  to its reported bond by name. Keep any physical MAC read separately. Never copy a bond's MAC to a member
+  to its reported bond by name. Keep any physical MAC read separately. Retain an aggregate MAC only
+  for a complete 802.3ad group when both views confirm it on that group alone. Never copy a bond's MAC to a member
   or guess which switch port it uses. If this read is unavailable, the other network views still apply.
 - A name in the HTTPS URL may point to a proxy. The collector reports interface identities from DSM and leaves
   cable matching to `internal/correlate`. The optional system view can supply a unique physical `ethN`.

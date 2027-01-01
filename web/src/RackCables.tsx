@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Reac
 import { api, type CableEnd, type Ports, type Rack, type RackCable, type RackItem, type TopoLink, type TopoNode } from "./api";
 import { cableHex, colorNames, guessMedia, mediaNames, mediaWords, speedBands, speedChoices, speedColor, speedText, UNKNOWN_SPEED, type Media } from "./cables";
 import { createPortal } from "react-dom";
+import { isAggregateLink } from "./edges";
 import { gearLibrary, gearOf, gearPortText } from "./gear";
 import { presetFor } from "./hardware";
 import { tc, tn, tr } from "./i18n";
@@ -118,7 +119,9 @@ export function buildWires(opts: {
   const mounted = new Map<string, RackItem>();
   for (const it of items.values()) if (it.device_id) mounted.set(it.device_id, it);
   const linkById = new Map(links.map((l) => [l.id, l]));
-  const resolve = endResolver(links, live);
+  // A MAC table link between aggregates identifies no cable and takes no member's jack.
+  const cableLinks = links.filter((l) => !isAggregateLink(l));
+  const resolve = endResolver(cableLinks, live);
   const livePort = (e: WireEnd) => {
     const it = items.get(e.item);
     return it?.device_id ? live.get(it.device_id)?.ports.find((p) => p.name === e.port) : undefined;
@@ -183,7 +186,7 @@ export function buildWires(opts: {
     if (host !== undefined && items.has(host) && !(it && used.has(`${it.id}:${port}`))) return { item: host, port: "bmc" };
     return it && port ? { item: it.id, port } : undefined;
   };
-  for (const l of links) {
+  for (const l of cableLinks) {
     if (routed.has(l.id)) continue;
     let a = place(l.a.device_id, l.a.interface, l.id);
     let b = place(l.b.device_id, l.b.interface, l.id);

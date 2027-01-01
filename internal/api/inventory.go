@@ -103,17 +103,18 @@ type End struct {
 
 // LinkDTO is a cable (or a bond-level link) on the map.
 type LinkDTO struct {
-	ID         string           `json:"id"`
-	A          End              `json:"a"`
-	B          End              `json:"b"`
-	Source     model.LinkSource `json:"source"`
-	Confidence int              `json:"confidence"`
-	Status     string           `json:"status"`
-	SpeedMbps  int              `json:"speed_mbps,omitempty"`
-	Evidence   []string         `json:"evidence,omitempty"`
-	FirstSeen  time.Time        `json:"first_seen"`
-	LastSeen   time.Time        `json:"last_seen"`
-	NoData     *NoData          `json:"no_data,omitempty"`
+	AggregateOnly bool             `json:"aggregate_only,omitempty"` // The forwarding table identifies two groups, no physical pairing.
+	ID            string           `json:"id"`
+	A             End              `json:"a"`
+	B             End              `json:"b"`
+	Source        model.LinkSource `json:"source"`
+	Confidence    int              `json:"confidence"`
+	Status        string           `json:"status"`
+	SpeedMbps     int              `json:"speed_mbps,omitempty"`
+	Evidence      []string         `json:"evidence,omitempty"`
+	FirstSeen     time.Time        `json:"first_seen"`
+	LastSeen      time.Time        `json:"last_seen"`
+	NoData        *NoData          `json:"no_data,omitempty"`
 }
 
 // Topology is GET /api/topology.
@@ -471,6 +472,10 @@ func (ix *index) link(l *diff.Link) LinkDTO {
 	}
 	out := LinkDTO{ID: l.ID, A: a, B: b, Source: l.Source, Confidence: l.Confidence, Status: l.Status,
 		SpeedMbps: speed, Evidence: l.Evidence, FirstSeen: l.FirstSeen, LastSeen: l.LastSeen}
+	if l.Source == model.LinkFDB && a.IsBond && b.IsBond {
+		x, y := ix.ifaces[a.DeviceID+"/"+a.Interface], ix.ifaces[b.DeviceID+"/"+b.Interface]
+		out.AggregateOnly = x.Source == "unifi" && y.Source == "synology" || x.Source == "synology" && y.Source == "unifi"
+	}
 	if l.Status == "up" {
 		if l.Source != model.LinkManual {
 			out.NoData = ix.noData(l.Sources, l.LastSeen)

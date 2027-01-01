@@ -1696,6 +1696,12 @@ If you grouped LAN ports in DSM, open the NAS's device page and look under **Cab
 When DSM reports the members, each port shows its group, for example **eth0 (LAN 1) ∈ bond0**.
 The switch end can stay blank even when both ports are up. The bond list alone gives no cable mapping.
 
+With a matching UniFi port group and an IEEE 802.3ad bond in DSM, open **Map** and look
+for **Bond · 2G** between the groups for two active 1G ports. The number is their combined
+capacity. Hover over the line to see the group names. Rackward leaves the individual jacks
+unassigned when the data only identifies the groups. If another device shares the group or
+a member is down, the map can still show a single port instead.
+
 If the cable ends at a separate client and DSM cannot identify the card, open the NAS's device page and
 choose **Match LAN ports…**. Select the observed client or type the MAC from the NAS. Check the printed
 LAN number on the NAS before entering it. Leave it blank if you only know which NAS owns the address.

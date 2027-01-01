@@ -96,6 +96,10 @@ const strength: Record<LinkSource, number> = { manual: 4, lldp: 3, lacp: 2, fdb:
 export function isBond(e: End): boolean {
   return !!e.is_bond || !!e.ports?.length;
 }
+/** A learned link between aggregates identifies no individual cable. */
+export function isAggregateLink(l: TopoLink): boolean {
+  return !!l.aggregate_only && l.source === "fdb" && isBond(l.a) && isBond(l.b);
+}
 const bondOf = (e: End) => isBond(e) ? e.interface : e.bond;
 
 /** Display the pairs the report actually identifies. LLDP can name a whole
@@ -240,6 +244,7 @@ export function midText(d: LinkEdgeData, lit: boolean): string {
   if (d.down) return tc("status", "down");
   const count = d.links.length;
   if (d.partial) return t("{n} of {all} down", { n: d.downs, all: count });
+  if (count === 1 && isAggregateLink(d.links[0]!)) return [t("Bond"), formatSpeed(d.speedMbps)].filter(Boolean).join(" · ");
   if (!(count > 1 || d.speedMbps >= 10000 || lit)) return "";
   return [count > 1 ? `×${count}` : "", formatSpeed(d.speedMbps)].filter(Boolean).join(" · ");
 }

@@ -1028,10 +1028,16 @@ func (d *differ) sameCable(l model.Link, seen, consumed map[string]bool) *Link {
 	return onBond
 }
 
-// twice: p is l's cable once more. Both name the same port, which holds one cable, and
-// at the other end one names a port and the other the bond it is in. A bond both name
-// proves nothing: it holds several cables.
+// twice: p is l's cable once more. Normally both name the same physical
+// port and at the other end one names a port and the other its bond.
 func (d *differ) twice(p, l model.Link) bool {
+	// A UniFi observation of the whole Synology bond already includes every
+	// member. Keeping a quiet MAC-table entry would count its speed twice.
+	if p.Source == model.LinkFDB && l.Source == model.LinkFDB && d.isBond(l.A) && d.isBond(l.B) {
+		a, b := d.next[l.A.DeviceID], d.next[l.B.DeviceID]
+		return (a.Source == "unifi" && b.Source == "synology" || b.Source == "unifi" && a.Source == "synology") &&
+			d.besideInBond(p, l)
+	}
 	for _, x := range [][2]model.Endpoint{{p.A, p.B}, {p.B, p.A}} {
 		for _, y := range [][2]model.Endpoint{{l.A, l.B}, {l.B, l.A}} {
 			if x[0].Interface != "" && x[0].DeviceID == y[0].DeviceID && x[0].Interface == y[0].Interface && !d.isBond(x[0]) &&

@@ -20,7 +20,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { api, HttpError, type DeviceDTO, type EventDTO, type Impact, type IncidentDTO, type IPAMReport, type HealthDTO, type MapZone, type Point, type ServiceDTO, type End, type Ports, type Topology as Topo, type TopoNode, type WiFiGroup } from "./api";
+import { api, HttpError, type DeviceDTO, type EventDTO, type Impact, type IncidentDTO, type IPAMReport, type HealthDTO, type MapZone, type Point, type ServiceDTO, type TopoLink, type Ports, type Topology as Topo, type TopoNode, type WiFiGroup } from "./api";
 import { cardDetails, detailsHeight, type CardDetails } from "./cardDetails";
 import { CardEdit, type CardEditor } from "./CardLists";
 import { canFront, compactKinds, DeviceNodeView, frontText, kindLabel, statusOf, type DeviceNode, type DeviceNodeData } from "./DeviceNodeView";
@@ -1452,7 +1452,9 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const still = (id: string, b: Box) => ((was) => !!was && was.x === b.x && was.y === b.y && was.w === b.w && was.h === b.h && last?.fronts.get(id) === fronts.get(id))(last?.boxes.get(id));
     if (last && last.boxes.size === boxes.size && key.every((k, i) => k === last.key[i]) && [...boxes].every(([id, b]) => still(id, b))) return last.routes;
     const hw = new Map(shownNodes.flatMap((n) => (n.data.front ? [[n.id, { f: n.data.front, text: textEnd(n.data) }] as const] : [])));
-    const socket = (id: string, links: { id: string; a: End; b: End }[]) => {
+    const socket = (id: string, links: TopoLink[]) => {
+      // A learned group identifies no individual jack, even if its name ends in a number.
+      if (links.some((l) => l.aggregate_only)) return;
       const panel = stacks.panels.get(id);
       const box = boxes.get(id);
       if (panel && box) return serverPlug(panel, links, box.w, box.h);

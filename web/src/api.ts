@@ -129,6 +129,7 @@ export interface End {
 }
 
 export interface TopoLink {
+  aggregate_only?: boolean; // learned groups with unknown physical pairing
   id: string;
   a: End;
   b: End;

@@ -177,17 +177,29 @@ type NASPort struct {
 	Port int    `json:"port"`
 }
 
-// Fits reports whether a DSM interface is compatible with this assignment.
+// Fits checks the assignment against all interfaces reported by DSM. A bond
+// may share a member's MAC only when DSM places that jack in that very bond.
 // A device-only match makes no claim about which physical jack owns the address.
-func (p NASPort) Fits(i Interface) bool {
+func (p NASPort) Fits(ifs []Interface) bool {
 	if p.Port == 0 {
 		return true
 	}
 	name := "eth" + strconv.Itoa(p.Port-1)
-	if i.Name == name || i.PortIndex == p.Port {
-		return i.Kind.IsPhysical() && i.Name == name && (i.MAC == "" || i.MAC == p.MAC)
+	var parent, shared string
+	for _, i := range ifs {
+		if i.Name == name || i.PortIndex == p.Port {
+			if !i.Kind.IsPhysical() || i.Name != name || i.MAC != "" && i.MAC != p.MAC {
+				return false
+			}
+			parent = i.BondParent
+		} else if i.MAC == p.MAC {
+			if i.Kind != IfBond || i.Name == "" || shared != "" {
+				return false
+			}
+			shared = i.Name
+		}
 	}
-	return i.MAC != p.MAC
+	return shared == "" || shared == parent
 }
 
 // Interface is a port or logical interface on a device.

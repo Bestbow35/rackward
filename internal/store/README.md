@@ -221,6 +221,8 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   `NoteInput.ReviewEvery` nil keeps it; `NoteQuery.Due` lists the notes due by a time. `EventQuery` gained `DeviceIDs` and `Since`.
 - `nas_port(device_id, serial, mac, port)` (migration `00086`): confirmed Synology NAS network cards. Only
   `SetNASPorts` replaces them. One NAS per MAC, one MAC per known jack. Port zero leaves the jack unknown.
+  A confirmed member can share its own bond's MAC. Rechecking an edit uses DSM's
+  reported membership and ignores a MAC supplied by a previous manual assignment.
   `LoadState` includes them in `State.NASPorts` only for the matching serial. Removing the NAS clears its rows.
 - `health_accepted(device_id, kind, name, status, reasons, note, accepted_by, accepted_at)` (`accepted.go`, migration `00087`, decision 0190): health items that are fine as they are. Only
   `AcceptHealth` writes it; `LoadState` applies it (`State.AcceptHealth`). `guest_fine_off` also holds machines.

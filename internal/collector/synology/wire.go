@@ -99,6 +99,7 @@ type BondLink struct {
 // Bonds is SYNO.Core.Network.Bond list. The members need not have MACs.
 type Bonds []struct {
 	BondLink
+	Mode    string     `json:"mode,omitempty"`
 	Members []BondLink `json:"slaves"`
 }
 

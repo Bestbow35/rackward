@@ -33,7 +33,7 @@ func (l BondLink) apply(p *model.Interface) bool {
 
 // On some systems both Network and System list just bond0. Only the bond
 // list identifies its members. It supplies no per-port MAC or remote port.
-func parseBonds(snap *collector.Snapshot, raw collector.Raw, primary *Network) int {
+func parseBonds(snap *collector.Snapshot, raw collector.Raw, primary *Network, system *SystemNetwork) int {
 	bonds, err := decode[Bonds](raw, FileBonds)
 	if err != nil {
 		snap.Warnf("SYNO.Core.Network.Bond: unreadable bond list")
@@ -76,7 +76,8 @@ func parseBonds(snap *collector.Snapshot, raw collector.Raw, primary *Network) i
 		if b.Type == "" || b.Type != types[b.Name] {
 			continue
 		}
-		b.apply(&snap.Interfaces[parent])
+		valid := b.apply(&snap.Interfaces[parent])
+		before := members
 		for _, m := range b.Members {
 			index := lanIndex(m.Name)
 			if index == 0 || index > 256 || !isLAN(m.Type) || count[m.Name] != 1 {
@@ -99,6 +100,61 @@ func parseBonds(snap *collector.Snapshot, raw collector.Raw, primary *Network) i
 			}
 			members++
 		}
+		// Do not use an incomplete list or a failover pair as evidence of aggregation.
+		if valid && b.Mode == "802.3ad" && len(b.Members) >= 2 && members-before == len(b.Members) {
+			snap.Interfaces[parent].MAC = bondMAC(primary, system, b.Name)
+		}
 	}
 	return members
+}
+
+// Only the aggregate owns this identity. Require the two DSM views to
+// agree and reject any competing use, even on a VLAN or bridge.
+func bondMAC(primary *Network, system *SystemNetwork, name string) string {
+	if system == nil {
+		return ""
+	}
+	var mac string
+	seen := false
+	for _, i := range primary.Interfaces {
+		if i.ID == name {
+			if seen || !bondType(name, i.Type) {
+				return ""
+			}
+			seen = true
+			mac = model.MustMAC(i.MAC)
+		}
+	}
+	if !model.UsableMAC(mac) {
+		return ""
+	}
+	for _, i := range primary.Interfaces {
+		if i.ID != name && model.MustMAC(i.MAC) == mac {
+			return ""
+		}
+	}
+	found := false
+	for _, i := range system.Interfaces {
+		if i.ID == name {
+			if found || model.MustMAC(i.MAC) != mac || !bondType(name, i.Type) {
+				return ""
+			}
+			found = true
+		} else if model.MustMAC(i.MAC) == mac {
+			return ""
+		}
+	}
+	if !found {
+		return ""
+	}
+	return mac
+}
+
+// Network has already classified the interface as a bond. An untyped
+// bondN is common, but a virtual bridge always needs the explicit type.
+func bondType(name, kind string) bool {
+	if isBond(name) {
+		return kind == "" || kind == "bond"
+	}
+	return kind == "ovsbond"
 }
