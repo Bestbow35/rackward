@@ -3,7 +3,7 @@
 // invoices). Searchable. The recovery plan includes them. Since M29 (decision
 // 0057) notes link to each other, to devices and to services; each shows what
 // links to it; and a note can ask to be read again every few months.
-import { language, tc, tn, tr } from "./i18n";
+import { dateLocale, tc, tn, tr } from "./i18n";
 import { rich } from "./rich";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -29,6 +29,7 @@ import { PageBar, PageHeader } from "./Shell";
 import { closeTo, href, navigate } from "./route";
 import { timeAgo } from "./time";
 import { revealOnPhone } from "./usePhone";
+import { dateTime } from "./timeFormat";
 
 export const kindLabel: Record<NoteKind, string> = { note: tr("Note"), runbook: tr("Runbook") };
 
@@ -45,7 +46,7 @@ function errText(x: unknown, fallback: string): string {
 
 const reviewLabel: Record<number, string> = { 0: tr("Never"), 3: tr("Every 3 months"), 6: tr("Every 6 months"), 12: tr("Every 12 months") };
 
-const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(language) : "");
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(dateLocale) : "");
 
 const categoryWord: Record<string, (n: number) => string> = {
   config: (n) => tn(n, "{n} config change", "{n} config changes"),
@@ -659,7 +660,7 @@ function NoteView({
                 {tr("Version {version}", { version: v.version })}
               </button>{" "}
               <span className="muted">
-                {new Date(v.at).toLocaleString(language)}
+                {dateTime(new Date(v.at), undefined, dateLocale)}
                 {v.author ? ` · ${v.author}` : ""} · {fileSize(v.size)}
                 {v.title !== n.title ? ` · “${v.title}”` : ""}
               </span>

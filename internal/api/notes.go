@@ -89,6 +89,8 @@ type subjects struct {
 	svc  map[int64]store.Service
 	name func(id string) string
 	now  time.Time
+	// assistant: an MCP tool asks, so flagged notes are withheld.
+	assistant bool
 }
 
 func (s *server) subjects(ctx context.Context) (*subjects, error) {
@@ -96,7 +98,7 @@ func (s *server) subjects(ctx context.Context) (*subjects, error) {
 	if err != nil {
 		return nil, err
 	}
-	sb := &subjects{dev: map[string]*diff.Device{}, svc: map[int64]store.Service{}, now: time.Now()}
+	sb := &subjects{dev: map[string]*diff.Device{}, svc: map[int64]store.Service{}, now: time.Now(), assistant: byAssistant(ctx)}
 	for i := range st.Devices {
 		sb.dev[st.Devices[i].ID] = &st.Devices[i]
 	}
@@ -125,7 +127,11 @@ func (s *server) subjects(ctx context.Context) (*subjects, error) {
 }
 
 func (sb *subjects) dto(n store.Note, q string) NoteDTO {
-	d := NoteDTO{Note: n, SecretWarning: notes.LooksSecret(n.Body) || notes.LooksSecret(n.Title)}
+	shown, secret := withhold(n)
+	if sb.assistant {
+		n = shown
+	}
+	d := NoteDTO{Note: n, SecretWarning: secret}
 	if at, ok := n.DueAt(); ok {
 		d.DueAt, d.Due = &at, !at.After(sb.now)
 	}
@@ -186,7 +192,7 @@ func (s *server) noteList(w http.ResponseWriter, r *http.Request) {
 	out := make([]NoteDTO, 0, len(list))
 	for _, n := range list {
 		d := sb.dto(n, q.Q)
-		if dev != "" && d.DeviceID != dev {
+		if dev != "" && d.DeviceID != dev || sb.assistant && d.SecretWarning && !findable(d.Note, q.Q) {
 			continue
 		}
 		out = append(out, d)
@@ -669,6 +675,14 @@ func (s *server) buildDR(ctx context.Context) (*drdoc.Doc, error) {
 	in, err := drdoc.Load(ctx, src, drdoc.Options{Now: time.Now(), Version: s.build.Version, BackupMaxAge: s.rules.BackupMaxAge})
 	if err != nil {
 		return nil, err
+	}
+	if byAssistant(ctx) {
+		for i, n := range in.Notes {
+			if n, secret := withhold(n); secret {
+				n.Body = "*Withheld: Rackward flagged this note as possibly holding a password or key. Read it in Rackward.*"
+				in.Notes[i] = n
+			}
+		}
 	}
 	return drdoc.Build(in), nil
 }

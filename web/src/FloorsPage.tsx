@@ -40,7 +40,7 @@ import { href, navigate } from "./route";
 import { usePanZoom, useZoom } from "./usePanZoom";
 import { useStream } from "./useStream";
 import { TOUCH, useMedia } from "./usePhone";
-import { takeFiles } from "./files";
+import { planDepth, takeFiles } from "./files";
 import { useCanEdit } from "./role";
 import { isBox, isDin, rails, spot } from "./boxView";
 import { allGear, holders } from "./rooms";
@@ -953,27 +953,24 @@ function FloorSettings({ floor, reload, onClose, onScale }: { floor: Floor; relo
   const upload = (f: File | undefined) => {
     if (!f) return;
     setBusy(true);
-    const url = URL.createObjectURL(f);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      // The image covers the whole floor: keep the width, match the depth to the image.
-      const depth = Math.round(((Number(w) || floor.width_m) * img.naturalHeight * 100) / img.naturalWidth) / 100;
-      api
-        .floorImage(floor.id, f)
-        .then(() => api.editFloor(floor.id, { name, width_m: Number(w) || floor.width_m, height_m: depth }))
-        .then(
-          () => (reload(), setH(String(depth)), setErr("")),
-          (x) => setErr(errText(x, t("Could not use that image."))),
-        )
-        .finally(() => setBusy(false));
-    };
-    img.onerror = () => (URL.revokeObjectURL(url), setBusy(false), setErr(t("That file isn't an image the browser can read.")));
-    img.src = url;
+    const width = Number(w) || floor.width_m;
+    // The image covers the whole floor: keep the width, match the depth to the image.
+    planDepth(f, width).then(
+      (depth) =>
+        api
+          .floorImage(floor.id, f)
+          .then(() => api.editFloor(floor.id, { name, width_m: width, height_m: depth }))
+          .then(
+            () => (reload(), setH(String(depth)), setErr("")),
+            (x) => setErr(errText(x, t("Could not use that image."))),
+          )
+          .finally(() => setBusy(false)),
+      () => (setBusy(false), setErr(t("That file isn't an image the browser can read."))),
+    );
   };
   const remove = () => {
     if (!window.confirm(t("Remove {floor} and everything placed on it? Racks and their cables stay.", { floor: floor.name }))) return;
-    api.removeFloor(floor.id).then(() => navigate({ page: "floors" }, true), (x) => setErr(errText(x, t("Could not remove the floor."))));
+    api.removeFloor(floor.id).then(() => (reload(), navigate({ page: "floors" }, true)), (x) => setErr(errText(x, t("Could not remove the floor."))));
   };
   return (
     <div className="fl-panel">

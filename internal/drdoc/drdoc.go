@@ -522,7 +522,7 @@ func (b *builder) write(doc *Doc, entries []*entry) {
 	if in.Version != "" {
 		ver = " " + esc(in.Version)
 	}
-	b.p("Generated %s by Rackward%s from what it knew at that moment. Credentials are listed by **where they're kept**: this document never holds a password.\n\n",
+	b.p("Generated %s by Rackward%s from what it knew at that moment. Credentials are listed by **where they're kept**, never with a password. Notes are as you wrote them.\n\n",
 		in.Now.Format("2006-01-02 15:04 MST"), ver)
 	b.p("> Keep a copy where it doesn't depend on the lab: printed, on a laptop, in your password manager. Rackward may be down when you need this.\n\n")
 

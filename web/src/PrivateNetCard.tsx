@@ -1,12 +1,12 @@
 // Private networks over the internet (decisions 0178, 0179): on the server's page every machine in it, on a machine's page what it
 // is there. Draws nothing for other devices. Refetches after every cycle.
-import { language, t, tc } from "./i18n";
+import { dateLocale, t, tc } from "./i18n";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { api, type NetMachine, type PrivateNetDTO } from "./api";
 import { href } from "./route";
 import { timeAgo } from "./time";
 
-const day = (t: string) => new Date(t).toLocaleDateString(language, { year: "numeric", month: "short", day: "numeric" });
+const day = (t: string) => new Date(t).toLocaleDateString(dateLocale, { year: "numeric", month: "short", day: "numeric" });
 
 function State({ m }: { m: NetMachine }) {
   if (m.online)

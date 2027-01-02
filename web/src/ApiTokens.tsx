@@ -1,7 +1,7 @@
 // API tokens (M27, decision 0055): read-only access for a dashboard, Prometheus, Home Assistant or an AI
 // client. A card on Users and access: make a token (shown once), see whose each one is (decision 0145) and what it last did,
 // revoke it. The setup for a known program is above it, in ConnectProgram.tsx.
-import { language, tc, tr } from "./i18n";
+import { dateLocale, tc, tr } from "./i18n";
 import { rich } from "./rich";
 import { useState } from "react";
 import { api, HttpError, type ApiToken, type TokenList, type User } from "./api";
@@ -80,7 +80,7 @@ export function ApiTokens({ list, users, admin, reload }: {
   const works = (t: ApiToken) => t.status === "active" || t.status === "off"; // off: once its user is on again
   const live = list.tokens.filter(works).length;
   const expires = (t: ApiToken) =>
-    t.status === "expired" ? tr("expired") : t.status === "revoked" ? tr("revoked") : t.expires_at ? new Date(t.expires_at).toLocaleDateString(language) : tr("never");
+    t.status === "expired" ? tr("expired") : t.status === "revoked" ? tr("revoked") : t.expires_at ? new Date(t.expires_at).toLocaleDateString(dateLocale) : tr("never");
   return (
     <section className="card tok" aria-labelledby="st-tokens">
       <h3 id="st-tokens">{tr("API tokens")}</h3>

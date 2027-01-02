@@ -10,6 +10,7 @@ import { deviceExportFormats, portMapFormats } from "./PortMapExport";
 import { href, type Route } from "./route";
 import { PageBar, PageHeader } from "./Shell";
 import { useTheme, type Theme } from "./theme";
+import { timeFormats, useTimeFormat, type TimeFormat } from "./timeFormat";
 import { uiSizes, useUISize, type UISize } from "./uiSize";
 import { useUI } from "./uiSettings";
 import { versionLabel } from "./AboutPage";
@@ -22,10 +23,11 @@ const themes: { theme: Theme; label: string; icon: "auto" | "sun" | "moon" }[] =
   { theme: "dark", label: t("Dark"), icon: "moon" },
 ];
 
-/** Light or dark, how big and in which language: in the page's corner, kept in this browser. */
+/** Light or dark, how big, how the time is written and in which language: in the page's corner, kept in this browser. */
 function Appearance() {
   const [theme, pickTheme] = useTheme();
   const [size, pickSize] = useUISize();
+  const [time, pickTime] = useTimeFormat();
   const [lang, pickLang] = useLanguage();
   return (
     <div className="st-look" role="group" aria-label={t("Appearance")} title={t("Kept in this browser")}>
@@ -42,6 +44,16 @@ function Appearance() {
           {uiSizes.map((z) => (
             <option key={z} value={z}>
               {z === "auto" ? t("Auto") : `${z} %`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label title={t("Auto writes the time the way this browser's language does.")}>
+        <span className="muted">{t("Time")}</span>
+        <select value={time} onChange={(e) => pickTime(e.target.value as TimeFormat)}>
+          {timeFormats.map((f) => (
+            <option key={f} value={f}>
+              {f === "auto" ? t("Auto") : f === "24" ? t("24-hour") : t("12-hour")}
             </option>
           ))}
         </select>

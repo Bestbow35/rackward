@@ -3,7 +3,7 @@
 // OPNsense config.xml, OpenWrt UCI, Proxmox guest configs), every version
 // kept, side-by-side diffs, and any version to download. Secrets are masked
 // before anything is stored.
-import { language, tr, tn } from "./i18n";
+import { dateLocale, tr, tn } from "./i18n";
 import { rich } from "./rich";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -21,11 +21,12 @@ import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
+import { dateTime } from "./timeFormat";
 
 export function when(iso: string): string {
   const d = new Date(iso);
   return Number.isFinite(d.getTime())
-    ? d.toLocaleString(language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    ? dateTime(d, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }, dateLocale)
     : "";
 }
 

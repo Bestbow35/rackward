@@ -27,7 +27,7 @@ import {
   type WidgetValue,
   type WidgetValues,
 } from "./api";
-import { language, tc, tn, tr } from "./i18n";
+import { dateLocale, language, tc, tn, tr } from "./i18n";
 import { Icon } from "./Icons";
 import { errText, SaveStatus, useAutosave } from "./HomeDrawer";
 import { DraftNote, useDraft } from "./autosave";
@@ -35,6 +35,7 @@ import { AttentionView, ClockView, NoteView, WeatherView } from "./HomeOwn";
 import { takeFiles } from "./files";
 import { rich } from "./rich";
 import { showing } from "./showing";
+import { clockTime, dateTime } from "./timeFormat";
 
 // --- values ---
 
@@ -158,7 +159,7 @@ export function fmtValue(v: WidgetBlock["value"], f: WidgetFormat): string {
   if (typeof v === "string") {
     if (f === "date") {
       const d = new Date(v);
-      return isNaN(d.getTime()) ? v : d.toLocaleString(language);
+      return isNaN(d.getTime()) ? v : dateTime(d, undefined, dateLocale);
     }
     return v;
   }
@@ -176,7 +177,7 @@ export function fmtValue(v: WidgetBlock["value"], f: WidgetFormat): string {
     case "duration":
       return duration(v);
     case "date":
-      return new Date(v * 1000).toLocaleString(language);
+      return dateTime(new Date(v * 1000), undefined, dateLocale);
     default:
       return Number.isInteger(v) ? v.toLocaleString(language) : v.toLocaleString(language, { maximumFractionDigits: 2 });
   }
@@ -265,9 +266,9 @@ function when(d: string, withDay = true): string {
   const allDay = /^\d{4}-\d{2}-\d{2}$/.test(d);
   const t = allDay ? new Date(`${d}T00:00:00`) : new Date(d);
   if (isNaN(t.getTime())) return d;
-  const day = t.toLocaleDateString(language, { weekday: "short", day: "numeric", month: "short" });
+  const day = t.toLocaleDateString(dateLocale, { weekday: "short", day: "numeric", month: "short" });
   if (allDay) return withDay ? day : tr("all day");
-  const time = t.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
+  const time = clockTime(t, { hour: "2-digit", minute: "2-digit" }, dateLocale);
   return withDay ? `${day}, ${time}` : time;
 }
 
@@ -414,7 +415,7 @@ function MonthView({ label, items }: { label: string; items: WidgetItem[] }) {
   const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const cells: (string | null)[] = [...Array(lead).fill(null)];
   for (let d = 1; d <= days; d++) cells.push(localDay(new Date(first.getFullYear(), first.getMonth(), d)));
-  const weekdays = [...Array(7)].map((_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(language, { weekday: "narrow" }));
+  const weekdays = [...Array(7)].map((_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(dateLocale, { weekday: "narrow" }));
   const shown = byDay.get(picked) ?? [];
   return (
     <div className="wg-month" aria-label={label}>
@@ -422,7 +423,7 @@ function MonthView({ label, items }: { label: string; items: WidgetItem[] }) {
         <button type="button" className="icon-btn" onClick={() => setOffset(offset - 1)} disabled={offset <= -1} aria-label={tr("Previous month")}>
           ‹
         </button>
-        <span>{first.toLocaleDateString(language, { month: "long", year: "numeric" })}</span>
+        <span>{first.toLocaleDateString(dateLocale, { month: "long", year: "numeric" })}</span>
         <button type="button" className="icon-btn" onClick={() => setOffset(offset + 1)} disabled={offset >= 1} aria-label={tr("Next month")}>
           ›
         </button>

@@ -1,7 +1,7 @@
 // A device's versions and their history (M19, decision 0034): what it (and
 // its containers and apps) runs, the newer version known, and every version
 // change Rackward saw, so "it broke after the 9.1 → 9.2 update" is one look.
-import { language, t, tc, tn } from "./i18n";
+import { dateLocale, t, tc, tn } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, type EventDTO, type UpdateItem } from "./api";
 import { href } from "./route";
@@ -9,7 +9,7 @@ import { timeAgo } from "./time";
 
 function day(iso: string): string {
   const d = new Date(iso);
-  return Number.isFinite(d.getTime()) ? d.toLocaleDateString(language, { year: "numeric", month: "short", day: "numeric" }) : "";
+  return Number.isFinite(d.getTime()) ? d.toLocaleDateString(dateLocale, { year: "numeric", month: "short", day: "numeric" }) : "";
 }
 
 export function VersionsCard({ deviceId, refresh }: { deviceId: string; refresh?: string }) {

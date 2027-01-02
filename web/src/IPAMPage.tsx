@@ -4,7 +4,7 @@
 // subnet; the VLAN matrix (switch ports × VLANs) with each VLAN's devices; and
 // one list of every address with what is written down about it (decision 0199).
 // A subnet can be given a name of its own (decision 0200).
-import { language, t, tc, tn } from "./i18n";
+import { dateLocale, t, tc, tn } from "./i18n";
 import { rich } from "./rich";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, type AssetsReport, type DeviceDTO, type IPAMReport, type IPRow, type SubnetDTO, type VLANDTO, type VLANPort } from "./api";
@@ -19,6 +19,7 @@ import { href, type Route } from "./route";
 import { timeAgo } from "./time";
 import { useStream } from "./useStream";
 import { AdminLink, useCanEdit } from "./role";
+import { dateTime } from "./timeFormat";
 
 const roleText: Record<string, string> = { lan: "LAN", wan: "WAN", vpn: "VPN", other: t("other"), "": "" };
 
@@ -252,7 +253,7 @@ function IPLine({ r, edit, onAbout }: { r: IPRow; edit?: Edit; onAbout: () => vo
             {r.lease.hostname || r.lease.mac}
             <span className="muted">
               {" "}
-              {r.lease.static ? t("reservation") : r.lease.expired ? t("expired") : r.lease.expires ? t("until {date}", { date: new Date(r.lease.expires).toLocaleString(language) }) : t("lease")} · {r.lease.source}
+              {r.lease.static ? t("reservation") : r.lease.expired ? t("expired") : r.lease.expires ? t("until {date}", { date: dateTime(new Date(r.lease.expires), undefined, dateLocale) }) : t("lease")} · {r.lease.source}
             </span>
           </>
         ) : (

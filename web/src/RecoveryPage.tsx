@@ -2,7 +2,7 @@
 // dependencies, power feeds, configs and backups Rackward knows, plus the
 // notes, runbooks and credentials locations typed in. Exported as Markdown or
 // PDF (or printed) to keep somewhere that doesn't depend on the lab.
-import { language, t, tn } from "./i18n";
+import { dateLocale, t, tn } from "./i18n";
 import { rich } from "./rich";
 import { useCallback, useEffect, useState } from "react";
 import { api, HttpError, type DRDoc, type DRGap } from "./api";
@@ -10,6 +10,7 @@ import { Icon } from "./Icons";
 import { Markdown } from "./markdown";
 import { PageBar, PageHeader } from "./Shell";
 import { href } from "./route";
+import { dateTime } from "./timeFormat";
 
 const gapText: Record<DRGap["kind"], string> = {
   credentials: t("No credentials location"),
@@ -46,7 +47,7 @@ export function RecoveryPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                   guests: tn(doc.guests, "{n} guest", "{n} guests"),
                   services: tn(doc.services, "{n} service", "{n} services"),
                   documented: tn(doc.devices, "{done} of {n} device documented", "{done} of {n} devices documented", { done: doc.documented }),
-                  when: new Date(doc.generated_at).toLocaleString(language),
+                  when: dateTime(new Date(doc.generated_at), undefined, dateLocale),
                 })
               : t("Boot order, credentials locations, runbooks and backups for when the lab is down.")
           }
@@ -72,7 +73,7 @@ export function RecoveryPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 export: <strong>{t("Export this plan and keep a copy elsewhere")}</strong>, command: <code>rackward dr -pdf -o plan.pdf</code>,
               })}
             </p>
-            <p className="small muted">{t("It never holds a password: credentials are listed by where they're kept.")}</p>
+            <p className="small muted">{t("Credentials are listed by where they're kept, never with a password. Notes are as you wrote them.")}</p>
           </div>
         </div>
         {gaps.length > 0 && (

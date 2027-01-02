@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { takeFiles } from "./files";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { planDepth, takeFiles } from "./files";
 
 describe("takeFiles", () => {
   it("returns the files and clears the input", () => {
@@ -23,5 +23,20 @@ describe("takeFiles", () => {
   it("handles no files", () => {
     const input = { files: null, value: "" };
     expect(takeFiles(input)).toEqual([]);
+  });
+});
+
+describe("planDepth", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the picture's proportions at the floor's width", async () => {
+    const close = vi.fn();
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 1600, height: 900, close }));
+    expect(await planDepth(new Blob(), 15)).toBe(8.44);
+    expect(close).toHaveBeenCalled();
+  });
+  it("fails for a file the browser can't read as a picture", async () => {
+    vi.stubGlobal("createImageBitmap", () => Promise.reject(new Error("InvalidStateError")));
+    await expect(planDepth(new Blob(), 15)).rejects.toThrow();
   });
 });

@@ -12,6 +12,17 @@ source carries; set it to the new number with the release's section.
   End a cable at a room or at something in it, and the room shows how each thing is wired, all the way back to the rack. A rack or media box can stand in a room too. Works without any rack.
   (Contributed by dvanvolk.)
 
+## v1.41.0 — 2027-01-02
+
+- **Security: passwords in notes could reach AI assistants.** Rackward flags a note that looks like it holds a password or key, and promises not to show it to an assistant connected over MCP.
+  Searches, lists and the recovery plan still showed it. Now it's withheld everywhere. If you connected an assistant, or run Rackward without a login, and had a password in a note: change that password.
+  Logins you gave Rackward for your sources were never shown. (Reported by Yusufbek10 and zjean.)
+- **24-hour or 12-hour time, as you like.** *Settings → Time*, next to *Size* and *Language*. *Auto* leaves it to your browser. Kept in each browser. (Contributed by magicdude4eva.)
+- **Dutch on every page,** with the setup guides of all sources and the usual error messages. Pick it under *Settings → Language*. (Contributed by zjean.)
+- **Fixed: dates and times in English follow your browser again.** Since v1.40.0 they were always written the American way, like 1/31/2027, 3:05 PM.
+- **Fixed: a picture can be used as a floor plan again.** Every file was refused with *That file isn't an image the browser can read*. (Fixed by schmidi, reported by AlTaiRius.)
+- **Fixed: a floor you remove is gone from the page right away.** It used to stay until you opened the page again. (Reported by AlTaiRius.)
+
 ## v1.40.0 — 2027-01-01
 
 - **German and French on every page,** with the setup guides of all sources and the usual error messages. What your devices write, logs and the recovery document stay as they are. (Contributed by Eltarius.)

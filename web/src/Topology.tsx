@@ -25,7 +25,7 @@ import { cardDetails, detailsHeight, type CardDetails } from "./cardDetails";
 import { CardEdit, type CardEditor } from "./CardLists";
 import { canFront, compactKinds, DeviceNodeView, frontText, kindLabel, statusOf, type DeviceNode, type DeviceNodeData } from "./DeviceNodeView";
 import { speedBands, speedColor, UNKNOWN_SPEED } from "./cables";
-import { language, tc, tn, tr } from "./i18n";
+import { dateLocale, tc, tn, tr } from "./i18n";
 import { BundleEdgeView, LinkEdgeView, look, MgmtEdgeView, UsbEdgeView, WifiEdgeView } from "./LinkEdgeView";
 import { buildEdges, foldEdge, midText, usbEdges, wifiEdges, type BundleEdge, type BundleEdgeData, type JoinEdge, type LinkEdge, type MapEdge } from "./edges";
 import { routeCables, type BundleRoute, type Route } from "./cableRoutes";
@@ -90,6 +90,7 @@ import { avoidZones, fitting, otherFrames, replugged, seat, seated, unseat, zone
 import { ZoneMenu } from "./ZoneField";
 import { useMapZones, type HiddenWiFi } from "./useMapZones";
 import { ZoneNodeView, type ZoneNode } from "./ZoneNodeView";
+import { dateTime } from "./timeFormat";
 
 type MapNode = DeviceNode | ZoneNode;
 const isDevice = (n: MapNode): n is DeviceNode => n.type !== "zone";
@@ -2517,7 +2518,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         >
           <div className="map-top">
           <div className="map-toolbar">
-              <div className="map-title floating" title={topo?.last_cycle ? tr("Scanned {when}", { when: new Date(topo.last_cycle).toLocaleString(language) }) : tr("No scan yet")}>
+              <div className="map-title floating" title={topo?.last_cycle ? tr("Scanned {when}", { when: dateTime(new Date(topo.last_cycle), undefined, dateLocale) }) : tr("No scan yet")}>
                 <h1>{tr("Map")}</h1>
               <div className="stats">
                 <span className="stat">
@@ -3111,7 +3112,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
                   <li key={e.id} className={e.device_id ? "clickable" : ""} onClick={() => e.device_id && setSelected(e.device_id)}>
                     <span className={`ev ev-${e.kind}`}>{e.kind.replace(/_/g, " ")}</span>
                     <span className="ev-sum">{e.summary}</span>
-                    <time className="muted" title={new Date(e.ts).toLocaleString(language)}>
+                    <time className="muted" title={dateTime(new Date(e.ts), undefined, dateLocale)}>
                       {timeAgo(e.ts)}
                     </time>
                   </li>

@@ -1,7 +1,7 @@
 // The Backups page's parts for people's own scripts and for restores
 // (decision 0157): links a script calls when it finishes, and when a restore
 // was last tried.
-import { language, tc, tr, tn } from "./i18n";
+import { dateLocale, tc, tr, tn } from "./i18n";
 import { rich } from "./rich";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, HttpError, type BackupsReport, type CheckIn, type CheckInMade, type DeviceDTO, type RestoreTest } from "./api";
@@ -270,7 +270,7 @@ export function CheckInsCard({ list, reload }: { list: CheckIn[]; reload: () => 
 }
 
 const today = () => new Date().toLocaleDateString("sv"); // YYYY-MM-DD, local
-const day = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
+const day = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString(dateLocale, { day: "numeric", month: "short", year: "numeric" });
 
 function RestoreForm({ x, onDone, onCancel }: { x: RestoreTest; onDone: () => void; onCancel: () => void }) {
   const [tested, setTested] = useState(today());
