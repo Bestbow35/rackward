@@ -13,11 +13,27 @@ import (
 	"strings"
 )
 
-// haDefaults are Homepage's blocks when no rows are set.
+// haDefaults are Homepage's blocks when no rows are set. Homepage asks for them with templates, which Home Assistant
+// renders for administrators only; counted from the states they work with any user's token.
 var haDefaults = []map[string]string{
-	{"label": "People home", "template": "{{ states.person|selectattr('state','equalto','home')|list|length }} / {{ states.person|list|length }}"},
-	{"label": "Lights on", "template": "{{ states.light|selectattr('state','equalto','on')|list|length }} / {{ states.light|list|length }}"},
-	{"label": "Switches on", "template": "{{ states.switch|selectattr('state','equalto','on')|list|length }} / {{ states.switch|list|length }}"},
+	{"label": "People home", "count": "person", "is": "home"},
+	{"label": "Lights on", "count": "light", "is": "on"},
+	{"label": "Switches on", "count": "switch", "is": "on"},
+}
+
+// haCount says how many of a kind of entity are in a state: "2 / 3".
+func haCount(states any, domain, is string) string {
+	n, all := 0, 0
+	list, _ := states.([]any)
+	for _, x := range list {
+		if id, _ := Lookup(x, "entity_id"); strings.HasPrefix(toString(id), domain+".") {
+			all++
+			if st, _ := Lookup(x, "state"); toString(st) == is {
+				n++
+			}
+		}
+	}
+	return fmt.Sprintf("%d / %d", n, all)
 }
 
 // haRows are the rows set, or Homepage's defaults.
@@ -47,8 +63,18 @@ func init() {
 	from := []string{"queries"}
 	adapter := AdapterFunc(func(ctx context.Context, c *Client, conf *Conf, _ []string) (Docs, error) {
 		var out []any
+		var states any
 		for _, r := range haRows(conf) {
 			switch {
+			case r["count"] != "":
+				if states == nil {
+					v, err := c.GetJSON(ctx, "/api/states", nil)
+					if err != nil {
+						return nil, err
+					}
+					states = v
+				}
+				out = append(out, haCount(states, r["count"], r["is"]))
 			case r["entity"] != "":
 				v, err := c.GetJSON(ctx, "/api/states/"+url.PathEscape(r["entity"]), nil)
 				if err != nil {
@@ -116,8 +142,9 @@ func init() {
 			Needs: "Home Assistant's address (port 8123) and a long-lived access token.",
 			Steps: []string{"Best: make a non-admin user (rackward) in Settings → People, sign in as it, and in its profile → Security create a long-lived access token.",
 				"Set the blocks: an entity (its state and unit), or a template."},
-			ReadOnly: "Rackward reads entity states with GET /api/states/<entity>, its version with GET /api/config, and renders templates with POST /api/template, the one POST it allows. It never calls /api/services, so nothing is switched or changed; templates can only read.",
+			ReadOnly: "Rackward reads entity states with GET /api/states, its version with GET /api/config, and renders templates with POST /api/template, the one POST it allows. It never calls /api/services, so nothing is switched or changed; templates can only read.",
 			Failures: []string{"HTTP 401: the token was deleted or belongs to another instance.",
+				"HTTP 401 on a template only: Home Assistant renders templates for administrators only. Use an entity instead, or an administrator's token.",
 				"HTTP 404 on an entity: its ID is wrong (Settings → Entities shows it).",
 				"HTTP 400 on a template: the template has an error; try it in Developer tools → Template."},
 		},

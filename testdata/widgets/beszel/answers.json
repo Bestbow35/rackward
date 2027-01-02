@@ -1,5 +1,5 @@
 {
-  "POST /api/collections/_superusers/auth-with-password": {
+  "POST /api/collections/users/auth-with-password": {
     "token": "tok-1",
     "record": {
       "id": "u1"

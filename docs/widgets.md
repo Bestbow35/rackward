@@ -440,17 +440,18 @@ what needs attention (decision 0101).
 
 **You need:** Beszel's hub address (port 8090) and a user's email and password.
 
-1. In Beszel's PocketBase admin (/_/), make a user (rackward) with the readonly role, and give it access to the systems to show.
-2. Version 2 is Beszel 0.9 and newer, which log in as a PocketBase superuser or user; version 1 the older admins.
+1. In Beszel, your picture → Users → New record: an email, a password, role readonly, verified on. Then your picture → Systems → open each system to show → users → add the new one.
+2. Version 2 is Beszel 0.9 and newer; version 1 the older ones, where a superuser's login works too.
 
 **Read-only:** Rackward sends GET requests to Beszel, and one POST: its PocketBase login. Anything else is refused before it leaves (httpx's allow-list).
 
 **When it fails:**
 
-- HTTP 400 at login: wrong email or password.
+- Login refused: wrong email or password.
+- 0 systems: none is shared with this user.
 - System not found: the name or ID doesn't match one the user can see.
 
-**Besides GET it sends only:** `POST /api/collections/_superusers/auth-with-password`, `POST /api/admins/auth-with-password`
+**Besides GET it sends only:** `POST /api/collections/users/auth-with-password`, `POST /api/collections/_superusers/auth-with-password`, `POST /api/admins/auth-with-password`
 
 ## Booklore
 
@@ -1305,11 +1306,12 @@ what needs attention (decision 0101).
 1. Best: make a non-admin user (rackward) in Settings → People, sign in as it, and in its profile → Security create a long-lived access token.
 2. Set the blocks: an entity (its state and unit), or a template.
 
-**Read-only:** Rackward reads entity states with GET /api/states/<entity>, its version with GET /api/config, and renders templates with POST /api/template, the one POST it allows. It never calls /api/services, so nothing is switched or changed; templates can only read.
+**Read-only:** Rackward reads entity states with GET /api/states, its version with GET /api/config, and renders templates with POST /api/template, the one POST it allows. It never calls /api/services, so nothing is switched or changed; templates can only read.
 
 **When it fails:**
 
 - HTTP 401: the token was deleted or belongs to another instance.
+- HTTP 401 on a template only: Home Assistant renders templates for administrators only. Use an entity instead, or an administrator's token.
 - HTTP 404 on an entity: its ID is wrong (Settings → Entities shows it).
 - HTTP 400 on a template: the template has an error; try it in Developer tools → Template.
 

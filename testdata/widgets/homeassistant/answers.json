@@ -15,5 +15,31 @@
       "unit_of_measurement": "W"
     }
   },
-  "POST /api/template": "text:2 / 3"
+  "POST /api/template": "text:2 / 3",
+  "GET /api/states": [
+    {
+      "entity_id": "person.a",
+      "state": "home"
+    },
+    {
+      "entity_id": "person.b",
+      "state": "not_home"
+    },
+    {
+      "entity_id": "light.hall",
+      "state": "on"
+    },
+    {
+      "entity_id": "switch.pump",
+      "state": "off"
+    },
+    {
+      "entity_id": "switch.fan",
+      "state": "on"
+    },
+    {
+      "entity_id": "sensor.x",
+      "state": "on"
+    }
+  ]
 }

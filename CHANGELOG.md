@@ -25,6 +25,9 @@ source carries; set it to the new number with the release's section.
 - **The QNAP TS-864eU to pick in racks, and 4,800 more device types** whose real ports Rackward knows, many of them cameras. (Contributed by schmidi.)
 - **Fixed: after a restart, working devices no longer show a red dot for 5 minutes.** Rackward could start before the network was up, and its first scan then failed for every source. It now scans again after a few
   seconds, until the network is there. The dot on a source's card on Home says *last scan failed* when you point at it: the device itself may well be up.
+- **Fixed: the Home Assistant card works with a user who is no administrator,** as its guide advises. Its ready-made blocks (people home, lights and switches on) asked for something Home Assistant allows
+  administrators only, and counted each time as a wrong login there.
+- **Fixed: the Beszel card works with a read-only user.** Until now it took only a superuser's login, although its own steps said otherwise.
 
 ## v1.41.0 — 2027-01-02
 

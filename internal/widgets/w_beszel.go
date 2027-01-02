@@ -12,17 +12,30 @@ import (
 func init() {
 	from := []string{"systems"}
 	adapter := AdapterFunc(func(ctx context.Context, c *Client, conf *Conf, _ []string) (Docs, error) {
-		login := "/api/collections/_superusers/auth-with-password"
+		// The hub's users and its superusers are two lists of accounts. A read-only user is in the first.
+		// The hub's first account is in both, and as a user it sees only the systems shared with it, so superusers go first.
+		logins := []string{"/api/collections/_superusers/auth-with-password", "/api/collections/users/auth-with-password"}
 		if conf.In("version") == "1" {
-			login = "/api/admins/auth-with-password"
+			logins[0] = "/api/admins/auth-with-password"
 		}
-		docs, err := bearerSession(ctx, c, func() (string, error) {
-			return loginToken(ctx, c, login, map[string]string{"identity": conf.In("username"), "password": conf.In("password")}, "token")
-		}, map[string]string{"systems": "/api/collections/systems/records?page=1&perPage=500&sort=%2Bcreated"})
-		if err != nil {
-			return nil, err
+		read := func() (Docs, error) {
+			return bearerSession(ctx, c, func() (tok string, err error) {
+				for _, path := range logins {
+					tok, err = loginToken(ctx, c, path, map[string]string{"identity": conf.In("username"), "password": conf.In("password")}, "token")
+					if err == nil {
+						return tok, nil
+					}
+				}
+				return "", err
+			}, map[string]string{"systems": "/api/collections/systems/records?page=1&perPage=500&sort=%2Bcreated"})
 		}
-		return docs, nil
+		kept := c.Session["token"] != ""
+		docs, err := read()
+		if n, ok := num(get(docs, "systems", "totalItems")); err == nil && kept && ok && n == 0 {
+			c.Session["token"] = "" // a login that ran out isn't refused: the hub lists nothing
+			docs, err = read()
+		}
+		return docs, err
 	})
 	system := func(d Docs, c *Conf) (map[string]any, error) {
 		a, err := list(d, "systems", "items")
@@ -56,7 +69,7 @@ func init() {
 			{Name: "systemId", Label: "System", Type: "text", Help: "Optional: a system's name or ID, for its own blocks."},
 			versionInput("2", "1", "2")},
 		Adapter:    adapter,
-		AllowWrite: []string{"POST /api/collections/_superusers/auth-with-password", "POST /api/admins/auth-with-password"},
+		AllowWrite: []string{"POST /api/collections/users/auth-with-password", "POST /api/collections/_superusers/auth-with-password", "POST /api/admins/auth-with-password"},
 		Fields: []Field{
 			{Key: "systems", Label: "Systems", Format: FNumber, Default: true, From: from, Path: "totalItems"},
 			{Key: "up", Label: "Up", Format: FText, Default: true, From: from, Value: func(d Docs, _ *Conf) (any, error) {
@@ -88,10 +101,10 @@ func init() {
 		},
 		Guide: Guide{
 			Needs: "Beszel's hub address (port 8090) and a user's email and password.",
-			Steps: []string{"In Beszel's PocketBase admin (/_/), make a user (rackward) with the readonly role, and give it access to the systems to show.",
-				"Version 2 is Beszel 0.9 and newer, which log in as a PocketBase superuser or user; version 1 the older admins."},
+			Steps: []string{"In Beszel, your picture → Users → New record: an email, a password, role readonly, verified on. Then your picture → Systems → open each system to show → users → add the new one.",
+				"Version 2 is Beszel 0.9 and newer; version 1 the older ones, where a superuser's login works too."},
 			ReadOnly: sessionReadOnly("Beszel", "its PocketBase login"),
-			Failures: []string{"HTTP 400 at login: wrong email or password.", "System not found: the name or ID doesn't match one the user can see."},
+			Failures: []string{"Login refused: wrong email or password.", "0 systems: none is shared with this user.", "System not found: the name or ID doesn't match one the user can see."},
 		},
 	})
 }

@@ -378,6 +378,7 @@ func TestAllowListsAreReads(t *testing.T) {
 		"POST /api/accounts/token/",                            // Dispatcharr
 		"POST /api/auth/authenticate",                          // Flood
 		"POST /UI/Dashboard",                                   // Jackett's admin password form
+		"POST /api/collections/users/auth-with-password",       // Beszel (PocketBase): a user who may only read
 		"POST /api/collections/_superusers/auth-with-password", // Beszel (PocketBase)
 		"POST /api/admins/auth-with-password",                  // Beszel before 0.9
 		"POST /v1/watchers/login",                              // CrowdSec Local API
