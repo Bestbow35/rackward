@@ -3,9 +3,9 @@
 
     telegram-announce.py VERSION NOTES_FILE [--print]
 
-NOTES_FILE is the release's CHANGELOG.md section. It is sent as one message: the version, the notes (Markdown
-turned into Telegram's HTML: bold, italics, code, links; a long one is cut at a whole item and points to the release
-page) and how to update. TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID come from the environment (repository secrets);
+NOTES_FILE is the release's CHANGELOG.md section. It is sent as one short message: the version, the headline (the bold
+words) of the first few items, and a link to the full notes, which also say how to update. So the most important items
+go first in the section. A security item is always sent, and whole: it can ask the reader to do something. TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID come from the environment (repository secrets);
 TELEGRAM_THREAD_ID, if set, posts to that topic of a group with topics. --print shows the message instead of sending.
 Standard library only.
 """
@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 
 REPO = "https://github.com/Bestbow35/rackward"
-LIMIT = 3800  # Telegram allows 4096 characters of text per message; room for the head and the tail
+SHOWN = 6  # headlines; the rest are counted
 
 
 def inline(text: str) -> str:
@@ -64,27 +64,26 @@ def items(notes: str) -> list[str]:
     return out
 
 
-def visible(s: str) -> int:
-    return len(html.unescape(re.sub(r"<[^>]+>", "", s)))
+def headline(item: str) -> str:
+    """An item's bold words, or its first sentence when it has none."""
+    m = re.match(r"• <b>(.+?)</b>", item)
+    return "• " + re.sub(r"[.,:;]$", "", m[1]) if m else re.split(r"(?<=\.) ", item, maxsplit=1)[0]
 
 
 def message(version: str, notes: str) -> str:
     page = f"{REPO}/releases/tag/{version}"
-    body, size = [], 0
-    for it in items(notes):
-        if size + visible(it) > LIMIT:
-            body.append(f'… and more in the <a href="{page}">release notes</a>.')
-            break
-        body.append(it)
-        size += visible(it) + 2
-    install = f"curl -fsSL {REPO}/releases/latest/download/install.sh | bash"
+    found = items(notes)
+    points = [it for it in found if it.startswith("• ")] or found
+    security = [it for it in points if it.startswith("• <b>Security")]
+    others = [it for it in points if it not in security]
+    lines = [headline(it) for it in others[:SHOWN]]
+    if len(others) > SHOWN:
+        lines.append(f"… and {len(others) - SHOWN} more")
     return "\n\n".join(
         [f"<b>Rackward {html.escape(version)} is out</b>"]
-        + body
-        + [
-            f"<b>Update:</b> on the machine it's installed on, as root:\n<code>{html.escape(install)}</code>",
-            f'<a href="{page}">Release notes and downloads</a>',
-        ]
+        + security
+        + ["\n".join(lines)] * bool(lines)
+        + [f'<a href="{page}">Everything that\'s new, and how to update</a>']
     )
 
 
