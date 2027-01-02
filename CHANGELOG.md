@@ -14,6 +14,7 @@ source carries; set it to the new number with the release's section.
 - **One line for a bond between a UniFi switch and a Synology,** with the combined speed, such as 2G. It used to show as a single 1G cable. (Contributed by Eltarius.)
 - **A device you add by hand can be one Rackward already found.** Choose it under *Same as a device Rackward found*: it's then on the map once, with your name and ports, and its address and state from the scans, instead of
   twice with an IP conflict. Good for an old switch that only your router knows. (Asked for on Discord.)
+- **The map is smoother, above all a large one.** Moving the mouse over cables no longer makes the whole map fade and come back each time, and it does less work while nothing happens.
 - **Devices drawn with their real front take only the room they need on the map.** (Contributed by Eltarius.)
 - **The QNAP TS-864eU to pick in racks, and 4,800 more device types** whose real ports Rackward knows, many of them cameras. (Contributed by schmidi.)
 

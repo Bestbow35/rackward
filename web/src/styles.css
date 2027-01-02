@@ -851,6 +851,7 @@ button.side-pin:hover:not(:disabled) {
 .live-live .live-dot {
   background: var(--up);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 25%, transparent);
+  will-change: transform; /* as .node.flash */
   animation: pulse 2.4s ease-in-out infinite;
 }
 .live-reconnecting .live-dot,
@@ -1684,6 +1685,7 @@ a.linklike:hover {
 }
 .node.flash {
   animation: flash 1.2s ease-in-out 6;
+  will-change: transform; /* a layer of its own: else each frame draws the whole map again */
 }
 @keyframes flash {
   50% {
@@ -2354,12 +2356,9 @@ a.linklike:hover {
 }
 
 /* while a device or a cable is pointed at (decision 0130): the rest steps back */
-.react-flow__edge,
-.edge-plug,
-.edge-port,
-.edge-mid,
-.edge-chip {
-  transition: opacity 0.18s;
+/* At once, not faded: a fade draws every cable and card again in each of its frames. */
+.map .react-flow__node .node {
+  transition: box-shadow 0.2s, border-color 0.2s;
 }
 .map.peek .react-flow__node:not(.peeked) .node {
   opacity: 0.4;
@@ -3371,6 +3370,7 @@ button.stat-btn.warn {
 }
 .feed-pulse.on {
   background: var(--up);
+  will-change: transform; /* as .node.flash */
   animation: pulse 1.8s ease-out infinite;
 }
 @keyframes pulse {

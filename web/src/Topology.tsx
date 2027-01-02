@@ -596,6 +596,13 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     if (id && !window.matchMedia("(hover: hover)").matches) return; // a tap opens it
     nearTimer.current = window.setTimeout(() => setNear(id), id ? NEAR_AFTER : 40);
   };
+  // A cable counts after the same moment: the pointer crosses many on its way, and each one redraws the map.
+  const cableTimer = useRef(0);
+  const pointAtCable = (id: string | null) => {
+    window.clearTimeout(cableTimer.current);
+    if (id) cableTimer.current = window.setTimeout(() => setHovered(id), NEAR_AFTER);
+    else setHovered(null);
+  };
   const [guides, setGuides] = useState<{ lines: Guide[]; px: number }>({ lines: [], px: 1 });
   // Set while a device is being dragged: where each one was snapped to.
   const drag = useRef<Map<string, Point> | null>(null);
@@ -1192,7 +1199,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       setLined(null);
       setSelected(null);
       setPicked(null);
-      setHovered(null);
+      pointAtCable(null);
       setGroup(NONE);
       setPicking(false);
     },
@@ -1846,7 +1853,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
         if (ap && me && wifi.has(w.device_id)) follow.current.set(w.device_id, { ap: w.ap_id, dx: me.x - ap.x, dy: me.y - ap.y });
       }
     }
-    setHovered(null);
+    pointAtCable(null);
     setPicked(null);
   }, [snapshot]);
   const onDragStop: OnNodeDrag<MapNode> = useCallback(
@@ -2812,9 +2819,9 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
             onSelectionDragStop={(e, ns) => onDragStop(e.nativeEvent, ns[0]!, ns)}
             onNodeMouseEnter={(_, n) => pointAt(n.id)}
             onNodeMouseLeave={() => pointAt(null)}
-            onEdgeMouseEnter={(_, e) => !zones.inspection && setHovered(e.id)}
+            onEdgeMouseEnter={(_, e) => !zones.inspection && pointAtCable(e.id)}
             onEdgeMouseMove={zones.inspection ? (_, e) => setHovered(e.id) : undefined}
-            onEdgeMouseLeave={() => setHovered(null)}
+            onEdgeMouseLeave={() => pointAtCable(null)}
             onEdgeClick={(_, e) => clickEdge(e)}
             onInit={(inst) => {
               rf.current = inst;
