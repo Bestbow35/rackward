@@ -66,6 +66,8 @@ func upgradeRelease(t *testing.T, fixture string) {
 	must(t, err)
 	racks, err := s.Racks(ctx)
 	must(t, err)
+	rooms, err := s.Rooms(ctx)
+	must(t, err)
 	cables, err := s.RackCables(ctx)
 	must(t, err)
 	floors, err := s.Floors(ctx)
@@ -80,6 +82,9 @@ func upgradeRelease(t *testing.T, fixture string) {
 	for _, r := range racks {
 		rackItems += len(r.Items)
 	}
+	for _, r := range rooms { // gear is in a rack or in a room
+		rackItems += len(r.Items)
+	}
 	for _, f := range floors {
 		floorItems += len(f.Items)
 	}
@@ -91,7 +96,7 @@ func upgradeRelease(t *testing.T, fixture string) {
 		{"devices", "device", len(st.Devices)}, {"links", "link", len(st.Links)},
 		{"interfaces", "interface", len(st.Interfaces)}, {"addresses", "address", len(st.Addresses)},
 		{"notes", "note", len(notes)}, {"credential locations", "credential_ref", len(creds)},
-		{"racks", "rack", len(racks)}, {"rack items", "rack_item", rackItems}, {"rack cables", "rack_cable", len(cables)},
+		{"racks", "rack", len(racks)}, {"rooms", "room", len(rooms)}, {"rack items", "rack_item", rackItems}, {"rack cables", "rack_cable", len(cables)},
 		{"floors", "floor", len(floors)}, {"floor items", "floor_item", floorItems},
 		{"assets", "asset", len(assets)}, {"power feeds", "power_feed", len(feeds)}, {"events", "event", len(events)},
 	} {

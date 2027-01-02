@@ -6,25 +6,25 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.42.0 — 2027-01-02
 
 - **Rooms, for what isn't in a rack.** Add the living room or the terrace next to your racks, and put the TV, a speaker or the switch on the desk in it, linked to a device or not.
   End a cable at a room or at something in it, and the room shows how each thing is wired, all the way back to the rack. A rack or media box can stand in a room too. Works without any rack.
   (Contributed by dvanvolk.)
-- **Patch panels can have a letter,** like the one on the panel itself: ports then read A1 to A24 and B1 to B24 in racks, cable lists, labels and exports. New panels get the first free letter; yours stay as they are until
-  you add one under *Racks → Arrange hardware*. On a floor plan, a wall jack shows its rack and port, such as Rack 01-B7. (Contributed by Eltarius.)
-- **Synology bonds show the LAN ports in them,** also with Open vSwitch on, where the bond and its address were missing until now. (Contributed by Eltarius, tested by magicdude4eva.)
-- **One line for a bond between a UniFi switch and a Synology,** with the combined speed, such as 2G. It used to show as a single 1G cable. (Contributed by Eltarius.)
+- **The map is smoother, above all a large one.** Moving the mouse over cables no longer makes the whole map fade and come back each time, and it does less work while nothing happens.
 - **A device you add by hand can be one Rackward already found.** Choose it under *Same as a device Rackward found*: it's then on the map once, with your name and ports, and its address and state from the scans, instead of
   twice with an IP conflict. Good for an old switch that only your router knows. (Asked for on Discord.)
+- **Patch panels can have a letter,** like the one on the panel itself: ports then read A1 to A24 and B1 to B24 in racks, cable lists, labels and exports. New panels get the first free letter; yours stay as they are until
+  you add one under *Racks → Arrange hardware*. On a floor plan, a wall jack shows its rack and port, such as Rack 01-B7. (Contributed by Eltarius.)
 - **Services are checked at their home address, not the Tailscale one.** A VM or container host that is also in a VPN was often checked, and opened from Services, at its VPN address. Existing checks move over by themselves,
   except those you edited. (Reported by AlTaiRius.)
-- **The map is smoother, above all a large one.** Moving the mouse over cables no longer makes the whole map fade and come back each time, and it does less work while nothing happens.
-- **Devices drawn with their real front take only the room they need on the map.** (Contributed by Eltarius.)
-- **Server cards show the case you chose and its management port,** with the cable plugged into it. (Contributed by Eltarius.)
-- **The QNAP TS-864eU to pick in racks, and 4,800 more device types** whose real ports Rackward knows, many of them cameras. (Contributed by schmidi.)
 - **Fixed: after a restart, working devices no longer show a red dot for 5 minutes.** Rackward could start before the network was up, and its first scan then failed for every source. It now scans again after a few
   seconds, until the network is there. The dot on a source's card on Home says *last scan failed* when you point at it: the device itself may well be up.
+- **Synology bonds show the LAN ports in them,** also with Open vSwitch on, where the bond and its address were missing until now. (Contributed by Eltarius, tested by magicdude4eva.)
+- **One line for a bond between a UniFi switch and a Synology,** with the combined speed, such as 2G. It used to show as a single 1G cable. (Contributed by Eltarius.)
+- **Devices drawn with their real front take only the room they need on the map.** (Contributed by Eltarius.)
+- **Server cards on the map show the case you chose and its iLO or iDRAC port,** with each cable in its own socket. Turn on *Server cards* and *Real fronts* under *View*. (Contributed by Eltarius.)
+- **The QNAP TS-864eU to pick in racks, and 4,800 more device types** whose real ports Rackward knows, many of them cameras. (Contributed by schmidi.)
 - **Fixed: the Home Assistant card works with a user who is no administrator,** as its guide advises. Its ready-made blocks (people home, lights and switches on) asked for something Home Assistant allows
   administrators only, and counted each time as a wrong login there.
 - **Fixed: the Beszel card works with a read-only user.** Until now it took only a superuser's login, although its own steps said otherwise.
