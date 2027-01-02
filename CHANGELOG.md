@@ -6,6 +6,15 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
+## Unreleased
+
+- **Patch panels can have a letter,** like the one on the panel itself: ports then read A1 to A24 and B1 to B24 in racks, cable lists, labels and exports. New panels get the first free letter; yours stay as they are until
+  you add one under *Racks → Arrange hardware*. On a floor plan, a wall jack shows its rack and port, such as Rack 01-B7. (Contributed by Eltarius.)
+- **Synology bonds show the LAN ports in them,** also with Open vSwitch on, where the bond and its address were missing until now. (Contributed by Eltarius, tested by magicdude4eva.)
+- **One line for a bond between a UniFi switch and a Synology,** with the combined speed, such as 2G. It used to show as a single 1G cable. (Contributed by Eltarius.)
+- **Devices drawn with their real front take only the room they need on the map.** (Contributed by Eltarius.)
+- **The QNAP TS-864eU to pick in racks, and 4,800 more device types** whose real ports Rackward knows, many of them cameras. (Contributed by schmidi.)
+
 ## v1.41.0 — 2027-01-02
 
 - **Security: passwords in notes could reach AI assistants.** Rackward flags a note that looks like it holds a password or key, and promises not to show it to an assistant connected over MCP.

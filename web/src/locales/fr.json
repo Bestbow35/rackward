@@ -7300,6 +7300,7 @@
   "collector::CUPS refused the request (HTTP 400): it may not know itself by this address. Add a ServerAlias line with it to cupsd.conf and restart CUPS": "CUPS a refusé la requête (HTTP 400). Il ne reconnaît peut-être pas cette adresse comme la sienne. Ajoutez une ligne ServerAlias avec cette adresse dans cupsd.conf et redémarrez CUPS",
   "collector::CUPS wants an encrypted connection (HTTP 426): start the address with https://": "CUPS exige une connexion chiffrée (HTTP 426). Faites commencer l’adresse par https://",
   "collector::Dockhand can't reach its Docker": "Dockhand ne peut pas joindre son moteur Docker",
+  "collector::SYNO.Core.Network.Bond: unreadable bond list": "SYNO.Core.Network.Bond — impossible de lire la liste des agrégats",
   "collector::SYNO.Core.System: unreadable network information": "SYNO.Core.System — impossible de lire les informations réseau",
   "collector::SYNO.DSM.Network: unreadable interface list": "SYNO.DSM.Network — impossible de lire la liste des interfaces",
   "collector::UrBackup asked for an impossible login calculation: is that address really UrBackup?": "UrBackup a demandé un calcul impossible pour l’authentification. Cette adresse correspond-elle bien à UrBackup ?",
