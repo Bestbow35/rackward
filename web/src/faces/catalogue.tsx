@@ -18,7 +18,7 @@ export function planFor(p: GearPreset, face: FaceName, compact=false, state?: Ch
   const design = plain ? facilities : g.category==="network" ? network :
     g.category==="servers"||g.category==="storage" ? storage :
     g.category==="boards"||g.category==="computers"||g.category==="console" ? compute : facilities;
-  const plan=hasChassis(g.id) ? chassisPlan(p,face,compact,state) : design(p,face,compact);
+  const plan=hasChassis(g.id) ? chassisPlan(p,face,compact,state) : design(p,face,compact,state?.item?.panel_id);
   if(!plan)return;
   const keys=new Set(onFace(p,face).map(s=>s.key));
   if(keys.size!==plan.holes.length || plan.holes.some(h=>!keys.delete(h.socket.key)))return;

@@ -146,6 +146,9 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   Decision 0195: `form: "din"` is `units` DIN rails (1–12). The rails come as its items; clip something on one with `shelf_id`.
   Decision 0111: items also take `shelf_id`, `slot`, `side`, `depth`; `POST /api/rack-items/{id}/swap` (`{with}`);
   `GET /api/racks` adds `undo` (`{id, what, at}` or null) and `POST /api/racks/undo` (`{id}`, 409 when the racks changed since).
+  Patch panels accept an optional `panel_id` of one or two ASCII letters. It is returned in uppercase,
+  unique within the rack (409 if taken) and omitted when blank. Port labels include the ID, e.g. A7.
+  Cable endpoints and wall jack connections still use `7` for the front and `r7` for the back.
   Shelf items in 10- and 19-inch racks also take `orientation` (`horizontal`, `vertical`, or empty for the model default).
   The default is omitted from responses. Moving an item off the shelf or into a box or DIN panel clears the override.
   Cables: `GET /api/racks` adds `cables`, `colors`, `media`; `POST /api/rack-cables` (`{a_item, a_port, b_item?, b_port?,

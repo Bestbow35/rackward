@@ -343,6 +343,20 @@ export function canSwap(racks: Rack[], a: RackItem, b: RackItem): boolean {
   return fits(a, b) && fits(b, a) && !(same && overlap({ position: b.position, height: a.height }, { position: a.position, height: b.height }));
 }
 
+/** A suggestion only at creation. Reordering hardware never changes a printed ID. */
+export function nextPanelID(items: RackItem[]): string {
+  const used = new Set(items.map((it) => it.panel_id));
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for (const prefix of ["", ...letters]) {
+    for (const letter of letters) if (!used.has(prefix + letter)) return prefix + letter;
+  }
+  return "";
+}
+
+export function panelName(it: RackItem, name: string): string {
+  return it.panel_id && it.panel_id !== name ? `${it.panel_id} · ${name}` : name;
+}
+
 /** A copy's name: "node-1" → "node-2", the next number nobody has; a name with no number isn't copied. */
 export function copyLabel(label: string, taken: Set<string>): string {
   const m = /^(.*?)(\d+)$/.exec(label);

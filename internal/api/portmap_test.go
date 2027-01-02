@@ -180,6 +180,51 @@ func TestBuildPortMap(t *testing.T) {
 	}
 }
 
+func TestPanelIDInExports(t *testing.T) {
+	d := portMapLab()
+	// Two identical panels. Cable C6 runs to the hall, C7 to the office.
+	// Choosing B for the first panel must not reorder those references.
+	d.racks[0].Items[1].PanelID = "B"
+	d.racks[0].Items[1].Ports = 24
+	d.racks[0].Items = append(d.racks[0].Items, store.RackItem{
+		ID: 4, RackID: 1, Kind: "patch", Label: "=panel", PanelID: "A", Ports: 24, Position: 8,
+	})
+	d.cables = append(d.cables, store.RackCable{ID: 4, AItem: 4, APort: "r1", Exit: "office jack"})
+	s := &server{data: d}
+	m, err := s.buildPortMap(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Runs) != 1 || !slices.Equal(m.Runs[0].Over, []string{"C2", "C6"}) {
+		t.Errorf("run through panel B: %+v", m.Runs)
+	}
+	ports, err := portmap.PortsCSV(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{",A1 front,", ",B1 back,", ",A24 back,", ",B24 front,"} {
+		if !strings.Contains(string(ports), want) {
+			t.Errorf("missing port %q", want)
+		}
+	}
+	cables, err := portmap.CablesCSV(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"B1 front", "B1 back", "A1 back"} {
+		if !strings.Contains(string(cables), want) {
+			t.Errorf("missing %q in %s", want, cables)
+		}
+	}
+	src, err := s.labelSource(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src.cables["rack:1"].B.Port != "front B1" || src.cables["rack:2"].A.Port != "back B1" || src.cables["rack:4"].A.Port != "back A1" {
+		t.Errorf("cable labels: %+v", src.cables)
+	}
+}
+
 func TestPortMapEndpoint(t *testing.T) {
 	st, state := labStore(t)
 	srv := apiServer(t, Deps{Data: st, Auth: AuthConfig{Mode: AuthNone}})

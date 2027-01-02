@@ -34,22 +34,40 @@ const wifi: Designer = (p,face,compact) => {
   </g>};
 };
 
-const rails: Designer = (p,face,compact) => {
+const rails: Designer = (p,face,compact,panelID) => {
   if(face!=="front")return;
   const g=p.gear,w=g.mount==="rack10"?254:482.6,h=g.u*44.45;
   const sockets=onFace(p,face);
   const lc=g.id.includes("lc-"), split=g.id.includes("keystone"), gap=split?4:0;
   const pitch=(w-39-3*gap)/Math.max(sockets.length,1);
-  const holes:Hole[]=sockets.map((socket,i)=>({socket,x:19.5+i*pitch+Math.floor(i/6)*gap+(pitch-14.4)/2,y:h*.59-6,w:14.4,h:12,label:false}));
+  const holes:Hole[]=sockets.map((socket,i)=>({
+    socket:panelID ? {...socket,label:panelID+socket.key} : socket,
+    x:19.5+i*pitch+Math.floor(i/6)*gap+(pitch-14.4)/2,y:h*.59-6,w:14.4,h:12,label:false,
+  }));
+  const half=h<=25;
+  const fontSize=half ? 3.5 : panelID?.length===1 ? 6.25 : 5;
+  // Even WW24 must fit on a 14.4 mm strip.
+  const fontFamily=panelID?.length===2 ? "monospace" : undefined;
+  const badgeH=half ? 7 : 13;
+  const inset=half ? 3.7 : 6.35;
+  const ear=g.kind==="patch" ? 9.5 : 8;
+  const mounts=g.kind==="patch" ? [inset,h-inset] : [h/2];
   return {w,h,holes,art:<g>
     <rect x=".6" y=".6" width={w-1.2} height={h-1.2} rx="1" fill={lc?"#38485e":"#222933"} stroke="#080f18" />
-    {repeat(2,i=><g transform={`translate(${i?w-8:8} 0)`}>
-      <rect x={-5} y={h/2-3} width={10} height={6} rx={3} fill="#090d13"/>
-      {!compact&&screw(0,h/2,2.4)}</g>)}
+    {repeat(2,i=><g transform={`translate(${i?w-ear:ear} 0)`}>
+      {mounts.map(y=><g key={y} className="gear-mount" transform={`translate(0 ${y})`}>
+        <rect x={-5} y={half?-2.4:-3} width={10} height={half?4.8:6} rx={3} fill="#090d13"/>
+        {!compact&&screw(0,0,half?1.9:2.4)}
+      </g>)}
+      {i===0&&panelID&&<g className="gear-panel-id" transform={`translate(0 ${h/2})`}>
+        <rect x={-8} y={-badgeH/2} width={16} height={badgeH} rx={1.6} fill="#93e9d8"/>
+        <text dy=".36em" fontSize={half?6:panelID.length>1?7.4:10.5} fontWeight="bold" textAnchor="middle" fill="#0b262c">{panelID}</text>
+      </g>}
+    </g>)}
     {holes.map(({socket,x,y,w},i)=><g key={socket.key}>
       <rect x={x-.5} y={y-1} width={w+1} height={14} fill={lc?"#356ccd":"#090d13"} rx={.8}/>
-      <rect x={x} y={y-(h>25?11:6)} width={w} height={h>25?8:4.7} fill="#d9e0e6" />
-      <text x={x+w/2} y={y-(h>25?5:2)} fontSize={h>25?5:3.5} textAnchor="middle" fill="#102337">{i+1}</text>
+      <rect x={x} y={y-(half?6:11)} width={w} height={half?4.7:8} fill="#d9e0e6" />
+      <text x={x+w/2} y={y-(half?2:panelID?4.8:5)} fontSize={fontSize} fontFamily={fontFamily} fontWeight={panelID?700:undefined} textAnchor="middle" fill="#102337">{panelID?socket.label:i+1}</text>
     </g>)}
     {!holes.length&&<><path d={`M16 ${h-5}H${w-16}`} stroke="#56606d" strokeWidth="1.2"/>{!compact&&repeat(Math.floor((w-55)/15),i=><rect x={28+i*15} y={h-10} width={11} height={2} rx={1} fill="#111922"/>)}</>}
   </g>};
@@ -183,9 +201,9 @@ const power: Designer = (p,face,compact) => {
     {bits}
   </g>};
 };
-export const facilities: Designer = (p,face,compact) => {
+export const facilities: Designer = (p,face,compact,panelID) => {
   if(face==="side")return;
   if(p.gear.category==="wifi")return wifi(p,face,compact);
-  if(p.gear.category==="cabling"||p.gear.kind==="shelf")return rails(p,face,compact);
+  if(p.gear.category==="cabling"||p.gear.kind==="shelf")return rails(p,face,compact,p.gear.kind==="patch"?panelID:undefined);
   if(p.gear.category==="power")return power(p,face,compact);
 };

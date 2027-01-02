@@ -33,6 +33,39 @@ const base: Front = {
 };
 
 describe("catalogue faces", () => {
+  it.each([
+    { id: "generic-patch-24", count: 24, u: 1 },
+    { id: "deskpi-patch-12-10in", count: 12, u: 0.5 },
+  ])("labels $id and its socket tips without changing the catalogue or cable keys", ({ id, count, u }) => {
+    const ports = Array.from({ length: count }, (_, col) => ({
+      key: String(col + 1), type: "rj45", role: "patch", label: String(col + 1), row: 0, col,
+    }));
+    const g: Gear = {
+      id, brand: "Generic", model: "Panel", category: "cabling", kind: "patch", u, mount: count === 12 ? "rack10" : "rack19",
+      faces: { front: { checked: true, lines: [[{ rows: 1, cols: count, ports }]] } },
+    };
+    const panel = gearPreset(g, undefined, makeLibrary([g], []));
+    const draw = (panel_id?: string) => renderToStaticMarkup(
+      <RackFace {...props} preset={panel} live={undefined} item={{ ...props.item, kind: "patch", device_id: undefined, panel_id }} />,
+    );
+    const original = draw();
+    for (const prefix of ["A", "AA"]) {
+      const html = draw(prefix);
+      // Two screws per ear and the ID halfway down the left one, including half-unit panels.
+      expect(html.match(/class="gear-mount"/g)).toHaveLength(4);
+      expect(html).toContain(`class="gear-panel-id" transform="translate(0 ${u * 44.45 / 2})"`);
+      expect(html).toContain(`>${prefix}</text>`);
+      expect(html).toContain(`<title>${prefix}7 · RJ45</title>`);
+      for (const { key } of ports) {
+        expect(html).toContain(`>${prefix}${key}</text>`);
+        expect(html).toContain(`data-pk="7:${key}"`);
+      }
+    }
+    expect(draw("")).toBe(original);
+    expect(draw()).toBe(original);
+    expect(original).toContain(`>${count}</text>`);
+  });
+
   it("only turns a face on a shelf, keeping the live target and saved jack on the drawing", () => {
     const plugs = new Map([["s3", "#66bbcc"]]);
     const draw = (orientation?: "vertical" | "horizontal", shelf_id = 4) =>

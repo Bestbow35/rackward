@@ -60,11 +60,17 @@ func TestRackAPI(t *testing.T) {
 		t.Errorf("10-inch rack: %d %s", resp.StatusCode, body)
 	}
 	// Patch cords: patch panel port 1 to the server item's port.
-	resp, body = do(t, nil, "POST", u+"/api/rack-items", `{"rack_id": `+rack+`, "kind": "patch", "ports": 24, "position": 1, "height": 1}`)
+	resp, body = do(t, nil, "POST", u+"/api/rack-items", `{"rack_id": `+rack+`, "kind": "patch", "panel_id": " a ", "ports": 24, "position": 1, "height": 1}`)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("patch panel: %d %s", resp.StatusCode, body)
 	}
 	patch := strconv.FormatInt(decode[struct{ ID int64 }](t, body).ID, 10)
+	if resp, body := do(t, nil, "POST", u+"/api/rack-items", `{"rack_id": `+rack+`, "kind": "patch", "panel_id": "A", "position": 3, "height": 1}`); resp.StatusCode != http.StatusConflict || !strings.Contains(body, "panel ID A is already in use in this rack") {
+		t.Errorf("duplicate panel ID: %d %s", resp.StatusCode, body)
+	}
+	if resp, body := do(t, nil, "PUT", u+"/api/rack-items/"+patch, `{"rack_id": `+rack+`, "kind": "patch", "panel_id": "A1", "position": 1, "height": 1}`); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("invalid panel ID: %d %s", resp.StatusCode, body)
+	}
 	resp, body = do(t, nil, "POST", u+"/api/rack-cables", `{"a_item": `+patch+`, "a_port": "1", "b_item": `+item+`, "b_port": "eth0", "color": "yellow"}`)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("add cable: %d %s", resp.StatusCode, body)
@@ -82,7 +88,7 @@ func TestRackAPI(t *testing.T) {
 	if resp, body := do(t, nil, "PUT", u+"/api/rack-cables/"+cable, `{"color": "red", "label": "uplink", "media": "copper", "speed_mbps": 1000}`); resp.StatusCode != http.StatusOK {
 		t.Errorf("edit cable: %d %s", resp.StatusCode, body)
 	}
-	if _, body := do(t, nil, "GET", u+"/api/racks", ""); !strings.Contains(body, `"color":"red"`) || !strings.Contains(body, `"colors":[`) || !strings.Contains(body, `"exit":"office jack 1"`) {
+	if _, body := do(t, nil, "GET", u+"/api/racks", ""); !strings.Contains(body, `"panel_id":"A"`) || !strings.Contains(body, `"color":"red"`) || !strings.Contains(body, `"colors":[`) || !strings.Contains(body, `"exit":"office jack 1"`) {
 		t.Errorf("racks with cables: %s", body)
 	}
 	// A route is all or none; it can be removed by its link.

@@ -33,8 +33,9 @@ type RackUndo struct {
 // rackTables are what a change is judged by; rackRefTables point at racks and
 // items, and lose their rows when one is deleted.
 var (
-	rackTables    = []string{"rack", "rack_item", "rack_cable"}
-	rackRefTables = []string{"power_feed", "floor_item", "device_bmc"}
+	rackTables       = []string{"rack", "rack_item", "rack_cable"}
+	rackRefTables    = []string{"power_feed", "floor_item", "device_bmc"}
+	rackItemDefaults = []string{"orientation", "panel_id"}
 )
 
 type rackImage map[string][]map[string]any
@@ -74,9 +75,13 @@ func readTable(ctx context.Context, tx *sql.Tx, table string) ([]map[string]any,
 			}
 			m[c] = vals[i]
 		}
-		// Keep the hashes of pre-orientation snapshots valid for unchanged racks.
-		if table == "rack_item" && m["orientation"] == "" {
-			delete(m, "orientation")
+		// Omit defaults added by migrations so older snapshots still match.
+		if table == "rack_item" {
+			for _, col := range rackItemDefaults {
+				if m[col] == "" {
+					delete(m, col)
+				}
+			}
 		}
 		out = append(out, m)
 	}
@@ -93,6 +98,24 @@ func readRackImage(ctx context.Context, tx *sql.Tx, tables ...string) (rackImage
 		im[t] = rows
 	}
 	return im, nil
+}
+
+// Check the final placement inside the transaction. An immediate unique index
+// would reject a valid swap of two panels both marked A in different racks.
+func (im rackImage) checkPanelIDs() error {
+	seen := make(map[[2]any]bool)
+	for _, item := range im["rack_item"] {
+		id, _ := item["panel_id"].(string)
+		if id == "" {
+			continue
+		}
+		key := [2]any{item["rack_id"], id}
+		if seen[key] {
+			return fmt.Errorf("%w: panel ID %s is already in use in this rack", ErrConflict, id)
+		}
+		seen[key] = true
+	}
+	return nil
 }
 
 // hash covers the rack tables only: a map's keys are sorted by encoding/json.
@@ -128,6 +151,9 @@ func (s *Store) rackChange(ctx context.Context, f func(tx *sql.Tx) (what, merge 
 		}
 		after, err := readRackImage(ctx, tx, rackTables...)
 		if err != nil {
+			return err
+		}
+		if err := after.checkPanelIDs(); err != nil {
 			return err
 		}
 		is, err := after.hash()
@@ -320,8 +346,10 @@ func putRackImage(ctx context.Context, tx *sql.Tx, old, now rackImage) error {
 				}
 				continue
 			}
-			if _, ok := r["orientation"]; !ok {
-				r["orientation"] = "" // the snapshot omits the default
+			for _, col := range rackItemDefaults {
+				if _, ok := r[col]; !ok {
+					r[col] = "" // the snapshot omits the default
+				}
 			}
 			if err := updateRow(ctx, tx, "rack_item", r); err != nil {
 				return fmt.Errorf("store: put back an item: %w", err)

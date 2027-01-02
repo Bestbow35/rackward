@@ -106,7 +106,10 @@ Migrations: `migrations/*.sql`, embedded, applied by goose on startup
   units), be on the `rear` rails, and be shallow or full `depth` ('' = by kind). Migration `00098` adds an optional `orientation` override
   (horizontal or vertical) for items on shelves in 10- and 19-inch racks. The default uses the model's pose and
   is omitted from snapshots to keep earlier undo steps valid. It has no effect on rack units or media box mounts.
-  `SwapRackItems`. Every rack write goes
+  Migration `00100` adds `panel_id` for patch panels, an optional prefix of one or two letters printed before each
+  port number. The store uppercases it and checks uniqueness in the destination rack after each move or swap,
+  including items carried on a shelf. Cable ends still use the item ID and the original port keys (`1`, `r1`).
+  Every rack write, including `SwapRackItems`, goes
   through `rackChange` (`rack_undo.go`), which keeps the racks as they were (`rack_undo`, last 20) for `UndoRack`. `UpdateRackCable` can also move the far end to another item
   (`BItem` + `BPort`) or make it leave the rack (`Leaves` + `Exit`).
   `device_bmc` (migration `00016`): a device that is another machine's management controller (iLO / iDRAC / IPMI);

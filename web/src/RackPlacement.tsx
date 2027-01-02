@@ -21,10 +21,16 @@ export function RackPlacement({ device: d, where, edits }: {
   return edits ? <a href={href({ page: "racks", mount: d.id })}>{t("Not in a rack — mount it")}</a> : <>{t("Not in a rack")}</>;
 }
 
-// Rack edits, autosave and the controller picker can all surface these 409s.
+// Rack edits, autosave and the controller picker can all surface placement errors.
 // Keep any other message from the server intact.
 export function placementMessage(message: string): string {
+  const clash = /^panel ID ([A-Z]{1,2}) is already in use in this rack$/.exec(message);
+  if (clash) return panelConflict(clash[1]!);
   switch (message) {
+    case "panel ID must be one or two letters (A-Z)":
+      return t("Use one or two letters (A–Z) or leave the panel ID blank.");
+    case "only patch panels can have a panel ID":
+      return t("Only patch panels can have a panel ID.");
     case "mount the host instead of its guest":
       return t("mount the host instead of its guest");
     case "mount the server instead of its management controller":
@@ -34,4 +40,8 @@ export function placementMessage(message: string): string {
     default:
       return message;
   }
+}
+
+export function panelConflict(id: string): string {
+  return t("Panel ID {id} is already in use in this rack. Choose another or leave it blank.", { id });
 }

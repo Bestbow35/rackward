@@ -241,11 +241,12 @@ func (t *tracer) trace(floor string, jack store.FloorItem, jp store.JackPort) Tr
 		if n, ok := strings.CutPrefix(port, "r"); ok {
 			other, otherSide = n, "front"
 		}
+		number := it.PanelID + strings.TrimPrefix(other, "r")
 		tr.Hops = append(tr.Hops, Hop{Kind: "panel", RackID: it.RackID, ItemID: it.ID, Port: other,
-			Text: fmt.Sprintf("%s port %s (%s)", t.where(it), strings.TrimPrefix(other, "r"), otherSide)})
+			Text: fmt.Sprintf("%s port %s (%s)", t.where(it), number, otherSide)})
 		c := t.byPort[portKey{item, other}]
 		if c == nil {
-			tr.Problem = fmt.Sprintf("nothing is plugged into %s's %s port %s", t.itemName(it), otherSide, strings.TrimPrefix(other, "r"))
+			tr.Problem = fmt.Sprintf("nothing is plugged into %s's %s port %s", t.itemName(it), otherSide, number)
 			return tr
 		}
 		nextItem, nextPort := c.BItem, c.BPort
