@@ -1642,6 +1642,7 @@ uses (for Media → *Library & storage*, §13; DSM counts that on btrfs volumes)
 `schedule.health`. One session per cycle: a login (`SYNO.API.Auth`, the only POST, password in the body), then
 these reads only, then a logout: `SYNO.API.Info query`, `SYNO.DSM.Info getinfo`, `SYNO.DSM.Network list`,
 `SYNO.Core.System info` (network only, when advertised and no physical port MAC was read or there is a bond),
+`SYNO.Core.Network.Bond list` (when advertised and the network list reports a bond),
 `SYNO.Core.Package list`, `SYNO.Docker.Container list`, `SYNO.Virtualization.Guest list`,
 `SYNO.Storage.CGI.Storage load_info`, `SYNO.Core.Share list` (with `share_quota`), `SYNO.Backup.Task list` /
 `status`. Any other API or method is refused
@@ -1690,6 +1691,10 @@ collectors:
 If the switch sees a MAC address that DSM reports for a physical interface, Rackward can put the cable on
 the corresponding LAN jack. Keep the HTTPS name that matches the certificate. No extra source is needed
 on the NAS. A switch or controller still has to report where it sees the device.
+
+If you grouped LAN ports in DSM, open the NAS's device page and look under **Cabling per NIC**.
+When DSM reports the members, each port shows its group, for example **eth0 (LAN 1) ∈ bond0**.
+The switch end can stay blank even when both ports are up. The bond list alone gives no cable mapping.
 
 If the cable ends at a separate client and DSM cannot identify the card, open the NAS's device page and
 choose **Match LAN ports…**. Select the observed client or type the MAC from the NAS. Check the printed

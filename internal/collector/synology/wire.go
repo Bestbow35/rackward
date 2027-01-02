@@ -88,6 +88,20 @@ type SystemNetwork struct {
 	} `json:"nif"`
 }
 
+// BondLink is the link state of a bond or one of its physical members.
+type BondLink struct {
+	Name   string `json:"ifname"`
+	Type   string `json:"type"`
+	Status string `json:"status"`
+	Speed  num    `json:"speed"`
+}
+
+// Bonds is SYNO.Core.Network.Bond list. The members need not have MACs.
+type Bonds []struct {
+	BondLink
+	Members []BondLink `json:"slaves"`
+}
+
 // Packages is SYNO.Core.Package list.
 type Packages struct {
 	Packages []struct {
@@ -233,6 +247,8 @@ func WireType(file string) any {
 		return &Envelope[Network]{}
 	case file == FileSystemNetwork:
 		return &Envelope[SystemNetwork]{}
+	case file == FileBonds:
+		return &Envelope[Bonds]{}
 	case file == FilePackages:
 		return &Envelope[Packages]{}
 	case file == FileContainers:

@@ -162,7 +162,7 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 	}
 	files := map[string]string{"SYNO.DSM.Info": FileInfo, "SYNO.DSM.Network": FileNetwork, "SYNO.Core.Package": FilePackages,
 		"SYNO.Docker.Container": FileContainers, "SYNO.Storage.CGI.Storage": FileStorage, "SYNO.Backup.Task": FileBackups,
-		"SYNO.Core.Share": FileShares, "SYNO.Core.System": FileSystemNetwork}
+		"SYNO.Core.Share": FileShares, "SYNO.Core.System": FileSystemNetwork, "SYNO.Core.Network.Bond": FileBonds}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		api, method := r.Form.Get("api"), r.Form.Get("method")
@@ -186,8 +186,8 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 		f.gets = append(f.gets, api+" "+method)
 		switch {
 		case api == apiInfo:
-			if !strings.Contains(r.Form.Get("query"), "SYNO.Core.System") {
-				t.Error("system API missing from discovery request")
+			if !strings.Contains(r.Form.Get("query"), "SYNO.Core.System") || !strings.Contains(r.Form.Get("query"), "SYNO.Core.Network.Bond") {
+				t.Error("network API missing from discovery request")
 			}
 			_, _ = w.Write(raw[FileAPIs])
 			return
@@ -208,6 +208,9 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 		if api == "SYNO.Core.System" && (r.Method != http.MethodGet || method != "info" ||
 			r.Form.Get("version") != "1" || r.Form.Get("type") != `"network"`) {
 			t.Error("expected GET SYNO.Core.System info v1 with JSON-quoted network type")
+		}
+		if api == "SYNO.Core.Network.Bond" && (r.Method != http.MethodGet || method != "list" || r.Form.Get("version") != "1") {
+			t.Error("expected GET SYNO.Core.Network.Bond list v1")
 		}
 		if c := f.deny[api]; c != 0 {
 			_, _ = w.Write([]byte(`{"error":{"code":` + itoa(c) + `},"success":false}`))

@@ -34,6 +34,7 @@ const (
 	FileInfo          = "dsm-info.json"
 	FileNetwork       = "network.json"
 	FileSystemNetwork = "system-network.json"
+	FileBonds         = "bonds.json"
 	FilePackages      = "packages.json"
 	FileContainers    = "containers.json"
 	FileVMs           = "vms.json"
@@ -70,6 +71,7 @@ var reads = []read{
 	{file: FileNetwork, api: "SYNO.DSM.Network", method: "list", version: 2},
 	{file: FileSystemNetwork, api: "SYNO.Core.System", method: "info", version: 1, optional: true,
 		params: url.Values{"type": {`"network"`}}},
+	{file: FileBonds, api: "SYNO.Core.Network.Bond", method: "list", version: 1, optional: true},
 	{file: FilePackages, api: "SYNO.Core.Package", method: "list", version: 2,
 		params: url.Values{"additional": {`["install_type","status"]`}}},
 	{file: FileContainers, api: "SYNO.Docker.Container", method: "list", version: 1, optional: true,
@@ -244,11 +246,11 @@ func (c *Collector) fetchSession(ctx context.Context, apis APIInfo, raw collecto
 		if _, listed := apis[r.api]; !listed && r.optional {
 			continue // not advertised
 		}
-		if r.file == FileSystemNetwork {
-			// Only try this optional read when explicitly advertised, never
+		if r.file == FileSystemNetwork || r.file == FileBonds {
+			// Only try these optional reads when explicitly advertised, never
 			// from apiInfo's defaults. Parse reports any malformed first reply.
 			n, _ := decode[Network](raw, FileNetwork)
-			if raw[FileAPIs] == nil || !n.needsSystemView() {
+			if raw[FileAPIs] == nil || !n.needsSystemView() || (r.file == FileBonds && !n.hasBond()) {
 				continue
 			}
 		}
