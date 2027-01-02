@@ -9,6 +9,7 @@ import { CablePorts, Tip } from "./LinkEdgeView";
 import { RemoveCableButton } from "./ManualTools";
 import { sourceHelp } from "./linkText";
 import { Menu } from "./Menu";
+import { allGear } from "./rooms";
 import { href } from "./route";
 import { timeAgo } from "./time";
 import { KindIcon } from "./KindIcon";
@@ -139,7 +140,7 @@ export function CableCard({ data, at, color, from, to, ipam, onOpen, onRemoved, 
     let live = true;
     api
       .racks()
-      .then((r) => live && setItems(r.racks.flatMap((x) => x.items).filter((i) => i.device_id === from.id || i.device_id === to.id)))
+      .then((r) => live && setItems(allGear(r.racks, r.rooms ?? []).filter((i) => i.device_id === from.id || i.device_id === to.id)))
       .catch(() => undefined); // no racks: no links to them
     return () => {
       live = false;

@@ -84,7 +84,7 @@ func undoPanelEdit(t *testing.T, s *Store) {
 	}
 }
 
-// A panel cabled before migration keeps both ends and the pending undo step.
+// A panel cabled before migration keeps both ends. Undo steps from before rooms are gone (00101).
 func TestRackMigration100(t *testing.T) {
 	ctx, s := t.Context(), open(t)
 	fsys, err := fs.Sub(migrationFS, "migrations")
@@ -100,9 +100,7 @@ func TestRackMigration100(t *testing.T) {
 	}
 	mustExec(t, s.db, `INSERT INTO rack (id, name, units) VALUES (1, 'R', 12)`)
 	mustExec(t, s.db, `INSERT INTO rack_item (id, rack_id, kind, label, position, height, ports) VALUES (1, 1, 'patch', 'Office', 5, 1, 24)`)
-	if _, err := s.AddRackRoute(ctx, []RackCable{{AItem: 1, APort: "24", Exit: "Switch"}, {AItem: 1, APort: "r24", Exit: "Desk"}}); err != nil {
-		t.Fatal(err)
-	}
+	mustExec(t, s.db, `INSERT INTO rack_cable (a_item, a_port, exit) VALUES (1, '24', 'Switch'), (1, 'r24', 'Desk')`)
 	if _, err := p.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -129,6 +127,4 @@ func TestRackMigration100(t *testing.T) {
 	check("A", 2)
 	undoPanelEdit(t, s)
 	check("", 2)
-	undoPanelEdit(t, s)
-	check("", 0)
 }

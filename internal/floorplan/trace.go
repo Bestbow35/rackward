@@ -19,6 +19,7 @@ import (
 type Input struct {
 	Floors []store.Floor
 	Racks  []store.Rack
+	Rooms  []store.HomeRoom
 	Cables []store.RackCable
 	BMCs   []store.BMC
 	State  *diff.State
@@ -81,6 +82,7 @@ type tracer struct {
 	in       Input
 	items    map[int64]*store.RackItem
 	racks    map[int64]*store.Rack
+	rooms    map[int64]*store.HomeRoom
 	byPort   map[portKey]*store.RackCable
 	devices  map[string]*diff.Device
 	ifaces   map[portRef]*ifaceInfo
@@ -105,12 +107,19 @@ type ifaceInfo struct {
 }
 
 func newTracer(in Input) *tracer {
-	t := &tracer{in: in, items: map[int64]*store.RackItem{}, racks: map[int64]*store.Rack{}, byPort: map[portKey]*store.RackCable{},
+	t := &tracer{in: in, items: map[int64]*store.RackItem{}, racks: map[int64]*store.Rack{}, rooms: map[int64]*store.HomeRoom{}, byPort: map[portKey]*store.RackCable{},
 		devices: map[string]*diff.Device{}, ifaces: map[portRef]*ifaceInfo{}, byDevice: map[string][]*ifaceInfo{},
 		bmcOf: map[string]string{}, bmcItem: map[int64]string{}}
 	for i := range in.Racks {
 		r := &in.Racks[i]
 		t.racks[r.ID] = r
+		for j := range r.Items {
+			t.items[r.Items[j].ID] = &r.Items[j]
+		}
+	}
+	for i := range in.Rooms {
+		r := &in.Rooms[i]
+		t.rooms[r.ID] = r
 		for j := range r.Items {
 			t.items[r.Items[j].ID] = &r.Items[j]
 		}
@@ -191,6 +200,9 @@ func (t *tracer) where(it *store.RackItem) string {
 	if r := t.racks[it.RackID]; r != nil {
 		return fmt.Sprintf("%s (%s, %s)", name, r.Name, r.Spot(*it))
 	}
+	if r := t.rooms[it.RoomID]; r != nil {
+		return fmt.Sprintf("%s (%s)", name, r.Where(*it))
+	}
 	return name
 }
 
@@ -230,6 +242,9 @@ func (t *tracer) trace(floor string, jack store.FloorItem, jp store.JackPort) Tr
 			tr.End = t.rackEnd(it, port)
 			h := t.portHop(tr.End)
 			h.RackID, h.ItemID, h.Port = it.RackID, it.ID, port
+			if r := t.rooms[it.RoomID]; r != nil {
+				h.Text += " (" + r.Where(*it) + ")"
+			}
 			tr.Hops = append(tr.Hops, h)
 			if tr.End.DeviceID == "" {
 				tr.Problem = t.itemName(it) + " isn't linked to a device, so its port's state isn't known"

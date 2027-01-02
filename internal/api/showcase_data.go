@@ -135,16 +135,17 @@ func (s *server) showLab(ctx context.Context) (showcase.Lab, error) {
 		return showcase.Lab{}, err
 	}
 	var racks []store.Rack
+	var rooms []store.HomeRoom
 	var assets []store.Asset
 	if sd, ok := s.data.(ShowcaseData); ok {
-		if racks, err = sd.Racks(ctx); err != nil {
+		if racks, rooms, err = racksAndRooms(ctx, sd); err != nil {
 			return showcase.Lab{}, err
 		}
 		if assets, err = sd.Assets(ctx); err != nil {
 			return showcase.Lab{}, err
 		}
 	}
-	lab := labIdentifiers(st, racks, assets)
+	lab := labIdentifiers(st, racks, rooms, assets)
 	at := map[string]Point{}
 	for _, n := range topo.Nodes {
 		if n.Position != nil {
@@ -252,7 +253,7 @@ func appOf(name string) string {
 }
 
 // labIdentifiers lists what in the store identifies the lab.
-func labIdentifiers(st *diff.State, racks []store.Rack, assets []store.Asset) showcase.Lab {
+func labIdentifiers(st *diff.State, racks []store.Rack, rooms []store.HomeRoom, assets []store.Asset) showcase.Lab {
 	lab := showcase.Lab{Products: slices.Clone(productNames())}
 	own := map[string][]string{}
 	add := func(noun string, xs ...string) {
@@ -360,6 +361,13 @@ func labIdentifiers(st *diff.State, racks []store.Rack, assets []store.Asset) sh
 			add("Item", it.Label)
 		}
 	}
+	for _, rm := range rooms {
+		add("Room", rm.Name)
+		add("Group", rm.Group)
+		for _, it := range rm.Items {
+			add("Item", it.Label)
+		}
+	}
 	for _, a := range assets {
 		add("Item", a.Name)
 		add("Place", a.Location)
@@ -367,7 +375,7 @@ func labIdentifiers(st *diff.State, racks []store.Rack, assets []store.Asset) sh
 			lab.Serials = append(lab.Serials, a.Serial)
 		}
 	}
-	for _, noun := range []string{"Rack", "pool", "storage", "Network", "port", "Item", "Place"} {
+	for _, noun := range []string{"Rack", "Room", "Group", "pool", "storage", "Network", "port", "Item", "Place"} {
 		names := own[noun]
 		if noun != "Rack" { // racks keep the order they are listed in
 			slices.Sort(names)

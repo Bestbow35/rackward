@@ -780,7 +780,7 @@ func (s *Store) SetJackPort(ctx context.Context, itemID int64, port int, wire Ja
 			case jack.Valid:
 				return fmt.Errorf("%w: port %s already runs to another wall jack", ErrConflict, wire.RackPort)
 			default: // a cable that leaves the rack there: it's this run
-				if _, err := tx.ExecContext(ctx, `UPDATE rack_cable SET jack_id = ?, jack_port = ?, exit = ? WHERE id = ?`,
+				if _, err := tx.ExecContext(ctx, `UPDATE rack_cable SET jack_id = ?, jack_port = ?, b_room = NULL, exit = ? WHERE id = ?`,
 					itemID, port, exit, id); err != nil {
 					return err
 				}

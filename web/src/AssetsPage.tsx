@@ -142,7 +142,7 @@ function LocationField({
   useEffect(() => {
     api
       .racks()
-      .then((r) => setRacks([...new Set(r.racks.map((x) => x.name))]))
+      .then((r) => setRacks([...new Set([...r.racks, ...(r.rooms ?? [])].map((x) => x.name))]))
       .catch(() => setRacks([])); // the other places are still offered
   }, []);
   const others = used.filter((l) => !racks.includes(l));

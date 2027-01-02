@@ -21,11 +21,13 @@ type pmData struct {
 	RackData
 	st     *diff.State
 	racks  []store.Rack
+	rooms  []store.HomeRoom
 	cables []store.RackCable
 }
 
 func (d pmData) LoadState(context.Context) (*diff.State, error)        { return d.st, nil }
 func (d pmData) Racks(context.Context) ([]store.Rack, error)           { return d.racks, nil }
+func (d pmData) Rooms(context.Context) ([]store.HomeRoom, error)       { return d.rooms, nil }
 func (d pmData) RackCables(context.Context) ([]store.RackCable, error) { return d.cables, nil }
 
 func portMapLab() pmData {

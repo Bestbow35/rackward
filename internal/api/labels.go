@@ -234,7 +234,7 @@ func (s *server) rackLabelCables(ctx context.Context, src *labelSource, ix *inde
 	if !ok {
 		return nil
 	}
-	racks, err := rd.Racks(ctx)
+	racks, rooms, err := racksAndRooms(ctx, rd)
 	if err != nil {
 		return err
 	}
@@ -243,11 +243,7 @@ func (s *server) rackLabelCables(ctx context.Context, src *labelSource, ix *inde
 		return err
 	}
 	items := map[int64]store.RackItem{}
-	for _, rk := range racks {
-		for _, it := range rk.Items {
-			items[it.ID] = it
-		}
-	}
+	placedGear(racks, rooms, func(it store.RackItem, _ string) { items[it.ID] = it })
 	itemEnd := func(id int64, port string) LabelEnd {
 		it := items[id]
 		name := it.Label

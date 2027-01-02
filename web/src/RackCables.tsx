@@ -6,7 +6,7 @@
 // tops and down the other rack; a cable that leaves the rack goes up and out
 // through the top, with a count per side.
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { api, type CableEnd, type Ports, type Rack, type RackCable, type RackItem, type TopoLink, type TopoNode } from "./api";
+import { api, type CableEnd, type HomeRoom, type Ports, type Rack, type RackCable, type RackItem, type TopoLink, type TopoNode } from "./api";
 import { cableHex, colorNames, guessMedia, mediaNames, mediaWords, speedBands, speedChoices, speedColor, speedText, UNKNOWN_SPEED, type Media } from "./cables";
 import { createPortal } from "react-dom";
 import { isAggregateLink } from "./edges";
@@ -14,7 +14,8 @@ import { gearLibrary, gearOf, gearPortText } from "./gear";
 import { presetFor } from "./hardware";
 import { tc, tn, tr } from "./i18n";
 import { RunCard, type RunNames } from "./RackRoute";
-import { panelName, runOf } from "./rackView";
+import { modelText, panelName, runOf } from "./rackView";
+import { allGear, holderOf, holders, placeIn, roomLabel, roomNamed } from "./rooms";
 import { spot, type Edge } from "./boxView";
 import { betweenRacks, CHANNEL, exitPath, exitY, inRack, leavesUp, type Box, type End, type P } from "./rackPaths";
 import { Icon } from "./Icons";
@@ -31,6 +32,7 @@ export interface Wire {
   a: WireEnd;
   b?: WireEnd;
   exit?: string; // the cable leaves the rack, to here
+  room?: number; // that is this room, no gear in it chosen yet
   physical: string; // the cable's own color (hex)
   media: Media;
   speed: number;
@@ -63,7 +65,8 @@ export function portName(port: string, panelID = ""): string {
 export function itemName(it: RackItem | undefined, byId: Map<string, TopoNode>): string {
   if (!it) return "?";
   const n = it.device_id ? byId.get(it.device_id) : undefined;
-  return panelName(it, it.label || n?.name || it.model || presetFor(it.kind, it.preset, it.height).name);
+  const look = presetFor(it.kind, it.preset, it.height);
+  return panelName(it, it.label || n?.name || it.model || (it.room_id ? modelText(it, look) : look.name));
 }
 
 const natural = (x: string, y: string) => x.localeCompare(y, undefined, { numeric: true });
@@ -105,6 +108,7 @@ export function endResolver(links: TopoLink[], live: Map<string, Ports>) {
 /** Everything to draw: cables typed in, then discovered links nobody routed yet. */
 export function buildWires(opts: {
   racks: Rack[];
+  rooms?: HomeRoom[];
   cables: RackCable[];
   links: TopoLink[];
   byId: Map<string, TopoNode>;
@@ -115,7 +119,7 @@ export function buildWires(opts: {
 }): Wire[] {
   const { racks, cables, links, byId, live, showFound, bmcItem } = opts;
   const items = new Map<number, RackItem>();
-  for (const r of racks) for (const it of r.items) items.set(it.id, it);
+  for (const it of allGear(racks, opts.rooms ?? [])) items.set(it.id, it);
   const mounted = new Map<string, RackItem>();
   for (const it of items.values()) if (it.device_id) mounted.set(it.device_id, it);
   const linkById = new Map(links.map((l) => [l.id, l]));
@@ -154,7 +158,7 @@ export function buildWires(opts: {
     const idle = !link && ((!!pa && !pa.oper_up) || (!!pb && !pb.oper_up));
     const about = [
       c.label,
-      `${name(a)} → ${b ? name(b) : tr("leaves the rack: {where}", { where: c.exit ?? "" })}`,
+      `${name(a)} → ${b ? name(b) : c.b_room ? (c.exit ?? "") : tr("leaves the rack: {where}", { where: c.exit ?? "" })}`,
       `${speed ? speedText(speed) : tr("speed unknown")} ${mediaWords[media] ?? media}`,
       down && tc("cable", "down"),
       idle && tr("no link right now"),
@@ -164,6 +168,7 @@ export function buildWires(opts: {
       a,
       b,
       exit: b ? undefined : c.exit,
+      room: b ? undefined : c.b_room,
       physical: cableHex[c.color] ?? c.color,
       media,
       speed,
@@ -229,12 +234,22 @@ export function wireColor(w: Wire, mode: ColorMode): string {
   return w.speed ? speedColor(w.speed) : UNKNOWN_SPEED;
 }
 
+/** A wire as the racks see it: one to gear in a room leaves the rack there (RoomCables draws the rest of the way).
+ * undefined = it touches no rack. */
+function towardRoom(w: Wire, itemRack: Map<number, number>, names: RunNames): Wire | undefined {
+  const [inA, inB] = [itemRack.has(w.a.item), !!w.b && itemRack.has(w.b.item)];
+  if (!w.b || (inA && inB)) return inA ? w : undefined;
+  const [near, far] = inA ? [w.a, w.b] : [w.b, w.a];
+  return inA || inB ? { ...w, a: near, b: undefined, exit: [names.name(far.item), names.where(far.item)].filter(Boolean).join(" · ") } : undefined;
+}
+
 /** Draws every wire over the racks. Measures in its container's own (unscaled)
  * coordinates, so a zoom transform on it needs no re-measuring. The container
  * is the SVG's parent: its own ref is attached before this effect runs, a
  * parent's ref isn't. */
-export function CableOverlay({ wires, all, panels, names, itemRack, mode, layoutKey, interactive, active, lit, behind, tips, taps, onWire }: {
+export function CableOverlay({ wires, elsewhere, all, panels, names, itemRack, mode, layoutKey, interactive, active, lit, behind, tips, taps, onWire }: {
   wires: Wire[];
+  elsewhere?: Set<string>; // wires drawn all the way to a room's tile (RoomCables), not here
   all: Wire[]; // every wire, also the ones only the other side of the rack shows: a run is told whole
   panels: Set<number>;
   names: RunNames;
@@ -342,7 +357,9 @@ export function CableOverlay({ wires, all, panels, names, itemRack, mode, layout
     const box = geo.items[e.item];
     return p && box ? { p, box, rear: !!p.over, edge: geo.edges[e.item] } : undefined;
   };
-  const drawn = wires.map((w) => {
+  const drawn = wires.map((w0) => {
+    const w = elsewhere?.has(w0.key) ? undefined : towardRoom(w0, itemRack, names);
+    if (!w) return null;
     const a = end(w.a);
     const ra = itemRack.get(w.a.item);
     const A = ra !== undefined ? geo.bays[ra] : undefined;
@@ -666,6 +683,31 @@ function Swatches({ colors, color, setColor }: { colors: string[]; color: string
   );
 }
 
+/** The choices of a cable's end: gear in every rack and room and, with "places", each room itself as its id below
+ * zero, for when what is at the end isn't known yet. */
+function GearOptions({ racks, rooms, byId, filter, places }: {
+  racks: Rack[];
+  rooms: HomeRoom[];
+  byId: Map<string, TopoNode>;
+  filter?: (it: RackItem) => boolean;
+  places?: boolean;
+}) {
+  return holders(racks, rooms).map((h) => {
+    const items = h.items.filter((it) => !filter || filter(it));
+    if (!items.length && !(places && h.room)) return null;
+    return (
+      <optgroup key={h.key} label={h.name}>
+        {places && h.room && <option value={-h.room.id}>{tr("{room}, not said where", { room: h.name })}</option>}
+        {items.map((it) => (
+          <option key={it.id} value={it.id}>
+            {[h.rack ? spot(h.rack, it.position, 1) : placeIn(h, it), itemName(it, byId)].filter(Boolean).join(" · ")}
+          </option>
+        ))}
+      </optgroup>
+    );
+  });
+}
+
 export type PortChoices = (item: number) => { name: string; label: string }[];
 /** A saved cable end for people: its live name, its name on the exact model, or its key in words. */
 export type PortText = (item: number, port: string) => string;
@@ -697,13 +739,14 @@ function EndPort({ label, choices, value, onChange, saved, text }: {
 }
 
 /** Edit a cable that was typed in. */
-export function CableForm({ wire, ends, colors, portChoices, portText, racks, byId, suggest, onClose, onDone, onStored }: {
+export function CableForm({ wire, ends, colors, portChoices, portText, racks, rooms, byId, suggest, onClose, onDone, onStored }: {
   wire: Wire;
   ends: [string, string];
   colors: string[];
   portChoices: PortChoices;
   portText: PortText;
   racks: Rack[];
+  rooms: HomeRoom[];
   byId: Map<string, TopoNode>;
   /** Where the far end should go now (e.g. the iDRAC it goes to is a server's in a rack). */
   suggest?: { item: number; port: string; why: string };
@@ -721,18 +764,21 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
   // Ends start where they're drawn (a bond resolved to its member).
   const [aPort, setAPort] = useState(wire.a.port);
   const [bPort, setBPort] = useState(wire.b?.port ?? "");
-  // The far end: an item anywhere in the racks, or out of the rack.
-  const [bItem, setBItem] = useState<number>(c.b_item ?? 0);
+  // The far end: gear in a rack or a room, a room alone (its id below zero), or out of the rack.
+  const was = c.b_item ?? (c.b_room ? -c.b_room : 0);
+  const [bItem, setBItem] = useState<number>(was);
   const aChoices = portChoices(c.a_item);
-  const bChoices = bItem ? portChoices(bItem) : [];
+  const bChoices = bItem > 0 ? portChoices(bItem) : [];
   const pickItem = (id: number) => {
     setBItem(id);
-    const ch = id ? portChoices(id) : [];
+    const ch = id > 0 ? portChoices(id) : [];
     if (id === c.b_item) setBPort(wire.b?.port ?? "");
     else setBPort(ch[0]?.name ?? "");
   };
   const { err, busy, run } = useRun();
-  const moved = bItem !== (c.b_item ?? 0);
+  const moved = bItem !== was;
+  // Typed as text, and exactly one room is called that: offered, never done by itself.
+  const named = !bItem && !c.jack_id ? roomNamed(rooms, exit) : undefined;
   const body = {
     color,
     label: label.trim(),
@@ -740,9 +786,10 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
     speed_mbps: speed,
     exit: exit.trim(),
     a_port: aPort !== c.a_port ? aPort : undefined,
-    ...(moved && bItem ? { b_item: bItem, b_port: bPort } : {}),
+    ...(moved && bItem > 0 ? { b_item: bItem, b_port: bPort } : {}),
+    ...(moved && bItem < 0 ? { b_room: -bItem } : {}),
     ...(moved && !bItem ? { leaves: true } : {}),
-    ...(!moved && bItem && bPort !== c.b_port ? { b_port: bPort } : {}),
+    ...(!moved && bItem > 0 && bPort !== c.b_port ? { b_port: bPort } : {}),
   };
   // Saved when the panel is left: Save, ×, Esc or another cable (decision 0075). Not on every pick, because moving
   // an end is one change.
@@ -770,7 +817,7 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
       if (saver.state !== "error") onClose();
     });
   return (
-    <DockPanel title={wire.rear ? tr("Cable behind the rack") : c.b_item ? tr("Patch cable") : tr("Cable leaving the rack")} onClose={close}>
+    <DockPanel title={wire.rear ? tr("Cable behind the rack") : c.b_item ? tr("Patch cable") : c.b_room ? tr("Cable to a room") : tr("Cable leaving the rack")} onClose={close}>
       <form onSubmit={save}>
         <div className="cable-ends" style={{ ["--cc" as string]: cableHex[color] ?? color }}>
           <span className="end">{ends[0]}</span>
@@ -786,7 +833,7 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
             <div className="wide replug-hint">
               <span>
                 {suggest.why}{" "}
-                {tr("Plug this end into {name}, {port}?", { name: itemName(racks.flatMap((r) => r.items).find((it) => it.id === suggest.item), byId), port: portText(suggest.item, suggest.port) })}
+                {tr("Plug this end into {name}, {port}?", { name: itemName(allGear(racks, rooms).find((it) => it.id === suggest.item), byId), port: portText(suggest.item, suggest.port) })}
               </span>
               <button type="button" className="primary small" onClick={() => (setBItem(suggest.item), setBPort(suggest.port))}>
                 {tr("Plug it in there")}
@@ -797,17 +844,7 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
             {tr("Other end")}
             <select value={bItem} onChange={(e) => pickItem(Number(e.target.value))}>
               <option value={0}>{tr("Leaves the rack")}</option>
-              {racks.map((r) => (
-                <optgroup key={r.id} label={r.name}>
-                  {[...r.items]
-                    .sort((x, y) => y.position - x.position)
-                    .map((it) => (
-                      <option key={it.id} value={it.id}>
-                        {spot(r, it.position, 1)} · {itemName(it, byId)}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
+              <GearOptions racks={racks} rooms={rooms} byId={byId} places />
             </select>
           </label>
           {bItem > 0 && bChoices.length > 0 && (
@@ -826,6 +863,14 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
               {tr("Goes to")}
               <input value={exit} maxLength={80} required placeholder={tr("e.g. office wall jack 12, upstairs AP, rack 2")} onChange={(e) => setExit(e.target.value)} />
             </label>
+          )}
+          {named && (
+            <div className="wide replug-hint">
+              <span>{tr("There is a room called {room}. Should this cable end there?", { room: roomLabel(named, rooms) })}</span>
+              <button type="button" className="primary small" onClick={() => setBItem(-named.id)}>
+                {tr("Yes, link it")}
+              </button>
+            </div>
           )}
           <label className="wide">
             <span>
@@ -882,10 +927,11 @@ export function CableForm({ wire, ends, colors, portChoices, portText, racks, by
 /** Route a discovered link the way it really runs: through a patch panel, to
  * a device in a rack or out of the rack. Saved as cables tied to the link, all
  * at once. */
-export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices, portText, onClose, onDone }: {
+export function RouteForm({ wire, via, racks, rooms, cables, byId, colors, portChoices, portText, onClose, onDone }: {
   wire: Wire;
   via?: { panel: number; port: number }; // the patch panel port it was plugged into
   racks: Rack[];
+  rooms: HomeRoom[];
   cables: RackCable[];
   byId: Map<string, TopoNode>;
   colors: string[];
@@ -895,14 +941,10 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
   onDone: (msg: string) => void;
 }) {
   const link = wire.link!;
-  const items = new Map<number, RackItem>();
-  const rackOf = new Map<number, Rack>();
-  for (const r of racks)
-    for (const it of r.items) {
-      items.set(it.id, it);
-      rackOf.set(it.id, r);
-    }
-  const panels = racks.flatMap((r) => r.items.filter((it) => it.kind === "patch").map((it) => ({ it, r })));
+  const all = holders(racks, rooms);
+  const items = new Map(allGear(racks, rooms).map((it) => [it.id, it]));
+  const placeBy = holderOf(all); // its rack or room
+  const panels = all.flatMap((h) => h.items.filter((it) => it.kind === "patch").map((it) => ({ it, h })));
   const taken = new Set<string>();
   for (const c of cables) {
     taken.add(`${c.a_item}:${c.a_port}`);
@@ -919,7 +961,7 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
   };
 
   const otherDevice = wire.b ? itemName(items.get(wire.b.item), byId) : (wire.exit ?? "");
-  const nearest = panels.find((p) => rackOf.get(wire.a.item)?.id === p.r.id) ?? panels[0];
+  const nearest = panels.find((p) => placeBy.get(wire.a.item)?.key === p.h.key) ?? panels[0];
   const [panel, setPanel] = useState<number>(via?.panel ?? nearest?.it.id ?? 0);
   const panelItem = panel ? items.get(panel) : undefined;
   const free = panelItem ? freeOn(panelItem) : [];
@@ -975,9 +1017,9 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
             <span className="row" style={{ margin: 0 }}>
               <select value={panel} onChange={(e) => pickPanel(Number(e.target.value))}>
                 <option value={0}>{tr("No — straight to the other end")}</option>
-                {panels.map(({ it, r }) => (
+                {panels.map(({ it, h }) => (
                   <option key={it.id} value={it.id}>
-                    {tr("{name} ({rack}, {n} ports)", { name: itemName(it, byId), rack: r.name, n: portsOf(it) })}
+                    {tr("{name} ({rack}, {n} ports)", { name: itemName(it, byId), rack: h.name, n: portsOf(it) })}
                   </option>
                 ))}
               </select>
@@ -1008,7 +1050,7 @@ export function RouteForm({ wire, via, racks, cables, byId, colors, portChoices,
             {wire.b && (
               <label className="radio">
                   <input type="radio" checked={dest === "device"} onChange={() => setDest("device")} />{" "}
-                  {rackOf.get(wire.b.item)?.id !== rackOf.get(wire.a.item)?.id ? tr("to {name} in {rack}", { name: otherDevice, rack: rackOf.get(wire.b.item)?.name ?? "" }) : tr("to {name}", { name: otherDevice })}
+                  {placeBy.get(wire.b.item)?.key !== placeBy.get(wire.a.item)?.key ? tr("to {name} in {rack}", { name: otherDevice, rack: placeBy.get(wire.b.item)?.name ?? "" }) : tr("to {name}", { name: otherDevice })}
                 {bChoices.length > 0 ? (
                     <select value={bPort} onChange={(e) => (setBPort(e.target.value), setDest("device"))} aria-label={tr("Port on the other end")} style={{ marginLeft: 6 }}>
                     {!bChoices.some((c) => c.name === bPort) && <option value={bPort}>{portText(wire.b.item, bPort)}</option>}
@@ -1116,7 +1158,7 @@ type Hop = { panel: number; port: number; enter: "front" | "back" };
 /** Build a cable route by hand (no discovered link needed, e.g. cables plugged
  * in with no link yet): a start port, any patch panels it passes through, and
  * where it ends (a port, or out of the rack). Saved as its cables, all at once. */
-export function RouteBuilder({ start: start0, racks, cables, byId, colors, portChoices, portText, nearOf, linkTo, mounted, onPick, armed, onClose, onDone }: {
+export function RouteBuilder({ start: start0, racks, rooms, cables, byId, colors, portChoices, portText, nearOf, linkTo, mounted, onPick, armed, onClose, onDone }: {
   start?: WireEnd;
   /** The device and port a cable starting here comes from, if it is one. */
   nearOf: (e: WireEnd) => CableEnd | undefined;
@@ -1124,6 +1166,7 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
   linkTo: (near: CableEnd, x: Exit, speed?: number) => Promise<string>;
   mounted: ReadonlySet<string>;
   racks: Rack[];
+  rooms: HomeRoom[];
   cables: RackCable[];
   byId: Map<string, TopoNode>;
   colors: string[];
@@ -1134,7 +1177,7 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
   onClose: () => void;
   onDone: (msg: string) => void;
 }) {
-  const items = racks.flatMap((r) => r.items.map((it) => ({ it, r })));
+  const items = allGear(racks, rooms).map((it) => ({ it }));
   const byItem = new Map(items.map((x) => [x.it.id, x]));
   const panels = items.filter((x) => x.it.kind === "patch");
   const portsOf = (it: RackItem) => it.ports || presetFor(it.kind, it.preset, it.height).ports || 24;
@@ -1214,6 +1257,7 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
     const b = i + 1 < points.length ? points[i + 1] : toItem ? end : undefined;
     segs.push({ a, b });
   }
+  const roomAt = (e: WireEnd) => rooms.find((r) => r.id === -e.item);
   const name = (e: WireEnd) => `${itemName(byItem.get(e.item)?.it, byId)} ${portText(e.item, e.port)}`;
   const problems: string[] = [];
   const used = new Set<string>();
@@ -1224,7 +1268,7 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
     if (used.has(k)) problems.push(tr("{port} is used twice", { port: name(e) }));
     used.add(k);
   }
-  const ready = !!start.item && !!start.port && (toItem ? !!end.item && !!end.port : exit.trim() !== "") && problems.length === 0 && segs.length <= 8;
+  const ready = !!start.item && !!start.port && (toItem ? end.item < 0 || (!!end.item && !!end.port) : exit.trim() !== "") && problems.length === 0 && segs.length <= 8;
 
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -1232,27 +1276,16 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
       const link = !toItem && near && leaves.device ? await linkTo(near, leaves, speed) : undefined;
       const base = { color, media, speed_mbps: speed, label: label.trim(), link_id: link };
       await api.route(
-        segs.map((s) => ({ ...base, a_item: s.a.item, a_port: s.a.port, ...(s.b ? { b_item: s.b.item, b_port: s.b.port } : { exit: exit.trim() }) })),
+        segs.map((s) => ({ ...base, a_item: s.a.item, a_port: s.a.port, ...(!s.b ? { exit: exit.trim() } : s.b.item < 0 ? { b_room: -s.b.item } : { b_item: s.b.item, b_port: s.b.port }) })),
       );
       onDone(link ? tn(segs.length, "Cable added, and the connection is on the map.", "Route added: {n} cables, and the connection is on the map.") : tn(segs.length, "Cable added.", "Route added: {n} cables."));
     });
   };
 
-  const itemSelect = (value: number, onChange: (id: number) => void, filter?: (it: RackItem) => boolean, aria?: string) => (
+  const itemSelect = (value: number, onChange: (id: number) => void, filter?: (it: RackItem) => boolean, aria?: string, places = false) => (
     <select value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={aria}>
       {!value && <option value={0}>{tr("Choose…")}</option>}
-      {racks.map((r) => (
-        <optgroup key={r.id} label={r.name}>
-          {[...r.items]
-            .filter((it) => !filter || filter(it))
-            .sort((x, y) => y.position - x.position)
-            .map((it) => (
-              <option key={it.id} value={it.id}>
-                {spot(r, it.position, 1)} · {itemName(it, byId)}
-              </option>
-            ))}
-        </optgroup>
-      ))}
+      <GearOptions racks={racks} rooms={rooms} byId={byId} filter={filter} places={places} />
     </select>
   );
   const portSelect = (item: number, value: string, onChange: (p: string) => void, aria: string) => {
@@ -1333,7 +1366,7 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
             <span className="field-label">{tr("To")}</span>
             <span className="seg small-seg" role="group" aria-label={tr("Where it ends")}>
               <button type="button" aria-pressed={toItem} onClick={() => setToItem(true)}>
-                {tr("A port in a rack")}
+                {rooms.length ? tr("A port or a room") : tr("A port in a rack")}
               </button>
               <button type="button" aria-pressed={!toItem} onClick={() => setToItem(false)}>
                 {tr("Out of the rack")}
@@ -1342,8 +1375,8 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
             {toItem ? (
               <>
                 <span className="rb-row">
-                  {itemSelect(end.item, (id) => setEnd({ item: id, port: firstPort(id) }), undefined, tr("End item"))}
-                  {portSelect(end.item, end.port, (p) => setEnd({ ...end, port: p }), tr("End port"))}
+                  {itemSelect(end.item, (id) => setEnd({ item: id, port: id > 0 ? firstPort(id) : "" }), undefined, tr("End item"), true)}
+                  {end.item >= 0 && portSelect(end.item, end.port, (p) => setEnd({ ...end, port: p }), tr("End port"))}
                 </span>
                 {pickBtn("end", (item, port) => setEnd({ item, port }))}
               </>
@@ -1371,7 +1404,7 @@ export function RouteBuilder({ start: start0, racks, cables, byId, colors, portC
           <ol>
             {segs.map((s, i) => (
               <li key={i}>
-                {start.item ? name(s.a) : "…"} → {s.b ? (s.b.item && s.b.port ? name(s.b) : "…") : exit.trim() ? tr("out of the rack: {where}", { where: exit.trim() }) : tr("out of the rack")}
+                {start.item ? name(s.a) : "…"} → {s.b ? (s.b.item < 0 ? roomAt(s.b)?.name : s.b.item && s.b.port ? name(s.b) : "…") : exit.trim() ? tr("out of the rack: {where}", { where: exit.trim() }) : tr("out of the rack")}
               </li>
             ))}
           </ol>

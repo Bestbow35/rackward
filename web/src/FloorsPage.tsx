@@ -22,6 +22,7 @@ import {
   type FloorItem,
   type FloorItemInput,
   type FloorsReport,
+  type HomeRoom,
   type JackPort,
   type JackWire,
   type Ports,
@@ -43,6 +44,7 @@ import { TOUCH, useMedia } from "./usePhone";
 import { planDepth, takeFiles } from "./files";
 import { useCanEdit } from "./role";
 import { isBox, isDin, rails, spot } from "./boxView";
+import { allGear, holders } from "./rooms";
 
 const materialName: Record<WallMaterial, string> = {
   drywall: t("drywall"), wood: t("wood"), glass: t("glass"), brick: t("brick"), concrete: t("concrete"), metal: t("metal"),
@@ -158,6 +160,7 @@ const glyph: Record<string, string> = {
 export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number; itemId?: number; onLoggedOut: () => void }) {
   const [rep, setRep] = useState<FloorsReport | null>(null);
   const [racks, setRacks] = useState<Rack[]>([]);
+  const [rooms, setRooms] = useState<HomeRoom[]>([]);
   const [devices, setDevices] = useState<DeviceDTO[]>([]);
   const [err, setErr] = useState("");
   const load = useCallback(() => {
@@ -165,7 +168,8 @@ export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number;
       .then(([f, r, d]) => {
         setRep(f);
         if (r) setRacks(r.racks ?? []);
-        if (r) wantGear((r.racks ?? []).flatMap((x) => x.items.map((it) => it.gear)), api.gearFromNetBox).catch(() => undefined);
+        if (r) setRooms(r.rooms ?? []);
+        if (r) wantGear(allGear(r.racks ?? [], r.rooms ?? []).map((it) => it.gear), api.gearFromNetBox).catch(() => undefined);
         setDevices(d);
         setErr("");
       })
@@ -225,7 +229,7 @@ export function FloorsPage({ floorId, itemId, onLoggedOut }: { floorId?: number;
           />
         )}
         {rep && floor && (
-          <FloorEditor key={floor.id} rep={rep} floor={floor} racks={racks} devices={devices} focus={itemId} reload={load} />
+          <FloorEditor key={floor.id} rep={rep} floor={floor} racks={racks} rooms={rooms} devices={devices} focus={itemId} reload={load} />
         )}
       </main>
     </div>
@@ -290,21 +294,22 @@ interface EditorProps {
   rep: FloorsReport;
   floor: Floor;
   racks: Rack[];
+  rooms: HomeRoom[];
   devices: DeviceDTO[];
   focus?: number;
   reload: () => void;
 }
 
-function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps) {
+function FloorEditor({ rep, floor, racks, rooms, devices, focus, reload }: EditorProps) {
   const W = floor.width_m;
   const H = floor.height_m;
   const devs = useMemo(() => new Map(devices.map((d) => [d.id, d])), [devices]);
   const rackMap = useMemo(() => new Map(racks.map((r) => [r.id, r])), [racks]);
   const rackItems = useMemo(() => {
     const mp = new Map<number, RackItem>();
-    for (const r of racks) for (const it of r.items) mp.set(it.id, it);
+    for (const it of allGear(racks, rooms)) mp.set(it.id, it);
     return mp;
-  }, [racks]);
+  }, [racks, rooms]);
   const cov = rep.coverage.find((c) => c.floor_id === floor.id);
   const traces = useMemo(() => {
     const mp = new Map<string, Trace>();
@@ -802,6 +807,7 @@ function FloorEditor({ rep, floor, racks, devices, focus, reload }: EditorProps)
               floor={floor}
               devs={devs}
               racks={racks}
+              rooms={rooms}
               rackItems={rackItems}
               rackMap={rackMap}
               traces={traces}
@@ -1233,6 +1239,7 @@ interface ItemPanelProps {
   floor: Floor;
   devs: Map<string, DeviceDTO>;
   racks: Rack[];
+  rooms: HomeRoom[];
   rackItems: Map<number, RackItem>;
   rackMap: Map<number, Rack>;
   traces: Map<string, Trace>;
@@ -1332,7 +1339,7 @@ function JackPanel(p: ItemPanelProps) {
 }
 
 function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
-  const { item, jp, trace, racks, rackItems, devs } = p;
+  const { item, jp, trace, racks, rooms, rackItems, devs } = p;
   const edits = useCanEdit();
   const [editing, setEditing] = useState(!jp.cable_id && !jp.device_id);
   const [to, setTo] = useState<"rack" | "device">(jp.device_id ? "device" : "rack");
@@ -1380,8 +1387,8 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
   const leave = (e: React.FocusEvent<HTMLFormElement>) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void saver.flush();
   };
-  const sortedItems = racks.flatMap((r) =>
-    [...r.items].sort((a, b) => (a.kind === "patch" ? 0 : 1) - (b.kind === "patch" ? 0 : 1) || b.position - a.position).map((it) => ({ r, it })),
+  const sortedItems = holders(racks, rooms).flatMap((h) =>
+    [...h.items].sort((a, b) => (a.kind === "patch" ? 0 : 1) - (b.kind === "patch" ? 0 : 1) || b.position - a.position).map((it) => ({ h, it })),
   );
   const devList = [...devs.values()].filter((d) => !d.parent_id && d.kind !== "client").sort((a, b) => a.name.localeCompare(b.name));
   const name = item.ports && item.ports > 1 ? t("Port {n}", { n: jp.port }) : t("The cable");
@@ -1401,8 +1408,8 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
       ) : (
         <form className="fl-form" onSubmit={submit} onBlur={leave}>
           <div className="seg small">
-            <button type="button" aria-pressed={to === "rack"} onClick={() => setTo("rack")} disabled={racks.length === 0}>
-              {t("Into a rack")}
+            <button type="button" aria-pressed={to === "rack"} onClick={() => setTo("rack")} disabled={sortedItems.length === 0}>
+              {rooms.length ? t("To hardware in a rack or a room") : t("Into a rack")}
             </button>
             <button type="button" aria-pressed={to === "device"} onClick={() => setTo("device")}>
               {t("Straight to a device")}
@@ -1414,9 +1421,9 @@ function JackPortCard(p: ItemPanelProps & { jp: JackPort; trace?: Trace }) {
                 <span className="field-label">{t("{name} runs to", { name })}</span>
                 <select value={rackItem} onChange={(e) => (setRackItem(Number(e.target.value)), setRackPort(""))}>
                   <option value={0}>{t("— not wired —")}</option>
-                  {sortedItems.map(({ r, it }) => (
+                  {sortedItems.map(({ h, it }) => (
                     <option key={it.id} value={it.id}>
-                      {r.name} {spot(r, it.position, 1)} · {rackItemName(it, devs)}
+                      {h.name} {h.rack ? spot(h.rack, it.position, 1) : it.spot} · {rackItemName(it, devs)}
                     </option>
                   ))}
                 </select>

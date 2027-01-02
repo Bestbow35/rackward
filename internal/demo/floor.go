@@ -22,6 +22,7 @@ type FloorStore interface {
 	AddRack(ctx context.Context, name string, units, width int) (int64, error)
 	AddBox(ctx context.Context, name string, holes int) (int64, error)
 	AddDIN(ctx context.Context, name string, rails int) (int64, error)
+	AddRoom(ctx context.Context, name, group string) (int64, error)
 	AddRackItem(ctx context.Context, it store.RackItem) (int64, error)
 	AddRackCable(ctx context.Context, c store.RackCable) (int64, error)
 	Floors(ctx context.Context) ([]store.Floor, error)
@@ -267,8 +268,39 @@ func SeedFloor(ctx context.Context, st FloorStore) error {
 			}
 		}
 	}
+	if err := seedRooms(ctx, st, id); err != nil {
+		return err
+	}
 	if err := seedBox(ctx, st); err != nil {
 		return err
 	}
 	return seedDIN(ctx, st)
+}
+
+// demoRooms are the rooms of the demo's home (decision 0215), and the devices in them: name, where in the room, kind.
+var demoRooms = []struct {
+	group, name string
+	gear        [][3]string
+}{
+	{"Ground floor", "Living room", [][3]string{{"htpc-01", "TV stand", "computer"}, {"tv-lounge", "On the wall", "other"}}},
+	{"Ground floor", "Kitchen", nil}, {"Ground floor", "Hall", nil}, {"Ground floor", "Bedroom", nil}, {"Ground floor", "Office", nil},
+	{"Ground floor", "Utility", nil}, {"Outside", "Terrace", nil},
+}
+
+func seedRooms(ctx context.Context, st FloorStore, id map[string]string) error {
+	for _, r := range demoRooms {
+		room, err := st.AddRoom(ctx, r.name, r.group)
+		if err != nil {
+			return fmt.Errorf("room %s: %w", r.name, err)
+		}
+		for _, g := range r.gear {
+			if id[g[0]] == "" {
+				continue
+			}
+			if _, err := st.AddRackItem(ctx, store.RackItem{RoomID: room, Kind: g[2], DeviceID: id[g[0]], Spot: g[1]}); err != nil {
+				return fmt.Errorf("room %s, %s: %w", r.name, g[0], err)
+			}
+		}
+	}
+	return nil
 }

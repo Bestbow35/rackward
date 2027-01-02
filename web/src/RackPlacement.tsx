@@ -18,7 +18,7 @@ export function RackPlacement({ device: d, where, edits }: {
     const label = host ? hostName(host) : d.parent_name || t("Server");
     return id ? <a href={href({ page: "device", id })}>{label}</a> : d.parent_name || "—";
   }
-  return edits ? <a href={href({ page: "racks", mount: d.id })}>{t("Not in a rack — mount it")}</a> : <>{t("Not in a rack")}</>;
+  return edits ? <a href={href({ page: "racks", mount: d.id })}>{t("Not in a rack or a room — place it")}</a> : <>{t("Not in a rack or a room")}</>;
 }
 
 // Rack edits, autosave and the controller picker can all surface placement errors.

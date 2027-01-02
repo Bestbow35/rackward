@@ -124,7 +124,7 @@ func TestMediaBox(t *testing.T) {
 	refused(RackItem{Kind: "computer", ShelfID: right}, ErrInvalid) // upright: nothing stands on it
 
 	// The box can't shrink below what is in it, and undo keeps its form.
-	if err := s.UpdateRack(ctx, box, "Closet", 30, 19); !errors.Is(err, ErrConflict) {
+	if err := s.UpdateRack(ctx, box, "Closet", 30, 19, nil); !errors.Is(err, ErrConflict) {
 		t.Errorf("shrink: %v", err)
 	}
 	if err := s.DeleteRack(ctx, box); err != nil {

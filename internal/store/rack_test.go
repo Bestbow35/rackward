@@ -88,10 +88,10 @@ func TestRacks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.UpdateRack(ctx, a, "Main rack", 10, 19); !errors.Is(err, ErrConflict) {
+	if err := s.UpdateRack(ctx, a, "Main rack", 10, 19, nil); !errors.Is(err, ErrConflict) {
 		t.Errorf("shrinking below the patch panel at U11: %v", err)
 	}
-	if err := s.UpdateRack(ctx, a, "Main", 11, 19); err != nil {
+	if err := s.UpdateRack(ctx, a, "Main", 11, 19, nil); err != nil {
 		t.Errorf("resize to what is mounted: %v", err)
 	}
 	if err := s.UpdateRackItem(ctx, patch, RackItem{RackID: a, Kind: "patch", Position: 10, Height: 1}); !errors.Is(err, ErrConflict) {
@@ -586,8 +586,8 @@ func TestRackShelfOrientation(t *testing.T) {
 	}
 }
 
-// An existing shelf and its cables survive the upgrade. Even a pre-upgrade
-// undo step should still work after changing the orientation and undoing it.
+// An existing shelf and its cables survive the upgrade, and changing the
+// orientation can be undone. Undo steps from before rooms are gone (00101).
 func TestRackMigration98(t *testing.T) {
 	ctx, s := t.Context(), open(t)
 	fsys, err := fs.Sub(migrationFS, "migrations")
@@ -604,9 +604,7 @@ func TestRackMigration98(t *testing.T) {
 	mustExec(t, s.db, `INSERT INTO rack (id, name, units) VALUES (1, 'R', 12)`)
 	mustExec(t, s.db, `INSERT INTO rack_item (id, rack_id, kind, position, height) VALUES (1, 1, 'shelf', 5, 2)`)
 	mustExec(t, s.db, `INSERT INTO rack_item (id, rack_id, kind, position, height, shelf_id) VALUES (2, 1, 'router', 5, 2, 1)`)
-	if _, err := s.AddRackCable(ctx, RackCable{AItem: 2, APort: "wan", Exit: "Office"}); err != nil {
-		t.Fatal(err)
-	}
+	mustExec(t, s.db, `INSERT INTO rack_cable (a_item, a_port, exit) VALUES (2, 'wan', 'Office')`)
 	if _, err := p.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -647,6 +645,7 @@ func TestRackMigration98(t *testing.T) {
 	check("vertical", 1)
 	undo()
 	check("", 1)
-	undo()
-	check("", 0)
+	if u, err := s.LastRackUndo(ctx); err != nil || u != nil {
+		t.Fatal("a step from before the upgrade:", u, err)
+	}
 }

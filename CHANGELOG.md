@@ -8,6 +8,9 @@ source carries; set it to the new number with the release's section.
 
 ## Unreleased
 
+- **Rooms, for what isn't in a rack.** Add the living room or the terrace next to your racks, and put the TV, a speaker or the switch on the desk in it, linked to a device or not.
+  End a cable at a room or at something in it, and the room shows how each thing is wired, all the way back to the rack. A rack or media box can stand in a room too. Works without any rack.
+  (Contributed by dvanvolk.)
 - **Patch panels can have a letter,** like the one on the panel itself: ports then read A1 to A24 and B1 to B24 in racks, cable lists, labels and exports. New panels get the first free letter; yours stay as they are until
   you add one under *Racks → Arrange hardware*. On a floor plan, a wall jack shows its rack and port, such as Rack 01-B7. (Contributed by Eltarius.)
 - **Synology bonds show the LAN ports in them,** also with Open vSwitch on, where the bond and its address were missing until now. (Contributed by Eltarius, tested by magicdude4eva.)

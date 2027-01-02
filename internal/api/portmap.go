@@ -433,21 +433,17 @@ func (s *server) buildPortMap(ctx context.Context, only string) (*portmap.Map, e
 			return slices.DeleteFunc(s.gear.Place(g, parts).All(), func(p gear.Port) bool { return !p.Network() })
 		}}
 	var racks []store.Rack
+	var rooms []store.HomeRoom
 	var rackCables []store.RackCable
 	if rd, ok := s.data.(RackData); ok {
-		if racks, err = rd.Racks(ctx); err != nil {
+		if racks, rooms, err = racksAndRooms(ctx, rd); err != nil {
 			return nil, err
 		}
 		if rackCables, err = rd.RackCables(ctx); err != nil {
 			return nil, err
 		}
 	}
-	for _, rk := range racks {
-		for _, it := range rk.Items {
-			b.items[it.ID] = it
-			b.racks[it.ID] = rk.Name + " · " + rackSpot(rk, it)
-		}
-	}
+	placedGear(racks, rooms, func(it store.RackItem, where string) { b.items[it.ID], b.racks[it.ID] = it, where })
 	b.addCables(rackCables)
 	b.settle()
 	b.number()
@@ -569,9 +565,14 @@ func (s *server) buildPortMap(ctx context.Context, only string) (*portmap.Map, e
 	}
 
 	if only == "" {
+		var places [][]store.RackItem
 		for _, rk := range racks {
-			items := slices.Clone(rk.Items)
-			slices.SortFunc(items, func(x, y store.RackItem) int { return y.Position - x.Position })
+			places = append(places, slices.SortedStableFunc(slices.Values(rk.Items), func(x, y store.RackItem) int { return y.Position - x.Position }))
+		}
+		for _, rm := range rooms {
+			places = append(places, rm.Items)
+		}
+		for _, items := range places {
 			for _, it := range items {
 				if it.DeviceID != "" {
 					continue

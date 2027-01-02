@@ -101,7 +101,7 @@ func realValues(t *testing.T, st *store.Store, state *diff.State) *scrub.Map {
 	m := scrub.NewMap()
 	racks, _ := st.Racks(context.Background())
 	assets, _ := st.Assets(context.Background())
-	lab := labIdentifiers(state, racks, assets)
+	lab := labIdentifiers(state, racks, nil, assets)
 	for _, d := range lab.Devices {
 		if d.App != "" {
 			continue // "radarr" says what it is, not whose

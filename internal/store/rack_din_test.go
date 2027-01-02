@@ -106,15 +106,15 @@ func TestDINRails(t *testing.T) {
 	}
 
 	// More rails, and fewer as long as nothing is on the ones that go.
-	if err := s.UpdateRack(ctx, wall, "Plant wall", 4, 19); err != nil {
+	if err := s.UpdateRack(ctx, wall, "Plant wall", 4, 19, nil); err != nil {
 		t.Fatal(err)
 	}
 	if r = get(wall); r.Units != 4 || len(r.Items) != 6 {
 		t.Errorf("grown %+v", r)
 	}
-	want(s.UpdateRack(ctx, wall, "Plant wall", MaxRails+1, 19), ErrInvalid, "too many rails")
-	want(s.UpdateRack(ctx, wall, "Plant wall", 1, 19), ErrConflict, "a rail in use goes")
-	if err := s.UpdateRack(ctx, wall, "Plant wall", 2, 19); err != nil {
+	want(s.UpdateRack(ctx, wall, "Plant wall", MaxRails+1, 19, nil), ErrInvalid, "too many rails")
+	want(s.UpdateRack(ctx, wall, "Plant wall", 1, 19, nil), ErrConflict, "a rail in use goes")
+	if err := s.UpdateRack(ctx, wall, "Plant wall", 2, 19, nil); err != nil {
 		t.Fatal(err)
 	}
 	if r = get(wall); len(r.Items) != 4 {

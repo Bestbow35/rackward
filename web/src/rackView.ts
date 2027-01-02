@@ -32,13 +32,13 @@ const unitsInName = `\\b${tr("{n}U", { n: "\\d+" })}\\b`;
 
 /** The model printed on a front: what the user typed, else what the device reports, else the drawing's name with
  * the item's own port count and height ("Switch, 24 ports" drawn with 48 is "Switch, 48 ports"). */
-export function modelText(it: Pick<RackItem, "model" | "ports" | "height"> & Partial<Pick<RackItem, "shelf_id" | "preset" | "kind" | "cols">>, preset: Preset, node?: TopoNode): string {
+export function modelText(it: Pick<RackItem, "model" | "ports" | "height"> & Partial<Pick<RackItem, "shelf_id" | "room_id" | "preset" | "kind" | "cols">>, preset: Preset, node?: TopoNode): string {
   if (it.model) return it.model;
   const reported = node?.model_name || node?.model;
   if (reported) return reported;
-  if (it.shelf_id && !it.preset && it.kind) return kindNames[it.kind]; // not the default drawing, itself a shelf with a PC
+  if ((it.shelf_id || (it.room_id && !isGear(preset))) && !it.preset && it.kind) return kindNames[it.kind]; // not the default drawing, itself a shelf with a PC
   let name = it.ports ? preset.name.replace(portsInName, String(it.ports)) : preset.name;
-  if (it.cols) name = name.replace(new RegExp(`,? ${unitsInName}`), ""); // in a media box: its height is holes
+  if (it.cols || it.room_id) name = name.replace(new RegExp(`,? ${unitsInName}`), ""); // in a media box its height is holes, in a room it has none
   else if (it.height !== preset.height && !it.shelf_id) name = name.replace(new RegExp(unitsInName), tr("{n}U", { n: it.height }));
   return preset.vendor ? `${preset.vendor} ${name}` : name;
 }
@@ -107,12 +107,13 @@ const touches = (c: RackCable, items: Set<number>) => items.has(c.a_item) || (!!
 const both = (a: string, b: string) => (a && b ? tr("{a} and {b}", { a, b }) : a || b);
 
 /** The question before an item with cables, or a shelf with things on it, leaves its rack ("" = just do it). */
-export function removeItemQuestion(name: string, id: number, cables: RackCable[], rack?: Rack): string {
+export function removeItemQuestion(name: string, id: number, cables: RackCable[], rack?: Rack, room?: string): string {
   const on = (rack?.items ?? []).filter((it) => it.shelf_id === id);
   const n = cables.filter((c) => touches(c, new Set([id, ...on.map((it) => it.id)]))).length;
   if (!n && !on.length) return "";
   const things = on.length ? tn(on.length, "the thing on it", "the {n} things on it") : "";
   const plugged = !n ? "" : things ? tn(n, "the cable plugged in", "the {n} cables plugged in") : tn(n, "the cable plugged into it", "the {n} cables plugged into it");
+  if (room) return tr("Remove {name} from {room}? That also removes {what}. You can undo it.", { name, room, what: both(things, plugged) });
   return tr("Remove {name} from the rack? That also removes {what}. You can undo it.", { name, what: both(things, plugged) });
 }
 
@@ -135,11 +136,14 @@ export function removeRackQuestion(rack: Rack, cables: RackCable[]): string {
 const portKey = (e: WireEnd) => `${e.item}:${e.port}`;
 
 /** The wires to light up for an item: those plugged into it, followed through patch panels to where they really go. */
-export function wiresOf(wires: Wire[], item: number, panels: Set<number>): Set<string> {
+export const wiresOf = (wires: Wire[], item: number, panels: Set<number>): Set<string> => wiresFrom(wires, (w) => w.a.item === item || w.b?.item === item, panels);
+
+/** The wires a test picks, each followed through patch panels to where it really goes. */
+export function wiresFrom(wires: Wire[], starts: (w: Wire) => boolean, panels: Set<number>): Set<string> {
   const byPort = new Map<string, Wire>();
   for (const w of wires) for (const e of [w.a, w.b]) if (e) byPort.set(portKey(e), w);
   const out = new Set<string>();
-  const queue = wires.filter((w) => w.a.item === item || w.b?.item === item);
+  const queue = wires.filter(starts);
   for (let w = queue.pop(); w; w = queue.pop()) {
     if (out.has(w.key)) continue;
     out.add(w.key);
@@ -159,6 +163,7 @@ export interface Stop {
   in?: string;
   out?: string;
   exit?: string;
+  room?: number; // the room it ends at, when that is all that is known
 }
 /** A whole run, end to end: legs[i] joins stops[i] and stops[i + 1]. */
 export interface Run {
@@ -176,7 +181,7 @@ export function runOf(wires: Wire[], wire: Wire, panels: Set<number>): Run {
     const run: Run = { stops: [], legs: [] };
     for (let w = from, e = to; ; ) {
       if (!e) {
-        run.stops.push({ exit: w.exit ?? "" });
+        run.stops.push({ exit: w.exit ?? "", ...(w.room ? { room: w.room } : {}) });
         return run;
       }
       const through = e.port.startsWith("r") ? e.port.slice(1) : `r${e.port}`;
@@ -294,7 +299,7 @@ export const fullDepth = (it: Pick<RackItem, "kind" | "depth">) => (it.depth ? i
 /** Can other things stand on it? Only what is drawn as a shelf or a Raspberry Pi mount. */
 export const isShelf = (it: RackItem, look: Preset["look"]) => !it.shelf_id && !it.mount && holds.has(it.kind) && (look.t === "shelf" || look.t === "pi");
 export const canShelve = (kind: RackItemKind) => !neverOnShelf.has(kind);
-export const onShelf = (r: Rack, shelf: number) => r.items.filter((it) => it.shelf_id === shelf).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
+export const onShelf = (r: Pick<Rack, "items">, shelf: number) => r.items.filter((it) => it.shelf_id === shelf).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
 
 /** How many of a rack's units have something in them, on either side; how many DIN rails have something on them. */
 export function usedUnits(r: Rack): number {
