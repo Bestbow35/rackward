@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DeviceDetail, DeviceDTO, TopoNode } from "./api";
-import { cableChoices, isRenamed, isRetyped, RenameForm, TypeForm } from "./ManualTools";
+import { cableChoices, foundChoices, isRenamed, isRetyped, RenameForm, SameAs, TypeForm } from "./ManualTools";
 
 const device = (x: Partial<DeviceDetail>) => ({ id: "dev_1", name: "ups", source: "nut", manual_fields: [], ...x }) as unknown as DeviceDetail;
 const form = (d: DeviceDetail) => renderToStaticMarkup(<RenameForm d={d} onClose={() => {}} onDone={() => {}} />);
@@ -55,5 +55,26 @@ describe("what a cable can go to", () => {
     // Several, as for a cable out of the racks: what is mounted in one isn't offered under either heading.
     const c = cableChoices(nodes, [listed("a", "sw-2"), listed("tv", "tv")], new Set(["a"]));
     expect([c.onMap, c.others].map((l) => l.map((d) => d.id))).toEqual([["b"], ["tv"]]);
+  });
+});
+
+describe("a device added by hand that Rackward found too (decision 0217)", () => {
+  const dto = (x: Partial<DeviceDTO>) => ({ source: "gw", observed: true, present: true, macs: ["02:00:00:00:00:aa"], ...x }) as DeviceDTO;
+  const all = [
+    dto({ id: "gone", name: "a-old", present: false }),
+    dto({ id: "sw", name: "old-switch", mgmt_ip: "10.0.0.5" }),
+    dto({ id: "noname", name: "", mgmt_ip: "10.0.0.9" }),
+    dto({ id: "read", observed: false }), // its source says its ports
+    dto({ id: "vm", guest_kind: "vm" }),
+    dto({ id: "hand", source: "manual" }),
+    dto({ id: "nomac", macs: [] }),
+  ];
+  const html = (value: string, ip: string) => renderToStaticMarkup(<SameAs all={all} value={value} ip={ip} onChange={() => {}} />);
+  it("offers only what others see of a device, those that are there first", () => {
+    expect(foundChoices(all).map((d) => d.id)).toEqual(["noname", "sw", "gone"]);
+  });
+  it("offers the one with the typed address, until one is chosen", () => {
+    expect(html("", " 10.0.0.5 ")).toContain("already found a device with this address: old-switch.");
+    for (const h of [html("", "10.0.0.6"), html("", ""), html("sw", "10.0.0.5")]) expect(h).not.toContain("already found a device");
   });
 });

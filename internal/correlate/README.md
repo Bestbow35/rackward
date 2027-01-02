@@ -62,7 +62,7 @@ Weaker agreeing evidence is merged into the link's `evidence`; disagreeing evide
   (decision 0189). Port zero supplies a device MAC only. A different owner, wireless observation or conflicting DSM
   report prevents the assignment. Switch ports still come from the normal link evidence.
 - `CorrelateWith(snaps, *Manual)`: manual devices (stable IDs) become records of a `manual` snapshot, correlate
-  ID `manual/<stable id>`, never merged with anything (veto). Manual links' discovered ends are found through
+  ID `manual/<stable id>`, merged with nothing (veto) but the observed records with its MACs, when the user said it is that device (`mergeSaidSame`, decision 0217). Manual links' discovered ends are found through
   `Manual.CorrelateIDs` (last cycle's correlate ID); a link whose end isn't present is skipped (the store keeps it).
 - `Result.Suggestions`: possible unmanaged switches — a port with no link, no manual/LLDP/LACP evidence, no LLDP
   neighbour, holding MACs of ≥ 2 devices (known or unknown) none of which is a switch/router/AP/MAC-table device. Never a radio: those are its

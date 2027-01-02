@@ -1248,6 +1248,7 @@ export interface ManualDeviceInput {
   ports: number;
   gear?: string; // its exact model: sets ports, and vendor and model when they are empty
   parts?: Record<string, string>;
+  same_as?: string; // the device Rackward found that this one is; only when adding (decision 0217)
 }
 
 export interface CableEnd {
@@ -3994,6 +3995,8 @@ export const api = {
   testSource: (s: SourceInput) => call<SourceTestResult>("POST", "/api/sources/test", s),
   checkCertificate: (kind: string, url: string) => call<CertificateCheck>("POST", "/api/sources/certificate", { kind, url }),
   addDevice: (d: ManualDeviceInput) => call<{ id: string }>("POST", "/api/devices", d),
+  /** A device added by hand is this found one; "" parts the two (decision 0217). */
+  sameDevice: (id: string, found: string) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { same_as: found }),
   editDevice: (id: string, d: ManualDeviceInput) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { manual: d }),
   /** "" takes back the name its source reports. */
   renameDevice: (id: string, name: string) => call<{ id: string }>("PUT", `/api/devices/${encodeURIComponent(id)}`, { name }),

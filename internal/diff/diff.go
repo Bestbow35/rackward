@@ -402,8 +402,8 @@ func (d *differ) devices() {
 		}
 		compatible := func(id string) bool {
 			p := byID[id]
-			if p == nil || d.claimed[id] {
-				return false
+			if p == nil || d.claimed[id] || p.Source == correlate.ManualSource && c.Source != correlate.ManualSource {
+				return false // one added by hand is only ever itself, also when it has a found one's MAC (decision 0217)
 			}
 			if !c.Observed && d.listedGuest(p, listers) && otherGuest(p, c) {
 				replaced[id] = true

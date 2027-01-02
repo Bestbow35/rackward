@@ -2451,6 +2451,10 @@ onto the map:
 - **By hand.** *Add device* on the map (kind, optional port count, optional cable to a switch
   port) and *Add cable* between any two devices. A cable added by hand wins its ports. Edit or
   remove them from the side panel; discovery never changes or removes them.
+  If Rackward already found the device, such as a switch your router lists by its address, choose it under *Same as a device
+  Rackward found*, when you add it or later under *Edit*. It's then on the map once, with your name, type and ports, and its address and whether it's on come from
+  the scans. Otherwise it's there twice, with an IP address conflict. *They're two devices* under *Edit* undoes it. If you add a source
+  that reads the device itself, such as SNMP, that one shows on its own again, with its real ports: then remove yours.
 - **On Wi-Fi.** *Add → Wi-Fi* on the map puts a device on an access point, for brands no source reads: phones, smart
   plugs, or a mesh node that reaches the next one over Wi-Fi. When you add a device, choose *Wi-Fi* instead of *Cable*.
   It stays on that access point until you change it, and shows no signal, because nothing measures it. If a source

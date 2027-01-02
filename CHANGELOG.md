@@ -12,6 +12,8 @@ source carries; set it to the new number with the release's section.
   you add one under *Racks → Arrange hardware*. On a floor plan, a wall jack shows its rack and port, such as Rack 01-B7. (Contributed by Eltarius.)
 - **Synology bonds show the LAN ports in them,** also with Open vSwitch on, where the bond and its address were missing until now. (Contributed by Eltarius, tested by magicdude4eva.)
 - **One line for a bond between a UniFi switch and a Synology,** with the combined speed, such as 2G. It used to show as a single 1G cable. (Contributed by Eltarius.)
+- **A device you add by hand can be one Rackward already found.** Choose it under *Same as a device Rackward found*: it's then on the map once, with your name and ports, and its address and state from the scans, instead of
+  twice with an IP conflict. Good for an old switch that only your router knows. (Asked for on Discord.)
 - **Devices drawn with their real front take only the room they need on the map.** (Contributed by Eltarius.)
 - **The QNAP TS-864eU to pick in racks, and 4,800 more device types** whose real ports Rackward knows, many of them cameras. (Contributed by schmidi.)
 

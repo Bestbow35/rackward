@@ -153,6 +153,48 @@ export function PortPick({ id, deviceID, value, onChange }: { id: string; device
   );
 }
 
+/** The devices one added by hand can be: those Rackward only knows from what others see of them (decision 0217). */
+export function foundChoices(all: DeviceDTO[]): DeviceDTO[] {
+  const name = (d: DeviceDTO) => d.name || d.mgmt_ip || d.id;
+  return all
+    .filter((d) => d.source !== "manual" && d.observed && !d.guest_kind && (d.macs?.length ?? 0) > 0)
+    .sort((a, b) => Number(b.present) - Number(a.present) || name(a).localeCompare(name(b), undefined, { numeric: true }));
+}
+
+/** Says which found device this one is. Typing an address one of them has offers that one. */
+export function SameAs({ all, value, ip, onChange }: { all: DeviceDTO[]; value: string; ip: string; onChange: (d: DeviceDTO | undefined) => void }) {
+  const list = useMemo(() => foundChoices(all), [all]);
+  const name = (d: DeviceDTO) => d.name || d.mgmt_ip || d.id;
+  const hit = value || !ip.trim() ? undefined : list.find((d) => d.mgmt_ip === ip.trim());
+  return (
+    <div className="ms-wide">
+      <label htmlFor="md-same">
+        {t("Same as a device Rackward found")}
+        <select id="md-same" value={value} onChange={(e) => onChange(list.find((d) => d.id === e.target.value))}>
+          <option value="">{t("No, or not found yet")}</option>
+          {list.map((d) => (
+            <option key={d.id} value={d.id}>
+              {name(d)}
+              {d.mgmt_ip && d.mgmt_ip !== name(d) ? ` (${d.mgmt_ip})` : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      {hit && (
+        <p className="row" role="status">
+          <span className="warn-text small">{t("Rackward already found a device with this address: {name}.", { name: name(hit) })}</span>
+          <button type="button" className="small" onClick={() => onChange(hit)}>
+            {t("It's this one")}
+          </button>
+        </p>
+      )}
+      <span className="muted small">
+        {t("Then it's on the map once: the name, type and ports are yours, its address and whether it's on come from the scans.")}
+      </span>
+    </div>
+  );
+}
+
 /** A device the form has added, and what it was added with. */
 export interface Added {
   id: string;
@@ -202,6 +244,24 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
     setExact(gearName(g));
     setMyPort("Port1");
     setPicking(false);
+  };
+  const all = useDevices();
+  const [joined, setJoined] = useState(!!edit && (edit.macs?.length ?? 0) > 0); // it is a found device already
+  const join = (f: DeviceDTO | undefined) => {
+    if (!edit) {
+      setD({ ...d, same_as: f?.id, mgmt_ip: f ? f.mgmt_ip ?? "" : d.mgmt_ip });
+      return;
+    }
+    setErr("");
+    setBusy(true);
+    saver
+      .flush()
+      .then(() => api.sameDevice(edit.id, f?.id ?? ""))
+      .then(
+        () => (setJoined(!!f), setD((x) => ({ ...x, mgmt_ip: f?.mgmt_ip ?? "" })), onStored?.()),
+        (x: Error) => setErr(x.message),
+      )
+      .finally(() => setBusy(false));
   };
   const noModel = () => (setD({ ...d, gear: undefined }), setExact(""));
   const [busy, setBusy] = useState(false);
@@ -330,8 +390,18 @@ export function DeviceForm({ nodes, edit, from, onClose, onDone, onStored }: {
         </label>
         <label className="ms-wide" htmlFor="md-ip">
           {t("Management IP")}
-          <input id="md-ip" value={d.mgmt_ip} onChange={(e) => setD({ ...d, mgmt_ip: e.target.value })} placeholder={t("optional")} />
+          <input id="md-ip" value={d.mgmt_ip} disabled={joined || !!d.same_as} onChange={(e) => setD({ ...d, mgmt_ip: e.target.value })} placeholder={t("optional")} />
         </label>
+        {joined ? (
+          <p className="ms-wide row">
+            <span className="muted small">{t("It's a device Rackward found: its address and whether it's on come from the scans.")}</span>
+            <button type="button" className="small" disabled={busy} onClick={() => join(undefined)}>
+              {t("They're two devices")}
+            </button>
+          </p>
+        ) : (
+          <SameAs all={all} value={d.same_as ?? ""} ip={d.mgmt_ip ?? ""} onChange={join} />
+        )}
         {!edit && !from && (
           <>
             <h4 className="ms-wide ms-join">

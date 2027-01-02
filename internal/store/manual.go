@@ -56,6 +56,9 @@ type ManualDevice struct {
 	Parts         map[string]string     `json:"parts,omitempty"`
 	Kinds         []model.InterfaceKind `json:"-"`
 	ModuleSockets map[string]bool       `json:"-"`
+	// SameAs is the device Rackward found that this one is (decision 0217). Only
+	// when adding; later with SetSameDevice.
+	SameAs string `json:"same_as,omitempty"`
 }
 
 func (m *ManualDevice) clean() error {
@@ -223,7 +226,10 @@ func (s *Store) AddManualDevice(ctx context.Context, in ManualDevice) (string, e
 	}
 	id := newDeviceID()
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		return addManualDevice(ctx, tx, id, in, time.Now(), "added by hand")
+		if err := addManualDevice(ctx, tx, id, in, time.Now(), "added by hand"); err != nil || in.SameAs == "" {
+			return err
+		}
+		return s.setSameDevice(ctx, tx, id, in.SameAs)
 	})
 	return id, err
 }
@@ -307,6 +313,9 @@ func (s *Store) UpdateManualDevice(ctx context.Context, id string, in ManualDevi
 	if err := in.clean(); err != nil {
 		return err
 	}
+	if in.SameAs != "" {
+		return invalid("same_as: send it on its own")
+	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		old, err := manualDevice(ctx, tx, id)
 		if err != nil {
@@ -331,7 +340,8 @@ func (s *Store) UpdateManualDevice(ctx context.Context, id string, in ManualDevi
 		if err := saveManualGear(ctx, tx, id, in); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE device SET kind = ?, name = ?, vendor = ?, model = ?, mgmt_ip = ?,
+		if _, err := tx.ExecContext(ctx, `UPDATE device SET kind = ?, name = ?, vendor = ?, model = ?,
+			mgmt_ip = CASE WHEN macs = '[]' THEN ? ELSE mgmt_ip END, -- a found one's address is what the scans say (0217)
 			updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
 			string(in.Kind), in.Name, in.Vendor, in.Model, in.MgmtIP, id); err != nil {
 			return fmt.Errorf("store: edit device: %w", err)

@@ -241,7 +241,8 @@ type WiFiBehind struct {
 func Correlate(snaps []*collector.Snapshot) *Result { return CorrelateWith(snaps, nil) }
 
 // CorrelateWith also takes what the user added by hand: manual devices join
-// as records of their own (never merged with discovered ones), manual links
+// as records of their own (merged only with the found device the user said it
+// is, decision 0217), manual links
 // take their ports first, and the devices behind a port cabled to a manual
 // unmanaged switch are linked to it.
 func CorrelateWith(snaps []*collector.Snapshot, man *Manual) *Result {
@@ -250,6 +251,11 @@ func CorrelateWith(snaps []*collector.Snapshot, man *Manual) *Result {
 		ms := collector.NewSnapshot(ManualSource, ManualSource)
 		for _, d := range man.Devices {
 			d.Key, d.ID, d.Source = d.ID, "", ManualSource
+			if len(d.MACs) > 0 {
+				// It is a device others see (decision 0217): what it uses and whether it
+				// is on is theirs to say, in this scan. Nobody says it now: not known.
+				d.MgmtIP, d.Hostname, d.Status = "", "", model.StatusUnknown
+			}
 			ms.Devices = append(ms.Devices, d)
 		}
 		for _, i := range man.Interfaces {
@@ -391,7 +397,7 @@ func (s *state) veto(a, b int, bySerial bool) string {
 	ga, gb := s.members(a), s.members(b)
 	for _, r := range append(append([]*record(nil), ga...), gb...) {
 		if r.snap == s.manSnap {
-			return "added by hand (manual devices are never merged)"
+			return "added by hand (only the user says which found device that is)"
 		}
 	}
 	snapsA := map[int][]*record{}
@@ -538,7 +544,12 @@ func (s *state) merge() {
 		}
 		return nil
 	})
-	pass("MAC", func(r *record) []string { return r.macs() })
+	pass("MAC", func(r *record) []string {
+		if r.snap == s.manSnap {
+			return nil // mergeSaidSame
+		}
+		return r.macs()
+	})
 	// Management IP: one record's mgmt IP among another's addresses.
 	holders := map[string][]int{}
 	for i, r := range s.recs {
@@ -569,6 +580,43 @@ func (s *state) merge() {
 	s.mergeSerialHints()
 	s.mergeHostsByName()
 	s.mergeContainers()
+	s.mergeSaidSame()
+}
+
+// mergeSaidSame joins a device added by hand to the found one the user said it
+// is, by its MAC (decision 0217). That one is only known from what others see
+// of it, such as a router's ARP table. Once a source reads the device itself,
+// that says more than what was typed: the two are apart again.
+func (s *state) mergeSaidSame() {
+	for i, r := range s.recs {
+		own := r.macs()
+		if r.snap != s.manSnap || len(own) == 0 {
+			continue
+		}
+		var found []int
+		read := -1 // a record of a source that reads the device itself
+		for j, o := range s.recs {
+			if o.snap == s.manSnap || !overlap(own, o.macs()) {
+				continue
+			}
+			found = append(found, j)
+			if slices.ContainsFunc(s.members(j), func(m *record) bool {
+				return m.snap != s.manSnap && (!m.dev.Observed || m.dev.IsGuest() || m.dev.MayBeGuest)
+			}) {
+				read = j
+			}
+		}
+		if read >= 0 {
+			s.notes = append(s.notes, fmt.Sprintf("not merged: %s was said to be %s, which a source reads itself now", s.label(i), s.label(read)))
+			r.dev.MACs = nil
+			continue
+		}
+		for _, j := range found {
+			if a, b := s.find(i), s.find(j); a != b {
+				s.uf[max(a, b)] = min(a, b)
+			}
+		}
+	}
 }
 
 // A hint can come from board firmware with a placeholder in the serial field.

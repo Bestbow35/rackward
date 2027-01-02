@@ -480,7 +480,13 @@ func (s *Store) SaveCycle(ctx context.Context, next *diff.State, events []model.
 	}
 	for i := range next.Devices {
 		d := &next.Devices[i]
-		if d.Source == model.SourceManual || removed[d.ID] {
+		if d.Source == model.SourceManual {
+			if err := saveSeen(ctx, tx, d); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if removed[d.ID] {
 			continue
 		}
 		parent := any(nil)

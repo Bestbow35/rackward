@@ -21,6 +21,7 @@ type ManualData interface {
 	AddManualDevice(ctx context.Context, in store.ManualDevice) (string, error)
 	UpdateManualDevice(ctx context.Context, id string, in store.ManualDevice) error
 	RemoveDevice(ctx context.Context, id string) error
+	SetSameDevice(ctx context.Context, id, found string) error
 	RenameDevice(ctx context.Context, id, name string) error
 	SetDeviceKind(ctx context.Context, id string, kind model.DeviceKind) error
 	AddManualLink(ctx context.Context, a, b store.ManualLinkEnd, speedMbps ...int) (string, error)
@@ -211,6 +212,29 @@ func (s *server) putName(w http.ResponseWriter, r *http.Request, raw json.RawMes
 	defer cancel()
 	if err := m.RenameDevice(ctx, r.PathValue("id"), name); err != nil {
 		s.manualError(w, "rename the device", err)
+		return
+	}
+	s.changed()
+	writeJSON(w, http.StatusOK, map[string]string{"id": r.PathValue("id")})
+}
+
+// putSameAs handles PUT /api/devices/{id} {"same_as": "<device id>"}: a device
+// added by hand is that one, which Rackward found; "" or null parts the two
+// (decision 0217).
+func (s *server) putSameAs(w http.ResponseWriter, r *http.Request, raw json.RawMessage) {
+	m, ok := s.manual(w)
+	if !ok {
+		return
+	}
+	var found string
+	if err := json.Unmarshal(raw, &found); err != nil {
+		writeError(w, http.StatusBadRequest, "same_as: must be a device's ID")
+		return
+	}
+	ctx, cancel := manualCtx(r)
+	defer cancel()
+	if err := m.SetSameDevice(ctx, r.PathValue("id"), found); err != nil {
+		s.manualError(w, "join the two devices", err)
 		return
 	}
 	s.changed()
