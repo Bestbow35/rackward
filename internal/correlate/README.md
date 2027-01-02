@@ -47,6 +47,11 @@ A MAC table entry on a port its device doesn't have (`FDBEntry.NoSuchPort`) make
 A device whose MACs behind a port are all clients of an access point (`Snapshot.WiFi`) gets no fdb link: the access point is behind that port. `Result.WiFiBehind` lists them.
 An access point on another one's Wi-Fi is not left out: it can have a cable on its other side.
 When learned MACs identify one host but match several of its ports, the link keeps the host and leaves its port unknown unless all matches belong to the same bond.
+A UniFi group can learn the unique MAC of a Synology bond on just one member. If both groups
+report the same active member speeds, DSM confirms the total and there is no competing
+device or stronger evidence, report one FDB link between the two groups. Another client,
+an unknown address or an incomplete group keeps the normal per-port rules. No physical
+port pairing can be inferred from that observation.
 A switch's VLAN interface has the switch's own MAC and is never the end of such a link (decision 0193).
 Several devices on one port that cables added by hand join, such as a door reader behind its hub, make no new link (which one is plugged in isn't said) and no suggestion.
 `Result.SharedPorts` lists them, so that diff keeps a link drawn before.

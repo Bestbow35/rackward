@@ -131,22 +131,26 @@ func checkNASPorts(ctx context.Context, tx *sql.Tx, device string, ports []model
 		return fmt.Errorf("%w: a MAC address belongs to another device or a wireless interface", ErrConflict)
 	}
 
-	// Check only what DSM reported. A previous confirmation can be corrected.
-	rows, err := tx.QueryContext(ctx, `SELECT name, kind, port_index, mac FROM interface
-		WHERE device_id = ? AND source = 'synology'`, device)
+	// A confirmed member keeps the bond DSM reported. Ignore the previous
+	// user-supplied MAC so the assignment can still be corrected.
+	rows, err := tx.QueryContext(ctx, `SELECT name, kind, port_index, bond_parent,
+		CASE WHEN source = 'synology' THEN mac ELSE '' END FROM interface
+		WHERE device_id = ? AND (source = 'synology' OR (source = ? AND bond_parent <> ''))`, device, model.SourceNASPort)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = rows.Close() }()
+	var ifs []model.Interface
 	for rows.Next() {
 		var i model.Interface
-		if err := rows.Scan(&i.Name, &i.Kind, &i.PortIndex, &i.MAC); err != nil {
+		if err := rows.Scan(&i.Name, &i.Kind, &i.PortIndex, &i.BondParent, &i.MAC); err != nil {
 			return err
 		}
-		for _, p := range ports {
-			if !p.Fits(i) {
-				return fmt.Errorf("%w: LAN %d conflicts with the interfaces reported by DSM", ErrConflict, p.Port)
-			}
+		ifs = append(ifs, i)
+	}
+	for _, p := range ports {
+		if !p.Fits(ifs) {
+			return fmt.Errorf("%w: LAN %d conflicts with the interfaces reported by DSM", ErrConflict, p.Port)
 		}
 	}
 	return rows.Err()

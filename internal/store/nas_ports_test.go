@@ -71,6 +71,51 @@ func TestNASPorts(t *testing.T) {
 	save(ports, ErrNotFound)
 }
 
+func TestNASPortBondMAC(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	const mac = "02:00:00:00:00:ab"
+	dsm := collector.NewSnapshot("dsm", "synology")
+	dsm.Devices = []model.Device{{Key: "nas", Source: "synology", Kind: model.KindNAS, Serial: "NAS-01"}}
+	dsm.Interfaces = []model.Interface{
+		{DeviceKey: "nas", Name: "ovs_bond0", Kind: model.IfBond, MAC: mac, Source: "synology"},
+		{DeviceKey: "nas", Name: "eth0", Kind: model.IfEthernet, BondParent: "ovs_bond0", PortIndex: 1, Source: "synology"},
+		{DeviceKey: "nas", Name: "eth1", Kind: model.IfEthernet, BondParent: "ovs_bond1", PortIndex: 2, Source: "synology"},
+	}
+	scan := func() map[string]model.Interface {
+		t.Helper()
+		cycle(t, s, []*collector.Snapshot{dsm}, time.Now())
+		st, err := s.LoadState(ctx)
+		must(t, err)
+		ifs := map[string]model.Interface{}
+		for _, i := range st.Interfaces {
+			ifs[i.Name] = i
+		}
+		return ifs
+	}
+	id := scan()["ovs_bond0"].DeviceID
+	save := func(port int) error {
+		return s.SetNASPorts(ctx, id, "NAS-01", []model.NASPort{{MAC: mac, Port: port}})
+	}
+	must(t, save(1))
+	ifs := scan()
+	member, bond := ifs["eth0"], ifs["ovs_bond0"]
+	if member.MAC != mac || member.Source != model.SourceNASPort || member.BondParent != "ovs_bond0" ||
+		bond.MAC != mac || bond.Source != "synology" {
+		t.Fatalf("assignment or bond lost: %+v", ifs)
+	}
+	must(t, save(1)) // a confirmed member must stay editable
+	for _, port := range []int{2, 3} {
+		if err := save(port); !errors.Is(err, ErrConflict) {
+			t.Errorf("LAN %d is outside the bond, got %v", port, err)
+		}
+	}
+	dsm.Interfaces[1].BondParent = ""
+	if i := scan()["eth0"]; i.Source != "synology" || i.MAC != "" {
+		t.Errorf("assignment followed the jack out of the bond: %+v", i)
+	}
+}
+
 func TestNASPortConflicts(t *testing.T) {
 	ctx := context.Background()
 	s := open(t)

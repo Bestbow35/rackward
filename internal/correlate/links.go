@@ -133,7 +133,7 @@ func (s *state) links(res *Result) {
 
 	// 4. MAC tables.
 	s.buildFDBViews(res)
-	cands = append(cands, s.fdbLinks(covered)...)
+	cands = append(cands, s.fdbLinks(covered, cands)...)
 	cands = append(cands, s.behindUnmanaged(manual)...)
 	cands = append(cands, s.aroundTableless(cands, manual, covered)...)
 
@@ -886,7 +886,7 @@ func (s *state) buildFDBViews(res *Result) {
 	})
 }
 
-func (s *state) fdbLinks(covered map[end]bool) []cand {
+func (s *state) fdbLinks(covered map[end]bool, stronger []cand) []cand {
 	views := s.fdbViews
 	var keys []end
 	for _, k := range s.fdbKeys {
@@ -934,6 +934,9 @@ func (s *state) fdbLinks(covered map[end]bool) []cand {
 			})
 		}
 	}
+	// A controller may report the aggregate's MAC against just one member.
+	// Resolve that group before considering individual client observations.
+	out = append(out, s.nasBondLinks(covered, done, stronger)...)
 	// End host.
 	for _, k := range keys {
 		v := views[k]

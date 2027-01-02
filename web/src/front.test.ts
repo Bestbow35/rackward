@@ -137,6 +137,54 @@ describe("plugInto", () => {
       expectClearPaths(front);
     }
   });
+  it("goes around a third row when it blocks the straight lead", () => {
+    const front = frontOf(device([block(3, 4)], many(12)))!;
+    const middle = front.ports[1]!;
+    for (const side of ["top", "bottom"] as const) {
+      const far = side === "top" ? "Port 3" : "Port 1";
+      const plug = plugInto(front, ["Port 2", far], side, 0)!;
+      expect(plug.edge).toBeGreaterThan(middle.x + middle.w);
+      expect(plug.more).toHaveLength(1);
+    }
+  });
+  it.each(["top", "bottom"] as const)("keeps stacked LAGs separate when entering from the %s", (side) => {
+    const names = ["lag-a", "lag-b", "lag-c", "lag-d"];
+    const data = device([block(2, 4)], many(8).map((p, i) => ({ ...p, bond_parent: names[Math.floor(i / 2)] })));
+    const front = frontOf(data)!;
+    for (const text of [0, front.w - 24]) {
+      let right = -Infinity;
+      for (const [j, name] of names.entries()) {
+        const plug = plugInto(front, [name, name], side, text)!;
+        expect(plug.more).toHaveLength(1);
+        const lines = [plug.path, ...plug.more!];
+        const straight = lines[side === "top" ? 0 : 1]!;
+        expect(straight.at(-1)!.x).toBe(straight.at(-2)!.x);
+        const xs = lines.flatMap((line) => line.filter((p) => p.y >= HEAD_H).map((p) => p.x));
+        expect(Math.min(...xs)).toBeGreaterThan(right);
+        right = Math.max(...xs);
+        for (const [i, line] of lines.entries()) {
+          const port = front.ports[2 * j + i]!;
+          const tip = line.at(-1)!;
+          expect(line[0]).toEqual(plug.path[0]);
+          expect(tip.x).toBeCloseTo(port.x + port.w / 2);
+          if (line === straight) {
+            expect(tip.y).toBeCloseTo(HEAD_H + port.y + port.h / 2);
+          } else {
+            const single = plugInto(front, [port.name!], side, 0)!.path.slice(1);
+            expect(line.slice(-single.length)).toEqual(single);
+          }
+          for (const [k, a] of line.slice(0, -1).entries()) {
+            const b = line[k + 1]!;
+            const hit = front.ports.find((q) => q !== port &&
+              Math.min(a.x, b.x) < q.x + q.w && Math.max(a.x, b.x) > q.x &&
+              Math.min(a.y, b.y) < HEAD_H + q.y + q.h && Math.max(a.y, b.y) > HEAD_H + q.y);
+            expect(hit).toBeUndefined();
+          }
+        }
+      }
+    }
+  });
+
   it("plugs in every cable of a bond, and none it doesn't know", () => {
     expect(plugInto(frontOf(device([block(1, 8)], many(8)))!, ["Port 3", "Port 4"], "bottom", 100)!.more).toHaveLength(1);
     expect(plugInto(f, ["Port 99"], "bottom", 100)).toBeNull();

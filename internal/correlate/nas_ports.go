@@ -72,16 +72,11 @@ func (r *record) confirmNASPort(p model.NASPort, learned bool) bool {
 		}
 		return true
 	}
-	name := fmt.Sprintf("eth%d", p.Port-1)
-	slot := -1
-	for n, i := range r.ifs {
-		if !p.Fits(i) {
-			return false
-		}
-		if i.Name == name {
-			slot = n
-		}
+	if !p.Fits(r.ifs) {
+		return false
 	}
+	name := fmt.Sprintf("eth%d", p.Port-1)
+	slot := slices.IndexFunc(r.ifs, func(i model.Interface) bool { return i.Name == name })
 	if slot >= 0 {
 		if r.ifs[slot].MAC == "" {
 			r.ifs[slot].MAC = p.MAC

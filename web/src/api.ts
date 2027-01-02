@@ -126,9 +126,11 @@ export interface End {
   is_bond?: boolean; // this interface is the aggregate, rather than a member
   speed_mbps?: number;
   ports?: string[]; // heard on a bond: the cable is in one of these
+  bond_members?: string[]; // labels of all members, no pairing across the two ends
 }
 
 export interface TopoLink {
+  aggregate_only?: boolean; // learned groups with unknown physical pairing
   id: string;
   a: End;
   b: End;

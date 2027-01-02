@@ -99,21 +99,24 @@ type End struct {
 	SpeedMbps int    `json:"speed_mbps,omitempty"`
 	// Ports: LLDP heard this cable on a bond, so it is in one of these.
 	Ports []string `json:"ports,omitempty"`
+	// BondMembers lists the whole group, independently of the opposite end.
+	BondMembers []string `json:"bond_members,omitempty"`
 }
 
 // LinkDTO is a cable (or a bond-level link) on the map.
 type LinkDTO struct {
-	ID         string           `json:"id"`
-	A          End              `json:"a"`
-	B          End              `json:"b"`
-	Source     model.LinkSource `json:"source"`
-	Confidence int              `json:"confidence"`
-	Status     string           `json:"status"`
-	SpeedMbps  int              `json:"speed_mbps,omitempty"`
-	Evidence   []string         `json:"evidence,omitempty"`
-	FirstSeen  time.Time        `json:"first_seen"`
-	LastSeen   time.Time        `json:"last_seen"`
-	NoData     *NoData          `json:"no_data,omitempty"`
+	AggregateOnly bool             `json:"aggregate_only,omitempty"` // The forwarding table identifies two groups, no physical pairing.
+	ID            string           `json:"id"`
+	A             End              `json:"a"`
+	B             End              `json:"b"`
+	Source        model.LinkSource `json:"source"`
+	Confidence    int              `json:"confidence"`
+	Status        string           `json:"status"`
+	SpeedMbps     int              `json:"speed_mbps,omitempty"`
+	Evidence      []string         `json:"evidence,omitempty"`
+	FirstSeen     time.Time        `json:"first_seen"`
+	LastSeen      time.Time        `json:"last_seen"`
+	NoData        *NoData          `json:"no_data,omitempty"`
 }
 
 // Topology is GET /api/topology.
@@ -439,7 +442,7 @@ func (ix *index) end(e model.Endpoint) End {
 }
 
 // members are the names of the ports in a bond, nil when the end is no bond.
-func (ix *index) members(e model.Endpoint) []string {
+func (ix *index) members(e model.Endpoint, labels bool) []string {
 	if e.Interface == "" {
 		return nil
 	}
@@ -452,7 +455,11 @@ func (ix *index) members(e model.Endpoint) []string {
 	slices.SortStableFunc(ms, func(x, y *model.Interface) int { return cmp.Compare(x.PortIndex, y.PortIndex) })
 	var out []string
 	for _, m := range ms {
-		out = append(out, m.Name)
+		name := m.Name
+		if labels && m.Source == "synology" && m.Label != "" {
+			name = m.Label // DSM's printed LAN number, e.g. LAN 1 for eth0.
+		}
+		out = append(out, name)
 	}
 	return out
 }
@@ -460,7 +467,7 @@ func (ix *index) members(e model.Endpoint) []string {
 func (ix *index) link(l *diff.Link) LinkDTO {
 	a, b := ix.end(l.A), ix.end(l.B)
 	if l.Source == model.LinkLLDP {
-		a.Ports, b.Ports = ix.members(l.A), ix.members(l.B)
+		a.Ports, b.Ports = ix.members(l.A, false), ix.members(l.B, false)
 	}
 	speed := a.SpeedMbps
 	if b.SpeedMbps > 0 && (speed == 0 || b.SpeedMbps < speed) {
@@ -471,6 +478,13 @@ func (ix *index) link(l *diff.Link) LinkDTO {
 	}
 	out := LinkDTO{ID: l.ID, A: a, B: b, Source: l.Source, Confidence: l.Confidence, Status: l.Status,
 		SpeedMbps: speed, Evidence: l.Evidence, FirstSeen: l.FirstSeen, LastSeen: l.LastSeen}
+	if l.Source == model.LinkFDB && a.IsBond && b.IsBond {
+		x, y := ix.ifaces[a.DeviceID+"/"+a.Interface], ix.ifaces[b.DeviceID+"/"+b.Interface]
+		out.AggregateOnly = x.Source == "unifi" && y.Source == "synology" || x.Source == "synology" && y.Source == "unifi"
+		if out.AggregateOnly {
+			out.A.BondMembers, out.B.BondMembers = ix.members(l.A, true), ix.members(l.B, true)
+		}
+	}
 	if l.Status == "up" {
 		if l.Source != model.LinkManual {
 			out.NoData = ix.noData(l.Sources, l.LastSeen)

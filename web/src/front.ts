@@ -187,7 +187,7 @@ export function frontOf(data: Ports, width?: number): Front | null {
 export interface Plug {
   edge: number; // along the top or bottom
   path: { x: number; y: number }[]; // from the edge into the socket
-  more?: { x: number; y: number }[][]; // the other cables of a bond, from their sockets to this one
+  more?: { x: number; y: number }[][]; // paths from the same edge into the remaining member sockets
   num?: { x: number; y: number; text: string; light: boolean; name: string; tag?: { w: number; h: number; size: number } }; // its number again, where the cable covers it; on a drawn panel in a tag
 }
 
@@ -196,17 +196,63 @@ export interface Plug {
 export function plugInto(f: Front, names: string[], from: "top" | "bottom", text: number): Plug | null {
   const [p, ...rest] = new Set(names.flatMap((n) => f.ports.find((x) => x.name === n) ?? f.ports.filter((x) => x.bond === n)));
   if (!p) return null;
+  const plug = socketPlug(f, p, from, text);
+  if (!rest.length) return plug;
+  if (rest.length === 1) {
+    const pair = stackedFork(f, p, rest[0]!, from, text);
+    if (pair) return pair;
+  }
+
+  // Share one exit, then fan out in the margin. Keep each jack's own
+  // bypass so a lead to a lower row never ends on the jack above it.
+  const join = from === "top" ? HEAD_H - 3 : HEAD_H + f.h - 3;
+  const more = rest.map((q) => {
+    const { path } = socketPlug(f, q, from, 0);
+    return [plug.path[0]!, { x: plug.edge, y: join }, { x: path[0]!.x, y: join }, ...path.slice(1)];
+  });
+  return { ...plug, more };
+}
+
+// Keep the nearest lead straight through the socket centre. The second
+// member approaches through the gap beside the column and joins it
+// tangentially in the free margin above or below the sockets.
+function stackedFork(f: Front, p: FrontPort, q: FrontPort, from: "top" | "bottom", text: number): Plug | null {
+  const x = p.x + p.w / 2;
+  const centre = (s: FrontPort) => HEAD_H + s.y + s.h / 2;
+  if (Math.abs(x - q.x - q.w / 2) > 0.1 || Math.abs(centre(p) - centre(q)) < 8) return null;
+  const top = from === "top";
+  const [near, far] = (p.y < q.y) === top ? [p, q] : [q, p];
+  if (top ? near.over : near.under) return null; // Another row blocks the straight lead.
+  const sign = top ? 1 : -1;
+  // The other jack keeps the exact same exit and bend as a single cable.
+  const other = socketPlug(f, far, from, 0);
+  const gap = other.edge;
+  const edge = top ? Math.max(x, Math.min(text, f.w - 16)) : x;
+  const stem = [{ x: edge, y: top ? 0 : HEAD_H + f.h }];
+  if (edge !== x) stem.push({ x: edge, y: HEAD_H - 3 }, { x, y: HEAD_H - 3 });
+
+  const finish = centre(near) - sign * (near.h / 2 + 1);
+  const room = sign * (finish - stem.at(-1)!.y);
+  if (room <= 0) return null;
+  const length = Math.min(15, room);
+  const start = finish - sign * length;
+  const straight = [...stem, { x, y: centre(near) }];
+  const branch = [...stem];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    branch.push({ x: x + (gap - x) * t * t * (3 - 2 * t), y: start + sign * length * t });
+  }
+  branch.push(...other.path.slice(1));
+  return near === p ? { edge, path: straight, more: [branch] } : { edge, path: branch, more: [straight] };
+}
+
+function socketPlug(f: Front, p: FrontPort, from: "top" | "bottom", text: number): Plug {
   const x = p.x + p.w / 2;
   const y = HEAD_H + p.y;
   const beside = p.bypass ?? x + (f.pitch * (p.sfp ? WIDE : 1)) / 2; // halfway into the gap, including on wider SFP cages
   const H = HEAD_H + f.h;
   if (from === "bottom") {
     const foot = y + p.h - 2;
-    if (!p.under && rest.length > 0) {
-      const join = Math.min(H - 5, foot + 7);
-      const more = rest.filter((q) => !q.under).map((q) => [{ x: q.x + q.w / 2, y: HEAD_H + q.y + q.h - 2 }, { x: q.x + q.w / 2, y: join }, { x, y: join }]);
-      return { edge: x, path: [{ x, y: H }, { x, y: foot }], more };
-    }
     return p.under ? { edge: beside, path: [{ x: beside, y: H }, { x: beside, y: foot + 4 }, { x, y: foot + 1 }, { x, y: foot - 3 }] } : { edge: x, path: [{ x, y: H }, { x, y: foot }] };
   }
   const down = p.over ? beside : x;

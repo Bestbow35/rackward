@@ -84,6 +84,60 @@ func TestBondFetch(t *testing.T) {
 	}
 }
 
+func TestBondIdentity(t *testing.T) {
+	const addr = "02:00:00:00:22:01"
+	const row = `{"id":"bond0","type":"bond","mac":"02-00-00-00-22-01"}`
+	for _, tc := range []struct{ name, system, want string }{
+		{"matching", row, addr},
+		{"missing", "", ""},
+		{"competing MAC", strings.Replace(row, "22-01", "22-02", 1), ""},
+		{"bridge", strings.Replace(row, `"type":"bond"`, `"type":"bridge"`, 1), ""},
+		{"repeated name", row + "," + row, ""},
+		{"also on VLAN", row + `,{"id":"bond0.20","mac":"02:00:00:00:22:01"}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := load(t)
+			raw[FileNetwork], raw[FileBonds] = []byte(bondOnlyNetwork), []byte(bondList)
+			raw[FileSystemNetwork] = []byte(`{"success":true,"data":{"nif":[` + tc.system + `]}}`)
+			s, err := Parse("storage", raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(s.Interfaces) != 3 || s.Interfaces[0].MAC != tc.want || s.Interfaces[1].MAC != "" || s.Interfaces[2].MAC != "" {
+				t.Fatalf("group and members %+v", s.Interfaces)
+			}
+		})
+	}
+}
+
+func TestBondIdentityRequiresCompleteAggregation(t *testing.T) {
+	for name, modify := range map[string]func(collector.Raw){
+		"active backup": func(raw collector.Raw) {
+			raw[FileBonds] = []byte(strings.Replace(bondList, "802.3ad", "active-backup", 1))
+		},
+		"bridge": func(raw collector.Raw) {
+			raw[FileNetwork] = []byte(strings.Replace(bondOnlyNetwork, `"type":"bond"`, `"type":"bridge"`, 1))
+		},
+		"partial": func(raw collector.Raw) {
+			raw[FileBonds] = []byte(strings.Replace(bondList, `"slaves":[`, `"slaves":[{"ifname":"eth2","type":"lan","status":"unknown"},`, 1))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := load(t)
+			raw[FileNetwork], raw[FileBonds] = []byte(bondOnlyNetwork), []byte(bondList)
+			raw[FileSystemNetwork] = []byte(`{"success":true,"data":{"nif":[{"id":"bond0","type":"bond","mac":"02:00:00:00:22:01"}]}}`)
+			modify(raw)
+			s, err := Parse("storage", raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s.Interfaces[0].MAC != "" {
+				t.Fatalf("unreliable group identity: %+v", s.Interfaces)
+			}
+		})
+	}
+}
+
 func TestBondMembers(t *testing.T) {
 	wire := WireType(FileBonds)
 	if err := json.Unmarshal([]byte(bondList), wire); err != nil {
