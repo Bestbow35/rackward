@@ -6,7 +6,7 @@ and uses the section as the release notes, and the app shows it under *What's ne
 (decision 0034). Work not released yet goes under *Unreleased*. The `VERSION` file is the number a build from
 source carries; set it to the new number with the release's section.
 
-## Unreleased
+## v1.41.0 — 2027-01-02
 
 - **Security: passwords in notes could reach AI assistants.** Rackward flags a note that looks like it holds a password or key, and promises not to show it to an assistant connected over MCP.
   Searches, lists and the recovery plan still showed it. Now it's withheld everywhere. If you connected an assistant, or run Rackward without a login, and had a password in a note: change that password.
