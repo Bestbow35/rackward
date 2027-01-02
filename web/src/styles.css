@@ -851,17 +851,31 @@ button.side-pin:hover:not(:disabled) {
 .live-live .live-dot {
   background: var(--up);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 25%, transparent);
-  will-change: transform; /* as .node.flash */
-  animation: pulse 2.4s ease-in-out infinite;
+}
+/* Always moving, so only what the browser does without drawing the page again: a ring that grows and fades. */
+.live-live .live-dot,
+.feed-pulse.on {
+  position: relative;
+}
+.live-live .live-dot::after,
+.feed-pulse.on::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--up) 55%, transparent);
+  animation: ring 2.4s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes ring {
+  to {
+    transform: scale(3);
+    opacity: 0;
+  }
 }
 .live-reconnecting .live-dot,
 .live-connecting .live-dot {
   background: var(--warn);
-}
-@keyframes pulse {
-  50% {
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--up) 10%, transparent);
-  }
 }
 
 @media (max-width: 860px) {
@@ -3370,8 +3384,6 @@ button.stat-btn.warn {
 }
 .feed-pulse.on {
   background: var(--up);
-  will-change: transform; /* as .node.flash */
-  animation: pulse 1.8s ease-out infinite;
 }
 @keyframes pulse {
   0% {
