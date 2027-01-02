@@ -42,7 +42,8 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   `GET /api/settings` → `{default_page, nav}` (`nav` null = the UI's default sidebar); `PUT /api/settings`
   takes either or both (`"nav": null` = default).
 - A UniFi–Synology forwarding-table link between the two aggregates sets `aggregate_only: true`
-  on `/api/topology`. The two `is_bond` ends name the groups. Draw the total capacity on the
+  on `/api/topology`. The two `is_bond` ends name the groups. Each `bond_members` list names
+  all ports at that end. Its order implies no pairing. Draw the total capacity on the
   map and leave physical jacks available to confirmed cables.
 - A cable LLDP heard on a bond (decision 0185): that end of the `/api/topology` link has `ports`, the bond's ports it can be in.
 - Wi-Fi (decision 0045, `wireless.go`): `/api/topology` adds `wireless` (`{ap_id, ap_name, device_id, device_name,

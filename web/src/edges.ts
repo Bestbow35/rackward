@@ -118,6 +118,9 @@ export function cablePorts(links: TopoLink[]) {
     if (bonded && (!direct || !known("a") || !known("b"))) unpaired.push(l);
     else pairs.push(l);
   }
+  const group = links.length === 1 && isAggregateLink(links[0]!) ? links[0] : undefined;
+  const listed = group && (group.a.bond_members?.length ?? 0) >= 2 &&
+    group.a.bond_members?.length === group.b.bond_members?.length;
   const side = (key: "a" | "b") => {
     const bond = links.map((l) => l[key]).find((e) => bondOf(e));
     const members = new Map<string, { label: string; down: boolean }>();
@@ -125,12 +128,13 @@ export function cablePorts(links: TopoLink[]) {
       const e = l[key];
       // Candidates belong to the trunk as a whole. A failed cable says
       // nothing about which of these ports is down.
-      if (e.ports?.length) members.set(e.interface, { label: e.ports.join(` ${t("or")} `), down: false });
+      if (listed && e.bond_members) members.set(e.interface, { label: e.bond_members.join(" + "), down: false });
+      else if (e.ports?.length) members.set(e.interface, { label: e.ports.join(` ${t("or")} `), down: false });
       else if (!isBond(e) && e.interface) members.set(e.interface, { label: portText(e), down: l.status === "down" });
     }
     return { bond: bond && (isBond(bond) ? bond.label || bond.interface : bond.bond), members: [...members.values()] };
   };
-  return { pairs, unknown: unpaired.length > 0, a: side("a"), b: side("b") };
+  return { pairs, unknown: unpaired.length > 0 && !listed, a: side("a"), b: side("b") };
 }
 
 const FEW = 3; // more ports than this say less than the bond's name

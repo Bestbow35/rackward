@@ -144,10 +144,8 @@ export function CablePorts({ links }: Pick<LinkEdgeData, "links">) {
           <span className="lt-port">{portText(l.b) || "—"}</span>
         </div>
       ))}
-      {unknown && <>
-        <span className="lt-foot" style={{ gridColumn: "1 / -1" }}>{tr("Port pairing unknown")}</span>
-        {(a.members.length > 0 || b.members.length > 0) && <>{members(a)}<span />{members(b)}</>}
-      </>}
+      {unknown && <span className="lt-foot" style={{ gridColumn: "1 / -1" }}>{tr("Port pairing unknown")}</span>}
+      {(a.members.length > 0 || b.members.length > 0) && <>{members(a)}<span />{members(b)}</>}
     </>
   );
 }

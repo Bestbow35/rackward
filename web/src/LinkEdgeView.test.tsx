@@ -30,6 +30,24 @@ describe("bond members on hover, tap and trace", () => {
     expect(show(group.links)).toContain("Port pairing unknown");
   });
 
+  it("lists both aggregate memberships without drawing a pairing or hiding missing data", () => {
+    const group: TopoLink = {
+      ...member("", ""), source: "fdb", aggregate_only: true, speed_mbps: 2000,
+      a: { ...aggregate, bond_members: ["LAN 1", "LAN 2"] },
+      b: { device_id: "a", interface: "LAG 2", label: "LAG 2", is_bond: true, bond_members: ["Port 5", "Port 6"] },
+    };
+    const data = buildEdges([group])[0]!.data!;
+    const html = show(data.links);
+    expect(html).toContain("Port 5 + Port 6");
+    expect(html).toContain("LAN 1 + LAN 2");
+    expect(html).not.toContain("Port pairing unknown");
+    expect(html).not.toContain("lt-join");
+    expect(data.aLabel).toBe("LAG 2");
+    expect(data.bLabel).toBe("bond0");
+    expect(show([{ ...group, b: { ...group.b, bond_members: ["Port 5"] } }])).toContain("Port pairing unknown");
+    expect(show([{ ...group, aggregate_only: false }])).toContain("Port pairing unknown");
+  });
+
   it("keeps the reported crossed wiring, even with one member down", () => {
     const links = [member("p1", "eno2"), { ...member("p2", "eno1"), status: "down" as const }];
     const html = show(links);

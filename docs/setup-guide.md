@@ -1698,7 +1698,8 @@ The switch end can stay blank even when both ports are up. The bond list alone g
 
 With a matching UniFi port group and an IEEE 802.3ad bond in DSM, open **Map** and look
 for **Bond · 2G** between the groups for two active 1G ports. The number is their combined
-capacity. Hover over the line to see the group names. Rackward leaves the individual jacks
+capacity. Hover over the line to see the members of each group, for example
+**LAN 1 + LAN 2** and **Port 1 + Port 2**. Rackward leaves the individual jacks
 unassigned when the data only identifies the groups. If another device shares the group or
 a member is down, the map can still show a single port instead.
 
