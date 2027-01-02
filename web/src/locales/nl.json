@@ -503,6 +503,7 @@
   "Auto (from the ports)": "Automatisch (op basis van de poorten)",
   "Auto ({why})": "Automatisch ({why})",
   "Auto draws a very large screen about as a 1440p one: bigger on 4K, the same on 1080p, 1440p and phones.": "Auto toont een heel groot scherm ongeveer als een 1440p-scherm: groter op 4K, gelijk op 1080p, 1440p en telefoons.",
+  "Auto writes the time the way this browser's language does.": "Auto schrijft de tijd zoals dat in de taal van deze browser gebruikelijk is.",
   "Automatic": "Automatisch",
   "Automatic: {name}": "Automatisch: {name}",
   "Back": "Terug",
@@ -1008,6 +1009,7 @@
     "other": "{zone} gemaakt en {n} tegels opzijgezet"
   },
   "Creating…": "Maken…",
+  "Credentials are listed by where they're kept, never with a password. Notes are as you wrote them.": "Bij inloggegevens staat alleen waar ze worden bewaard, nooit een wachtwoord. Notities staan erin zoals je ze hebt geschreven.",
   "Credentials kept in": "Inloggegevens bewaard in",
   "Critical": "Kritiek",
   "Critical services": "Kritieke diensten",
@@ -1911,7 +1913,6 @@
   "It may belong to a device that was removed. {link}": "Misschien hoort ze bij een apparaat dat is verwijderd. {link}",
   "It may not be out yet, or your indexers don't have it. Check under System → Status that the indexers work, and add another one for older or rarer titles.": "Misschien is het nog niet uit, of hebben je indexers het niet. Controleer onder System → Status of de indexers werken, en voeg er nog een toe voor oudere of zeldzamere titels.",
   "It needs no backup: it isn't counted, and there are no alerts about it": "Hiervoor is geen back-up nodig: het telt niet mee en je krijgt er geen meldingen over",
-  "It never holds a password: credentials are listed by where they're kept.": "Er staat nooit een wachtwoord in: bij inloggegevens staat alleen waar ze worden bewaard.",
   "It presents {fingerprint}": "De server toont {fingerprint}",
   "It probably restarts.": "Het herstart waarschijnlijk.",
   "It reports no problems.": "De app meldt geen problemen.",

@@ -964,7 +964,7 @@ function FloorSettings({ floor, reload, onClose, onScale }: { floor: Floor; relo
   };
   const remove = () => {
     if (!window.confirm(t("Remove {floor} and everything placed on it? Racks and their cables stay.", { floor: floor.name }))) return;
-    api.removeFloor(floor.id).then(() => navigate({ page: "floors" }, true), (x) => setErr(errText(x, t("Could not remove the floor."))));
+    api.removeFloor(floor.id).then(() => (reload(), navigate({ page: "floors" }, true)), (x) => setErr(errText(x, t("Could not remove the floor."))));
   };
   return (
     <div className="fl-panel">
