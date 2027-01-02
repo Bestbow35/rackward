@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,6 +44,41 @@ type rawType struct {
 		PoEType  string `yaml:"poe_type"`
 		MgmtOnly bool   `yaml:"mgmt_only"`
 	} `yaml:"interfaces"`
+	ModuleBays []struct {
+		Position string   `yaml:"position"`
+		Types    []string `yaml:"module_bay_types"`
+	} `yaml:"module-bays"`
+}
+
+// cageTypes are the cages a transceiver bay can be, slowest first.
+var cageTypes = []struct{ bay, port string }{
+	{"SFP", "1000base-x-sfp"}, {"SFP+", "10gbase-x-sfpp"}, {"SFP28", "25gbase-x-sfp28"},
+	{"QSFP+", "40gbase-x-qsfpp"}, {"QSFP28", "100gbase-x-qsfp28"},
+}
+
+// cages are the ports a type lists as transceiver bays instead of interfaces, as
+// the library does since December 2026 for some switches. The bay's position is
+// the port's number, and the fastest module it takes says which cage it is.
+func (r *rawType) cages() []Port {
+	named := map[string]bool{}
+	for _, i := range r.Interfaces {
+		named[i.Name] = true
+	}
+	var out []Port
+	for _, b := range r.ModuleBays {
+		port := ""
+		for _, c := range cageTypes {
+			if slices.Contains(b.Types, c.bay) {
+				port = c.port
+			}
+		}
+		if port == "" || b.Position == "" || named[b.Position] {
+			continue // a power supply, a fan, or a port that is listed as one too
+		}
+		named[b.Position] = true
+		out = append(out, Port{Name: b.Position, Type: port})
+	}
+	return out
 }
 
 // ParseType parses one device-type YAML file. It returns nil (no error) for a
@@ -64,6 +100,7 @@ func ParseType(b []byte) (*DeviceType, error) {
 		t.Interfaces = append(t.Interfaces, Port{Name: i.Name, Type: i.Type, Label: i.Label, PoEMode: i.PoEMode,
 			PoEType: i.PoEType, MgmtOnly: i.MgmtOnly})
 	}
+	t.Interfaces = append(t.Interfaces, r.cages()...)
 	if len(t.Interfaces) == 0 {
 		return nil, nil
 	}
