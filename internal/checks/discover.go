@@ -140,7 +140,7 @@ func Targets(st *diff.State) []Target {
 		}
 	}
 	v4 := map[string][]string{} // device → its usable IPv4 addresses
-	inside := InternalIPs(st)
+	inside, vpn := InternalIPs(st), vpnIPs(st)
 	for _, a := range st.Addresses {
 		ip, err := netip.ParseAddr(a.IP)
 		if err != nil || !ip.Is4() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || inside[a.DeviceID][ip.String()] {
@@ -149,6 +149,17 @@ func Targets(st *diff.State) []Target {
 		if !slices.Contains(v4[a.DeviceID], ip.String()) {
 			v4[a.DeviceID] = append(v4[a.DeviceID], ip.String())
 		}
+	}
+	for id, ips := range v4 { // home addresses first: the first one that answers is the one checked and opened
+		slices.SortFunc(ips, func(a, b string) int {
+			if x, y := vpn[id][a], vpn[id][b]; x != y {
+				if x {
+					return 1
+				}
+				return -1
+			}
+			return strings.Compare(a, b)
+		})
 	}
 	for id, t := range byID {
 		t.IPs = v4[id]
@@ -208,7 +219,6 @@ func Targets(st *diff.State) []Target {
 		if len(t.IPs) == 0 {
 			continue
 		}
-		sort.Strings(t.IPs)
 		sort.Slice(t.Hints, func(i, j int) bool {
 			if t.Hints[i].Port != t.Hints[j].Port {
 				return t.Hints[i].Port < t.Hints[j].Port
@@ -216,6 +226,34 @@ func Targets(st *diff.State) []Target {
 			return t.Hints[i].Scheme < t.Hints[j].Scheme
 		})
 		out = append(out, *t)
+	}
+	return out
+}
+
+// sharedRange is the carriers' own range, which Tailscale, Headscale and NetBird hand out addresses from.
+var sharedRange = netip.MustParsePrefix("100.64.0.0/10")
+
+// vpnNames start the names of the interfaces VPNs make: Tailscale, WireGuard, ZeroTier, NetBird, Nebula, OpenVPN.
+var vpnNames = []string{"tailscale", "wg", "zt", "wt", "nebula", "tun"}
+
+// vpnIPs are each device's addresses in a VPN. They work only for who is in it, so a service is looked for at the
+// device's other addresses first (issue #162). A container's networks are named by its owner: only the range counts.
+func vpnIPs(st *diff.State) map[string]map[string]bool {
+	container := map[string]bool{}
+	for i := range st.Devices {
+		container[st.Devices[i].ID] = st.Devices[i].GuestKind == model.GuestContainer
+	}
+	out := map[string]map[string]bool{}
+	for _, a := range st.Addresses {
+		ip, err := netip.ParseAddr(a.IP)
+		named := !container[a.DeviceID] && slices.ContainsFunc(vpnNames, func(p string) bool { return strings.HasPrefix(strings.ToLower(a.Interface), p) })
+		if err != nil || !named && !sharedRange.Contains(ip.Unmap()) {
+			continue
+		}
+		if out[a.DeviceID] == nil {
+			out[a.DeviceID] = map[string]bool{}
+		}
+		out[a.DeviceID][ip.String()] = true
 	}
 	return out
 }
@@ -290,7 +328,7 @@ func (d *Discoverer) defaults() (ports []Port, dial, httpT time.Duration, par in
 }
 
 // Probe returns the services listening on t. A port answering on several of
-// t's IPs is reported once, on the first (sorted) IP.
+// t's IPs is reported once, on the first of them.
 func (d *Discoverer) Probe(ctx context.Context, t Target) []Found {
 	ports, dialT, httpT, par := d.defaults()
 	ports0 := ports
@@ -360,7 +398,7 @@ func (d *Discoverer) Probe(ctx context.Context, t Target) []Found {
 				_ = conn.Close()
 				mu.Lock()
 				defer mu.Unlock()
-				if cur, ok := open[h.port]; !ok || ipLess(h.ip, cur) {
+				if cur, ok := open[h.port]; !ok || slices.Index(t.IPs, h.ip) < slices.Index(t.IPs, cur) {
 					open[h.port] = h.ip
 				}
 			})
@@ -401,15 +439,6 @@ func (d *Discoverer) Probe(ctx context.Context, t Target) []Found {
 		out = append(out, f)
 	}
 	return out
-}
-
-func ipLess(a, b string) bool {
-	x, err1 := netip.ParseAddr(a)
-	y, err2 := netip.ParseAddr(b)
-	if err1 != nil || err2 != nil {
-		return a < b
-	}
-	return x.Less(y)
 }
 
 // classify finds out whether hostPort speaks HTTPS or HTTP: HTTPS first (a

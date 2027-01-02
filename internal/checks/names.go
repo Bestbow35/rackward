@@ -158,10 +158,9 @@ func OwnAddresses(st *diff.State) func(netip.Addr) bool {
 			add(ip)
 		}
 	}
-	shared := netip.MustParsePrefix("100.64.0.0/10") // carriers' and overlay networks' own range
 	return func(a netip.Addr) bool {
 		a = a.Unmap()
-		return a.IsPrivate() || a.IsLoopback() || shared.Contains(a) || known[a]
+		return a.IsPrivate() || a.IsLoopback() || sharedRange.Contains(a) || known[a]
 	}
 }
 

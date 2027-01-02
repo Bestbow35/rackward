@@ -522,3 +522,49 @@ func TestDiscoverTLSThatRefuses(t *testing.T) {
 		}
 	}
 }
+
+// A VM with Tailscale answers at its tailnet address too, which sorts first as text (issue #162).
+func TestTargetsHomeAddressBeforeVPN(t *testing.T) {
+	up := func(id string, kind model.GuestKind, parent string) diff.Device {
+		return diff.Device{Device: model.Device{ID: id, Name: id, Status: model.StatusUp, GuestKind: kind, ParentID: parent}, Present: true}
+	}
+	st := &diff.State{
+		Devices: []diff.Device{up("vm", model.GuestVM, "pve"), up("caddy", model.GuestContainer, "vm"), up("far", model.GuestVM, "pve"), up("wgvm", model.GuestVM, "pve"),
+			up("own", model.GuestContainer, "vm")},
+		Addresses: []model.Address{
+			{DeviceID: "vm", Interface: "tailscale0", IP: "100.64.0.1"}, {DeviceID: "vm", Interface: "eth0", IP: "192.168.77.3"},
+			{DeviceID: "far", Interface: "eth0", IP: "100.72.1.1"}, // all it has
+			{DeviceID: "wgvm", Interface: "wg0", IP: "10.8.0.2"}, {DeviceID: "wgvm", Interface: "ens18", IP: "10.9.0.2"},
+			{DeviceID: "own", Interface: "wg-lan", IP: "10.7.0.2"}, {DeviceID: "own", Interface: "zone", IP: "10.7.1.2"}, // its owner named these networks
+		},
+		Services: []model.Service{{DeviceID: "caddy", Port: 443, Protocol: "https"}},
+	}
+	want := map[string][]string{"vm": {"192.168.77.3", "100.64.0.1"}, "caddy": {"192.168.77.3", "100.64.0.1"}, "far": {"100.72.1.1"},
+		"wgvm": {"10.9.0.2", "10.8.0.2"}, "own": {"10.7.0.2", "10.7.1.2"}}
+	got := Targets(st)
+	if len(got) != len(want) {
+		t.Fatalf("targets: %+v", got)
+	}
+	for _, x := range got {
+		if !slices.Equal(x.IPs, want[x.DeviceID]) {
+			t.Errorf("%s: %v, want %v", x.DeviceID, x.IPs, want[x.DeviceID])
+		}
+	}
+}
+
+// Open at both addresses: the first one is the one that is checked, whatever it sorts like.
+func TestDiscoverTakesTheFirstAddress(t *testing.T) {
+	ln, err := net.Listen("tcp", "0.0.0.0:0") // both loopback addresses below
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	port := ln.Addr().(*net.TCPAddr).Port
+	d := Discoverer{Ports: []Port{{Port: port, TCP: true}}}
+	for _, ips := range [][]string{{"127.0.0.2", "127.0.0.1"}, {"127.0.0.1", "127.0.0.2"}} {
+		got := d.Probe(context.Background(), Target{DeviceID: "x", IPs: ips})
+		if len(got) != 1 || got[0].IP != ips[0] {
+			t.Errorf("%v: %+v", ips, got)
+		}
+	}
+}

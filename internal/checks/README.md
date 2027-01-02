@@ -17,6 +17,7 @@ Service checks and service discovery (plan §8, decision 0011). **No store acces
   to the container (decision 0029). `Target.Key()` changes when IPs, hints or skipped ports change → probe again.
   A container with neither hints nor an address is no target; Services lists it with the reason
   (`internal/api/unchecked.go`, decision 0125).
+  `IPs` are in the order they are preferred: VPN addresses (100.64.0.0/10, or on `tailscale0`, `wg0` and the like) last, as they work only for who is in the VPN; `Probe` reports a port at the first that answers.
 - A hint with `Addr` (decision 0143: a cluster app's port, on a node or its load balancer's address) is asked there only; `Claim` is then the device that has the address,
   and its own probe skips the port.
 - `Names(*diff.State, Lead)` (`names.go`, decisions 0143, 0169): the domain names that lead to a cluster's apps, one per app and host, and those of a reverse proxy that lead to something
