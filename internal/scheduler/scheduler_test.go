@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
+	"os"
 	"path/filepath"
 	"slices"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -232,6 +235,57 @@ func TestRunLoopAndTrigger(t *testing.T) {
 	if n.Load() < 2 {
 		t.Errorf("cycles run: %d (first cycle + trigger)", n.Load())
 	}
+}
+
+// After a restart the network can come up later than Rackward: the first cycle
+// is repeated soon, until a cycle finds the network. Any other failure waits for the schedule.
+func TestRunStartsAgainWithoutNetwork(t *testing.T) {
+	noNet := fmt.Errorf("GET /status: %w", &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ENETUNREACH)})
+	refused := fmt.Errorf("GET /status: %w", &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)})
+	noDNS := fmt.Errorf("GET /status: %w", &net.DNSError{Err: "dial udp 10.0.0.1:53: connect: network is unreachable", Name: "api.example.com"})
+	noName := fmt.Errorf("GET /status: %w", &net.DNSError{Err: "no such host", Name: "api.example.com", IsNotFound: true})
+	for _, c := range []struct {
+		name string
+		errs []error // per cycle; nil after the last
+		want int
+	}{
+		{"the network comes up", []error{noNet, noNet}, 3},
+		{"it never does", []error{noNet, noNet, noNet, noNet, noNet, noNet, noNet, noNet}, 4},
+		{"it's lost again later", []error{noNet, nil, noNet}, 2},
+		{"names can't be looked up yet", []error{noDNS}, 2},
+		{"a name that doesn't exist", []error{noName, noName}, 1},
+		{"another failure", []error{refused, refused}, 1},
+		{"all well", nil, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var n atomic.Int32
+			s, _ := newSched(t, collectFunc(func() error {
+				if i := int(n.Add(1)) - 1; i < len(c.errs) {
+					return c.errs[i]
+				}
+				return nil
+			}))
+			s.Interval = time.Hour
+			s.startAgain = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}
+			ctx, cancel := context.WithTimeout(context.Background(), 700*time.Millisecond)
+			defer cancel()
+			_ = s.Run(ctx)
+			if got := int(n.Load()); got != c.want {
+				t.Errorf("%d cycles, want %d", got, c.want)
+			}
+		})
+	}
+}
+
+type collectFunc func() error
+
+func (collectFunc) Name() string { return "late" }
+func (collectFunc) Kind() string { return "late" }
+func (f collectFunc) Collect(context.Context) (*collector.Snapshot, error) {
+	if err := f(); err != nil {
+		return nil, err
+	}
+	return &collector.Snapshot{}, nil
 }
 
 // A person's Scan runs gone_after_cycles cycles in a row, so a device that

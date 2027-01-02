@@ -4486,6 +4486,7 @@
   "Where it's stored on the NAS": "Waar het op de NAS staat",
   "Where logs come from": "Waar logboeken vandaan komen",
   "Where messages go": "Waar berichten naartoe gaan",
+  "last scan failed": "laatste scan mislukt",
   "Where should alerts go?": "Waar moeten meldingen naartoe?",
   "Where should messages go?": "Waar moeten berichten naartoe?",
   "Where should {name} send from now on?": "Waar moet {name} voortaan naartoe sturen?",

@@ -11,8 +11,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/Bestbow35/rackward/internal/collector"
@@ -61,7 +63,10 @@ type Scheduler struct {
 	meter    meter                // what went through ports since earlier scans
 	trigger  chan struct{}
 	confirm  atomic.Bool // the next cycle is a person's Scan: repeat it (see Scan)
-	once     sync.Once
+	// startAgain is how long to wait before each repeat of a start's first
+	// cycle while the machine has no network yet (see Run); for tests.
+	startAgain []time.Duration
+	once       sync.Once
 }
 
 // maxScanCycles caps how many cycles one Scan now runs, whatever gone_after_cycles says.
@@ -76,6 +81,8 @@ type Cycle struct {
 	Result  *correlate.Result
 	Devices int
 	Links   int
+
+	noNetwork bool // a source couldn't be read because this machine has no way to its network
 }
 
 func (s *Scheduler) init() {
@@ -87,6 +94,9 @@ func (s *Scheduler) init() {
 		}
 		if s.Now == nil {
 			s.Now = time.Now
+		}
+		if s.startAgain == nil {
+			s.startAgain = []time.Duration{5 * time.Second, 10 * time.Second, 20 * time.Second, 40 * time.Second, 80 * time.Second}
 		}
 	})
 }
@@ -115,6 +125,10 @@ func (s *Scheduler) Trigger() {
 
 // Run cycles until ctx is done: one cycle right away, then every Interval.
 // Cycles asked for in between don't move that schedule, a person's Scan does.
+//
+// After a restart of the machine Rackward can be up before the network is, and
+// the first cycle then reads nothing. It's repeated after a few seconds
+// (startAgain) instead of an Interval later, until a cycle finds the network.
 func (s *Scheduler) Run(ctx context.Context) error {
 	s.init()
 	if len(s.Collectors) == 0 && s.Sources == nil {
@@ -123,6 +137,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	t := time.NewTicker(s.Interval)
 	defer t.Stop()
 	early := false // this cycle was asked for ahead of schedule
+	starting := s.startAgain
 	for {
 		cycles := 1
 		if s.confirm.Swap(false) {
@@ -130,16 +145,27 @@ func (s *Scheduler) Run(ctx context.Context) error {
 			t.Reset(s.Interval)
 		}
 		for range cycles {
-			if _, err := s.runCycle(ctx, early); err != nil && !errors.Is(err, context.Canceled) {
+			c, err := s.runCycle(ctx, early)
+			if err != nil && !errors.Is(err, context.Canceled) {
 				s.Log.Error("cycle failed", "err", err)
+			}
+			if err != nil || !c.noNetwork {
+				starting = nil
 			}
 			if ctx.Err() != nil {
 				break
 			}
 		}
+		var again <-chan time.Time
+		if len(starting) > 0 {
+			s.Log.Info("the network isn't up yet: reading the sources again soon", "in", starting[0])
+			again, starting = time.After(starting[0]), starting[1:]
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-again:
+			early = true
 		case <-t.C:
 			early = false
 		case <-s.trigger:
@@ -180,6 +206,7 @@ func (s *Scheduler) runCycle(ctx context.Context, early bool) (*Cycle, error) {
 		if r.Err != nil {
 			failed[r.Collector.Name()] = true
 			run.Error = r.Err.Error()
+			c.noNetwork = c.noNetwork || noNetwork(r.Err)
 			s.Log.Error("collector failed", "collector", r.Collector.Name(), "took", r.Took.Round(time.Millisecond), "err", r.Err)
 		} else {
 			r.Snapshot.CollectedAt = start
@@ -239,6 +266,14 @@ func (s *Scheduler) runCycle(ctx context.Context, early bool) (*Cycle, error) {
 		s.Done(c)
 	}
 	return c, nil
+}
+
+// noNetwork says whether a read failed the way it does while the machine has no
+// network: no way to the address, or no answer about its name. A name that
+// doesn't exist is an answer.
+func noNetwork(err error) bool {
+	var dns *net.DNSError
+	return errors.Is(err, syscall.ENETUNREACH) || (errors.As(err, &dns) && !dns.IsNotFound)
 }
 
 // fill is how full everything was lately (decision 0133), read only when

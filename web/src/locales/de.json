@@ -3409,6 +3409,7 @@
   "When {host} is off, or the source that reads it has a problem, nothing on it is seen.": "Wenn {host} ausgeschaltet ist oder die zugehörige Quelle ein Problem hat, sieht Rackward nichts mehr von dem, was dort läuft.",
   "When {what}": "Wenn {what}",
   "Where messages go": "Ziele für Nachrichten",
+  "last scan failed": "letzter Scan fehlgeschlagen",
   "Where should alerts go?": "Wohin sollen Alarme gehen?",
   "Where should messages go?": "Wohin sollen Nachrichten gehen?",
   "Where should {name} send from now on?": "Wohin soll {name} künftig senden?",

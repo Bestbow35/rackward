@@ -128,7 +128,8 @@ function statusLabel(t: HomeTile): string {
     case "up":
       return tc("status", "up");
     case "down":
-      return tc("status", "down");
+      // A source's card says how its last scan went: the device itself may well be up.
+      return t.kind === "source" ? tr("last scan failed") : tc("status", "down");
     case "paused":
       return tr("check paused");
     case "":

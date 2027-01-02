@@ -2755,6 +2755,7 @@
   "When {host} is off, or the source that reads it has a problem, nothing on it is seen.": "Si {host} est hors ligne ou si la source qui l’interroge rencontre un problème, Rackward ne détecte plus rien sur cet hôte.",
   "When {what}": "Quand {what}",
   "Where messages go": "Destinations des messages",
+  "last scan failed": "dernière analyse échouée",
   "Where should alerts go?": "Où envoyer les alertes ?",
   "Where should messages go?": "Où envoyer les messages ?",
   "Where should {name} send from now on?": "Où envoyer désormais les messages de « {name} » ?",
