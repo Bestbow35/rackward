@@ -1087,13 +1087,15 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
       }
       for (const [id, r] of frontRooms(cards, want)) {
         const of = faces.get(id)!;
-        const x = Math.round(r.x - cards.get(id)!.x);
         const w = Math.round(r.w);
         const was = lastFronts.current.get(id);
         const h = rooms.get(id)?.h;
         const same = was && was.of === of && was.w === w && was.h === h && was.lib === lib;
         const front = same ? was.front : h ? panelFront(drawn.get(id)!, w, h) : compactFront(frontOf(of, w), of, lib);
-        if (front) next.set(id, same && was.x === x ? was : { of, w, h, lib, front, x });
+        if (!front) continue;
+        // Centre the drawing in its room, which a neighbour may have pushed to one side.
+        const x = Math.round(r.x - cards.get(id)!.x + (w - front.w) / 2);
+        next.set(id, same && was.x === x ? was : { of, w, h, lib, front, x });
       }
     }
     lastFronts.current = next;

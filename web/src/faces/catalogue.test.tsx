@@ -71,8 +71,8 @@ describe("catalogue faces", () => {
     const k = Math.min(base.w / detail.w, base.h / detail.h);
     const [port] = compact.ports;
     expect(port!.name).toBe("uplink");
-    expect(port!.x + port!.w / 2).toBeCloseTo((base.w - detail.w * k) / 2 + (third!.x + third!.w / 2) * k);
-    expect(port!.y + port!.h / 2).toBeCloseTo((base.h - detail.h * k) / 2 + (third!.y + third!.h / 2) * k);
+    expect(port!.x + port!.w / 2).toBeCloseTo((compact.w - detail.w * k) / 2 + (third!.x + third!.w / 2) * k);
+    expect(port!.y + port!.h / 2).toBeCloseTo((compact.h - detail.h * k) / 2 + (third!.y + third!.h / 2) * k);
   });
 
   it("keeps a saved rack socket and its live alias unique, with no rack targets in the inspector", () => {

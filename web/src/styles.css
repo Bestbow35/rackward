@@ -1642,7 +1642,7 @@ a.linklike:hover {
   border-width: 2px;
   background: color-mix(in srgb, var(--down) 18%, var(--node-bg));
 }
-.node:not(.compact) {
+.node:not(.compact, .fronted) {
   min-height: 100px;
 }
 .node.st-gone {
@@ -1878,7 +1878,7 @@ a.linklike:hover {
   padding: 0;
   font-weight: 500;
 }
-/* a router or switch as the hardware it is (front.ts, decision 0120): as tall as any card, as wide as its front needs */
+/* a router or switch as the hardware it is (front.ts, decision 0120): the name above a front that sets the size */
 .node-slot {
   width: 230px;
 }
