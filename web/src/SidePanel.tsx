@@ -15,7 +15,7 @@ import { kindLabel } from "./DeviceNodeView";
 import { DeviceIcon } from "./DevicePictureView";
 import { KindIcon } from "./KindIcon";
 import { DeviceHardware, usePlacement } from "./HardwareViews";
-import { PortPanel } from "./PortPanel";
+import { managementPort, PortPanel } from "./PortPanel";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
 import { Icon } from "./Icons";
 import { BmcCard, showsBmc } from "./BmcCard";
@@ -28,7 +28,7 @@ import { useCanEdit } from "./role";
 import { usageLine } from "./usage";
 import { ZoneField, type DeviceZone } from "./ZoneField";
 
-function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: string) => void; onChanged: () => void }) {
+function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: string) => void; onChanged?: () => void }) {
   const down = l.status === "down";
   const color = down ? "var(--down)" : l.speed_mbps ? speedColor(l.speed_mbps) : UNKNOWN_SPEED;
   return (
@@ -48,7 +48,7 @@ function Connection({ l, onSelect, onChanged }: { l: DeviceLink; onSelect: (id: 
         <span className={`src src-${l.source}`} title={[sourceHelp[l.source], ...(l.evidence ?? [])].filter(Boolean).join("\n")}>
           {sourceName[l.source] ?? l.source}
         </span>
-        {l.source === "manual" && <RemoveCableButton id={l.id} onDone={onChanged} />}
+        {l.source === "manual" && onChanged && <RemoveCableButton id={l.id} onDone={onChanged} />}
       </span>
     </li>
   );
@@ -226,7 +226,8 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
     [t("Last seen"), timeAgo(d.last_seen)],
   ];
   const running = d.guests.filter((g) => g.present && g.status === "up").length;
-  const links = [...d.links].sort(
+  const jack = managementPort(ports, d);
+  const links = [...d.links, ...(jack?.links ?? [])].sort(
     (a, b) => (a.local.label || "~").localeCompare(b.local.label || "~", undefined, { numeric: true }) || a.remote_name.localeCompare(b.remote_name),
   );
   const down = links.filter((l) => l.status === "down").length;
@@ -248,7 +249,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
   );
   const isSwitch = ["switch", "router", "unmanaged"].includes(d.kind);
   const panel =
-    ports?.device_id === id && (ports.faceplate?.groups.length || ports.ports.some((p) => p.physical)) ? (
+    ports?.device_id === id && (jack || ports.faceplate?.groups.length || ports.ports.some((p) => p.physical)) ? (
       <section className="sp-sec">
         <h3>
           {isSwitch ? t("Front panel") : t("Network ports")} <span className="live-tag">{t("live")}</span>
@@ -333,7 +334,7 @@ export function SidePanel({ id, version, nodes, onClose, onSelect, onChanged, on
             </li>
           )}
           {links.map((l) => (
-            <Connection key={l.id} l={l} onSelect={onSelect} onChanged={changed} />
+            <Connection key={l.id} l={l} onSelect={onSelect} onChanged={l.local.device_id === d.id ? changed : undefined} />
           ))}
         </ul>
       )}

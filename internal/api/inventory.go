@@ -343,6 +343,8 @@ type index struct {
 	guests  map[string][]*diff.Device     // host → guests
 	silent  map[string]time.Time          // source that doesn't answer → since when (store.Run.SilentFrom)
 	usage   map[string]diff.UsageState    // what each machine uses now (decision 0156)
+
+	managementLabels map[string]string // controller → dedicated socket, for a single known cable
 }
 
 func newIndex(st *diff.State) *index {
@@ -432,6 +434,8 @@ func (ix *index) end(e model.Endpoint) End {
 	if x := ix.ifaces[e.DeviceID+"/"+e.Interface]; x != nil {
 		out.Label = x.Display()
 		out.IsBond = x.Kind == model.IfBond
+	} else if e.Interface == "" {
+		out.Label = ix.managementLabels[e.DeviceID]
 	}
 	// Empty when the port isn't known (a client seen in a MAC table, a cable
 	// added by hand without a port): the UI says so in words.
@@ -617,6 +621,7 @@ func (s *server) buildTopology(ctx context.Context, ix *index, allWiFi bool) (To
 	shown := map[string]bool{}
 	badges := healthBadges(ix.st)
 	bmcHosts, bmcCtls := s.bmcIndex(ctx, ix)
+	s.managementPort(ctx, ix, bmcHosts, bmcCtls, "", nil)
 	cabled, onAir := ix.mapDevices()
 	out.WiFiMore = len(onAir)
 	for i := range ix.st.Devices {
@@ -798,6 +803,7 @@ func (s *server) device(w http.ResponseWriter, r *http.Request) {
 	out.HealthBadge = healthBadges(ix.st)[d.ID]
 	out.ModelName = s.modelName(ctx, d)
 	bmcHosts, bmcCtls := s.bmcIndex(ctx, ix)
+	s.managementPort(ctx, ix, bmcHosts, bmcCtls, d.ID, nil)
 	out.BMC, out.BMCOf = bmcHosts[d.ID], bmcCtls[d.ID]
 	if p := ix.devices[d.ParentID]; p != nil {
 		out.ParentName = displayName(p)

@@ -25,6 +25,7 @@ import { GearPanel } from "./GearPanel";
 import { GearParts } from "./GearParts";
 import { isDevice, PickStep } from "./GearPicker";
 import { BmcCard } from "./BmcCard";
+import { chassisPorts } from "./PortPanel";
 import { NASPortsButton } from "./NASPorts";
 import { RoutesCard } from "./DomainsPage";
 import { PrivateNetCard } from "./PrivateNetCard";
@@ -100,11 +101,12 @@ function DeviceLinkTo({ id, children }: { id: string; children: ReactNode }) {
 }
 
 function LinkLine({ l, port }: { l: DeviceLink; port: string }) {
-  const viaBond = l.local.interface !== port;
+  const viaBond = l.local.interface && l.local.interface !== port;
   return (
     <li className={l.status === "down" ? "row-down" : ""}>
+      {!port && l.local.label && <span className="mono">{l.local.label} → </span>}
       <DeviceLinkTo id={l.remote.device_id}>{l.remote_name}</DeviceLinkTo>
-      {l.remote.interface && <span className="mono"> {l.remote.label}</span>}
+      {l.remote.label && <span className="mono"> {l.remote.label}</span>}
       {viaBond && <span className="muted"> ({t("via {interface}", { interface: l.local.interface })})</span>}
       <span className={`src src-${l.source}`} title={(l.evidence ?? []).join("\n")}>
         {sourceName[l.source] ?? l.source} · {l.confidence}
@@ -118,7 +120,7 @@ function LinkLine({ l, port }: { l: DeviceLink; port: string }) {
 function PortCard({ p, onClose }: { p: PortDTO; onClose: () => void }) {
   const st = portState(p);
   const facts: [string, string | undefined][] = [
-    [t("State"), p.oper_up ? t("up") + (p.speed_mbps ? " · " + formatSpeed(p.speed_mbps) : "") : t("no link")],
+    [t("State"), st === "absent" ? t("Unknown") : p.oper_up ? t("up") + (p.speed_mbps ? " · " + formatSpeed(p.speed_mbps) : "") : t("no link")],
     [t("Type"), p.kind],
     [t("Label"), p.label && p.label !== p.name ? p.label : undefined],
     ["PoE", p.poe_watts ? `${p.poe_watts.toFixed(1)} W` : undefined],
@@ -132,14 +134,15 @@ function PortCard({ p, onClose }: { p: PortDTO; onClose: () => void }) {
     <section className="card port-card" aria-live="polite">
       <button className="close" onClick={onClose} aria-label={t("Close port details")}>×</button>
       <h3>
-        <span className={`dot dot-${st === "linked" || st === "up" ? "up" : "gone"}`} /> {p.display}
+        <span className={`dot dot-${st === "absent" ? "unknown" : p.oper_up ? "up" : "gone"}`} /> {p.display}
+        {p.controller_id && <> · <DeviceLinkTo id={p.controller_id}>{t("Management port")}</DeviceLinkTo></>}
       </h3>
       <div className="port-card-body">
         <div>
           <h4>{t("Connected to")}</h4>
           {p.links.length === 0 ? (
             <p className="muted">
-              {p.oper_up
+              {p.controller_id ? t("No connection known.") : p.oper_up
                 ? t("Link is up, but no single known device was identified on it (unknown or several MAC addresses).")
                 : t("Nothing — the port has no link.")}
             </p>
@@ -197,7 +200,8 @@ function PortTable({ ports, selected, onSelect, showSwitchCols }: {
               {p.bond_parent && <span className="muted"> ∈ {p.bond_parent}</span>}
             </td>
             <td>
-              <span className={`dot dot-${p.oper_up ? "up" : "gone"}`} /> {p.oper_up ? t("up") : t("down")}
+              {portState(p) === "absent" ? <><span className="dot dot-unknown" /> {t("Unknown")}</> :
+                <><span className={`dot dot-${p.oper_up ? "up" : "gone"}`} /> {p.oper_up ? t("up") : t("down")}</>}
             </td>
             <td className="mono">{p.oper_up ? formatSpeed(p.speed_mbps ?? 0) : ""}</td>
             {showSwitchCols && hasPoE && <td className="mono">{p.poe_watts ? `${p.poe_watts.toFixed(1)} W` : ""}</td>}
@@ -207,7 +211,7 @@ function PortTable({ ports, selected, onSelect, showSwitchCols }: {
                 <span key={l.id}>
                   {i > 0 && ", "}
                   <DeviceLinkTo id={l.remote.device_id}>{l.remote_name}</DeviceLinkTo>
-                  {l.remote.interface && <span className="muted mono"> {l.remote.label}</span>}
+                  {l.remote.label && <span className="muted mono"> {l.remote.label}</span>}
                   <span className={`src src-${l.source}`}>{sourceName[l.source] ?? l.source}</span>
                 </span>
               ))}
@@ -229,7 +233,7 @@ function shortDigest(d: string): string {
 
 export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: string; onLoggedOut: () => void }) {
   const [d, setD] = useState<DeviceDetail | null>(null);
-  const [p, setP] = useState<Ports | null>(null);
+  const [inventory, setInventory] = useState<Ports | null>(null);
   const [err, setErr] = useState("");
   const [mode, setMode] = useState<"" | "pick" | "edit">("");
   const [msg, setMsg] = useState("");
@@ -247,7 +251,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
       .then(([dd, pp]) => {
         if (shown.current !== id) return; // a late answer for the device before
         setD(dd);
-        setP(pp);
+        setInventory(pp);
         setErr("");
       })
       .catch((e: unknown) => {
@@ -257,7 +261,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   }, [id, onLoggedOut]);
   useEffect(() => {
     setD(null);
-    setP(null);
+    setInventory(null);
     setMode("");
     load();
   }, [load]);
@@ -273,6 +277,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
 
   useLooking(!!d?.added_ports?.some((x) => x.looking), load);
 
+  const p = useMemo(() => d && inventory && chassisPorts(inventory, d), [d, inventory]);
   const byName = useMemo(() => new Map((p?.ports ?? []).map((x) => [x.name, x])), [p]);
   const select = (name: string | null) => (name ? navigate({ page: "device", id, port: name }) : closeTo({ page: "device", id }));
 
@@ -287,7 +292,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
       </div>
     );
   }
-  if (!d || !p) {
+  if (!d || !p || !inventory) {
     return (
       <div className="page">
         <PageBar stream={stream} />
@@ -316,7 +321,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
   const togglePort = (name: string) => select(name === selected ? null : name);
   const network = fp && fp.groups.length + fp.extra.length > 0;
   const panel = network ? <FaceplateView blocks={fp.groups} look={fp.look} heightU={fp.height_u} extra={fp.extra} ports={byName} selected={selected} onSelect={togglePort} /> : null;
-  const hardware = <DeviceHardware device={d} mount={placement?.item} live={p} selected={selected} onSelect={togglePort}>{panel}</DeviceHardware>;
+  const hardware = <DeviceHardware device={d} mount={placement?.item} live={inventory} selected={selected} onSelect={togglePort}>{panel}</DeviceHardware>;
   // A device added by hand gets the model's ports; for the others the model only says where theirs are.
   const pickModel = async (g: Gear) => {
     if (d.source === "manual") {
@@ -442,8 +447,8 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
               <FaceplateEditor
                 deviceID={id}
                 initial={fp.layout}
-                ports={byName}
-                resolved={fp.groups}
+                ports={new Map(inventory.ports.map(x => [x.name, x]))}
+                resolved={inventory.faceplate!.groups}
                 manual={
                   d.source === "manual"
                     ? {
@@ -464,7 +469,7 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
             )}
             {exact?.panel && !ov?.layout ? (
               <div className="fp gp-front" role="group" aria-label={t("Front panel")}>
-                <GearPanel gear={exact} lib={lib} parts={ov?.parts} live={p} itemId={0} w={Math.min(720, window.innerWidth - 64)} h={480} selected={selected ?? undefined} onPort={(_, n) => n && select(n === selected ? null : n)} keys />
+                <GearPanel gear={exact} lib={lib} parts={ov?.parts} live={inventory} itemId={0} w={Math.min(720, window.innerWidth - 64)} h={480} selected={selected ?? undefined} onPort={(_, n) => n && select(n === selected ? null : n)} keys />
                 <ExtraPorts extra={fp.extra ?? []} ports={byName} selected={selected} onSelect={(n) => select(n === selected ? null : n)} />
               </div>
             ) : mode === "" ? hardware : panel}
@@ -503,14 +508,14 @@ export function DevicePage({ id, port, onLoggedOut }: { id: string; port?: strin
 
             {p.ports.some((x) => x.physical || x.kind === "bond") && (
               <section className="card">
-                <h3>{isSwitch ? t("Ports") : t("Cabling per NIC")}</h3>
+                <h3>{isSwitch || p.management_port ? t("Ports") : t("Cabling per NIC")}</h3>
                 <PortTable ports={p.ports} selected={selected} onSelect={(n) => select(n)} showSwitchCols={isSwitch} />
               </section>
             )}
 
             {p.unattached.length > 0 && (
               <section className="card">
-                <h3>{t("Cables on an unknown port")}</h3>
+                <h3>{p.unattached.some(l => l.local.label) ? t("Connections") : t("Cables on an unknown port")}</h3>
                 <ul className="plain">
                   {p.unattached.map((l) => (
                     <LinkLine key={l.id} l={l} port="" />

@@ -446,6 +446,7 @@ export interface Faceplate {
 export interface PortDTO extends InterfaceDTO {
   physical: boolean;
   slot?: number;
+  controller_id?: string; // dedicated jack on the chassis, owned by a separate controller
   links: DeviceLink[];
   jacks?: JackRef[]; // M23: wall jacks whose cable ends here
 }
@@ -456,6 +457,7 @@ export interface Ports {
   kind: DeviceKind;
   faceplate: Faceplate | null;
   ports: PortDTO[];
+  management_port?: PortDTO;
   unattached: DeviceLink[];
 }
 
