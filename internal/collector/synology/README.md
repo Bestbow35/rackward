@@ -28,7 +28,9 @@ Fixtures: `testdata/synology/7.2/` (synthetic, shaped after py-synologydsm-api's
   cable matching to `internal/correlate`. The optional system view can supply a unique physical `ethN`.
   On DSM with Open vSwitch, both network views must agree on type `ovseth`, ID `ovs_ethN` and a unique
   usable MAC, without a competing `ethN`. The latter becomes the port name and `ovs_ethN` its alias.
-  Other bridges, bonds and VLANs do not get a LAN number. The v1 request and
+  Open vSwitch can report an aggregate as `ovs_bond0` with type `ovsbond`. Keep that interface
+  and its IP under the DSM name. Require both the name and type to distinguish it from a bridge
+  or VLAN. Bridges, bonds and VLANs do not get a LAN number. The v1 request and
   fields follow [this DSM client](https://github.com/babarot/syno/blob/v0.7.0/internal/dsm/network.go).
   Tests use synthetic responses. A missing or unreadable network view does not discard storage readings.
 - A `{"success": false}` answer: 105/160 (no permission) and 102 (not on this NAS) are permanent and go in
