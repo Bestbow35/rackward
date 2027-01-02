@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -526,6 +527,10 @@ func (r *Resolver) Resolve(ctx context.Context, d Device, live []model.Interface
 		assignInOrder(fp.Groups, phys)
 	} else {
 		fp.Extra = assign(fp.Groups, phys)
+		if fp.Source == SourceGear && gear.ByOrder && len(fp.Extra) > 0 && assignOnboard(fp.Groups, phys) {
+			fp.Extra = []string{}
+			fp.Approximate = true
+		}
 	}
 	return fp
 }
@@ -1023,6 +1028,51 @@ func assign(blocks []Block, phys []model.Interface) []string {
 		}
 	}
 	return extra
+}
+
+// A Linux collector may report only enoN (firmware onboard index), without
+// a port_index. Match a complete bank of numbered copper sockets by their
+// printed numbers. Never count the management jack or guess by slice order.
+func assignOnboard(groups []Block, phys []model.Interface) bool {
+	names := make(map[string]bool, len(phys))
+	for _, p := range phys {
+		if p.PortIndex != 0 || p.Kind != model.IfEthernet && p.Kind != model.IfRJ45 {
+			return false
+		}
+		names[p.Name] = true
+	}
+	slots := map[string]*Slot{}
+	controller := false
+	for _, group := range groups {
+		if group.Type == Console {
+			continue
+		}
+		for i := range group.Ports {
+			s := &group.Ports[i]
+			if s.Socket == "bmc" && !controller && s.Interface == "" && s.Pinned == "" {
+				controller = true
+				continue
+			}
+			n := strconv.Itoa(s.Number)
+			key := "p" + n
+			if s.Socket != key && s.Socket != "flom."+key && s.Socket != "ndc."+key {
+				return false
+			}
+			name := "eno" + n
+			if s.Kind != string(model.IfRJ45) || s.Number < 1 || s.Number > len(phys) || s.Label != n ||
+				s.Pinned != "" || s.Interface != "" || !names[name] || slots[name] != nil {
+				return false
+			}
+			slots[name] = s
+		}
+	}
+	if !controller || len(slots) != len(phys) || len(slots) == 0 {
+		return false
+	}
+	for name, slot := range slots {
+		slot.Interface, slot.MatchedBy = name, "name"
+	}
+	return true
 }
 
 // tail is a port name without the word in front of its numbers

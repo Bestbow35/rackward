@@ -35,7 +35,7 @@ import { gearLibrary, loadGear, useGear, type GearLibrary } from "./gear";
 import { CoveredPorts, FrontDefs } from "./FrontView";
 import { folded, foldClients, type Fold } from "./fold";
 import { rich } from "./rich";
-import { serverCards, serverPlug } from "./serverCards";
+import { serverCards, serverGearLayout, serverPlug } from "./serverCards";
 import { controllerKind } from "./bmc";
 import {
   dropRules,
@@ -464,7 +464,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   const facesRef = useRef(faces);
   const showDetailsRef = useRef(showDetails);
   showDetailsRef.current = showDetails;
-  const stacks = useMemo(() => serverCards(servers ? topo : null, details, showFronts, faces), [topo, details, servers, showFronts, faces]);
+  const { lib } = useGear(showFronts);
+  const stacks = useMemo(() => serverCards(servers ? topo : null, details, showFronts, faces, lib), [topo, details, servers, showFronts, faces, lib]);
   const stacksRef = useRef(stacks);
   stacksRef.current = stacks;
   // How big a device's card is before it is drawn, the size it was given counted in (decision 0123).
@@ -472,7 +473,8 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
     const lists = showDetailsRef.current ? detailsRef.current.get(id) : undefined;
     const panel = stacksRef.current.panels.get(id);
     const card = (lists || panel) && topoRef.current?.nodes.find((n) => n.id === id)?.card;
-    const added = (panel?.jacks.length ? 44 : 0) + (panel?.controller ? 28 : 0);
+    const strip = panel?.jacks.length ? serverGearLayout(panel, card?.w ?? NODE_W)?.height ?? 44 : 0;
+    const added = strip + (panel?.controller ? 28 : 0);
     const h = NODE_H + detailsHeight(lists, card) + added;
     return { w: card?.w ?? NODE_W, h: panel && card?.h ? Math.min(h, Math.max(card.h, 214)) : h };
   }, []);
@@ -721,7 +723,7 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
 
   const takeInventory = useCallback((t: Topo, read: Inventory) => {
     const lists = cardDetails(t.nodes, read.devices, read.services, read.health, serversRef.current);
-    stacksRef.current = serverCards(serversRef.current ? t : null, lists, showFrontsRef.current, facesRef.current);
+    stacksRef.current = serverCards(serversRef.current ? t : null, lists, showFrontsRef.current, facesRef.current, gearLibrary());
     detailsRef.current = lists;
     setDetails(lists);
     inventoryRef.current = read;
@@ -1057,7 +1059,6 @@ export function Topology({ device, onLoggedOut }: { device?: string; onLoggedOut
   }, [topo]);
   // Routers and switches as the hardware they are (decision 0120): each as wide as the room beside it allows. Worked out
   // again when a drag ends, not during it.
-  const { lib } = useGear(showFronts);
   const lastFronts = useRef(new Map<string, { of: Ports; w: number; h?: number; lib: GearLibrary; front: Front; x: number }>());
   const fronts = useMemo(() => {
     if (dragging) return lastFronts.current;

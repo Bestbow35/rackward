@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { DeviceDetail, Ports } from "../api";
+import { serverCards, serverGearLayout, serverPlug } from "../serverCards";
+import { ServerGearView } from "../ServerGearView";
+import type { Topology, DeviceDetail, Ports } from "../api";
 import { gearPortText, gearPreset, makeLibrary, socketFor, type Gear, type GearSide } from "../gear";
 import { deviceDrawing, modelViews } from "../HardwareViews";
 import { portOn } from "../rackView";
@@ -11,6 +13,7 @@ import type { Front } from "../front";
 function face(keys: string): GearSide {
   const ports = keys.split(" ").map((key, col) => ({
     key, label: key === "bmc" ? "iLO" : key.slice(1), col, row: 0,
+    role: key === "bmc" ? "mgmt" : undefined,
     type: /^(p|bmc)/.test(key) ? "rj45" : key.startsWith("u") ? "usb-a" : "dc",
   }));
   return { checked: true, lines: [[{ rows: 1, cols: ports.length, ports }]] };
@@ -103,5 +106,52 @@ describe("choosing a detailed chassis", () => {
     expect(portOn("rear", { item: 8, port: "m1" }, item, preset)).toBe(true);
     expect(socketFor("m1", preset.faces, undefined, "another-model")).toBeUndefined();
     expect(socketFor("m1", { rear: face("m1 bmc") }, undefined, g.id)).toBe("m1");
+  });
+});
+
+describe("server cards with real fronts", () => {
+  const servers = makeLibrary([...models, {
+    id: "hpe-dl380-gen9", brand: "HPE", model: "ProLiant DL380 Gen9", category: "servers", kind: "server",
+    u: 2, mount: "rack19", mm: [445, 680, 87], faces: { rear: face("bmc p1 p2 p3 p4") },
+  }], []);
+  const topo = { nodes: [
+    { id: "host", kind: "server", model: "different reported model", bmc: { device_id: "ctl" } },
+    { id: "ctl", bmc_of: { device_id: "host", vendor: "HPE" } },
+    { id: "sw", name: "Switch" },
+  ], wireless: [], links: [
+    { id: "lan", a: { device_id: "host", interface: "eno1" }, b: { device_id: "sw", interface: "4" } },
+    { id: "control", a: { device_id: "ctl", interface: "" }, b: { device_id: "sw", interface: "3" } },
+  ] } as unknown as Topology;
+  const details = new Map([["host", { host: { guests: [] }, services: [], pools: [], stopped: [] }]]);
+  function card(keys = ["p4", "p3", "p2", "p1"], gear = "hpe-dl360p-gen8", layout = false) {
+    const ports = [4, 3, 2, 1].map(n => ({ name: "eno" + n, physical: true }));
+    const live = { device_id: "host", ports, faceplate: { gear, override: { layout },
+      groups: [{ type: "rj45", ports: [...ports.map((p,i) => ({ socket: keys[i], interface: p.name })), { socket: "bmc" }] }],
+    } } as unknown as Ports;
+    return serverCards(topo, details, true, new Map([["host", live]]), servers).panels.get("host")!;
+  }
+  it.each([
+    ["hpe-dl360p-gen8", 230], ["hpe-dl380-gen9", 318], ["hpe-dl360p-gen8", 520],
+  ] as const)("draws %s and connects the two original cables at %i px", (gear, width) => {
+    const panel = card(undefined, gear);
+    const html = renderToStaticMarkup(<ServerGearView panel={panel} width={width} />);
+    expect(html).toContain(`data-gear="${gear}"`);
+    expect(html).toContain('title="iLO → Switch · 3"');
+    expect(html).toContain('title="eno1 → Switch · 4"');
+    const { x, y, scale } = serverGearLayout(panel, width)!;
+    for (const [id,key] of [["lan","p1"],["control","bmc"]] as const) {
+      const hole = panel.artwork!.plan.holes.find(h => h.socket.key === key)!;
+      const center = { x: x + scale * (hole.x + hole.w / 2), y: y + scale * (hole.y + hole.h / 2) };
+      const cable = serverPlug(panel, [{ id }], width, 240)!;
+      expect(cable.top.path.at(-1)).toEqual(center);
+      expect(cable.bottom.path.at(-1)).toEqual(center);
+    }
+    expect(topo.links[1]!.a.interface).toBe("");
+  });
+  it("falls back without losing links for missing, repeated and custom sockets", () => {
+    for (const panel of [card([]), card(["p4","p3","p2","p2"]), card(undefined,"unknown"), card(undefined,undefined,true)]) {
+      expect(panel.artwork).toBeUndefined();
+      expect(panel.jacks.filter(j => j.id).map(j => j.id)).toEqual(["lan","control"]);
+    }
   });
 });
