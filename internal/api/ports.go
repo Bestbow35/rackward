@@ -39,6 +39,13 @@ type PortDTO struct {
 	Jacks []floorplan.JackRef `json:"jacks,omitempty"`
 }
 
+// ManagementPortDTO is a chassis socket whose cable belongs to another device.
+// It is not an interface of the host and cannot be used as one in a cable edit.
+type ManagementPortDTO struct {
+	PortDTO
+	ControllerID string `json:"controller_id"`
+}
+
 // PortsDTO is GET /api/devices/{id}/ports.
 type PortsDTO struct {
 	DeviceID  string               `json:"device_id"`
@@ -49,6 +56,8 @@ type PortsDTO struct {
 	// Unattached are links whose local port nobody reports (e.g. a host
 	// seen only in a switch's MAC table).
 	Unattached []DeviceLink `json:"unattached"`
+
+	ManagementPort *ManagementPortDTO `json:"management_port,omitempty"`
 }
 
 // faceplateLayouts is the store slice namePorts needs (decision 0083).
@@ -135,10 +144,12 @@ func (s *server) ports(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	hosts, ctls := s.bmcIndex(ctx, ix)
+	management := s.managementPort(ctx, ix, hosts, ctls, d.ID, fp)
 	links := ix.deviceLinks(d.ID)
 	byLocal := map[string][]DeviceLink{}
 	out := PortsDTO{DeviceID: d.ID, Name: displayName(d), Kind: d.Kind, Faceplate: fp, Ports: []PortDTO{},
-		Unattached: []DeviceLink{}}
+		Unattached: []DeviceLink{}, ManagementPort: management}
 	for _, l := range links {
 		if l.Local.Interface == "" {
 			out.Unattached = append(out.Unattached, l)

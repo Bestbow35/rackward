@@ -21,7 +21,7 @@ export const drawsPoE = (p: PortDTO | undefined) => !!p?.poe_watts && p.poe_watt
 export type PortState = "up" | "linked" | "down" | "absent";
 
 export function portState(p: PortDTO | undefined): PortState {
-  if (!p) return "absent";
+  if (!p || (p.controller_id && !p.links.length)) return "absent";
   if (!p.oper_up) return "down";
   return p.links.length > 0 ? "linked" : "up";
 }
@@ -38,7 +38,7 @@ export function describe(s: Slot, p: PortDTO | undefined): string {
   const parts = [`${p?.display ?? s.title ?? s.name ?? t("Port {n}", { n: s.label })}`, state];
   if (p?.oper_up && p.speed_mbps) parts.push(formatSpeed(p.speed_mbps));
   if (p?.poe_watts) parts.push(`PoE ${p.poe_watts.toFixed(1)} W`);
-  for (const l of p?.links ?? []) parts.push(`→ ${l.remote_name}${l.remote.interface ? " " + l.remote.label : ""}`);
+  for (const l of p?.links ?? []) parts.push(`→ ${l.remote_name}${l.remote.label ? " " + l.remote.label : ""}`);
   return parts.join(" · ");
 }
 

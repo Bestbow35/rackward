@@ -21,6 +21,9 @@ Stdlib `net/http` with Go 1.22+ patterns. JSON errors: `{"error": "..."}`. Serve
   Response shapes are the DTOs in `inventory.go`. Change them together with `web/src/api.ts`.
   A link end's `label` is the port as people know it, and empty exactly when the port isn't known (a client
   seen in a MAC table, a cable added by hand without a port); it is never a placeholder like "?".
+  For a paired host, `GET /api/devices/{id}/ports` can return a dedicated `management_port` with
+  its `controller_id` alongside `ports`. A single unambiguous controller cable can use the socket's
+  name as its missing label. The endpoint stays on the controller and the host's interfaces are unchanged.
   A member port's `bond` names its parent. When the end names the aggregate itself, `is_bond: true`
   lets the map show the bond without suggesting a particular member port (decision 0185).
   Lists are sent as `[]`, never `null` (e.g. `GET /api/alerts` `targets` with no target set up).

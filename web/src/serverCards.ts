@@ -3,9 +3,13 @@ import { controllerKind } from "./bmc";
 import { speedColor, UNKNOWN_SPEED } from "./cables";
 import type { CardDetails } from "./cardDetails";
 import type { Plug } from "./front";
+import { planFor } from "./faces/catalogue";
+import type { Plan } from "./faces/plan";
+import { gearOf, isNetwork, socketMap, type GearLibrary, type GearPreset } from "./gear";
 
 export type ServerPanel = {
   controller?: TopoNode;
+  artwork?: { plan: Plan; preset: GearPreset; live: Ports; sockets: Map<string, number> };
   jacks: { id: string; label: string; title: string; color: string; management?: boolean }[];
 };
 
@@ -24,7 +28,7 @@ function hasManagementJack(data?: Ports): boolean {
 
 // This is a view of the topology. Keep the original cable IDs and endpoints
 // for tracing, editing and returning to the individual device cards.
-export function serverCards(t: Topology | null, details: Map<string, CardDetails>, fronts: boolean, faces?: Map<string, Ports>) {
+export function serverCards(t: Topology | null, details: Map<string, CardDetails>, fronts: boolean, faces?: Map<string, Ports>, lib?: GearLibrary) {
   const panels = new Map<string, ServerPanel>();
   const owner = new Map<string, string>();
   if (!t) return { panels, owner };
@@ -74,7 +78,7 @@ export function serverCards(t: Topology | null, details: Map<string, CardDetails
         management: !!label,
         label: label ?? end.interface,
         title: remote ? `${local} → ${remote}` : local,
-        color: link.status === "down" ? "var(--down)" : link.speed_mbps ? speedColor(link.speed_mbps) : UNKNOWN_SPEED,
+        color: link.status === "down" ? "var(--down)" : !link.no_data && link.speed_mbps ? speedColor(link.speed_mbps) : UNKNOWN_SPEED,
       };
     });
   }
@@ -92,7 +96,10 @@ export function serverCards(t: Topology | null, details: Map<string, CardDetails
   }
   if (fronts && faces) for (const [id, panel] of panels) {
     const ports = faces.get(id);
-    if (ports) panel.jacks = networkStrip(panel, ports);
+    if (!ports) continue;
+    panel.jacks = networkStrip(panel, ports);
+    const artwork = lib && ports.device_id === id && serverGear(panel, ports, lib);
+    if (artwork) panel.artwork = artwork;
   }
   return { panels, owner };
 }
@@ -130,6 +137,49 @@ function networkStrip(panel: ServerPanel, data: Ports): ServerPanel["jacks"] {
   for (const j of panel.jacks) if (j.management ? !bmc : !placed.has(j.label)) strip.push(j);
   // A large host may have many unused NICs. Give its active cables priority.
   return strip.length > 8 ? strip.filter((j) => j.id) : strip;
+}
+
+// Only use a rear drawing when the resolver placed every jack. Never guess a
+// port by its ordinal: e.g. the four ports may belong to a replaceable NIC.
+function serverGear(panel: ServerPanel, live: Ports, lib: GearLibrary): ServerPanel["artwork"] {
+  const fp = live.faceplate;
+  if (!fp?.gear || fp.override?.layout || !panel.jacks.length || panel.jacks.length > 8) return;
+  const preset = gearOf({ gear: fp.gear }, live, lib);
+  if (!preset || preset.kind !== "server" || !preset.width) return;
+  const plan = planFor(preset, "rear", true);
+  if (!plan) return;
+  const keys = socketMap(live).socket;
+  const holes = plan.holes.filter(h => isNetwork(h.socket));
+  const sockets = new Map<string, number>();
+  for (const [i, jack] of panel.jacks.entries()) {
+    const key = jack.management ? "bmc" : keys.get(jack.label);
+    if (!key || sockets.has(key)) return;
+    const hole = holes.find(h => h.socket.key === key);
+    if (!hole || !!jack.management !== (key === "bmc" || hole.socket.role === "mgmt")) return;
+    // A vertical cable would obscure another jack on a stacked expansion card.
+    if (holes.some(h => h !== hole && h.x < hole.x + hole.w && hole.x < h.x + h.w)) return;
+    sockets.set(key, i);
+  }
+  return { plan, preset, live, sockets };
+}
+
+// Both the drawing and router measure from the card's outer top left. The
+// usual strip has a 1px bottom rule. Leave enough height for a 2U chassis.
+export function serverGearLayout(panel: ServerPanel, width: number) {
+  if (!panel.artwork) return;
+  const { plan, sockets } = panel.artwork;
+  const scale = Math.min(1, (width - 2) / plan.w, 88 / plan.h);
+  // Reserve the bottom label row when the drawing is scaled down.
+  const pad = Math.max(0, Math.ceil((.8 - scale) * 20));
+  const height = Math.max(44, Math.ceil(plan.h * scale) + 1 + pad);
+  const x = (width - plan.w * scale) / 2;
+  const y = 1 + (height - 1 - plan.h * scale) / 2;
+  const slots: { x: number; y: number }[] = [];
+  for (const h of plan.holes) {
+    const i = sockets.get(h.socket.key);
+    if (i !== undefined) slots[i] = { x: x + (h.x + h.w / 2) * scale, y: y + (h.y + h.h / 2) * scale };
+  }
+  return { x, y, scale, height, slots };
 }
 
 export const JACK_Y = 16;
@@ -170,18 +220,18 @@ export function serverPlug(panel: ServerPanel, links: { id: string }[], w: numbe
   // Keep the cable on the card edge if any socket is missing.
   if (first == null || first < 0 || others.includes(-1)) return;
 
-  const slots = jackLayout(panel.jacks, w);
-  const x = slots[first]!.x;
+  const slots = serverGearLayout(panel, w)?.slots ?? jackLayout(panel.jacks, w).map(({ x }) => ({ x, y: JACK_Y }));
+  const { x, y } = slots[first]!;
   // Up to four cables fit on either side, outside the guest list.
   const margin = 2 + Math.min(first, count - 1 - first) * 2.5;
   const edge = first < count / 2 ? margin : w - margin;
   const join = 5;
   const more = others.map((i) => {
-    const from = slots[i]!.x;
-    return [{ x: from, y: JACK_Y }, { x: from, y: join }, { x, y: join }];
+    const from = slots[i]!;
+    return [from, { x: from.x, y: join }, { x, y: join }];
   });
   return {
-    top: { edge: x, path: [{ x, y: 0 }, { x, y: JACK_Y }], more },
-    bottom: { edge, path: [{ x: edge, y: h }, { x: edge, y: join }, { x, y: join }, { x, y: JACK_Y }], more },
+    top: { edge: x, path: [{ x, y: 0 }, { x, y }], more },
+    bottom: { edge, path: [{ x: edge, y: h }, { x: edge, y: join }, { x, y: join }, { x, y }], more },
   };
 }

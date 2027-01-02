@@ -38,6 +38,34 @@ function portBlock(ports: PortDTO[], label?: string): Block {
   };
 }
 
+// The device and its ports are read separately. Never show a controller's
+// cable on a different host while a new association is loading.
+export function managementPort(data: Ports | null, device: Pick<DeviceDetail, "id" | "bmc">) {
+  const jack = data?.management_port;
+  if (data?.device_id === device.id && jack?.controller_id && jack.controller_id === device.bmc?.device_id &&
+      !data.ports.some(p => p.name === jack.name)) return jack;
+}
+
+/** Include a dedicated controller jack in the chassis display only. Keep the
+ * original NICs for hardware matching, layout edits and cable pickers. */
+export function chassisPorts(data: Ports, device: Pick<DeviceDetail, "id" | "bmc">): Ports {
+  const jack = managementPort(data, device);
+  const fp = data.faceplate;
+  if (!jack || !fp) return data;
+  const ports = [...data.ports, jack];
+  // The catalog can call the four NICs "Gig-E 1" etc. while the host
+  // reports eno1…eno4. Show one row by name rather than both sets of ports.
+  if (fp.extra.length && !fp.groups.some(g => g.ports.some(s => s.interface))) {
+    return { ...data, ports, faceplate: { ...fp, groups: [portBlock(ports.filter(p => p.physical))], extra: [] } };
+  }
+  const groups = fp.groups.map(g => {
+    if (!g.ports.some(s => s.slot === jack.slot)) return g;
+    return { ...g, label: g.ports.length === 1 ? jack.display : g.label,
+      ports: g.ports.map(s => s.slot === jack.slot ? { ...s, interface: jack.name, label: jack.display } : s) };
+  });
+  return { ...data, ports, faceplate: { ...fp, groups } };
+}
+
 /** The faceplate when its slots match the device's ports (plus any port it
  * has no slot for); else the device's own physical ports. */
 export function panelBlocks(data: Ports, byName: Map<string, PortDTO>): Block[] {
@@ -67,8 +95,9 @@ export function PortPanel({ data, device, mount, behind, onDevice }: {
   behind?: Map<string, SuggestionDTO>; // by port: what probably is behind an unmanaged switch there
   onDevice: (id: string) => void;
 }) {
-  const byName = new Map(data.ports.map((p) => [p.name, p]));
-  const blocks = panelBlocks(data, byName);
+  const display = chassisPorts(data, device);
+  const byName = new Map(display.ports.map((p) => [p.name, p]));
+  const blocks = panelBlocks(display, byName);
   const { lib, ready, error } = useGear(!!data.faceplate?.drawn);
   const [sel, setSel] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -102,7 +131,7 @@ export function PortPanel({ data, device, mount, behind, onDevice }: {
   const empty = face && extra.length > 0 ? face.gear.slots?.find((s) => !partIn(face.gear, s.id, face.parts)) : undefined;
   const high = face ? Math.min(DRAWN_H, ((width - 24) * face.size[1]) / face.size[0]) : 0;
 
-  const phys = data.ports.filter((p) => p.physical);
+  const phys = display.ports.filter((p) => p.physical);
   const up = phys.filter((p) => p.oper_up).length;
   const known = phys.filter((p) => p.links.length > 0).length;
   const poe = phys.reduce((w, p) => w + (p.poe_watts ?? 0), 0);
@@ -212,7 +241,8 @@ export function PortPanel({ data, device, mount, behind, onDevice }: {
         <div className="pp-detail">
           <div className="pp-detail-head">
             <strong>{selected.display || selected.name}</strong>
-            <span className={`pill s-${selected.oper_up ? "up" : "down"}`}>{selected.oper_up ? tc("port", "up") : t("no link")}</span>
+            {portState(selected) === "absent" ? <span className="pill">{t("Unknown")}</span> :
+              <span className={`pill s-${selected.oper_up ? "up" : "down"}`}>{selected.oper_up ? tc("port", "up") : t("no link")}</span>}
             {selected.oper_up && selected.speed_mbps ? <span className="pill">{formatSpeed(selected.speed_mbps)}</span> : null}
             {selected.poe_watts ? <span className="pill warn">PoE {selected.poe_watts.toFixed(1)} W</span> : null}
             <button type="button" className="icon-close" onClick={() => setSel(null)} aria-label={t("Close port details")}>
@@ -260,7 +290,7 @@ export function PortPanel({ data, device, mount, behind, onDevice }: {
               ))}
             </ul>
           ) : (
-            <p className="muted small">{selected.oper_up ? (unseen(behind?.get(selected.name)) ?? t("Up, but nothing identified on it.")) : t("Nothing plugged in.")}</p>
+            <p className="muted small">{selected.controller_id ? t("No connection known.") : selected.oper_up ? (unseen(behind?.get(selected.name)) ?? t("Up, but nothing identified on it.")) : t("Nothing plugged in.")}</p>
           )}
           {(selected.jacks ?? []).map((j) => (
             <p key={`${j.jack_id}/${j.port}`} className="small">

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/Bestbow35/rackward/internal/store"
@@ -56,7 +57,7 @@ func (s *server) bmcIndex(ctx context.Context, ix *index) (map[string]*BMCRef, m
 		return hosts, ctls
 	}
 	items := map[int64]store.RackItem{}
-	if rd, ok := s.data.(RackData); ok {
+	if rd, ok := s.data.(RackData); ok && slices.ContainsFunc(bs, func(b store.BMC) bool { return b.HostItemID != 0 }) {
 		if racks, err := rd.Racks(ctx); err == nil {
 			for _, r := range racks {
 				for _, it := range r.Items {

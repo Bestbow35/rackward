@@ -5,6 +5,7 @@ import { CardGrip, CardLists } from "./CardLists";
 import { t, tn } from "./i18n";
 import { Icon } from "./Icons";
 import type { Front } from "./front";
+import { ServerGearView } from "./ServerGearView";
 import { ControllerRow, ServerPorts } from "./ServerPanelView";
 import type { ServerPanel } from "./serverCards";
 import { FrontView } from "./FrontView";
@@ -110,7 +111,7 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   const st = statusOf(d);
   const picture = pictureOf(d);
   const what = (picture && pictureName[picture]) || (kindLabel[d.kind] ?? d.kind);
-  const model = d.model_name || d.model || d.vendor;
+  const model = data.server?.artwork?.preset.gear.model || d.model_name || d.model || d.vendor;
   const cls = `node node-${d.kind} ${data.server ? "server-card" : ""} st-${st} ${selected ? "sel" : ""} ${data.flash ? "flash" : ""} ${data.dim ? "dim" : ""} ${data.mark ? `mark-${data.mark.tone}` : ""}`;
   const wrong = [noDataText(d), ...(data.problem?.lines ?? [])].filter((x, i, all) => x && all.indexOf(x) === i).map((x) => `\n${x}`).join("");
   const handles = (
@@ -215,7 +216,9 @@ export function DeviceNodeView({ data, selected }: NodeProps<DeviceNode>) {
   return (
     <div className={cls} style={(data.details || data.server) && { width: card?.w, maxHeight: data.server && card?.h ? Math.max(card.h, 214) : card?.h }} title={`${what}, ${statusText[st]}${wrong}`}>
       {handles}
-      {data.server && <ServerPorts panel={data.server} width={card?.w} />}
+      {data.server && (data.server.artwork
+        ? <ServerGearView panel={data.server} width={card?.w} />
+        : <ServerPorts panel={data.server} width={card?.w} />)}
       <div className="node-top">
         {data.thumbnail ?? <DeviceIcon d={d} />}
         <div className="node-body">
