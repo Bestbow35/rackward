@@ -1,0 +1,25 @@
+brand: QNAP
+model: TS-864eU
+category: storage
+kind: storage
+match: [TS-864eU]
+netbox: qnap-ts-864eu
+u: 2
+mm: [432, 297.4, 88.6]
+mount: rack19
+bays: [{id: std, name: "8× 3.5″", sets: [{side: front, size: "3.5", count: 8, rows: 2}]}]
+slots:
+  - {id: pcie1, name: PCIe slot, type: pcie}
+  - {id: psu1, name: Power supply, type: psu, part: psu-c14}
+rear:
+  checked: true
+  groups:
+    - {slot: pcie1}
+    - {type: hdmi}
+    - {type: rj45, speed: 2.5G, label: "2", names: eth1}
+    - {type: rj45, speed: 2.5G, label: "1", names: eth0}
+    - {type: usb-a, speed: 480M, count: 2, rows: 2}
+    - {type: usb-a, speed: 10G, count: 2, rows: 2}
+    - {slot: psu1}
+source: https://www.qnap.com/en/product/ts-864eu/specs/hardware
+seen: datasheet

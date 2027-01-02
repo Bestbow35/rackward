@@ -1125,7 +1125,7 @@ panels:
       - "fortinet-fs-224e-poe"
       - "fortinet-fs-248e-fpoe"
       - "fortinet-fs-248e-poe"
-  - panel: "m c:2o16 p:2o"
+  - panel: "m c:2o16"
     models:
       - "extreme-networks-5320-48p-8xe"
   - panel: "m c:2o16 q:2"

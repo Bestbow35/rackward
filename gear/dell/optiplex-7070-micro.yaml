@@ -3,6 +3,7 @@ model: OptiPlex 7070 Micro
 category: computers
 kind: computer
 rank: 27
+netbox: dell-optiplex-7070-micro
 u: 0
 mm: [182, 178, 36]
 mount: desk

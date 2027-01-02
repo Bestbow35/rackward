@@ -2408,3 +2408,15 @@
   rear: 1 dc, 1 console-rj45, 1 sfp/100M/shared, 1 rj45/100M/shared, 4 rj45/1G
   rear_panel: 12V Console 5 5 1 2 3 4
   note: ONE700 2P AV2 5T/a, figures 60 and 61. The SFP and UTP share Fast Ethernet WAN 1/0. LAN 0/0 to 0/3 are Gigabit. DSL and both ISDN PRI jacks are landmarks only. Dimensions, RS232 console and speeds from https://content.etilize.com/Manufacturer-Brochure/1028423232.pdf
+
+# --- QNAP ---
+- gear: [qnap-ts-864eu]
+  source: https://www.qnap.com/en/product/ts-864eu/specs/hardware
+  seen: datasheet
+  u: 2
+  mm: [432, 297.4, 88.6]
+  bays: front 8x3.5
+  slots: pcie1, psu1
+  rear: 2 rj45/2.5G, 2 usb-a/480M, 2 usb-a/10G, 1 hdmi
+  rear_panel: "[pcie1] HDMI 2 1 USB/USB USB/USB [psu1]"
+  note: Order on the back and which USB pair is which from an owner's TS-864eU; the data sheet has no drawing.

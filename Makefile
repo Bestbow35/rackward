@@ -17,7 +17,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.dat
 
 # NetBox devicetype-library commit the embedded port catalog is built from (decision 0003).
 # Bump deliberately (at least once per release), then run `make catalog` and commit the result.
-CATALOG_REF ?= 87aa47037687e5d9efa192f6fec44759c13788d2
+CATALOG_REF ?= 3bbe3713de9860fa4dd058fc777ec3bcb82886b4
 
 # homarr-labs/dashboard-icons commit the bundled app icons come from (decision 0065, Apache-2.0).
 # Bump deliberately, then run `make icons` and commit internal/icons/bundled.
