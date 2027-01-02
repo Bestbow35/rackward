@@ -15,3 +15,14 @@ export function takeFiles(input: FilePicker): File[] {
   input.value = "";
   return files;
 }
+
+/** The depth in metres, to the centimetre, that keeps a floor plan picture's
+ * proportions at this width. Fails if the browser can't read the file as a picture.
+ * createImageBitmap reads the file itself: an <img> would need a blob: URL,
+ * which the Content-Security-Policy doesn't allow. */
+export async function planDepth(file: Blob, width: number): Promise<number> {
+  const img = await createImageBitmap(file);
+  const depth = Math.round((width * img.height * 100) / img.width) / 100;
+  img.close();
+  return depth;
+}
